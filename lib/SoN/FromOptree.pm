@@ -6172,6 +6172,34 @@ class SoN::FromOptree 0.01 {
     # item is that aggregate's element, and the wire has no alias list of a
     # call's result (audit 3, N3). The body's MOD set says (a call by its subs,
     # one nothing can be said of by everything).
+    # _repeat_of_constants($repeat) -> true for `(LIST) x N` whose LIST is
+    # constants only
+    sub _repeat_of_constants ($r) {
+        return 0 unless $r->flags & B::OPf_KIDS;
+        my @k = grep { $_->name ne 'pushmark' } _list_kids( $r->first );
+        return ( @k && !grep( { _strip_null($_)->name ne q{const} } @k ) ) ? 1 : 0;
+    }
+    # _loop_my_only_read($enteriter, @body) -> true when the foreach's loop
+    # variable is a `my` the body only reads: never stored (OPf_MOD), never
+    # referenced, never handed to a call but as a method's name, and no
+    # closure in the body that could capture it
+    sub _loop_my_only_read ( $op, @body ) {
+        return 0 unless $op->name eq 'enteriter' && $op->targ;
+        my $t = $op->targ;
+        my @ops = map { _subtree_ops($_) } @body;
+        return 0 if grep { $_->name eq 'anoncode' } @ops;
+        # (an op that names the slot otherwise -- `.=`'s multiconcat, `=`'s
+        # padsv_store, an op storing into it as TARGMY -- or marks it modified)
+        return 0 if grep { $_->can('targ') && $_->targ == $t && ( $_->name !~ /\A(?:padsv|null)\z/ || ( $_->flags & B::OPf_MOD ) ) } @ops;
+        for my $o ( grep { $_->name eq 'padsv' && $_->targ == $t } @ops ) {
+            my $up = $o->parent;
+            $up = $up->parent while $$up && $up->name eq 'null';
+            return 0 if $up->name =~ /\A(?:srefgen|refgen)\z/;
+            next if $up->name eq 'method';    # (`$o->$m(...)`: the name, read)
+            for ( my $a = $up; $$a; $a = $a->parent ) { return 0 if $a->name eq 'entersub' }
+        }
+        return 1;
+    }
     sub _refuse_aliased_call_list ($cv, $op) {
         # (substr or $#a as an item: perl's alias is a magic lvalue, not on
         # the wire -- audit 3, N11)
@@ -6202,6 +6230,10 @@ class SoN::FromOptree 0.01 {
             next if $p->name eq q{aassign} && _assigns_one_array($p);    # (that array, aliased by the walk)
             # (to elements and slices only: each its place, _assignment_item_place)
             next if $p->name eq q{aassign} && !grep { _strip_null($_)->name !~ /\A(?:aelem|helem|[ah]slice|pushmark)\z/ } _list_kids( $p->last );
+            # (a repeat of constants, `(("add") x 3)`: perl's items are the
+            # read-only literals, and a `my` loop variable the body only
+            # reads cannot tell an alias from a copy)
+            next if $p->name eq q{repeat} && _repeat_of_constants($p) && _loop_my_only_read( $op, @body );
             die "GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (" . $p->name . "),"
               . " whose body may store, is not yet lowered\n";
         }
