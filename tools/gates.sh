@@ -42,7 +42,11 @@
 set -u
 
 ROUNDTRIP_MIN=426
-DEPARSE_MIN=430
+# (430 -> 429, fail closed, fifth audit: the deparser refuses chalk-found-gaps.md case 225 by name,
+# "an element read in a loop is spelled after a store to its aggregate in the same iteration", on
+# the fail-closed wire; Chalk::Target::Perl replaces the deparser. The user accepts SAME -> REFUSED
+# by name for a while.)
+DEPARSE_MIN=429
 GATE_GREEN_MIN=222
 GATES="producer-suite chalk-suite census corpus-gate probes ratchet"
 # A FILE THAT MUST RUN ITS TESTS: chalk's wire verifier is `plan skip_all`
