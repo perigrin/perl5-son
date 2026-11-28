@@ -3936,6 +3936,11 @@ sub _extract_class {
         catch ($e) {
             warn "B::SoN: ${pkg_name} ADJUST block $i dropped -- the object "
                . "will be constructed WITHOUT it: $e";
+            # (...SO THE PROGRAM IS REFUSED, on the wire, by name: a warning
+            # left chalk to build the object without it, silently -- `` for
+            # perl's `bigsmall`, found by llvm-adjust-runs-its-branches.t)
+            ( my $why = $e ) =~ s/\n.*//s;
+            $START_UP //= "GAP: ${pkg_name}'s ADJUST block $i is refused ($why), so no object of it is built as perl builds it -- not yet lowered";
         }
         next unless $g;
         my $key = "${pkg_name}::__ADJUST_${aix}";
