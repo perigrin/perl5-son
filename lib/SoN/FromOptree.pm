@@ -14964,6 +14964,15 @@ class SoN::FromOptree 0.01 {
                     && $inputs[-1]->isa('SoN::IR::Node::PadAccess');
                 if (($name eq 'sort' || $name eq 'reverse')
                         && ($op->private & 8)) {   # OPpSORT_INPLACE, OPpREVERSE_INPLACE
+                    # THE FOLDED LIST'S pushmark STAYS LIVE ahead of the op (perl
+                    # drops it at the enclosing block's end): claimed here, or a
+                    # `join` around a `do` holding the op popped to it and lost
+                    # its items (sixth final audit, U20: uk233, uk239).
+                    my $par = eval { $op->parent };
+                    $sim->pop_to_mark
+                        if $par && $$par && ${ $par->first } && $par->first->name eq 'pushmark'
+                        && ${ $par->first->sibling } == $$op
+                        && $sim->has_mark && $sim->mark_depth == $sim->stack_depth;
                     my $arr = $op->first;
                     $arr = $arr->sibling while ${ $arr->sibling };
                     my $t = $arr->name eq 'padav' ? $arr->targ : undef;
