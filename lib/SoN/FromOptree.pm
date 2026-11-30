@@ -3924,8 +3924,14 @@ class SoN::FromOptree 0.01 {
                 next;
             }
 
-            # Other branch ops (iter, poptry, catch, leavetrycatch) - skip
-            if ($opmap->is_branch($name) || $name eq 'poptry' || $name eq 'leavetrycatch') {
+            # A BRANCH OP NO CASE ABOVE TOOK IS REFUSED BY NAME. Stepped past,
+            # its arm was dropped and its operands left behind: `1 < $x < 3`
+            # was lowered as `1 < 3` (sixth final audit, U2). Measured over
+            # the audit probes and t/: no other op came here. poptry and
+            # leavetrycatch are bookkeeping a try's own handler leaves.
+            die "GAP: `$name` is a branch op with no case in the walk, so it is not yet lowered\n"
+                if $opmap->is_branch($name);
+            if ($name eq 'poptry' || $name eq 'leavetrycatch') {
                 $op = $op->next;
                 next;
             }
@@ -4155,9 +4161,10 @@ class SoN::FromOptree 0.01 {
                 next;
             }
 
-            # Unknown op - skip with warning
-            warn "SoN::FromOptree: unknown op '$name', skipping\n";
-            $op = $op->next;
+            # AN OP NOTHING HANDLED is refused by name: skipped with a warning,
+            # what it did was dropped (sixth final audit, U2: the fail-closed
+            # rule for an op with no handler).
+            die "GAP: `$name` has no handler in the walk, so it is not yet lowered\n";
         }
 
         # If the main path ran to the end of the op chain WITHOUT a terminal
@@ -15140,17 +15147,19 @@ class SoN::FromOptree 0.01 {
                     $sim->push_node($node);
                 }
             }
-            elsif (exists $UNBUILT_OP_GAP{$name}) {
+            else {
                 # This op builds no node AND nothing else compiles the construct
                 # it belongs to, so continuing would drop it silently. Refuse by
                 # name instead.
-                #
-                # Keyed by an explicit list rather than inferred from "undef
-                # node_type and no SKIP flag": that shape ALSO covers ops which
-                # correctly build nothing because a structural handler owns the
-                # construct (poptry, leavetry, the method_* family). Treating
-                # the table's shape as a semantic fact conflates the two.
-                die $UNBUILT_OP_GAP{$name} . "\n";
+                die $UNBUILT_OP_GAP{$name} . "\n" if exists $UNBUILT_OP_GAP{$name};
+                # AN OP-MAP ROW WITH NO NODE AND NO HANDLER IS REFUSED TOO, not
+                # only those listed above: cmpchain_dup was not listed, built
+                # nothing, and `1 < $x < 3` was lowered as `1 < 3` (sixth final
+                # audit, U2). The ops a structural handler owns (poptry,
+                # leavetry, the method_* family) are taken before this point:
+                # measured over the audit probes and t/, no other op came here.
+                die "GAP: `$name` has an op-map row but no handler, so it is not yet lowered\n"
+                    unless $opmap->is_skip($name);
             }
 
             return ($op->next, 'handled');
