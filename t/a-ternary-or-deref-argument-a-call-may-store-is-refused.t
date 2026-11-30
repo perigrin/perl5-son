@@ -1,0 +1,32 @@
+# ABOUTME: A call's argument that is a ?: of variables or a `$$r` is passed as a value read
+# ABOUTME: before the call, so where the call may store what it names, it is refused by name.
+use v5.42.0;
+use Test2::V0;
+use File::Temp qw(tempdir);
+
+# THE DEFECT (sixth final audit, U12: ud260 ... uk325). perl hands the callee
+# the SV itself, read when it reads @_. The walk passes `($z ? 0 : $x)` as a
+# TernaryExpr and `$$r` as a PostfixDeref, both read before the call, yet
+# _refuse_args_handed_on counted them as places: `sub g { $x = 9; "@_" }
+# g(($z ? 0 : $x))` printed 1 for 9.
+
+my $dir = tempdir( CLEANUP => 1 );
+my $n   = 0;
+sub file ($src) { my $f = "$dir/p" . ++$n . '.pl'; open my $o, '>', $f or die $!; print $o $src; close $o; $f }
+sub stderr_of ($src) { my $f = file($src); scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null) }
+
+my $gap = qr/GAP: a (?:call's argument|list item) perl hands on as an SV \((?:padsv|rv2sv)\) is read when/;
+like stderr_of($_), $gap, "refused: $_" for
+    'my $x = 1; my $z = 0; sub g { $x = 9; "@_" } print g(($z ? 0 : $x)), "\n";',
+    'my $x = 1; my $y = 2; my $z = 1; sub g { $x = 9; "@_" } print g(($z ? $x : $y)), "\n";',
+    'my $x = 1; my $r = \$x; sub g { $x = 9; "@_" } print g($$r), "\n";',
+    'my $x = 1; my @r = (\$x); sub g { $x = 9; "@_" } print g(${$r[0]}), "\n";',
+    'my $x = 1; my $z = 0; sub f { "@_" } print f(($z ? 0 : $x), $x = 9), "\n";';
+
+# a callee that stores nothing the argument names stays lowered
+unlike stderr_of($_), qr/GAP/, "not refused: $_" for
+    'my $x = 1; my $z = 0; sub g { "@_" } print g(($z ? 0 : $x)), "\n";',
+    'my $x = 1; my $r = \$x; sub g { "@_" } print g($$r), "\n";',
+    'our $x = 1; sub g { "@_" } print g($x), "\n";';
+
+done_testing;

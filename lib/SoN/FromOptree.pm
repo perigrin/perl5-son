@@ -26910,20 +26910,18 @@ class SoN::FromOptree 0.01 {
     sub _refuse_args_handed_on ( $cv, $call ) {
         my @a = _entersub_args_and_invocant($call);
         # (a variable or an element the call passes as its place is read by the
-        # callee: not checked -- an arm of a ?: of them too, the walk's
-        # place through a ternary)
-        my $placed = sub ($o) { $o = _strip_null($o); ( $o->name =~ /\A(?:padsv|gvsv|rv2sv|aelem|helem|multideref|aelemfast(?:_lex)?|sassign|padsv_store|(?:i_)?pre(?:inc|dec))\z/ || defined _arg_place_target($o) ) && !_capture_var( $cv, $o ) };
-        my $var_arms = sub ($o) { $o = _strip_null($o); $o->name eq 'cond_expr'
-            && !grep { !( $placed->($_) || $_->name =~ /\A(?:const|stub|pad[ah]v|rv2[ah]v)\z/ ) } _handed_on_leaves($o) };
-        _refuse_list_stored_later( $cv, \@a, { map { ( ${ _strip_null($_) } => 1 ) } ( grep { $placed->($_) } @a ),
-            map { _handed_on_leaves($_) } grep { $var_arms->($_) } @a } );
+        # callee: not checked. NOT A ?: OF THEM, NOR `$$r`: the walk passes
+        # those as values read before the call -- sixth final audit, U12:
+        # `sub g { $x = 9; "@_" } g(($z ? 0 : $x))` printed 1 for 9)
+        my $named_sv = sub ($o) { $o->name ne 'rv2sv' || _scalar_gv_op($o) };
+        my $placed = sub ($o) { $o = _strip_null($o); ( $o->name =~ /\A(?:padsv|gvsv|rv2sv|aelem|helem|multideref|aelemfast(?:_lex)?|sassign|padsv_store|(?:i_)?pre(?:inc|dec))\z/ && $named_sv->($o) || defined _arg_place_target($o) ) && !_capture_var( $cv, $o ) };
+        _refuse_list_stored_later( $cv, \@a, { map { ( ${ _strip_null($_) } => 1 ) } grep { $placed->($_) } @a } );
         my $eff = [];
         for my $j ( 0 .. $#a ) {
             my $top = _strip_null( $a[$j] );
             # (a place the walk passes: a variable, an element, an assignment's target)
             next if !_capture_var( $cv, $top ) && ( $top->name =~ /\A(?:padsv|gvsv|rv2sv|aelem|helem|multideref|aelemfast(?:_lex)?|pad[ah]v|rv2[ah]v|[ah]slice|kv[ah]slice|padsv_store|sassign|(?:i_)?pre(?:inc|dec)|method_named|method|rv2cv|gv)\z/
-                || defined _arg_place_target( $a[$j] ) );
-            next if $var_arms->($top);
+                && $named_sv->($top) || defined _arg_place_target( $a[$j] ) );
             for my $o ( _handed_on_leaves($top) ) {
                 next if B::SoN::EffectTable::pushes_new_value($o);
                 next if $o->name eq 'entersub' && !_call_may_return_alias( $cv, $o );
