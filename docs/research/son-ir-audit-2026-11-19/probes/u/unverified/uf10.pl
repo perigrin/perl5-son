@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class S { field @items; method push($v) { push @items, $v; $self } method pop { pop @items } method size { scalar @items } method peek { $items[-1] } } my $s = S->new; $s->push(1)->push(2); $s->pop; say $s->size, $s->peek;

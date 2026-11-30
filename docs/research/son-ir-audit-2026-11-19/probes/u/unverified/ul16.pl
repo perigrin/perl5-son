@@ -1,0 +1,1 @@
+my $str = join ",", map { sprintf "%s=%s", $_, { a => 1, b => 2 }->{$_} } qw(a b); my ($f) = map { $_ * 2 } grep { $_ > 1 } 1..3; my @nested = map { [map { $_ * 2 } @$_] } ([1, 2], [3]); print "$str|$f|$nested[0][1]$nested[1][0]\n";

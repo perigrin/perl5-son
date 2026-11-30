@@ -1,0 +1,48 @@
+V ub67 main::__PROGRAM__#20 version-off-chain: a write that is no memory version (push)
+V ub67 main::__PROGRAM__#20 effect-floating: the builtin push on no control chain
+V ub68 main::__PROGRAM__#14 version-off-chain: a write that is no memory version (push)
+V ub68 main::__PROGRAM__#14 effect-floating: the builtin push on no control chain
+V ub68 main::__PROGRAM__#7 read-unversioned:my-aggregate: PadAccess @a
+V ub69 main::__PROGRAM__#13 version-off-chain: a write that is no memory version (push)
+V ub69 main::__PROGRAM__#13 effect-floating: the builtin push on no control chain
+V ub69 main::__PROGRAM__#6 read-unversioned:my-aggregate: PadAccess @a
+V ub70 main::__PROGRAM__#20 version-off-chain: a write that is no memory version (unshift)
+V ub70 main::__PROGRAM__#20 effect-floating: the builtin unshift on no control chain
+V ub71 main::__PROGRAM__#14 version-off-chain: a write that is no memory version (unshift)
+V ub71 main::__PROGRAM__#14 effect-floating: the builtin unshift on no control chain
+V ub71 main::__PROGRAM__#7 read-unversioned:my-aggregate: PadAccess @a
+V ub72 main::__PROGRAM__#13 version-off-chain: a write that is no memory version (unshift)
+V ub72 main::__PROGRAM__#13 effect-floating: the builtin unshift on no control chain
+V ub72 main::__PROGRAM__#6 read-unversioned:my-aggregate: PadAccess @a
+V ud446 main::__PROGRAM__#7 effect-floating: the builtin pos on no control chain
+V ud448 main::__PROGRAM__#7 effect-floating: the builtin pos on no control chain
+V ud449 main::__PROGRAM__#7 effect-floating: the builtin pos on no control chain
+V ud450 main::__PROGRAM__#15 effect-floating: the builtin pos on no control chain
+V ud589 main::__PROGRAM__#2 read-unversioned:package: EntryDef $x
+V ud591 main::__PROGRAM__#2 read-unversioned:package: EntryDef $x
+V uf10 S::pop#3 version-off-chain: a version with no control_in
+V uf10 S::pop#3 effect-floating: the builtin pop on no control chain
+V uf10 S::pop#4 memory-order-disagrees: mem_in Call#3, control says MemStart#2
+V ug19 main::__PROGRAM__#20 version-off-chain: a Assign that follows no memory and is no record
+V ug20 main::__PROGRAM__#20 version-off-chain: a Assign that follows no memory and is no record
+V ug20 main::__PROGRAM__#20 store-into-value: its target is a Ref
+V ui08 main::__PROGRAM__#10 effect-floating: the builtin pos on no control chain
+V uk567 main::__PROGRAM__#2 read-unversioned:package: EntryDef $x
+V uk569 main::__PROGRAM__#2 read-unversioned:package: EntryDef $x
+V ul16 main::__PROGRAM__#89 read-unversioned:package: EntryDef $_
+V un23 main::s1#0 control-fork: 2 successors: ArrayLiteral#10, Return#12
+V un23 main::s1#14 write-unreachable: no Return or Unwind reaches it backwards
+V un23 main::s1#14 control-sink: nothing follows it
+V un25 main::__PROGRAM__#12 control-fork: 2 successors: Print#13, Assign#21
+V un25 main::__PROGRAM__#21 write-unreachable: no Return or Unwind reaches it backwards
+V un25 main::__PROGRAM__#21 control-sink: nothing follows it
+V un51 main::__PROGRAM__#10 effect-floating: the builtin pos on no control chain
+V un52 main::__PROGRAM__#17 effect-floating: the builtin pos on no control chain
+V un55 main::__PROGRAM__#11 effect-floating: the builtin pos on no control chain
+V un59 main::__PROGRAM__#27 effect-floating: the builtin pos on no control chain
+V un60 main::__PROGRAM__#24 effect-floating: the builtin pos on no control chain
+V un60 main::__PROGRAM__#24 read-unversioned:variable: Call pos
+P uc34 pre-scan: SLOTS extra=1 (the scan says more than the walk)
+P ug82 pre-scan: ITER $main::_ scan=1 walk=0; SLOTS extra=11
+P ul42 pre-scan: main::mpow SLOTS extra=1
+P ul45 pre-scan: SLOTS extra=3

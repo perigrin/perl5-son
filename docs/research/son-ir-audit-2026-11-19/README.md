@@ -57,6 +57,14 @@
   the clause 3 scan over the new wires. The 27 in `unverified/` break a
   verifier rule (17) or the pre-scan agreement test (10). Not in chalk's
   `t/data/audit-probes` yet.
+  `probes/u/`: the 2337 probes of the 2026-11-30 sixth final audit
+  (../2026-11-30-memory-model-final-audit-6.md, section 4); `_run1.log` is their
+  sweep at producer 33a20eb2, chalk 11fc88db (259 WRONG), `_classes.tsv` the
+  class (U1-U20) of each wrong one, `_nopromote.log` the 259 run again with
+  `SON_NO_PROMOTE=1` (2 SAME), `_verify.log` SoN::Verify and the pre-scan agreement test over the new wires.
+  The 30 in `unverified/` break a verifier rule (26; chalk's loader refuses all
+  26) or the pre-scan agreement test (4).
+  Not in chalk's `t/data/audit-probes` yet.
 - `tools/`: the audit's scripts -- `ch.sh`/`runp.sh` (run a probe: B::SoN,
   then chalk T2, then lli, against perl), `d.pl`/`dump.pl` (compact wire
   dump), `census.pl` (which effects are on the memory chain),
