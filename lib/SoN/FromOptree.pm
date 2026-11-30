@@ -26990,14 +26990,21 @@ class SoN::FromOptree 0.01 {
         return 0 unless $o->name eq 'padsv' && $o->targ;
         my ( $loc, $own ) = SoN::FromOptree::ModSets::_lex( $cv, $o->targ );
         return 0 unless defined $loc && $own && !SoN::FromOptree::ModSets::_referenced($cv)->{ $o->targ };
-        for my $sub ( map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* ) {
-            my @names = eval { $sub->PADLIST->ARRAYelt(0)->ARRAY } or next;
-            for my $i ( 1 .. $#names ) {
-                next unless ref $names[$i] eq 'B::PADNAME' && $names[$i]->FLAGS & B::PADNAMEf_OUTER();
-                return 0 if ( ( SoN::FromOptree::ModSets::_lex( $sub, $i ) )[0] // '' ) eq $loc;
+        # (what the named subs capture, found once per program)
+        state %captured;
+        my $subs = SoN::FromOptree::ModSets::_user_subs();
+        my $caps = $captured{ Scalar::Util::refaddr($subs) } //= do {
+            my %c;
+            for my $sub ( map { @$_ } values %$subs ) {
+                my @names = eval { $sub->PADLIST->ARRAYelt(0)->ARRAY } or next;
+                for my $i ( grep { ref $names[$_] eq q{B::PADNAME} && $names[$_]->FLAGS & B::PADNAMEf_OUTER() } 1 .. $#names ) {
+                    my ($l) = SoN::FromOptree::ModSets::_lex( $sub, $i );
+                    $c{$l} = 1 if defined $l;
+                }
             }
-        }
-        return 1;
+            \%c;
+        };
+        return $caps->{$loc} ? 0 : 1;
     }
     # _refuse_args_handed_on($cv, $call): a sub's arguments are aliases, read
     # when the callee reads @_. One the call cannot pass as a place (an lvalue
@@ -27007,15 +27014,16 @@ class SoN::FromOptree 0.01 {
     sub _refuse_args_handed_on ( $cv, $call ) {
         my @a = _entersub_args_and_invocant($call);
         # (a variable or an element the call passes as its place is read by the
-        # callee: not checked. NOT A ?: OF THEM, NOR `$$r`: the walk passes
-        # those as values read before the call -- sixth final audit, U12:
-        # `sub g { $x = 9; "@_" } g(($z ? 0 : $x))` printed 1 for 9)
+        # callee: not checked. NOT A ?: OF THEM, NOR `$$r`, against the CALLEE's
+        # stores: the walk passes those as values read before the call -- sixth
+        # final audit, U12: `sub g { $x = 9; "@_" } g(($z ? 0 : $x))` printed 1
+        # for 9. A later argument's store into them is the lists rule's, which
+        # reads them again at the call.)
         my $named_sv = sub ($o) { $o->name ne 'rv2sv' || _scalar_gv_op($o) };
-        my $placed = sub ($o) { $o = _strip_null($o); ( $o->name =~ /\A(?:padsv|gvsv|rv2sv|aelem|helem|multideref|aelemfast(?:_lex)?|sassign|padsv_store|(?:i_)?pre(?:inc|dec))\z/ && $named_sv->($o) || defined _arg_place_target($o) ) && !_capture_var( $cv, $o ) };
+        my $placed = sub ($o) { $o = _strip_null($o); ( $o->name =~ /\A(?:padsv|gvsv|rv2sv|aelem|helem|multideref|aelemfast(?:_lex)?|sassign|padsv_store|(?:i_)?pre(?:inc|dec))\z/ || defined _arg_place_target($o) ) && !_capture_var( $cv, $o ) };
         my $var_arms = sub ($o) { $o = _strip_null($o); $o->name eq 'cond_expr'
             && !grep { !( $placed->($_) || $_->name =~ /\A(?:const|stub|pad[ah]v|rv2[ah]v)\z/ ) } _handed_on_leaves($o) };
-        _refuse_list_stored_later( $cv, \@a, { map { ( ${ _strip_null($_) } => 1 ) } ( grep { $placed->($_) } @a ),
-            map { _handed_on_leaves($_) } grep { $var_arms->($_) } @a } );
+        _refuse_list_stored_later( $cv, \@a, { map { ( ${ _strip_null($_) } => 1 ) } grep { $placed->($_) } @a } );
         my $eff = [];
         for my $j ( 0 .. $#a ) {
             my $top = _strip_null( $a[$j] );
@@ -27036,16 +27044,16 @@ class SoN::FromOptree 0.01 {
                         || grep( { $_->name =~ $re } map { _subtree_ops($_) } @later );
                     [ [ SoN::FromOptree::ModSets::op_effects( $cv, $call ), map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @later ], $m ? 1 : 0 ];
                 };
-                # (a ?: whose arms the walk spells as their variables passes them
-                # as places to a store through @_: only the callee's other
-                # stores, and the later arguments', count -- and none can reach
-                # a `my` that no reference, closure or other sub names)
-                my $site = $var_arms->($top) ? SoN::FromOptree::ModSets::_site( $cv, $call ) : { unknown => 1 };
-                next if $var_arms->($top) && $site->{unknown} && _lexical_named_only_here( $cv, $o )
-                    && !grep { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @a[ $j + 1 .. $#a ];
+                # (a ?: of places, or a `$$r`: a store through @_ into it is
+                # chalk's to refuse, so only the callee's other stores count,
+                # and a later argument's -- the lists rule's for a `$$r`. None
+                # reaches a `my` that no reference, closure or other sub names.)
+                my $as_place = $var_arms->($top) || $top->name eq 'rv2sv';
+                my $site = $as_place ? SoN::FromOptree::ModSets::_site( $cv, $call ) : { unknown => 1 };
+                my @later = $top->name eq q{rv2sv} ? () : map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @a[ $j + 1 .. $#a ];
+                next if $as_place && $site->{unknown} && !@later && _lexical_named_only_here( $cv, $o );
                 my $e = !$site->{unknown}
-                    ? [ ( grep { $_->{loc} ne 'P' } map { SoN::FromOptree::ModSets::summary($_)->@* } $site->{cvs}->@* ),
-                        map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @a[ $j + 1 .. $#a ] ]
+                    ? [ ( grep { $_->{loc} ne q{P} } map { SoN::FromOptree::ModSets::summary($_)->@* } $site->{cvs}->@* ), @later ]
                     : $eff->[$j][0];
                 die "GAP: a call's argument perl hands on as an SV (" . $o->name . ") is read when the callee reads \@_, after"
                   . " the call or a later argument may store it -- not yet lowered\n"

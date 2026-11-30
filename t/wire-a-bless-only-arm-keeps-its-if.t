@@ -161,7 +161,10 @@ subtest 'a field store alone in an arm' => sub {
 subtest 'a field in an arm that is not stored' => sub {
     for my $body (
         q{my $r = $m ? f($any) : 0; return $r},
-        q{return C->new(any => ($m ? $m : $any))},
+        # (through a sub the walk sees into: `C->new(...)` is one it cannot, which
+        # may store the field, so a ?: of it there is refused -- sixth final
+        # audit, U12)
+        q{return f(any => ($m ? $m : $any))},
         q{my $r = $m ? ($map{$m} // 0) : $any; return $r},
     ) {
         my $w = wire(qq{use v5.38; use experimental "class"; class C { field \$any :param = 0; field %map; sub f { \$_[0] } method set (\$m) { $body } } my \$o = C->new; \$o->set(2); print "ok\n";});

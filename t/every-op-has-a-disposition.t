@@ -59,8 +59,11 @@ my %CONSUMED_BY_OPENER = map { $_ => 1 } qw(
 # Ops with no disposition and no construct that reaches them yet. Listing them
 # is the point: each is a KNOWN hole, not an oversight, and the list should
 # shrink. A new op appearing here is a new hole and fails the test below.
+# (Reached, each is refused by name since the sixth final audit: a row with no
+# node that no handler takes is a GAP. `control` above was an assumption too:
+# cmpchain_and was BRANCH, and the walk stepped past it -- U2.)
 my %UNREACHED = map { $_ => 1 } qw(
-    break cmpchain_dup dump
+    break dump
 );
 
 # The three inputs, computed ONCE. Both subtests need them and both were
