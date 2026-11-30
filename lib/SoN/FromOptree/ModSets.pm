@@ -33,6 +33,8 @@ use B::SoN::EffectTable;
 #   reshape  the container's elements are moved, removed or replaced as a
 #        whole (shift, splice, delete, `@a = ...`): an alias to one of them is
 #        no longer the element at its index.
+#   grows  (with reshape) a push: elements are added at the end, none moved,
+#        so an index from the front names the element it named.
 #
 # CONSERVATIVE ON ALIASING. Two references may name one container, and a
 # reference may name a package or captured aggregate: a store through a
@@ -293,7 +295,7 @@ sub _stores ( $cv, $o ) {
     # The container's elements are moved, removed or replaced.
     if ( $n =~ /\A(?:push|unshift|pop|shift|splice)\z/ ) {
         my ($agg) = $real->(@kids);
-        push @e, map { $_->{reshape} = 1; $_ } _target_effects( $cv, $agg, 'whole' ) if $agg;
+        push @e, map { $_->{reshape} = 1; $_->{grows} = 1 if $n eq 'push'; $_ } _target_effects( $cv, $agg, 'whole' ) if $agg;
     }
     # (delete's element names its container; a slice's too)
     push @e, map { $_->{reshape} = 1; $_->{key} = '*'; $_ } _target_effects( $cv, $kids[0], 'whole' )
@@ -716,7 +718,7 @@ sub _direct ($cv) {
     return $DIRECT{$$cv} = { effects => \@e, sites => \@sites };
 }
 
-sub _ekey ($e) { return join "\t", $e->{loc}, $e->{key}, $e->{reshape} }
+sub _ekey ($e) { return join "\t", $e->{loc}, $e->{key}, $e->{reshape}, $e->{grows} // 0 }
 
 # _site_effects($cv, $site, \%summary) -> a call's effects in its caller's
 # terms: what each callee may store, its argument stores onto the arguments.

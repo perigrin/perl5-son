@@ -6216,6 +6216,8 @@ class SoN::FromOptree 0.01 {
                    && !_capture_var( $cv, _strip_null($_) ) } @items } );
         _refuse_list_stored_later( $cv, [$_] ) for $op->name eq 'mapstart' ? @body : ();
         my @eff = map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @body;
+        # (a foreach over an array walks the array itself, live: not flattened)
+        _refuse_moved_handed_on( $cv, [ _alias_list_item_ops($op) ], after => \@eff, arrays => $op->name ne 'enteriter' );
         return unless @eff;
         # (AN ITEM WITH NO PLACE THE WALK KNOWS -- a list assignment's
         # targets, a `do` block's list, `x` -- hands on SVs the body may store:
@@ -26930,6 +26932,7 @@ class SoN::FromOptree 0.01 {
     # refused by name (fifth final audit, Q4, Q5).
     sub _refuse_args_handed_on ( $cv, $call ) {
         my @a = _entersub_args_and_invocant($call);
+        _refuse_moved_handed_on( $cv, \@a, arrays => 1 );
         # (a variable or an element the call passes as its place is read by the
         # callee: not checked -- an arm of a ?: of them too, the walk's
         # place through a ternary)
@@ -27031,8 +27034,11 @@ class SoN::FromOptree 0.01 {
             # there, not again: 'keep')
             $removes = 'keep' if $removes && !grep { $_->name =~ /\A(?:entersub|sassign|aassign|padsv_store|(?:i_)?(?:pre|post)(?:inc|dec)|subst|trans|chop|chomp|undef|push|unshift)\z/
                 || B::class($_) eq 'BINOP' && ( $_->flags & B::OPf_STACKED ) } @lops;
-            my @eff = map { SoN::FromOptree::ModSets::op_effects($cv, $_) } @later;
+            # (and a later operand's own reshape -- an `unshift`: sixth final audit, U16)
+            my @eff = ( ( map { SoN::FromOptree::ModSets::op_effects($cv, $_) } @later ),
+                grep { $_->{reshape} } map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @later );
             my $place = @eff ? SoN::FromOptree::ModSets::place($cv, $k) : undef;
+            @eff = _unmoving_pushes_dropped( $place, @eff );
             my $c = !@eff ? "" : $place ? SoN::FromOptree::ModSets::conflict($place, \@eff) // "" : "unknown";
             $removes eq 'keep' ? 'keep'
             : $removes ? "GAP: an element operand is read by alias and a later operand removes elements from a"
@@ -27040,12 +27046,48 @@ class SoN::FromOptree 0.01 {
             : $c eq 'unknown' ? "GAP: an element operand is read by alias and a later operand calls code whose stores"
                 . " cannot be known here (a dynamic method or code ref, a string eval, a sub outside the"
                 . " program) -- not yet lowered\n"
-            : $c eq 'reshape' ? "GAP: an element operand is read by alias and a later operand calls a sub that may"
+            : $c eq 'reshape' ? "GAP: an element operand is read by alias and a later operand (or a sub it calls) may"
                 . " reshape its container or replace what holds it -- not yet lowered\n"
             : '';
         };
         return 'keep' if $why eq 'keep';
         die $why if $why;
+        return;
+    }
+
+    # _unmoving_pushes_dropped($place, @effects) -> @effects without the pushes
+    # where $place names its element by indices from the front only: a push
+    # moves no element there (ModSets' `grows`)
+    sub _unmoving_pushes_dropped ( $pl, @eff ) {
+        return @eff unless $pl && !grep { $_->{kind} eq 'array' && $_->{key} !~ /\A\d+\z/ } $pl->{levels}->@*;
+        return grep { !$_->{grows} } @eff;
+    }
+    # _refuse_moved_handed_on($cv, \@items, arrays => 1, after => \@effects):
+    # AN ELEMENT HANDED ON BY ITS INDEX is a place on the wire, `Subscript
+    # [@x, 0] place=true`, read when the consumer runs; perl's alias is the
+    # scalar, which a later shift, unshift, delete (a push, against an index
+    # from the end) leaves at another index or none. With `arrays`, an array
+    # flattened too (a call's arguments, a map's list): its place is read after
+    # a later push or shift. Refused by name where a later item, or what runs
+    # after them all (`after`: a body), may move what it holds (sixth final
+    # audit, U16).
+    sub _refuse_moved_handed_on ( $cv, $items, %o ) {
+        for my $i ( 0 .. $#$items ) {
+            my $p    = _strip_null( $items->[$i] );
+            my $n    = $p->name;
+            my $elem = $n =~ /\A(?:aelem|helem|multideref|aelemfast(?:_lex)?)\z/;
+            next unless $elem || $o{arrays} && $n =~ /\A(?:pad|rv2)av\z/ && ( $p->flags & 3 ) != 2;
+            my @eff = grep { $_->{reshape} || $_->{loc} eq 'U' }
+                ( map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } $items->@[ $i + 1 .. $#$items ] ), ( $o{after} // [] )->@*;
+            next unless @eff;
+            my $pl = $elem ? SoN::FromOptree::ModSets::place( $cv, $p ) : SoN::FromOptree::ModSets::aggregate_place( $cv, $p );
+            @eff = _unmoving_pushes_dropped( $pl, @eff ) if $elem;
+            next unless @eff;
+            die "GAP: " . ( $elem ? "an element handed on by its index" : "an array flattened into a call's or a map's list" )
+              . " is read when its consumer runs, after a later operand may move the container's elements (shift,"
+              . " unshift, push, delete, a call) -- perl's alias is the scalar, not the index; not yet lowered\n"
+                if !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@eff );
+        }
         return;
     }
 

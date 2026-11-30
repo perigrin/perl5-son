@@ -67,7 +67,7 @@ unlike translate('our %h = (k => 0); sub g { $h{k} = $_[0] + 1; $_[0] } print g(
 unlike translate('my @a = (0); sub g { $a[0] = $_[0] + 1; $_[0] } print g(1), $a[0], g(0), $a[0], "\n";'), qr/GAP/, 'a lexical array a sub closes over';
 unlike translate('my @a = (1); sub g { 0 } print $a[0], g(), $a[0], "\n";'), qr/GAP/, 'a lexical array no sub reaches';
 unlike translate('our @a = (1); sub g { 0 } print g(), $a[0], "\n";'), qr/GAP/, 'the call before the element';
-my $reshape = qr/GAP: an element operand is read by alias and a later operand calls a sub that may reshape its container or replace what holds it/;
+my $reshape = qr/GAP: an element operand is read by alias and a later operand \(or a sub it calls\) may reshape its container or replace what holds it/;
 my $unknown = qr/GAP: an element operand is read by alias and a later operand calls code whose stores cannot be known here/;
 like translate('my $r = [1, 2]; sub f { shift @$r; "" } print $r->[0], f(), "\n";'), $reshape, 'a shift through a reference';
 like translate('my $r = {k => 1}; sub f { delete $r->{k}; "" } print $r->{k}, f(), "\n";'), $reshape, 'a delete';
