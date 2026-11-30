@@ -26878,7 +26878,11 @@ class SoN::FromOptree 0.01 {
     # The consumer of such a list reads its items when it runs: a foreach or
     # map aliases them, a `do` copies them at its end, a call reads @_.
     sub _refuse_list_stored_later ( $cv, $ops, $skip = {} ) {
-        my @l = map { _handed_on_leaves($_) } @$ops;
+        # (each leaf with the item it is of: a later ITEM runs whole -- a
+        # `do { $x = 9; "d" }` stores, though its value is "d": sixth final
+        # audit, U14)
+        my ( @l, @of );
+        for my $i ( 0 .. $#$ops ) { my @h = _handed_on_leaves( $ops->[$i] ); push @l, @h; push @of, ($i) x @h }
         for my $t ( 0 .. $#l ) {
             my $o = $l[$t];
             next if $skip->{$$o};    # (read where its consumer reads it: a call's place)
@@ -26886,7 +26890,8 @@ class SoN::FromOptree 0.01 {
                 || $o->name eq 'entersub' && !_call_may_return_alias( $cv, $o );
             die "GAP: a list item perl hands on as an SV (" . $o->name . ") is read when the list is used, after a later item"
               . " may store it -- not yet lowered\n"
-                if _later_may_store_sv( $cv, $o, [ @l[ $t + 1 .. $#l ] ] );
+                if _later_may_store_sv( $cv, $o, [ ( grep { $of[$_] == $of[$t] } $t + 1 .. $#l ) ? @l[ $t + 1 .. $#l ] : (),
+                    $ops->@[ $of[$t] + 1 .. $#$ops ] ] );
         }
         return;
     }
