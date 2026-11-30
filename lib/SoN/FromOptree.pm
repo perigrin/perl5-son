@@ -6218,6 +6218,7 @@ class SoN::FromOptree 0.01 {
         my @eff = map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @body;
         # (a foreach over an array walks the array itself, live: not flattened)
         _refuse_moved_handed_on( $cv, [ _alias_list_item_ops($op) ], after => \@eff, arrays => $op->name ne 'enteriter' );
+        _refuse_hash_values_stored( $cv, [ _alias_list_item_ops($op) ] );
         return unless @eff;
         # (AN ITEM WITH NO PLACE THE WALK KNOWS -- a list assignment's
         # targets, a `do` block's list, `x` -- hands on SVs the body may store:
@@ -6226,8 +6227,14 @@ class SoN::FromOptree 0.01 {
         # (A VALUE ON THE WIRE THAT PERL ALIASES -- sixth final audit, U13, U15:
         # `$$r` and `${"x"}` (an rv2sv of no glob), a slice, the scalars sort,
         # grep and reverse hand on, a hash's values -- whose SV the body may
-        # store: refused by name. A reshape stores no element's value.)
-        my @stores = grep { !$_->{reshape} } @eff;
+        # store: refused by name. A reshape stores no element's value; a
+        # store through the loop's own iterator is the walk's, through the alias.)
+        my $iter = $op->name ne 'enteriter' ? 'N:$main::_'
+            : $op->targ ? ( SoN::FromOptree::ModSets::_lex( $cv, $op->targ ) )[0]
+            : do { my ($g) = grep { _strip_null($_)->name eq 'gv' } _operand_kids_of_list($op);
+                   $g ? SoN::FromOptree::ModSets::_gv_key( '$', _op_gv( $cv, _strip_null($g) ) ) : 'N:$main::_' };
+        my @own = grep { $_->{loc} ne ( $iter // '' ) } @eff;
+        my @stores = grep { !$_->{reshape} } @own;
         for my $k ( _alias_list_item_ops($op) ) {
             my $p = _strip_null($k);
             my $n = $p->name;
@@ -6240,7 +6247,7 @@ class SoN::FromOptree 0.01 {
                 next if B::SoN::EffectTable::pushes_new_value($l) || $l->name =~ /\A(?:pushmark|null|pad[ah]v|rv2[ah]v|[ah]slice|kv[ah]slice)\z/;
                 die "GAP: a foreach, map or grep over the scalars sort, grep or reverse hand on, whose body may store one,"
                   . " is not yet lowered -- perl aliases each, the wire holds the list's values\n"
-                    if _sv_may_be_stored( $cv, $l, \@eff, 0 );
+                    if _sv_may_be_stored( $cv, $l, \@own, 0 );
             }
             my $agg = $n =~ /\A(?:[ah]slice|kv[ah]slice)\z/ ? ( _alias_list_sources( $cv, $p ) )[0]
                 : $n =~ /\A(?:pad|rv2)hv\z/ && ( $p->flags & 3 ) != 2 ? $p : undef;
@@ -6248,7 +6255,7 @@ class SoN::FromOptree 0.01 {
                 my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $agg );
                 die "GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet"
                   . " lowered -- perl aliases each element, the wire holds their values\n"
-                    if !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@eff );
+                    if @own && ( !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@own ) );
             }
         }
         for my $k ( _alias_list_item_ops($op) ) {
@@ -26613,6 +26620,7 @@ class SoN::FromOptree 0.01 {
             # replacement; its offset and length are values -- audit 4, X7)
             || $_ == 0 && $op->name eq 'substr' && ( ( $op->flags & B::OPf_MOD ) || grep( { $_->name ne 'pushmark' } @kids ) > 3 ) )
         } 0 .. $#kids;
+        _refuse_hash_values_stored( $cv, [ map { $kids[$_] } grep { $operand[$_] } 0 .. $#kids ], [], $sim );
         for my $i ( 0 .. $#kids ) {
             my $k = $kids[$i];
             next unless $operand[$i];
@@ -26933,6 +26941,7 @@ class SoN::FromOptree 0.01 {
     sub _refuse_args_handed_on ( $cv, $call ) {
         my @a = _entersub_args_and_invocant($call);
         _refuse_moved_handed_on( $cv, \@a, arrays => 1 );
+        _refuse_hash_values_stored( $cv, \@a, [ SoN::FromOptree::ModSets::op_effects( $cv, $call ) ] );
         # (a variable or an element the call passes as its place is read by the
         # callee: not checked -- an arm of a ?: of them too, the walk's
         # place through a ternary)
@@ -27086,6 +27095,36 @@ class SoN::FromOptree 0.01 {
             die "GAP: " . ( $elem ? "an element handed on by its index" : "an array flattened into a call's or a map's list" )
               . " is read when its consumer runs, after a later operand may move the container's elements (shift,"
               . " unshift, push, delete, a call) -- perl's alias is the scalar, not the index; not yet lowered\n"
+                if !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@eff );
+        }
+        return;
+    }
+
+    # _refuse_hash_values_stored($cv, \@items, \@callee_effects): A HASH
+    # FLATTENED hands on its value scalars, read when the consumer runs. The
+    # wire passes the hash's value: one in memory (a package hash, one through
+    # a reference) as it stood where it was pushed, a `my` hash the walk binds
+    # as it stands where its list is used. Refused by name where a later item
+    # may store a value of the first kind, or the callee one of either (sixth
+    # final audit, U15: `g(%x)` with `sub g { $x{a} = 9; "@_" }` is `a 9`).
+    sub _refuse_hash_values_stored ( $cv, $items, $callee = [], $sim = undef ) {
+        for my $i ( 0 .. $#$items ) {
+            my $p = _strip_null( $items->[$i] );
+            next unless $p->name =~ /\A(?:pad|rv2)hv\z/ && ( $p->flags & 3 ) != 2 && !( $p->flags & B::OPf_REF );
+            my @eff = ( ( $p->name eq 'padhv' ? () : map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } $items->@[ $i + 1 .. $#$items ] ), @$callee );
+            # (a key the hash's literal does not hold is a new one: no value it
+            # pushed -- as _reread_alias_lists asks)
+            my $lit = !$sim ? undef : $p->name eq 'padhv' ? $sim->lookup( $p->targ )
+                : do { my ($e) = SoN::FromOptree::ModSets::_target_effects( $cv, $p ); $e && $e->{loc} =~ /\AN:%(.*)\z/s ? $sim->lookup( '%' . $1 ) : undef };
+            if ( $lit isa SoN::IR::Node::HashLiteral && !$MUTATED_LITERALS{ refaddr $lit } ) {
+                my @in = $lit->v1_inputs->@*;
+                my %keys = map { $in[ 2 * $_ ] isa SoN::IR::Node::Constant ? ( $in[ 2 * $_ ]->value => 1 ) : ( '*' => 1 ) } 0 .. $#in / 2;
+                @eff = grep { $_->{loc} eq 'U' || $keys{'*'} || $_->{key} eq '*' || $keys{ $_->{key} } } @eff;
+            }
+            next unless @eff;
+            my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $p );
+            die "GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store"
+              . " before they are read -- the wire passes the hash's value; not yet lowered\n"
                 if !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@eff );
         }
         return;
