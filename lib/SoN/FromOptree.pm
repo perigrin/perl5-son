@@ -7855,9 +7855,12 @@ class SoN::FromOptree 0.01 {
                 # MEASURED, NOT ASSUMED: B::OPf_WANT_SCALAR is 2 (VOID is 1,
                 # LIST is 3). A first version used 1 and never fired.
                 && ($op->flags & 3) == 2          # OPf_WANT_SCALAR
-                # 48, MEASURED: OPf_REF is 16 and OPf_MOD is 32. A first
-                # version wrote 12 from memory and excluded nothing.
-                && !($op->flags & 48)             # not OPf_REF|OPf_MOD
+                # OPf_REF (16) wants the aggregate, and so does OPpMAYBE_LVSUB
+                # (8) in an :lvalue sub's return: pp_rv2av's two cases. OPf_MOD
+                # alone does not -- every call argument carries it, and
+                # `g(scalar(@$x))` passed the reference (sixth final audit, U10).
+                && !($op->flags & 16)             # not OPf_REF
+                && !($op->private & 8)            # not OPpMAYBE_LVSUB
                 # ANY OPERAND BUT A gv IS A REFERENCE. The allow-list this was
                 # (padsv|gvsv|helem|aelem) let a call's result fall through
                 # with the rv2av dropped -- `scalar(@{ r() })` counted as the
