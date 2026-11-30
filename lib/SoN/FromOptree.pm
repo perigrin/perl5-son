@@ -256,6 +256,18 @@ class SoN::FromOptree 0.01 {
     #                                  AND its values (`() = %h` said 2 for 4)
     #   a sub call, a match            as many as it returns: counted as the
     #                                  list it is, whatever its stamp says yet
+    # _exact_group_count($match) -> how many groups a literal non-/g match
+    # captures, as perl counts them ($#+ after a match of its pattern), or
+    # undef: a pattern made at run time, a /g, a code block (which would run).
+    sub _exact_group_count ($m) {
+        return undef unless $m->operation eq q{RegexMatch};
+        return undef if $m->v1_inputs->@* != 1 || $m->flags =~ /g/;
+        my $pat = $m->pattern // return undef;
+        return undef if $pat =~ /\(\*?\??\{/;
+        my $f = $m->flags =~ tr/msixn//cdr;
+        return eval { "" =~ /(?^$f:(?:$pat)|)/ ? $#+ : undef };
+    }
+
     sub _list_count ($factory, $sim, @values) {
         my $int = SoN::IR::Stamp->new(type => 'Int');
         my $const = sub ($k) {
@@ -266,7 +278,17 @@ class SoN::FromOptree 0.01 {
             my $op = $v->operation;
             my $t  = defined $v->stamp ? $v->stamp->type : 'Unknown';
             my $builtin = $op eq 'Call' && ($v->dispatch_kind // '') eq 'builtin';
-            if (($op eq 'Call' && !$builtin)
+            # A MATCH IN LIST CONTEXT RETURNS ITS GROUPS where it matched (a
+            # single 1 with none), nothing where it failed: counted as one
+            # value it was 1 either way (sixth final audit, U8: ue89, ui15-ui18).
+            if (($op eq q{RegexMatch} || $op eq q{Match}) && $t !~ /\A(?:List|Array|Hash)\z/) {
+                my $groups = _exact_group_count($v);
+                die "GAP: the count of a list assignment from a match whose groups are not known"
+                  . " (a pattern made at run time, a /g, a code block) is not yet lowered\n"
+                    unless defined $groups;
+                push @counts, _make_ternary($factory, $v, $const->($groups || 1), $const->(0));
+            }
+            elsif (($op eq 'Call' && !$builtin)
                 || (($builtin || $op eq 'RegexMatch') && $t !~ /\A(?:List|Array|Hash)\z/)) {
                 push @counts, _make_count($factory,
                     $factory->make('ArrayLiteral', inputs => [$v],
@@ -13794,11 +13816,14 @@ class SoN::FromOptree 0.01 {
             my $all_my_scalars = @targets && !grep {
                 !( $_->isa('SoN::IR::Node::PadAccess') && ($_->sigil // '') eq '$' && $_->targ )
             } @targets;
-            my $sized = !grep {
-                my $t = $_->can('stamp') && $_->stamp ? $_->stamp->type : 'Unknown';
-                $_->isa('SoN::IR::Node::Call') || _is_aggregate_node($_) || $t =~ /\A(?:List|Array|Hash|Unknown)\z/
-                    && !$_->isa('SoN::IR::Node::Constant')
-            } @rhs;
+            # (a match is as many values as it returns, whatever its stamp:
+            # Boolean, it was counted 1 -- sixth final audit, U8)
+            my $one = sub ($v) {
+                my $t = $v->can('stamp') && $v->stamp ? $v->stamp->type : 'Unknown';
+                !( $v->isa('SoN::IR::Node::Call') || $v->isa('SoN::IR::Node::RegexMatch') || $v->isa(q{SoN::IR::Node::Match}) || _is_aggregate_node($v)
+                    || $t =~ /\A(?:List|Array|Hash|Unknown)\z/ && !$v->isa('SoN::IR::Node::Constant') );
+            };
+            my $sized = !grep { !$one->($_) } @rhs;
             # (the count is the right side's, whatever the targets are)
             if ($sized && $want_ctx == 2) {
                 $sim->push_node($factory->make('Constant', value => scalar(@rhs), const_type => 'integer',
@@ -13807,7 +13832,8 @@ class SoN::FromOptree 0.01 {
             }
             # (sub calls: each as many values as it returns -- _list_count)
             if ($want_ctx == 2 && @rhs && !grep {
-                    !( $_->isa('SoN::IR::Node::Call') && ($_->dispatch_kind // '') ne 'builtin' ) } @rhs) {
+                    !( $_->isa('SoN::IR::Node::Call') && ($_->dispatch_kind // '') ne 'builtin'
+                       || $_->isa('SoN::IR::Node::RegexMatch') || $_->isa(q{SoN::IR::Node::Match}) || $one->($_) ) } @rhs) {
                 $sim->push_node(_list_count($factory, $sim, @rhs));
                 return ($op->next, 'handled');
             }
