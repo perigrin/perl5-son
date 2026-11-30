@@ -250,7 +250,7 @@ my %NEW_VALUE = map { $_ => 1 } qw(
     const undef add subtract multiply divide modulo pow negate abs int sqrt sin cos exp log atan2 hex oct
     i_add i_subtract i_multiply i_divide i_modulo i_negate
     concat stringify length index rindex ord chr lc uc lcfirst ucfirst fc quotemeta sprintf join crypt
-    lt gt le ge eq ne ncmp slt sgt sle sge seq sne scmp i_lt i_gt i_le i_ge i_eq i_ne i_ncmp not
+    lt gt le ge eq ne ncmp slt sgt sle sge seq sne scmp i_lt i_gt i_le i_ge i_eq i_ne i_ncmp not xor
     bit_and bit_or bit_xor nbit_and nbit_or nbit_xor sbit_and sbit_or sbit_xor complement ncomplement scomplement
     left_shift right_shift defined ref refaddr reftype blessed exists is_bool is_weak ceil floor
     srefgen refgen anonlist anonhash anoncode emptyavhv postinc postdec i_postinc i_postdec

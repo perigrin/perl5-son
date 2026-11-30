@@ -26918,9 +26918,18 @@ class SoN::FromOptree 0.01 {
     sub _refuse_list_stored_later ( $cv, $ops, $skip = {} ) {
         # (each leaf with the item it is of: a later ITEM runs whole -- a
         # `do { $x = 9; "d" }` stores, though its value is "d": sixth final
-        # audit, U14)
-        my ( @l, @of );
-        for my $i ( 0 .. $#$ops ) { my @h = _handed_on_leaves( $ops->[$i] ); push @l, @h; push @of, ($i) x @h }
+        # audit, U14. Asked of each leaf but one the consumer reads again
+        # itself: a variable, `++$x`, an op='s target, `x`, `values` as an item
+        # (or in its ex-list, under `scalar`) -- not through `//`, `&&`, `?:` or a
+        # one-statement `do`. A `do` of statements copies its value.)
+        my ( @l, @of, %whole );
+        for my $i ( 0 .. $#$ops ) {
+            my @h = _handed_on_leaves( $ops->[$i] );
+            push @l, @h; push @of, ($i) x @h;
+            my %top  = map { ( $$_ => 1 ) } _top_leaves( $ops->[$i] );
+            my %copy = map { ( $$_ => 1 ) } _copied_leaves( $ops->[$i] );
+            $whole{$$_} = 1 for grep { !$copy{$$_} && ( !$top{$$_} || !_reread_by_consumer($_) ) } @h;
+        }
         for my $t ( 0 .. $#l ) {
             my $o = $l[$t];
             next if $skip->{$$o};    # (read where its consumer reads it: a call's place)
@@ -26928,10 +26937,41 @@ class SoN::FromOptree 0.01 {
                 || $o->name eq 'entersub' && !_call_may_return_alias( $cv, $o );
             die "GAP: a list item perl hands on as an SV (" . $o->name . ") is read when the list is used, after a later item"
               . " may store it -- not yet lowered\n"
-                if _later_may_store_sv( $cv, $o, [ ( grep { $of[$_] == $of[$t] } $t + 1 .. $#l ) ? @l[ $t + 1 .. $#l ] : (),
-                    $ops->@[ $of[$t] + 1 .. $#$ops ] ] );
+                if _later_may_store_sv( $cv, $o, [ @l[ $t + 1 .. $#l ], $whole{$$o} ? $ops->@[ $of[$t] + 1 .. $#$ops ] : () ] );
         }
         return;
+    }
+    # _top_leaves($op) -> the leaves of $op that are it, or its ex-list's
+    # items, or under `scalar`: what a consumer's operand note covers
+    sub _top_leaves ($o) {
+        $o = _strip_null($o);
+        return _top_leaves( $o->first ) if $o->name eq 'scalar' && ( $o->flags & B::OPf_KIDS );
+        return map { _top_leaves($_) } grep { $_->name ne q{pushmark} && !( $_->name eq q{null} && !( $_->flags & B::OPf_KIDS ) ) } _operand_kids($o)
+            if $o->name eq q{list} || $o->name eq q{null} && $o->targ == B::opnumber(q{list});
+        return ($o);
+    }
+    # _copied_leaves($op) -> the leaves of $op a `do` of statements copies at
+    # its end (_handed_on_leaves' walk, through a leave)
+    sub _copied_leaves ( $o, $in = 0 ) {
+        $o = _strip_null($o);
+        my $n = $o->name;
+        return $in ? ($o) : () unless $o->flags & B::OPf_KIDS;
+        return _handed_on_leaves($o) if $n eq 'leave' || $n eq 'leavetry';
+        return map { _copied_leaves($_) } $o->first, $o->first->sibling if $n =~ /\A(?:and|or|dor)\z/;
+        return map { _copied_leaves($_) } ( _operand_kids_of_list($o) )[ 1, 2 ] if $n eq 'cond_expr';
+        return _copied_leaves( $o->first ) if $n eq 'scalar';
+        if ( $n eq q{scope} || $n eq q{list} || $n eq q{null} && $o->targ == B::opnumber(q{list}) ) {
+            return map { _copied_leaves($_) } grep { $_->name !~ /\A(?:pushmark|nextstate|dbstate)\z/ && !( $_->name eq q{null} && !( $_->flags & B::OPf_KIDS ) ) } _operand_kids_of_list($o);
+        }
+        return ();
+    }
+    # _reread_by_consumer($op) -> true for an operand the consumer reads again
+    # where a later operand stored it (_reread_alias_operand_stored_later)
+    sub _reread_by_consumer ($o) {
+        return 1 if $o->name =~ /\A(?:padsv|gvsv|(?:i_)?pre(?:inc|dec)|repeat|values)\z/;
+        return 1 if B::class($o) eq 'BINOP' && ( $o->flags & B::OPf_STACKED ) && $o->name !~ /\A(?:sassign|aassign|sort)\z/;
+        return 1 if $o->name eq 'multiconcat';    # (`.=` or `= ... .`: its target, STACKED or TARGMY)
+        return 0;
     }
     # _refuse_args_handed_on($cv, $call): a sub's arguments are aliases, read
     # when the callee reads @_. One the call cannot pass as a place (an lvalue
@@ -27086,6 +27126,8 @@ class SoN::FromOptree 0.01 {
             my $n    = $p->name;
             my $elem = $n =~ /\A(?:aelem|helem|multideref|aelemfast(?:_lex)?)\z/;
             next unless $elem || $o{arrays} && $n =~ /\A(?:pad|rv2)av\z/ && ( $p->flags & 3 ) != 2;
+            # (a folded `1..3` is a constant array: no op names it to move it)
+            next if $n eq 'rv2av' && ( $p->flags & B::OPf_KIDS ) && _strip_null( $p->first )->name eq 'const';
             my @eff = grep { $_->{reshape} || $_->{loc} eq 'U' }
                 ( map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } $items->@[ $i + 1 .. $#$items ] ), ( $o{after} // [] )->@*;
             next unless @eff;

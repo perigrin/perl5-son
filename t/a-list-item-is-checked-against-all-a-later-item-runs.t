@@ -17,12 +17,13 @@ my $n   = 0;
 sub file ($src) { my $f = "$dir/p" . ++$n . '.pl'; open my $o, '>', $f or die $!; print $o $src; close $o; $f }
 sub run_perl ($src) { my $f = file($src); scalar qx(/usr/bin/timeout 10 $^X $f 2>/dev/null) }
 
-# check($src): perl's answer through the deparser, or refused by name
-sub check ($src) {
+# check($src, $lowered): perl's answer through the deparser, or refused by
+# name ($lowered: perl's answer only -- these are SAME through chalk too)
+sub check ( $src, $lowered = 0 ) {
     my $f   = file($src);
     my $j   = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
-    return pass("refused by name: $src") if $err =~ /GAP: /;
+    return $lowered ? fail("refused: $src") : pass("refused by name: $src") if $err =~ /GAP: /;
     my $d   = SoN::Deparse->new;
     my $out = $d->render( eval { JSON::PP->new->decode($j) } // {} );
     return pass("refused by the deparser: $src") unless defined $out;
@@ -40,6 +41,17 @@ check($_) for
     'my @a = (1,2,3); my $r = \$a[0]; my $s = join ",", map { $_ // "u" } shift(@a), do { $$r = 9; "d" }; print "$s\n";',
     'my %x = (a => 1); my @l = map { $_ } scalar(keys %x), do { $x{b} = 9; "d" }; print "@l\n";',
     'my $x = 1; sub lx :lvalue { $x } my @l = map { $_ // "u" } lx(), do { $x = 9; "d" }; print join(",", @l), "\n";';
-# (no store after: lowered as before)
-check('my $x = 1; my @l = map { $_ + 1 } $x, do { my $y = 9; "d" }; print "@l\n";');
+# (no store after; or an item the consumer reads again itself, or a `do` of
+# statements, which copies: lowered as before -- u/ud270 ud282 ud336 ud372
+# ud396 ud414 uk76 ud36)
+check( $_, 1 ) for
+    'my $x = 1; my @l = map { $_ + 1 } $x, do { my $y = 9; "d" }; print "@l\n";',
+    'my $x = 1; my $z = 0; my $s = join ",", map { $_ // "u" } ($z, $x), do { $x = 9; "d" }; print "$s\n";',
+    'my $x = 1; my $z = 0; my $s = join ",", map { $_ // "u" } ($z xor $x), do { $x = 9; "d" }; print "$s\n";',
+    'my $x = 1; my $s = join ",", map { $_ // "u" } do { 1; $x }, do { $x = 9; "d" }; print "$s\n";',
+    'my $x = 1; my $s = join ",", map { $_ // "u" } scalar($x), do { $x = 9; "d" }; print "$s\n";',
+    'my $x = 1; my $s = join ",", map { $_ // "u" } ++$x, do { $x = 9; "d" }; print "$s\n";',
+    'my $x = 1; my $s = join ",", map { $_ // "u" } ($x .= 1), do { $x = 9; "d" }; print "$s\n";',
+    'my $x = 1; my @l = map { $_ // "u" } (($x) x 1), do { $x = 9; "d" }; print join(",", @l), "\n";',
+    'my %h = (a=>1); my $s = join ",", map { $_ // "u" } values(%h), do { $h{a} = 9; "d" }; print "$s\n";';
 done_testing;

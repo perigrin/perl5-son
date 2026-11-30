@@ -53,4 +53,11 @@ check( $_, 'same' ) for
     'my @a = (1,2,3); my @l = (@a, push @a, 9); print join(",", @l), "\n";',
     'my @a = (1,2,3); my @l = map { $_ } $a[0], do { push @a, 9; "d" }; print "@l\n";',
     'my @a = (1,2,3); my @l = ($a[0], shift @a); print join(",", @l), "\n";';
+# (a folded range is a constant array no op moves -- u/uf80, ul18; SAME
+# through chalk, which the deparser cannot render: not refused is the check)
+{   my $f = file('sub c1 { my $x = shift; $x } my @l = map { scalar(my @t = c1($_)) } 1..3; print "@l\n";');
+    qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
+    unlike( $err, qr/GAP: /, 'a map over a folded range whose body assigns an array is not refused' );
+}
 done_testing;
