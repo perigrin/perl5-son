@@ -26983,6 +26983,22 @@ class SoN::FromOptree 0.01 {
         }
         return;
     }
+    # _lexical_named_only_here($cv, $padsv) -> true for a `my` scalar of $cv's
+    # own that no reference or closure reaches and no named sub captures: a
+    # call can store it only through @_.
+    sub _lexical_named_only_here ( $cv, $o ) {
+        return 0 unless $o->name eq 'padsv' && $o->targ;
+        my ( $loc, $own ) = SoN::FromOptree::ModSets::_lex( $cv, $o->targ );
+        return 0 unless defined $loc && $own && !SoN::FromOptree::ModSets::_referenced($cv)->{ $o->targ };
+        for my $sub ( map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* ) {
+            my @names = eval { $sub->PADLIST->ARRAYelt(0)->ARRAY } or next;
+            for my $i ( 1 .. $#names ) {
+                next unless ref $names[$i] eq 'B::PADNAME' && $names[$i]->FLAGS & B::PADNAMEf_OUTER();
+                return 0 if ( ( SoN::FromOptree::ModSets::_lex( $sub, $i ) )[0] // '' ) eq $loc;
+            }
+        }
+        return 1;
+    }
     # _refuse_args_handed_on($cv, $call): a sub's arguments are aliases, read
     # when the callee reads @_. One the call cannot pass as a place (an lvalue
     # substr, `$#a`, `$1`, a list `reverse`, a `do` block's or a list
@@ -26996,7 +27012,10 @@ class SoN::FromOptree 0.01 {
         # `sub g { $x = 9; "@_" } g(($z ? 0 : $x))` printed 1 for 9)
         my $named_sv = sub ($o) { $o->name ne 'rv2sv' || _scalar_gv_op($o) };
         my $placed = sub ($o) { $o = _strip_null($o); ( $o->name =~ /\A(?:padsv|gvsv|rv2sv|aelem|helem|multideref|aelemfast(?:_lex)?|sassign|padsv_store|(?:i_)?pre(?:inc|dec))\z/ && $named_sv->($o) || defined _arg_place_target($o) ) && !_capture_var( $cv, $o ) };
-        _refuse_list_stored_later( $cv, \@a, { map { ( ${ _strip_null($_) } => 1 ) } grep { $placed->($_) } @a } );
+        my $var_arms = sub ($o) { $o = _strip_null($o); $o->name eq 'cond_expr'
+            && !grep { !( $placed->($_) || $_->name =~ /\A(?:const|stub|pad[ah]v|rv2[ah]v)\z/ ) } _handed_on_leaves($o) };
+        _refuse_list_stored_later( $cv, \@a, { map { ( ${ _strip_null($_) } => 1 ) } ( grep { $placed->($_) } @a ),
+            map { _handed_on_leaves($_) } grep { $var_arms->($_) } @a } );
         my $eff = [];
         for my $j ( 0 .. $#a ) {
             my $top = _strip_null( $a[$j] );
@@ -27017,9 +27036,20 @@ class SoN::FromOptree 0.01 {
                         || grep( { $_->name =~ $re } map { _subtree_ops($_) } @later );
                     [ [ SoN::FromOptree::ModSets::op_effects( $cv, $call ), map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @later ], $m ? 1 : 0 ];
                 };
+                # (a ?: whose arms the walk spells as their variables passes them
+                # as places to a store through @_: only the callee's other
+                # stores, and the later arguments', count -- and none can reach
+                # a `my` that no reference, closure or other sub names)
+                my $site = $var_arms->($top) ? SoN::FromOptree::ModSets::_site( $cv, $call ) : { unknown => 1 };
+                next if $var_arms->($top) && $site->{unknown} && _lexical_named_only_here( $cv, $o )
+                    && !grep { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @a[ $j + 1 .. $#a ];
+                my $e = !$site->{unknown}
+                    ? [ ( grep { $_->{loc} ne 'P' } map { SoN::FromOptree::ModSets::summary($_)->@* } $site->{cvs}->@* ),
+                        map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @a[ $j + 1 .. $#a ] ]
+                    : $eff->[$j][0];
                 die "GAP: a call's argument perl hands on as an SV (" . $o->name . ") is read when the callee reads \@_, after"
                   . " the call or a later argument may store it -- not yet lowered\n"
-                    if _sv_may_be_stored( $cv, $o, $eff->[$j][0], $eff->[$j][1] );
+                    if _sv_may_be_stored( $cv, $o, $e, $eff->[$j][1] );
             }
         }
         return;
