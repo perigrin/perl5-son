@@ -3419,6 +3419,24 @@ class SoN::FromOptree 0.01 {
             # AN ARM A KNOWN CONDITION NEVER RUNS is not walked: `X or ARM` of a
             # true X, `X and ARM` of a false one, is X (test.pl's old-perl
             # fallback, `eval '...' if !defined &re::is_regexp`).
+            # A CHAIN'S LINK (`a < b < c`) IS AN `and` whose arm starts with the
+            # middle operand b on its stack: [b, a<b] becomes a<b, and b is
+            # pushed where the arm is walked (pp_cmpchain_and; sixth final
+            # audit, U2). Its false value is a<b, as an `and`'s is.
+            my $chain_mid;
+            if ($name eq 'cmpchain_and') {
+                # (a call in the arm is refused: `$c && t(2) < t(3)` runs the
+                # arm's calls twice today, so the chain would too -- uh31)
+                die "GAP: a chained comparison (cmpchain_and) whose later operand calls, dies or stores is not"
+                  . " yet lowered\n"
+                    if ($op->flags & 3) == 1 || $sim->stack_depth < 2
+                    || _arm_has_die($op->other, ${ $op->next }) || _arm_has_void_call($op->other, ${ $op->next })
+                    || _arm_has_element_store($op->other, ${ $op->next }) || _arm_advances_control($op->other, ${ $op->next });
+                my $cond = $sim->pop_node;
+                $chain_mid = $sim->pop_node;
+                $sim->push_node($cond);
+                $name = 'and';
+            }
             if ($opmap->is_branch($name) && ($name eq 'and' || $name eq 'or')
                     && $sim->stack_depth
                     && do { my $t = _known_truth($sim->peek_node); defined $t && ( $name eq 'or' ? $t : !$t ) }) {
@@ -3434,6 +3452,7 @@ class SoN::FromOptree 0.01 {
                 # EXPLICIT return in op->other as a function exit (statement
                 # modifier `return X if COND`).
                 my $base_depth = $rhs_sim->stack_depth;
+                $rhs_sim->push_node($chain_mid) if $chain_mid;
                 # The arm always converges at THIS op's op_next (or exits);
                 # stopping there keeps the rest of the sub out of the arm walk.
                 my $stop_addr = ${ $op->next };
@@ -7205,6 +7224,17 @@ class SoN::FromOptree 0.01 {
                                                   || $op->name =~ /\A(?:i_)?(?:divide|modulo)\z/ ) && ( ( $ctx->{mode} // '' ) ne 'branch' || $ARM_PINS ) ? sub ($n) { local $PIN_OP = $op; _pin_tied_read($sim, $n) } : undef;
         my $name = $op->name;
         my $mode = $ctx->{mode};
+
+        # A CHAIN'S MIDDLE OPERAND is read once and compared twice: `a < b < c`
+        # turns [a, b] into [b, a, b], the first comparison takes a and b, and
+        # cmpchain_and hands the b left below to the next (pp_cmpchain_dup;
+        # sixth final audit, U2).
+        if ($name eq 'cmpchain_dup') {
+            my $b = $sim->pop_node;
+            my $a = $sim->pop_node;
+            $sim->push_node($_) for $b, $a, $b;
+            return ($op->next, 'handled');
+        }
 
         # THE PACKAGE IN EFFECT is the enclosing statement's, and a `package`
         # declaration changes it mid-file. See $CURRENT_PACKAGE.
@@ -23982,6 +24012,21 @@ class SoN::FromOptree 0.01 {
             # RHS on a snapshot and requiring it to produce exactly one value
             # and converge at this op's op_next.
             # `E // V` IS THE SAME SHAPE, a DefinedOr, as the main walk builds.
+            # A CHAIN'S LINK (`a < b < c`) is an `and` whose arm starts with b
+            # on its stack, as in the main walk -- here only as a pure value
+            # (sixth final audit, U2).
+            my $chain_mid;
+            if ($name eq 'cmpchain_and') {
+                die "GAP: a chained comparison (cmpchain_and) whose later operand calls, dies or stores is not"
+                  . " yet lowered in a branch arm\n"
+                    if ($op->flags & 3) == 1 || $sim->stack_depth < 2
+                    || _arm_has_die($op->other, ${ $op->next }) || _arm_has_void_call($op->other, ${ $op->next })
+                    || _arm_has_element_store($op->other, ${ $op->next }) || _arm_advances_control($op->other, ${ $op->next });
+                my $cond = $sim->pop_node;
+                $chain_mid = $sim->pop_node;
+                $sim->push_node($cond);
+                $name = 'and';
+            }
             if ($opmap->is_branch($name)
                     && ($name eq 'and' || $name eq 'or' || $name eq 'dor')
                     && $sim->stack_depth > 0
@@ -24023,6 +24068,7 @@ class SoN::FromOptree 0.01 {
                         inputs => [$guard], index => 0);
                 }
                 my $rhs_sim  = $sim->snapshot;
+                $rhs_sim->push_node($chain_mid) if $chain_mid;
                 $rhs_sim->set_control($taken) if $loop_ctl;
                 my @rhs_exits;
                 my ($rhs_end, $rhs_sig) = do {
