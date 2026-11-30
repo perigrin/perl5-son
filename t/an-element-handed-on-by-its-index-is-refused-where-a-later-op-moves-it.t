@@ -60,4 +60,11 @@ check( $_, 'same' ) for
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
     unlike( $err, qr/GAP: /, 'a map over a folded range whose body assigns an array is not refused' );
 }
+# (a sub's own @_ no other sub's code reaches -- `&f;` shares it, and says so:
+# a body's call of code the walk cannot name moves none of it)
+{   my $f = file('use v5.36; my sub c ($s) { "<$s>" } sub e { join ",", map { c($_) } @_ } print e(1, 2), "\n";');
+    qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
+    unlike( $err, qr/GAP: /, 'a map over @_ whose body calls a lexical sub is not refused' );
+}
 done_testing;

@@ -27133,6 +27133,8 @@ class SoN::FromOptree 0.01 {
             next unless @eff;
             my $pl = $elem ? SoN::FromOptree::ModSets::place( $cv, $p ) : SoN::FromOptree::ModSets::aggregate_place( $cv, $p );
             @eff = _unmoving_pushes_dropped( $pl, @eff ) if $elem;
+            # (a sub's own @_ no other sub's code reaches: `&f;` shares it, and says so -- 'P')
+            @eff = grep { $_->{loc} ne 'U' } @eff if $pl && !$elem && $pl->{levels}[0]{loc} eq 'P';
             next unless @eff;
             die "GAP: " . ( $elem ? "an element handed on by its index" : "an array flattened into a call's or a map's list" )
               . " is read when its consumer runs, after a later operand may move the container's elements (shift,"
