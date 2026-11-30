@@ -116,7 +116,7 @@ sub private_checker ($wire) {
         for my $n ( values $by{$h}->%* ) { $ok = 0, last unless $quiet->( $h, $n, $s, $seen ) }
         return $quiet_sub{$k} = $ok;
     };
-    $quiet = sub ( $g, $n, $s = undef, $seen = {} ) {
+    $quiet = sub ( $g, $n, $s = undef, $seen = {}, $read_at = undef ) {
         if ( $sub_call->($n) ) {
             my $t = $callees->($n) or return 0;
             return !grep { !$quiet_sub->( $_, $s, $seen ) } @$t;
@@ -133,10 +133,13 @@ sub private_checker ($wire) {
             my $tn = $name_of->( $g, defined $t && !ref $t ? $by{$g}{$t} : undef ) // return 0;
             next if $differ->( $tn, $s );
             # (a store by the name after a `local` of it, straight back along
-            # the chain with no merge, call or rebinding between: the new scalar)
+            # the chain with no merge, call or rebinding between: the new scalar
+            # -- not where the read stands at or after that `local`: it reads the
+            # new one too, sixth final audit, U17)
             return 0 unless $n->{op} eq 'EntryWrite';
             my ( $v, $k, $new ) = ( $n->{mem_in}, 0, 0 );
             while ( defined $v && $k++ < 100000 ) {
+                last if defined $read_at && $v == $read_at;
                 my $vn = $by{$g}{$v} or last;
                 last if $vn->{op} =~ /\A(?:Phi|MemStart)\z/ || $vn->{op} eq 'Call';
                 if ( $vn->{op} eq 'EntryWrite' && ( _fields($vn)->{local} || _fields($vn)->{binds} ) ) {
@@ -181,7 +184,7 @@ sub private_checker ($wire) {
             next if $seen{$v}++ || defined $to && $v == $to;
             my $vn = $by{$g}{$v} or return "a version #$v not on the wire";
             next if $vn->{op} eq 'MemStart';
-            return "$vn->{op}#$v" unless $ok->($vn);
+            return "$vn->{op}#$v" unless $ok->( $vn, $to );
             my @back = $vn->{op} eq 'Phi' ? grep { defined && !ref } $vn->{inputs}->@* : $vn->{mem_in};
             return "$vn->{op}#$v, with no way back" if grep { !defined } @back;
             push @q, @back;
@@ -223,7 +226,7 @@ sub private_checker ($wire) {
             $v = ( $by{$g}{$v} // {} )->{mem_in} while defined $v && $v != $at && $k++ < 100000;
             return 'read at a version its call does not follow' unless defined $v;
             my $why = $between->( $g, $c->{mem_in}, $at, $mine
-                ? sub ($vn) {
+                ? sub ( $vn, $ = undef ) {
                     my @named = grep { my $x = $by{$g}{$_}; !$x || $x->{op} eq 'PadAccess' && ( _fields($x)->{symbol} // '' ) eq $sym }
                         grep { defined && !ref } ( $vn->{inputs} // [] )->@*;
                     return 1 unless @named;
@@ -234,14 +237,14 @@ sub private_checker ($wire) {
                     my $t = $callees->($vn) or return 0;
                     return !grep { !$args_read_only->($_) } @$t;
                   }
-                : sub ($vn) { $quiet->( $g, $vn, $s ) } );
+                : sub ( $vn, $to ) { $quiet->( $g, $vn, $s, {}, $to ) } );
             return "read before $why, which may store it" if defined $why;
         }
         return undef if $mine;
         for my $h (@$t) {
             my %args = map { ( $_->{id} => 1 ) } grep { $_->{op} eq 'ArgsSource' } values $by{$h}->%*;
             for my $r ( grep { defined $_->{mem_in} && grep { defined && !ref && $args{$_} } ( $_->{inputs} // [] )->@* } values $by{$h}->%* ) {
-                my $why = $between->( $h, $r->{mem_in}, undef, sub ($vn) { $quiet->( $h, $vn, $s ) } );
+                my $why = $between->( $h, $r->{mem_in}, undef, sub ( $vn, $ = undef ) { $quiet->( $h, $vn, $s ) } );
                 return "$h reads \@_ after $why, which may store it" if defined $why;
             }
         }

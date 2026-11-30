@@ -137,8 +137,9 @@ sub referenced ( $s, $source ) {
     return $s->{refd}{ $source =~ s/\Aelem://r =~ s/#.*\z//r } ? 1 : 0;
 }
 
-# effects($g, $n) -> what the memory version $n may store: [sources], or ['any'].
-sub effects ( $s, $g, $n ) {
+# effects($g, $n, $read_at) -> what the memory version $n may store: [sources],
+# or ['any']. $read_at: the version a read stands at, for stored_between.
+sub effects ( $s, $g, $n, $read_at = undef ) {
     return [] unless $n && ( $n->{mem_out} || $n->{op} =~ /\A(?:EntryWrite|CellWrite|Delete|ElemRestore)\z/ );
     if ( is_sub_call($n) ) {
         my $t = $s->callees( $g, $n ) or return ['any'];
@@ -149,10 +150,13 @@ sub effects ( $s, $g, $n ) {
     my $op = $n->{op};
     # (A `local` BINDS THE NAME TO A NEW SCALAR, and its restore binds the old
     # one back: neither stores a scalar's value. A store by the name after a
-    # `local` of it, on one chain with no restore between, stores the new one.)
+    # `local` of it, on one chain with no restore between, stores the new one
+    # -- which a read at or after that `local` reads: sixth final audit, U17,
+    # `f(local($x), $x = 9)` is `9 9`.)
     return [] if $op eq 'EntryWrite' && ( _f($n)->{local} || _f($n)->{binds} );
     if ( $op eq 'EntryWrite' && ( my $k = $s->src( $g, $s->node( $g, $n->{inputs}[0] ) ) ) ) {
         for ( my ( $v, $i ) = ( $n->{mem_in}, 0 ); defined $v && $i < 100000; $i++ ) {
+            last if defined $read_at && $v == $read_at;
             my $vn = $s->node( $g, $v ) or last;
             last if $vn->{op} =~ /\A(?:Phi|MemStart)\z/ || is_sub_call($vn);
             if ( $vn->{op} eq 'EntryWrite' && ( _f($vn)->{local} || _f($vn)->{binds} )
@@ -385,7 +389,7 @@ sub stored_between ( $s, $g, $from, $to, $src ) {
         next if defined $to && $v == $to;
         my $vn = $s->node( $g, $v ) or next;
         next if $vn->{op} eq 'MemStart';
-        for my $e ( $s->effects( $g, $vn )->@* ) {
+        for my $e ( $s->effects( $g, $vn, $to )->@* ) {
             return "$vn->{op}#$v may store it ($e)" if $s->conflict( $src, $e );
         }
         push @q, $vn->{op} eq 'Phi' ? grep { defined && !ref } $vn->{inputs}->@* : grep { defined } $vn->{mem_in};
