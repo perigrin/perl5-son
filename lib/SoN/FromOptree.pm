@@ -6221,6 +6221,34 @@ class SoN::FromOptree 0.01 {
         # targets, a `do` block's list, `x` -- hands on SVs the body may store:
         # refused by name, fifth final audit, Q6: `map { $x = 0; $_ } (($x,
         # $y) = (7, 8))` is `0 8`)
+        # (A VALUE ON THE WIRE THAT PERL ALIASES -- sixth final audit, U13, U15:
+        # `$$r` and `${"x"}` (an rv2sv of no glob), a slice, the scalars sort,
+        # grep and reverse hand on, a hash's values -- whose SV the body may
+        # store: refused by name. A reshape stores no element's value.)
+        my @stores = grep { !$_->{reshape} } @eff;
+        for my $k ( _alias_list_item_ops($op) ) {
+            my $p = _strip_null($k);
+            my $n = $p->name;
+            die "GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered"
+              . " -- perl aliases the scalar, the wire holds its value\n"
+                if $n eq 'rv2sv' && !_scalar_gv_op($p) && @stores;
+            my @leaves = $n =~ /\A(?:reverse|sort)\z/ ? grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && $_->flags & B::OPf_SPECIAL ) } _operand_kids_of_list($p)
+                : $n eq 'grepwhile' ? map { _alias_list_item_ops($_) } grep { $_->name eq 'grepstart' } _operand_kids_of_list($p) : ();
+            for my $l ( map { _strip_null($_) } @leaves ) {
+                next if B::SoN::EffectTable::pushes_new_value($l) || $l->name =~ /\A(?:pushmark|null|pad[ah]v|rv2[ah]v|[ah]slice|kv[ah]slice)\z/;
+                die "GAP: a foreach, map or grep over the scalars sort, grep or reverse hand on, whose body may store one,"
+                  . " is not yet lowered -- perl aliases each, the wire holds the list's values\n"
+                    if _sv_may_be_stored( $cv, $l, \@eff, 0 );
+            }
+            my $agg = $n =~ /\A(?:[ah]slice|kv[ah]slice)\z/ ? ( _alias_list_sources( $cv, $p ) )[0]
+                : $n =~ /\A(?:pad|rv2)hv\z/ && ( $p->flags & 3 ) != 2 ? $p : undef;
+            if ($agg) {
+                my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $agg );
+                die "GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet"
+                  . " lowered -- perl aliases each element, the wire holds their values\n"
+                    if !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@eff );
+            }
+        }
         for my $k ( _alias_list_item_ops($op) ) {
             my $p = _strip_null($k);
             next if $p->name eq 'pushmark' || $p->name eq 'null' && !( $p->flags & B::OPf_KIDS );
