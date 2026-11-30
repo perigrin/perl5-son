@@ -2620,6 +2620,18 @@ class SoN::FromOptree 0.01 {
                 my $sub_cv = eval { B::svref_2object($code) } or next;
                 $shared{$_} = 1 for values %{ _outer_main_slots($sub_cv) };
             }
+            # A CLASS'S ADJUST BLOCKS AND FIELD INITIALISERS close over the
+            # file's lexicals as its methods do, and are in no stash: the
+            # program read `my $n = 0` as its Constant after an ADJUST's
+            # `$n++` (sixth final audit, U6). Capture is by OUTSIDE, whatever
+            # made the CV.
+            if ( defined &SoN::ClassAux::is_class && SoN::ClassAux::is_class($stash) ) {
+                for my $code ( SoN::ClassAux::adjust_cvs($stash), SoN::ClassAux::initfields_cv($stash) ) {
+                    my $sub_cv = ref $code && eval { B::svref_2object($code) } or next;
+                    next unless $sub_cv->isa('B::CV');
+                    $shared{$_} = 1 for values %{ _outer_main_slots($sub_cv) };
+                }
+            }
         }
         # A LEXICAL SUB DEFINED AT FILE SCOPE is in no stash, but it closes
         # over the file's lexicals exactly as a named sub does: its body is
@@ -3727,6 +3739,9 @@ class SoN::FromOptree 0.01 {
                     for my $targ (sort _scope_key_order keys %$arm_scope) {
                         my $base = $base_scope->{$targ};
                         my $armv = $arm_scope->{$targ};
+                        # A `my` THE ARM DECLARED is in scope after it (U3):
+                        # where the arm was skipped it holds its pad.
+                        $base //= _arm_my_skip_value($factory, $targ, $armv);
                         # A var introduced inside the arm is scoped to the
                         # arm; only both-sides bindings merge.
                         next unless defined $base && defined $armv;
@@ -5301,6 +5316,17 @@ class SoN::FromOptree 0.01 {
             $dies->($_->{control})
                 ? { control => $_->{control}, kind => $_->{kind}, memory => $_->{memory},
                     value => $factory->make('Constant', value => undef,
+                        const_type => 'undef',
+                        stamp => SoN::IR::Stamp->new(type => 'Undef')) }
+                # AN EXIT THAT YIELDS NOTHING, merged with others, is the
+                # empty list (undef to a scalar caller), as a bare `return`
+                # is: the lone Return's `valueless` mark has no place in a
+                # merge, and its undef was one element (U5: `$x and return
+                # "t"; ()` gave `my @a = c1(0)` one item for perl's none).
+                : $_->{valueless} && @$exits > 1
+                ? { %$_, value => $factory->make('ArrayLiteral', inputs => [],
+                        stamp => SoN::IR::Stamp->new(type => 'List')),
+                    scalar_value => $factory->make('Constant', value => undef,
                         const_type => 'undef',
                         stamp => SoN::IR::Stamp->new(type => 'Undef')) }
                 : $_
@@ -7116,6 +7142,26 @@ class SoN::FromOptree 0.01 {
             stamp => SoN::IR::Stamp->new( type => 'Boolean' ) ) );
         return;
     }
+    # _what_it_stores($op) -> what a storing op writes, or undef: a /g match
+    # pos() on its subject (PMf_GLOBAL).
+    # _store_marks($sim) -> what a handler's store changes: the bindings
+    # made, the memory version, the chain's end. A storing op whose handler
+    # changed none of them made its store's node and placed it nowhere --
+    # the sixth final audit's U9 (a /g match floating in a loop body), a
+    # silent drop -- and is refused by name (_step).
+    # NOT AN ASSIGNMENT: its store may be made by an op walked before it --
+    # `my ($c, @in) = @_` binds at the padrange, and the aassign's own step
+    # stores nothing (measured: such a sub was refused). A `my` an arm
+    # assigned is lost at the join, not in its handler: StackSim::merge's
+    # $ONE_SIDED.
+    sub _what_it_stores ($op) {
+        return 'pos() on its subject' if $op->name eq 'match' && ( $op->pmflags & B::PMf_GLOBAL() );
+        return undef;
+    }
+    sub _store_marks ($sim) {
+        return ( $sim->defined_total, Scalar::Util::refaddr( $sim->memory ) // 0,
+                 Scalar::Util::refaddr( $sim->control ) // 0 );
+    }
     sub _step ($cv, $op, $sim, $factory, $opmap, $ctx) {
         _local_shape_gap($op) if $op->private & B::OPpLVAL_INTRO();
         # A FUSED ELEMENT OF A PACKAGE ARRAY is the peephole's, in code perl
@@ -7150,8 +7196,13 @@ class SoN::FromOptree 0.01 {
             ? [ $sim->defined_count( $op->targ ), Scalar::Util::refaddr( $sim->memory ) // 0 ] : undef;
         my $target = _alias_result_target($op, $sim);
         my $top    = $sim->peek_node;
+        my $stores = _what_it_stores($op);
+        my @was = $stores ? _store_marks($sim) : ();
         my @r = _step_op($cv, $op, $sim, $factory, $opmap, $ctx);
         return @r unless ( $r[1] // '' ) eq 'handled';
+        die "GAP: " . $op->name . " stores ($stores) and its handler made no store -- no slot rebound, no memory"
+          . " moved, nothing put on the chain -- so it is not yet lowered\n"
+            if $stores && join( ',', @was ) eq join( ',', _store_marks($sim) );
         _boolean_index( $op, $sim, $factory, $top );
         die "GAP: `local` on " . $op->name . " (a symbolic name, a dereference, a glob expression) is not yet lowered -- no"
           . " handler saves and restores it\n"
@@ -10074,9 +10125,17 @@ class SoN::FromOptree 0.01 {
               . " it is a list or a Boolean depending on the call\n"
                 if $flags =~ /g/ && ($op->flags & 3) == 0;
             my $list_g = $flags =~ /g/ && ($op->flags & 3) == 3;
+            # ...AND A /g MATCH WHEREVER IT IS WALKED: it writes pos(), and a
+            # store is placed or refused. In a loop body it floated with no
+            # control and no memory, so nothing ran it: `for (1..2) { $s =~
+            # /a/g } print pos($s)` printed nothing for 2 (sixth final audit,
+            # U9).
             my $pin = ( $ctx->{mode} // '' ) eq 'main'
                 && ( $demoted_subject || $flags =~ /g/ || $has_code
-                     || $void_capture );
+                     || $void_capture )
+                || $flags =~ /g/;
+            die "GAP: a /g match where the walk keeps no memory is not yet lowered -- its pos() write would be placed nowhere\n"
+                if $flags =~ /g/ && !defined $sim->memory;
             # A CODE BLOCK IS AN EFFECT, and only a pinned match is ordered:
             # unpinned (a loop body's walk), its block's write floated free
             # of the loop, and a read after it saw the value before.
@@ -15930,6 +15989,35 @@ class SoN::FromOptree 0.01 {
         return;
     }
 
+    # _break_marks() -> where each enclosing loop's break list stands, taken
+    # as a foreach begins; _restore_iterator_on_breaks($targ, $pre_scope,
+    # $own, $marks) then gives every break edge the foreach made -- to its
+    # own exit ($own) or, by `last LABEL`, to an outer loop's (past its mark)
+    # -- the iterator's value from before the loop.
+    #
+    # perl's foreach iterator is the loop's own scalar; an outer `my $j` is
+    # the old one again on every way out. The header's exit was restored and
+    # a `last` edge carried the iterator: `my $j = "o"; for $j (1..3) { last
+    # if $j == 2 } print $j` printed 2 for perl's o (sixth final audit, U7).
+    sub _break_marks () {
+        return { map { ( refaddr( $_->{breaks} ) => scalar $_->{breaks}->@* ) }
+                 grep { ref $_->{breaks} } @LOOP_STACK };
+    }
+    sub _restore_iterator_on_breaks ($targ, $pre_scope, $own, $marks) {
+        my @recs = $own->@*;
+        for my $f (@LOOP_STACK) {
+            my $list = $f->{breaks};
+            next unless ref $list && $list != $own;
+            my $from = $marks->{ refaddr($list) } // next;
+            push @recs, $list->@[ $from .. $#$list ];
+        }
+        for my $r (grep { ref $_->{bindings} } @recs) {
+            if ( exists $pre_scope->{$targ} ) { $r->{bindings}{$targ} = $pre_scope->{$targ} }
+            else                              { delete $r->{bindings}{$targ} }
+        }
+        return;
+    }
+
 
     # _jump_loop($op, $own) -> the leaveloop of the loop a next/last/redo
     # $op jumps in, when it is a loop inside $own (else undef: $own's own, or
@@ -17551,6 +17639,7 @@ class SoN::FromOptree 0.01 {
         # form, wrong here, where the Projs already exist. Passing it built
         # FOUR arms on one Loop and the deparser refused ("a Loop with 4 Proj
         # arms"). Only the break collector is wanted.
+        my $marks = _break_marks();
         my @break_projs;
         @$frame{qw(loop breaks nexts phis)} = ($loop_node, \@break_projs, [], \%phis);
         _walk_loop_body($cv, $body_start, $sim, $factory, $opmap, {}, $visited,
@@ -17565,6 +17654,7 @@ class SoN::FromOptree 0.01 {
         # `for $p (5..5)` inside `for $p (1..2)` left the inner binding for the
         # outer body to read (`77` for perl's `12`).
         _restore_iterator_binding($sim, $i_targ, $pre_scope);
+        _restore_iterator_on_breaks($i_targ, $pre_scope, \@break_projs, $marks);
 
         # Phase 4: back-edges. The induction step is synthesized (+1); the
         # carried slots patch exactly like the while loop.
@@ -18785,6 +18875,7 @@ class SoN::FromOptree 0.01 {
         # form, wrong here, where the Projs already exist. Passing it built
         # FOUR arms on one Loop and the deparser refused ("a Loop with 4 Proj
         # arms"). Only the break collector is wanted.
+        my $marks = _break_marks();
         my @break_projs;
         @$frame{qw(loop breaks nexts phis)} = ($loop_node, \@break_projs, [], \%phis);
         # A WRITE TO THE ALIAS IS A STORE TO THE ELEMENT WHERE IT STANDS, as
@@ -18864,6 +18955,7 @@ class SoN::FromOptree 0.01 {
         # foreach's.
         my $post_iter = $sim->lookup($x_targ);
         _restore_iterator_binding($sim, $x_targ, $pre_scope);
+        _restore_iterator_on_breaks($x_targ, $pre_scope, \@break_projs, $marks);
 
         # A WRITE-BACK INTO @_ DOES NOT REACH THE CALLER. Its elements alias
         # the caller's arguments, and the caller's graph does not see a store
@@ -21653,6 +21745,14 @@ class SoN::FromOptree 0.01 {
             $args{stamp} = SoN::IR::Stamp::join(
                 $true_val->stamp, $false_val->stamp);
         }
+        # TWO ARMS OF ONE ARRAY OR HASH, as _make_ternary joins them: a
+        # `my @e;` is a pad PadAccess whose stamp comes later, and the
+        # Unknown rebind was counted -- `@e = (7, 8) if $f` printed 2 (U4).
+        else {
+            my %j = SoN::FromOptree::StackSim::_joined_stamp($true_val, $false_val);
+            $args{stamp} = $j{stamp}
+                if $j{stamp} && $j{stamp}->type =~ /\A(?:Array|Hash)\z/;
+        }
         my $node = $factory->make_unique('TernaryExpr', %args);
         _pin($sim, $node);
         return $node;
@@ -21681,6 +21781,88 @@ class SoN::FromOptree 0.01 {
                             && !$arm->{$_}->v1_inputs->@*) }
                 sort _scope_key_order keys %$arm;
         return;
+    }
+
+    # _arm_my_skip_value($factory, $targ, $armv): the same for a slot an
+    # arm bound, where the binding is a value (a first read of a field or of
+    # a pad aggregate binds the container, which is no `my` of the arm).
+    sub _arm_my_skip_value ($factory, $targ, $armv) {
+        return undef unless defined $armv && $targ =~ /\A\d+\z/
+            && !$armv->isa(q{SoN::IR::Node::FieldAccess})
+            && !($armv->isa(q{SoN::IR::Node::PadAccess}) && !$armv->v1_inputs->@*);
+        return _arm_intro_skip_value($factory, $targ);
+    }
+    $SoN::FromOptree::StackSim::ONE_SIDED = \&_arm_my_skip_value;
+
+    # _arm_intro_skip_value($factory, $targ) -> what a `my` the arm declared
+    # holds where the arm was skipped, or undef when $targ is no `my` of this
+    # CV (a first read of an outer slot binds in the arm too).
+    #
+    # `my @e = (7, 8) if $c` (sixth final audit, U3, 29 probes): the arm's
+    # `my` was bound only in the arm's snapshot and the void merge keeps
+    # what both sides bound, so the store was dropped with no GAP. Skipped,
+    # the variable is what its pad holds: perl clears a `my` at scope exit
+    # only where its introduction ran, so the pad is empty -- unless its
+    # scope is re-entered (a sub, a loop) and something else writes it, the
+    # `my $x if 0` static: then the old value is the answer, refused here.
+    my %INTRO_STRAIGHT = map { $_ => 1 } qw(
+        lineseq nextstate null leave enter scope and or dor andassign orassign
+        dorassign cond_expr aassign sassign padsv_store list pushmark);
+    sub _arm_intro_skip_value ($factory, $targ) {
+        my $cv   = $OPS_CV or return undef;
+        my $main = $$cv == ${ B::main_cv() };
+        my $root = $main ? B::main_root() : eval { $cv->ROOT };
+        return undef unless $root && $$root;
+        my $pn = eval { $cv->PADLIST->ARRAYelt(0)->ARRAYelt($targ) };
+        return undef unless ref $pn eq 'B::PADNAME'
+            && !( $pn->FLAGS & ( B::PADNAMEf_OUTER() | B::PADNAMEf_OUR() | B::PADNAMEf_FIELD() ) );
+        my $pv = $pn->PVX // return undef;
+        my ( @intro, $other );
+        require B::Op_private;
+        my %d = %B::Op_private::defines;
+        my $split_lex = $d{OPpSPLIT_LEX} | $d{OPpSPLIT_ASSIGN};
+        for my $o ( _subtree_ops($root) ) {
+            my $nm = $o->name;
+            # (`my @e = split ...` stores into the `my` it names: OPpSPLIT_LEX|ASSIGN)
+            my $covers = $nm eq q{split} ? ( $o->private & $split_lex ) == $split_lex && ( $o->pmreplroot // 0 ) == $targ
+                : $nm eq q{padrange}
+                ? $o->targ <= $targ && $targ < $o->targ + ( $o->private & $d{OPpPADRANGE_COUNTMASK} )
+                : $o->targ == $targ && $nm =~ /\A(?:pad[sah]v|padsv_store|aelemfast_lex)\z/;
+            next unless $covers;
+            if ( $o->private & $d{OPpLVAL_INTRO} ) { push @intro, $o; next }
+            # (a plain read leaves the pad as it was; anything else may write)
+            # (`keys %h` marks its hash OPf_MOD to reset the iterator: a read)
+            next if $nm =~ /\Apad[ah]v\z/ && !( $o->parent->flags & 32 )   # OPf_MOD
+                && ( $nm eq q{padhv} && $o->private & $d{OPpPADHV_ISKEYS}
+                     || $o->parent->name =~ /\A(?:keys|values|each)\z/ );
+            $other = 1 unless $nm =~ /\Apad[sah]v\z/ && !( $o->flags & 32 );   # OPf_MOD
+        }
+        # ONLY A `my` WHOSE SCOPE OUTLIVES THE ARM: the nearest of its
+        # ancestors that is a branch or a block must be the branch. In a
+        # block (`if ($c) { my @t }`) it is gone at the join.
+        @intro = grep {
+            my $p = $_;
+            1 while ( $p = eval { $p->parent } ) && $$p
+                && $p->name !~ /\A(?:and|or|dor|cond_expr|leave|scope|lineseq|leaveloop|leavesub|leavetry|leaveeval|grepwhile|mapwhile)\z/;
+            $p && $$p && $p->name =~ /\A(?:and|or|dor|cond_expr)\z/;
+        } @intro;
+        return undef unless @intro;
+        # A SCOPE ENTERED ONCE (the program's straight-line ops) has no older
+        # value; elsewhere the pad is empty only if nothing but the `my` writes.
+        my $once = $main && !grep {
+            my ( $p, $up ) = ( $_, 0 );
+            while ( ( $p = eval { $p->parent } ) && $$p ) { $up = 1, last unless $INTRO_STRAIGHT{ $p->name } }
+            $up;
+        } @intro;
+        die "GAP: a `my` under a condition, skipped, keeps the value its pad held"
+          . " ($pv is written again where its scope is re-entered)\n"
+            if !$once && ( $other || @intro > 1 || ( $SHARED_SLOTS && $SHARED_SLOTS->{$targ} )
+                           || ( $ADDR_TAKEN && $ADDR_TAKEN->{$targ} ) );
+        my $sg = substr $pv, 0, 1;
+        return _undef_constant($factory) if $sg eq '$';
+        return $factory->make( $sg eq '@' ? 'ArrayLiteral' : 'HashLiteral',
+            inputs => [], sigil => $sg, symbol => $PAD_SYMBOL{$targ} // substr( $pv, 1 ),
+            stamp  => SoN::IR::Stamp->new( type => $sg eq '@' ? 'Array' : 'Hash' ) );
     }
 
     sub _merge_rhs_rebinds ($factory, $sim, $rhs_sim, $lhs, $name) {
@@ -24523,6 +24705,8 @@ class SoN::FromOptree 0.01 {
                 for my $targ (sort _scope_key_order keys %$arm_scope) {
                     my $base = $base_scope->{$targ};
                     my $armv = $arm_scope->{$targ};
+                    # A `my` THE BODY DECLARED is in scope after it (U3).
+                    $base //= _arm_my_skip_value($factory, $targ, $armv);
                     # A var introduced inside the modifier body is scoped to it;
                     # only both-sides bindings merge.
                     next unless defined $base && defined $armv;
