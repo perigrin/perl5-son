@@ -35,7 +35,10 @@ enclosing block drops it. The walk did not, so a `join` around a `do` holding
 **`?:` and `$$r` arguments are values, not places** -- except a ?: whose arms
 are spelled as their (address-taken pad) variables, which passes them by alias
 to a store through @_. Checked against the callee's own MOD set without its
-'P' effects (U12).
+'P' effects (U12); a callee ModSets cannot name passes only a `my` no
+reference, closure or named sub reaches. Keep `$$r` in the lists rule's places:
+taking it out sent 17 SAME probes (`f($$r, c())`) to REFUSED -- rerun the SAME
+probes after any narrowing, not just the class.
 
 Found, not fixed (not these classes): `$c && t(2) < t(3)` in value context
 runs the arm's calls twice (pre-existing in the `and` handler); the chain
