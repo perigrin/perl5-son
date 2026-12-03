@@ -42,5 +42,7 @@ check( $_, 'refused' ) for
 check( $_, 'same' ) for
     'my %h = (a => 1); my @l = (%h, $h{a} = 9); print join(",", @l), "\n";',
     'my %h = (a => 1); sub g { join ",", @_ } print g(%h, $h{a} = 9), "\n";',
-    'my %h = (a => 1); my %o; sub g { $o{a} = 9; join ",", @_ } print g(%h), "\n";';
+    'my %h = (a => 1); my %o; sub g { $o{a} = 9; join ",", @_ } print g(%h), "\n";',
+    # (a store through @_ is into the place the call passes: the walk's)
+    'my %h = (a => 1); sub w { $_[1] = 2; join ",", @_ } print w(%h), "\n";';
 done_testing;

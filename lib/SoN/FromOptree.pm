@@ -26981,7 +26981,7 @@ class SoN::FromOptree 0.01 {
     sub _refuse_args_handed_on ( $cv, $call ) {
         my @a = _entersub_args_and_invocant($call);
         _refuse_moved_handed_on( $cv, \@a, arrays => 1 );
-        _refuse_hash_values_stored( $cv, \@a, [ SoN::FromOptree::ModSets::op_effects( $cv, $call ) ] );
+        _refuse_hash_values_stored( $cv, \@a, [ SoN::FromOptree::ModSets::callee_effects( $cv, $call ) ] );
         # (a variable or an element the call passes as its place is read by the
         # callee: not checked -- an arm of a ?: of them too, the walk's
         # place through a ternary)

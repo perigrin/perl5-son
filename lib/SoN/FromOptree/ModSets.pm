@@ -785,6 +785,17 @@ sub op_effects ( $cv, $op ) {
     return @e;
 }
 
+# callee_effects($cv, $call) -> what the subs $call may run store but through
+# the arguments it hands them (a store through @_ is into the place the call
+# passes: op_effects counts it, this does not).
+sub callee_effects ( $cv, $call ) {
+    my $site = _site( $cv, $call );
+    return _effect('U') if $site->{unknown};
+    my @e = map { grep { $_->{loc} ne 'P' } ( summary($_) // [] )->@* } ( $site->{cvs} // [] )->@*;
+    push @e, _effect('P') if $site->{shares};
+    return @e;
+}
+
 # subtree_effects($cv, $op) -> what $op's subtree may store, in $cv's terms:
 # its own ops' stores, a foreach, map or grep's writes through its iterator
 # into its list, and its calls' (audit 2, K7).
