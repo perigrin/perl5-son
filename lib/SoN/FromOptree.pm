@@ -3844,7 +3844,22 @@ class SoN::FromOptree 0.01 {
                     # arm's value where it ran, the left side where it was skipped.
                     # An And over the arm's value read it again on the merged path
                     # (a tied FETCH twice).
-                    if ($value_phi) { $rhs_sim->push_node($rhs); $sim->push_node($lhs) }
+                    # IN LIST CONTEXT, A LIST ARM (`@x && f()`, `@ARGV && sort
+                    # c ...`): each way is its list, a fresh array -- the arm's
+                    # list, or the left side alone -- so the Phi merges arrays,
+                    # not a List with a scalar (chalk: "a phi stamped List",
+                    # pvm 089 / c089, after e877b01c).
+                    my ($r_way, $l_way) = ($rhs, $lhs);
+                    # (a call wanting a list is one, though not yet stamped)
+                    my $rst = $rhs->stamp ? $rhs->stamp->type // '' : '';
+                    if (($op->flags & 3) == 3
+                            && ( $rst =~ /\A(?:List|Array)\z/
+                                 || $rhs->isa('SoN::IR::Node::Call') && ( $rhs->want // '' ) eq 'list'
+                                    && $rst =~ /\A(?:Unknown|)\z/ )) {
+                        ($r_way, $l_way) = map { $factory->make_unique('ArrayLiteral', inputs => [$_],
+                            stamp => SoN::IR::Stamp->new(type => 'Array')) } $rhs, $lhs;
+                    }
+                    if ($value_phi) { $rhs_sim->push_node($r_way); $sim->push_node($l_way) }
                     # a match in the arm: its captures merged out of the arm's
                     # block, as _short_circuit_as_branch does
                     my $captures = _pin_arm_captures($factory, $name, $sim, $rhs_sim, $sim);
