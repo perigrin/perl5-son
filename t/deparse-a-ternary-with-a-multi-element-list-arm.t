@@ -224,8 +224,11 @@ for my $src (
 
 # A MATCH IN A LIST ARM is an effect (pos(), $1) and a read of its subject
 # at one point. Neither is pinned inside an arm, so it is refused there.
+# (A /g match is a store on the chain (U9), so its arm is an effect arm,
+# and in a scalar caller that is refused one check earlier, by its shape.)
+refuses(q{my $c = 1; my $s = "xax"; my $x = $c ? ($s =~ /x/g, 7) : 1; print $x, " ", pos($s) // 'u', "\n";},
+    qr/GAP: a ternary with a multi-element list arm not yet lowered/, 'a /g match in a list arm, scalar caller');
 for my $src (
-    q{my $c = 1; my $s = "xax"; my $x = $c ? ($s =~ /x/g, 7) : 1; print $x, " ", pos($s) // 'u', "\n";},
     q{my $c = 1; my $s = "xax"; my @x = $c ? (scalar($s =~ /x/g), 7) : 1; print "@x ", pos($s) // "u", "\n";},
     q{my $c = 1; my $s = "xax"; my @x = $c ? (7, $s =~ /(x)/) : 1; print "@x $1\n";},
     q{sub k { 3 } my $c = 1; my @x = $c ? (k() =~ /3/, 7) : (); print "@x\n";},

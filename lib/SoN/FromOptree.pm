@@ -21700,6 +21700,11 @@ class SoN::FromOptree 0.01 {
             # A builtin the effect table pins advances control as a call does.
             return 1 if B::SoN::EffectTable::on_chain($name);
             return 1 if _op_places_a_store($op);
+            # AND ANY OP _step HOLDS TO PLACING A STORE (a /g match's pos()):
+            # it is on the chain wherever it is walked (U9), so its arm needs
+            # an If -- `while ($d && $t =~ /\G.../gc)` hung the match off the
+            # Loop beside the condition's If (chalk's Actions.pm, f6 merge).
+            return 1 if _what_it_stores($op);
             # SO DOES A WRITE TO A FOREACH'S ALIAS: it is a store to the
             # element where it stands (the foreach walker's hook).
             return 1 if grep { $SoN::FromOptree::StackSim::ON_DEFINE{$_} && _op_writes_key( $op, $_ ) }
