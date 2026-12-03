@@ -256,6 +256,18 @@ class SoN::FromOptree 0.01 {
     #                                  AND its values (`() = %h` said 2 for 4)
     #   a sub call, a match            as many as it returns: counted as the
     #                                  list it is, whatever its stamp says yet
+    # _exact_group_count($match) -> how many groups a literal non-/g match
+    # captures, as perl counts them ($#+ after a match of its pattern), or
+    # undef: a pattern made at run time, a /g, a code block (which would run).
+    sub _exact_group_count ($m) {
+        return undef unless $m->operation eq q{RegexMatch};
+        return undef if $m->v1_inputs->@* != 1 || $m->flags =~ /g/;
+        my $pat = $m->pattern // return undef;
+        return undef if $pat =~ /\(\*?\??\{/;
+        my $f = $m->flags =~ tr/msixn//cdr;
+        return eval { "" =~ /(?^$f:(?:$pat)|)/ ? $#+ : undef };
+    }
+
     sub _list_count ($factory, $sim, @values) {
         my $int = SoN::IR::Stamp->new(type => 'Int');
         my $const = sub ($k) {
@@ -266,7 +278,17 @@ class SoN::FromOptree 0.01 {
             my $op = $v->operation;
             my $t  = defined $v->stamp ? $v->stamp->type : 'Unknown';
             my $builtin = $op eq 'Call' && ($v->dispatch_kind // '') eq 'builtin';
-            if (($op eq 'Call' && !$builtin)
+            # A MATCH IN LIST CONTEXT RETURNS ITS GROUPS where it matched (a
+            # single 1 with none), nothing where it failed: counted as one
+            # value it was 1 either way (sixth final audit, U8: ue89, ui15-ui18).
+            if (($op eq q{RegexMatch} || $op eq q{Match}) && $t !~ /\A(?:List|Array|Hash)\z/) {
+                my $groups = _exact_group_count($v);
+                die "GAP: the count of a list assignment from a match whose groups are not known"
+                  . " (a pattern made at run time, a /g, a code block) is not yet lowered\n"
+                    unless defined $groups;
+                push @counts, _make_ternary($factory, $v, $const->($groups || 1), $const->(0));
+            }
+            elsif (($op eq 'Call' && !$builtin)
                 || (($builtin || $op eq 'RegexMatch') && $t !~ /\A(?:List|Array|Hash)\z/)) {
                 push @counts, _make_count($factory,
                     $factory->make('ArrayLiteral', inputs => [$v],
@@ -1032,6 +1054,12 @@ class SoN::FromOptree 0.01 {
         # element a `\$a[i]` refers to, a foreach alias's -- not a read)
         return 0 unless $node->v1_inputs->@* > ( $op eq 'PostfixDeref' ? 1 : 2 );
         my $c = $node->v1_inputs->[0];
+        # A FRESH [...] OR {...} READ AS THE OTHER KIND always dies ("Not a
+        # HASH reference"): `%$n` of `my $n = [1]` (sixth final audit, U18).
+        my $want = $op eq 'PostfixDeref' ? { '@' => 'ArrayLiteral', '%' => 'HashLiteral' }->{ $node->sigil // '' }
+            : { array => 'ArrayLiteral', hash => 'HashLiteral' }->{ $node->kind // '' };
+        return 1 if $want && blessed($c) && $c->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/
+            && $c->operation ne $want;
         return 0 unless _through_ref_container($c);
         return 1 unless $op eq 'PostfixDeref' && ( $node->sigil // '' ) eq '$';
         $c = $c->v1_inputs->[1] if $c->operation eq 'TernaryExpr';   # (the alias's guard: c ? \$a[i] : undef)
@@ -3415,6 +3443,24 @@ class SoN::FromOptree 0.01 {
             # AN ARM A KNOWN CONDITION NEVER RUNS is not walked: `X or ARM` of a
             # true X, `X and ARM` of a false one, is X (test.pl's old-perl
             # fallback, `eval '...' if !defined &re::is_regexp`).
+            # A CHAIN'S LINK (`a < b < c`) IS AN `and` whose arm starts with the
+            # middle operand b on its stack: [b, a<b] becomes a<b, and b is
+            # pushed where the arm is walked (pp_cmpchain_and; sixth final
+            # audit, U2). Its false value is a<b, as an `and`'s is.
+            my $chain_mid;
+            if ($name eq 'cmpchain_and') {
+                # (a call in the arm is the value `and`'s effect arm, whose
+                # value is a Phi at the join -- uh31)
+                die "GAP: a chained comparison (cmpchain_and) whose later operand dies or stores is not"
+                  . " yet lowered\n"
+                    if ($op->flags & 3) == 1 || $sim->stack_depth < 2
+                    || _arm_has_die($op->other, ${ $op->next })
+                    || _arm_has_element_store($op->other, ${ $op->next });
+                my $cond = $sim->pop_node;
+                $chain_mid = $sim->pop_node;
+                $sim->push_node($cond);
+                $name = 'and';
+            }
             if ($opmap->is_branch($name) && ($name eq 'and' || $name eq 'or')
                     && $sim->stack_depth
                     && do { my $t = _known_truth($sim->peek_node); defined $t && ( $name eq 'or' ? $t : !$t ) }) {
@@ -3430,6 +3476,7 @@ class SoN::FromOptree 0.01 {
                 # EXPLICIT return in op->other as a function exit (statement
                 # modifier `return X if COND`).
                 my $base_depth = $rhs_sim->stack_depth;
+                $rhs_sim->push_node($chain_mid) if $chain_mid;
                 # The arm always converges at THIS op's op_next (or exits);
                 # stopping there keeps the rest of the sub out of the arm walk.
                 my $stop_addr = ${ $op->next };
@@ -3788,7 +3835,9 @@ class SoN::FromOptree 0.01 {
                 # merge() builds the Region and the memory-Phi; the value node
                 # is then built on the merged control, exactly as the void form
                 # does minus the value.
-                my $value_phi = $effect_value_branch && $if_node && $PINS_MADE != $pins_before;
+                # (any effect arm, not only one that pinned a read: an And over
+                # `t(2) < 3` from the taken arm ran t twice in chalk -- f6, uh31)
+                my $value_phi = $effect_value_branch && $if_node;
                 if ($effect_value_branch && $if_node) {
                     _bind_arm_mys_undef($factory, $sim, $rhs_sim);
                     # AN ARM THAT PINNED A READ: the value is a Phi at the join -- the
@@ -3796,7 +3845,11 @@ class SoN::FromOptree 0.01 {
                     # An And over the arm's value read it again on the merged path
                     # (a tied FETCH twice).
                     if ($value_phi) { $rhs_sim->push_node($rhs); $sim->push_node($lhs) }
+                    # a match in the arm: its captures merged out of the arm's
+                    # block, as _short_circuit_as_branch does
+                    my $captures = _pin_arm_captures($factory, $name, $sim, $rhs_sim, $sim);
                     $sim->merge($rhs_sim, $factory, $if_node);
+                    $sim->set_capture_merge($captures) if $captures;
                 }
                 # A MATCH IN AN `and`'S ARM sets the captures a later `$1`
                 # reads, as the loop body's walk keeps it (see
@@ -3923,8 +3976,14 @@ class SoN::FromOptree 0.01 {
                 next;
             }
 
-            # Other branch ops (iter, poptry, catch, leavetrycatch) - skip
-            if ($opmap->is_branch($name) || $name eq 'poptry' || $name eq 'leavetrycatch') {
+            # A BRANCH OP NO CASE ABOVE TOOK IS REFUSED BY NAME. Stepped past,
+            # its arm was dropped and its operands left behind: `1 < $x < 3`
+            # was lowered as `1 < 3` (sixth final audit, U2). Measured over
+            # the audit probes and t/: no other op came here. poptry and
+            # leavetrycatch are bookkeeping a try's own handler leaves.
+            die "GAP: `$name` is a branch op with no case in the walk, so it is not yet lowered\n"
+                if $opmap->is_branch($name);
+            if ($name eq 'poptry' || $name eq 'leavetrycatch') {
                 $op = $op->next;
                 next;
             }
@@ -4154,9 +4213,10 @@ class SoN::FromOptree 0.01 {
                 next;
             }
 
-            # Unknown op - skip with warning
-            warn "SoN::FromOptree: unknown op '$name', skipping\n";
-            $op = $op->next;
+            # AN OP NOTHING HANDLED is refused by name: skipped with a warning,
+            # what it did was dropped (sixth final audit, U2: the fail-closed
+            # rule for an op with no handler).
+            die "GAP: `$name` has no handler in the walk, so it is not yet lowered\n";
         }
 
         # If the main path ran to the end of the op chain WITHOUT a terminal
@@ -7271,6 +7331,17 @@ class SoN::FromOptree 0.01 {
         my $name = $op->name;
         my $mode = $ctx->{mode};
 
+        # A CHAIN'S MIDDLE OPERAND is read once and compared twice: `a < b < c`
+        # turns [a, b] into [b, a, b], the first comparison takes a and b, and
+        # cmpchain_and hands the b left below to the next (pp_cmpchain_dup;
+        # sixth final audit, U2).
+        if ($name eq 'cmpchain_dup') {
+            my $b = $sim->pop_node;
+            my $a = $sim->pop_node;
+            $sim->push_node($_) for $b, $a, $b;
+            return ($op->next, 'handled');
+        }
+
         # THE PACKAGE IN EFFECT is the enclosing statement's, and a `package`
         # declaration changes it mid-file. See $CURRENT_PACKAGE.
         if ($name eq 'nextstate' || $name eq 'dbstate') {
@@ -7885,8 +7956,9 @@ class SoN::FromOptree 0.01 {
         if ($name eq 'av2arylen' && $sim->stack_depth > 0
                 && ($through_ref || $padav_kid || _is_aggregate_node($sim->peek_node))) {
             my $agg = $sim->pop_node;
+            # (a fresh {...} is read as an array too: that deref dies -- U18, uh58)
             $agg = _deref_read($factory, $sim, $agg, '@')
-                if $through_ref && !_is_aggregate_node($agg);
+                if $through_ref && ( !_is_aggregate_node($agg) || $agg->operation eq 'HashLiteral' );
             my $len = _make_count($factory, $agg, $sim);
             my $one = $factory->make('Constant',
                 value => 1, const_type => 'integer',
@@ -7949,9 +8021,12 @@ class SoN::FromOptree 0.01 {
                 # MEASURED, NOT ASSUMED: B::OPf_WANT_SCALAR is 2 (VOID is 1,
                 # LIST is 3). A first version used 1 and never fired.
                 && ($op->flags & 3) == 2          # OPf_WANT_SCALAR
-                # 48, MEASURED: OPf_REF is 16 and OPf_MOD is 32. A first
-                # version wrote 12 from memory and excluded nothing.
-                && !($op->flags & 48)             # not OPf_REF|OPf_MOD
+                # OPf_REF (16) wants the aggregate, and so does OPpMAYBE_LVSUB
+                # (8) in an :lvalue sub's return: pp_rv2av's two cases. OPf_MOD
+                # alone does not -- every call argument carries it, and
+                # `g(scalar(@$x))` passed the reference (sixth final audit, U10).
+                && !($op->flags & 16)             # not OPf_REF
+                && !($op->private & 8)            # not OPpMAYBE_LVSUB
                 # ANY OPERAND BUT A gv IS A REFERENCE. The allow-list this was
                 # (padsv|gvsv|helem|aelem) let a call's result fall through
                 # with the rv2av dropped -- `scalar(@{ r() })` counted as the
@@ -13893,11 +13968,14 @@ class SoN::FromOptree 0.01 {
             my $all_my_scalars = @targets && !grep {
                 !( $_->isa('SoN::IR::Node::PadAccess') && ($_->sigil // '') eq '$' && $_->targ )
             } @targets;
-            my $sized = !grep {
-                my $t = $_->can('stamp') && $_->stamp ? $_->stamp->type : 'Unknown';
-                $_->isa('SoN::IR::Node::Call') || _is_aggregate_node($_) || $t =~ /\A(?:List|Array|Hash|Unknown)\z/
-                    && !$_->isa('SoN::IR::Node::Constant')
-            } @rhs;
+            # (a match is as many values as it returns, whatever its stamp:
+            # Boolean, it was counted 1 -- sixth final audit, U8)
+            my $one = sub ($v) {
+                my $t = $v->can('stamp') && $v->stamp ? $v->stamp->type : 'Unknown';
+                !( $v->isa('SoN::IR::Node::Call') || $v->isa('SoN::IR::Node::RegexMatch') || $v->isa(q{SoN::IR::Node::Match}) || _is_aggregate_node($v)
+                    || $t =~ /\A(?:List|Array|Hash|Unknown)\z/ && !$v->isa('SoN::IR::Node::Constant') );
+            };
+            my $sized = !grep { !$one->($_) } @rhs;
             # (the count is the right side's, whatever the targets are)
             if ($sized && $want_ctx == 2) {
                 $sim->push_node($factory->make('Constant', value => scalar(@rhs), const_type => 'integer',
@@ -13906,7 +13984,8 @@ class SoN::FromOptree 0.01 {
             }
             # (sub calls: each as many values as it returns -- _list_count)
             if ($want_ctx == 2 && @rhs && !grep {
-                    !( $_->isa('SoN::IR::Node::Call') && ($_->dispatch_kind // '') ne 'builtin' ) } @rhs) {
+                    !( $_->isa('SoN::IR::Node::Call') && ($_->dispatch_kind // '') ne 'builtin'
+                       || $_->isa('SoN::IR::Node::RegexMatch') || $_->isa(q{SoN::IR::Node::Match}) || $one->($_) ) } @rhs) {
                 $sim->push_node(_list_count($factory, $sim, @rhs));
                 return ($op->next, 'handled');
             }
@@ -15066,6 +15145,15 @@ class SoN::FromOptree 0.01 {
                     && $inputs[-1]->isa('SoN::IR::Node::PadAccess');
                 if (($name eq 'sort' || $name eq 'reverse')
                         && ($op->private & 8)) {   # OPpSORT_INPLACE, OPpREVERSE_INPLACE
+                    # THE FOLDED LIST'S pushmark STAYS LIVE ahead of the op (perl
+                    # drops it at the enclosing block's end): claimed here, or a
+                    # `join` around a `do` holding the op popped to it and lost
+                    # its items (sixth final audit, U20: uk233, uk239).
+                    my $par = eval { $op->parent };
+                    $sim->pop_to_mark
+                        if $par && $$par && ${ $par->first } && $par->first->name eq 'pushmark'
+                        && ${ $par->first->sibling } == $$op
+                        && $sim->has_mark && $sim->mark_depth == $sim->stack_depth;
                     my $arr = $op->first;
                     $arr = $arr->sibling while ${ $arr->sibling };
                     my $t = $arr->name eq 'padav' ? $arr->targ : undef;
@@ -15204,17 +15292,19 @@ class SoN::FromOptree 0.01 {
                     $sim->push_node($node);
                 }
             }
-            elsif (exists $UNBUILT_OP_GAP{$name}) {
+            else {
                 # This op builds no node AND nothing else compiles the construct
                 # it belongs to, so continuing would drop it silently. Refuse by
                 # name instead.
-                #
-                # Keyed by an explicit list rather than inferred from "undef
-                # node_type and no SKIP flag": that shape ALSO covers ops which
-                # correctly build nothing because a structural handler owns the
-                # construct (poptry, leavetry, the method_* family). Treating
-                # the table's shape as a semantic fact conflates the two.
-                die $UNBUILT_OP_GAP{$name} . "\n";
+                die $UNBUILT_OP_GAP{$name} . "\n" if exists $UNBUILT_OP_GAP{$name};
+                # AN OP-MAP ROW WITH NO NODE AND NO HANDLER IS REFUSED TOO, not
+                # only those listed above: cmpchain_dup was not listed, built
+                # nothing, and `1 < $x < 3` was lowered as `1 < 3` (sixth final
+                # audit, U2). The ops a structural handler owns (poptry,
+                # leavetry, the method_* family) are taken before this point:
+                # measured over the audit probes and t/, no other op came here.
+                die "GAP: `$name` has an op-map row but no handler, so it is not yet lowered\n"
+                    unless $opmap->is_skip($name);
             }
 
             return ($op->next, 'handled');
@@ -23976,6 +24066,34 @@ class SoN::FromOptree 0.01 {
         # arm, and merged with what the skip path had, under a capture key
         # the read takes while the arm's match is still the last one
         # (chalk's EmitHelpers::_emit_hash_ref_expr, `$k->value =~ /.../`).
+        my $captures = _pin_arm_captures($factory, $name, $sim, $run_sim, $skip_sim);
+        # merge()'s receiver is Phi arm 0, the arm on Proj 0.
+        my ($first, $second) = $run_idx == 0
+            ? ($run_sim, $skip_sim) : ($skip_sim, $run_sim);
+        $first->merge($second, $factory, $if_node);
+        my $value = $first->pop_node;
+        my @arm = grep { defined } $value->can('inputs') ? $value->v1_inputs->@* : ();
+        $value->set_stamp(SoN::IR::Stamp::join(map { $_->stamp } @arm))
+            if $value->operation eq 'Phi' && @arm == 2
+            && !grep { !$_->can('stamp') || !_is_narrowed($_->stamp) } @arm;
+        $sim->set_control($first->control);
+        $sim->set_memory($first->memory);
+        my $merged = $first->scope_bindings;
+        $sim->define($_, $merged->{$_}) for keys %$merged;
+        # The merged captures stand for the arm's match until another runs.
+        if ($captures) {
+            $sim->set_last_match($captures);
+            $sim->set_capture_merge($captures);
+        }
+        $sim->push_node($value);
+        return $rhs_end;
+    }
+
+    # _pin_arm_captures -> the arm's match, or undef. A match in an `and`'s
+    # arm built as a branch: each group is read inside the arm and defined as
+    # #captureN on both paths (the skip path keeping the capture it had), so
+    # the merge carries them out of the arm's block.
+    sub _pin_arm_captures ($factory, $name, $sim, $run_sim, $skip_sim) {
         my $arm_match = $run_sim->last_match;
         # ONLY A PATTERN THAT CAPTURES: pinning a match with no groups split
         # the `and`'s own value merge (`$c =~ /a/ && $c =~ /b/`).
@@ -24005,26 +24123,7 @@ class SoN::FromOptree 0.01 {
                         stamp => SoN::IR::Stamp->new(type => 'Undef')));
             }
         }
-        # merge()'s receiver is Phi arm 0, the arm on Proj 0.
-        my ($first, $second) = $run_idx == 0
-            ? ($run_sim, $skip_sim) : ($skip_sim, $run_sim);
-        $first->merge($second, $factory, $if_node);
-        my $value = $first->pop_node;
-        my @arm = grep { defined } $value->can('inputs') ? $value->v1_inputs->@* : ();
-        $value->set_stamp(SoN::IR::Stamp::join(map { $_->stamp } @arm))
-            if $value->operation eq 'Phi' && @arm == 2
-            && !grep { !$_->can('stamp') || !_is_narrowed($_->stamp) } @arm;
-        $sim->set_control($first->control);
-        $sim->set_memory($first->memory);
-        my $merged = $first->scope_bindings;
-        $sim->define($_, $merged->{$_}) for keys %$merged;
-        # The merged captures stand for the arm's match until another runs.
-        if ($captures) {
-            $sim->set_last_match($arm_match);
-            $sim->set_capture_merge($arm_match);
-        }
-        $sim->push_node($value);
-        return $rhs_end;
+        return $captures ? $arm_match : undef;
     }
 
     sub _walk_branch ($cv, $op, $sim, $factory, $opmap, $visited, $exits = undef, $stop_at_exit = 0, $stop_addr = undef, $loop_node = undef, $break_projs = undef, $in_loop = 0) {
@@ -24160,6 +24259,21 @@ class SoN::FromOptree 0.01 {
             # RHS on a snapshot and requiring it to produce exactly one value
             # and converge at this op's op_next.
             # `E // V` IS THE SAME SHAPE, a DefinedOr, as the main walk builds.
+            # A CHAIN'S LINK (`a < b < c`) is an `and` whose arm starts with b
+            # on its stack, as in the main walk -- here only as a pure value
+            # (sixth final audit, U2).
+            my $chain_mid;
+            if ($name eq 'cmpchain_and') {
+                die "GAP: a chained comparison (cmpchain_and) whose later operand calls, dies or stores is not"
+                  . " yet lowered in a branch arm\n"
+                    if ($op->flags & 3) == 1 || $sim->stack_depth < 2
+                    || _arm_has_die($op->other, ${ $op->next }) || _arm_has_void_call($op->other, ${ $op->next })
+                    || _arm_has_element_store($op->other, ${ $op->next }) || _arm_advances_control($op->other, ${ $op->next });
+                my $cond = $sim->pop_node;
+                $chain_mid = $sim->pop_node;
+                $sim->push_node($cond);
+                $name = 'and';
+            }
             if ($opmap->is_branch($name)
                     && ($name eq 'and' || $name eq 'or' || $name eq 'dor')
                     && $sim->stack_depth > 0
@@ -24201,6 +24315,7 @@ class SoN::FromOptree 0.01 {
                         inputs => [$guard], index => 0);
                 }
                 my $rhs_sim  = $sim->snapshot;
+                $rhs_sim->push_node($chain_mid) if $chain_mid;
                 $rhs_sim->set_control($taken) if $loop_ctl;
                 my @rhs_exits;
                 my ($rhs_end, $rhs_sig) = do {
@@ -27163,6 +27278,29 @@ class SoN::FromOptree 0.01 {
         return 1 if $o->name eq 'multiconcat';    # (`.=` or `= ... .`: its target, STACKED or TARGMY)
         return 0;
     }
+    # _lexical_named_only_here($cv, $padsv) -> true for a `my` scalar of $cv's
+    # own that no reference or closure reaches and no named sub captures: a
+    # call can store it only through @_.
+    sub _lexical_named_only_here ( $cv, $o ) {
+        return 0 unless $o->name eq 'padsv' && $o->targ;
+        my ( $loc, $own ) = SoN::FromOptree::ModSets::_lex( $cv, $o->targ );
+        return 0 unless defined $loc && $own && !SoN::FromOptree::ModSets::_referenced($cv)->{ $o->targ };
+        # (what the named subs capture, found once per program)
+        state %captured;
+        my $subs = SoN::FromOptree::ModSets::_user_subs();
+        my $caps = $captured{ Scalar::Util::refaddr($subs) } //= do {
+            my %c;
+            for my $sub ( map { @$_ } values %$subs ) {
+                my @names = eval { $sub->PADLIST->ARRAYelt(0)->ARRAY } or next;
+                for my $i ( grep { ref $names[$_] eq q{B::PADNAME} && $names[$_]->FLAGS & B::PADNAMEf_OUTER() } 1 .. $#names ) {
+                    my ($l) = SoN::FromOptree::ModSets::_lex( $sub, $i );
+                    $c{$l} = 1 if defined $l;
+                }
+            }
+            \%c;
+        };
+        return $caps->{$loc} ? 0 : 1;
+    }
     # _refuse_args_handed_on($cv, $call): a sub's arguments are aliases, read
     # when the callee reads @_. One the call cannot pass as a place (an lvalue
     # substr, `$#a`, `$1`, a list `reverse`, a `do` block's or a list
@@ -27173,20 +27311,22 @@ class SoN::FromOptree 0.01 {
         _refuse_moved_handed_on( $cv, \@a, arrays => 1 );
         _refuse_hash_values_stored( $cv, \@a, [ SoN::FromOptree::ModSets::callee_effects( $cv, $call ) ] );
         # (a variable or an element the call passes as its place is read by the
-        # callee: not checked -- an arm of a ?: of them too, the walk's
-        # place through a ternary)
+        # callee: not checked. NOT A ?: OF THEM, NOR `$$r`, against the CALLEE's
+        # stores: the walk passes those as values read before the call -- sixth
+        # final audit, U12: `sub g { $x = 9; "@_" } g(($z ? 0 : $x))` printed 1
+        # for 9. A later argument's store into them is the lists rule's, which
+        # reads them again at the call.)
+        my $named_sv = sub ($o) { $o->name ne 'rv2sv' || _scalar_gv_op($o) };
         my $placed = sub ($o) { $o = _strip_null($o); ( $o->name =~ /\A(?:padsv|gvsv|rv2sv|aelem|helem|multideref|aelemfast(?:_lex)?|sassign|padsv_store|(?:i_)?pre(?:inc|dec))\z/ || defined _arg_place_target($o) ) && !_capture_var( $cv, $o ) };
         my $var_arms = sub ($o) { $o = _strip_null($o); $o->name eq 'cond_expr'
             && !grep { !( $placed->($_) || $_->name =~ /\A(?:const|stub|pad[ah]v|rv2[ah]v)\z/ ) } _handed_on_leaves($o) };
-        _refuse_list_stored_later( $cv, \@a, { map { ( ${ _strip_null($_) } => 1 ) } ( grep { $placed->($_) } @a ),
-            map { _handed_on_leaves($_) } grep { $var_arms->($_) } @a } );
+        _refuse_list_stored_later( $cv, \@a, { map { ( ${ _strip_null($_) } => 1 ) } grep { $placed->($_) } @a } );
         my $eff = [];
         for my $j ( 0 .. $#a ) {
             my $top = _strip_null( $a[$j] );
             # (a place the walk passes: a variable, an element, an assignment's target)
             next if !_capture_var( $cv, $top ) && ( $top->name =~ /\A(?:padsv|gvsv|rv2sv|aelem|helem|multideref|aelemfast(?:_lex)?|pad[ah]v|rv2[ah]v|[ah]slice|kv[ah]slice|padsv_store|sassign|(?:i_)?pre(?:inc|dec)|method_named|method|rv2cv|gv)\z/
-                || defined _arg_place_target( $a[$j] ) );
-            next if $var_arms->($top);
+                && $named_sv->($top) || defined _arg_place_target( $a[$j] ) );
             for my $o ( _handed_on_leaves($top) ) {
                 next if B::SoN::EffectTable::pushes_new_value($o);
                 next if $o->name eq 'entersub' && !_call_may_return_alias( $cv, $o );
@@ -27201,9 +27341,20 @@ class SoN::FromOptree 0.01 {
                         || grep( { $_->name =~ $re } map { _subtree_ops($_) } @later );
                     [ [ SoN::FromOptree::ModSets::op_effects( $cv, $call ), map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @later ], $m ? 1 : 0 ];
                 };
+                # (a ?: of places, or a `$$r`: a store through @_ into it is
+                # chalk's to refuse, so only the callee's other stores count,
+                # and a later argument's -- the lists rule's for a `$$r`. None
+                # reaches a `my` that no reference, closure or other sub names.)
+                my $as_place = $var_arms->($top) || $top->name eq 'rv2sv';
+                my $site = $as_place ? SoN::FromOptree::ModSets::_site( $cv, $call ) : { unknown => 1 };
+                my @later = $top->name eq q{rv2sv} ? () : map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @a[ $j + 1 .. $#a ];
+                next if $as_place && $site->{unknown} && !@later && _lexical_named_only_here( $cv, $o );
+                my $e = !$site->{unknown}
+                    ? [ ( grep { $_->{loc} ne q{P} } map { SoN::FromOptree::ModSets::summary($_)->@* } $site->{cvs}->@* ), @later ]
+                    : $eff->[$j][0];
                 die "GAP: a call's argument perl hands on as an SV (" . $o->name . ") is read when the callee reads \@_, after"
                   . " the call or a later argument may store it -- not yet lowered\n"
-                    if _sv_may_be_stored( $cv, $o, $eff->[$j][0], $eff->[$j][1] );
+                    if _sv_may_be_stored( $cv, $o, $e, $eff->[$j][1] );
             }
         }
         return;
