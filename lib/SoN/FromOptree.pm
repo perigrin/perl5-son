@@ -1048,6 +1048,12 @@ class SoN::FromOptree 0.01 {
         # element a `\$a[i]` refers to, a foreach alias's -- not a read)
         return 0 unless $node->v1_inputs->@* > ( $op eq 'PostfixDeref' ? 1 : 2 );
         my $c = $node->v1_inputs->[0];
+        # A FRESH [...] OR {...} READ AS THE OTHER KIND always dies ("Not a
+        # HASH reference"): `%$n` of `my $n = [1]` (sixth final audit, U18).
+        my $want = $op eq 'PostfixDeref' ? { '@' => 'ArrayLiteral', '%' => 'HashLiteral' }->{ $node->sigil // '' }
+            : { array => 'ArrayLiteral', hash => 'HashLiteral' }->{ $node->kind // '' };
+        return 1 if $want && blessed($c) && $c->operation =~ /\A(?:ArrayLiteral|HashLiteral)\z/
+            && $c->operation ne $want;
         return 0 unless _through_ref_container($c);
         return 1 unless $op eq 'PostfixDeref' && ( $node->sigil // '' ) eq '$';
         $c = $c->v1_inputs->[1] if $c->operation eq 'TernaryExpr';   # (the alias's guard: c ? \$a[i] : undef)
@@ -7856,8 +7862,9 @@ class SoN::FromOptree 0.01 {
         if ($name eq 'av2arylen' && $sim->stack_depth > 0
                 && ($through_ref || $padav_kid || _is_aggregate_node($sim->peek_node))) {
             my $agg = $sim->pop_node;
+            # (a fresh {...} is read as an array too: that deref dies -- U18, uh58)
             $agg = _deref_read($factory, $sim, $agg, '@')
-                if $through_ref && !_is_aggregate_node($agg);
+                if $through_ref && ( !_is_aggregate_node($agg) || $agg->operation eq 'HashLiteral' );
             my $len = _make_count($factory, $agg, $sim);
             my $one = $factory->make('Constant',
                 value => 1, const_type => 'integer',
