@@ -44,6 +44,13 @@ class SoN::IR::Node::PadAccess :isa(SoN::IR::Node::Access) {
     # than a contract -- the chalk deserializer dies on a sigil-less
     # PadAccess, so the producer should not be able to emit one.
     ADJUST {
+        # EVERY ACCESS TO A SHARED SLOT IS SHARED, by rule here and not per
+        # builder: the s///r and tr///r subject was built without it, so one
+        # read of a closed-over $x was a local slot a sub's store never
+        # reached (sixth final audit, U11: ud417, ud423, uk373).
+        $shared = 1
+            if !$shared && defined $targ && $SoN::FromOptree::SHARED_SLOTS
+            && $SoN::FromOptree::SHARED_SLOTS->{$targ};
         # A SECOND LEXICAL AGGREGATE OF THE SAME NAME in this sub is spelled
         # apart, and a second scalar kept in memory -- see
         # %SoN::FromOptree::PAD_SYMBOL.
