@@ -3818,7 +3818,11 @@ class SoN::FromOptree 0.01 {
                     # An And over the arm's value read it again on the merged path
                     # (a tied FETCH twice).
                     if ($value_phi) { $rhs_sim->push_node($rhs); $sim->push_node($lhs) }
+                    # a match in the arm: its captures merged out of the arm's
+                    # block, as _short_circuit_as_branch does
+                    my $captures = _pin_arm_captures($factory, $name, $sim, $rhs_sim, $sim);
                     $sim->merge($rhs_sim, $factory, $if_node);
+                    $sim->set_capture_merge($captures) if $captures;
                 }
                 # A MATCH IN AN `and`'S ARM sets the captures a later `$1`
                 # reads, as the loop body's walk keeps it (see
@@ -23830,6 +23834,34 @@ class SoN::FromOptree 0.01 {
         # arm, and merged with what the skip path had, under a capture key
         # the read takes while the arm's match is still the last one
         # (chalk's EmitHelpers::_emit_hash_ref_expr, `$k->value =~ /.../`).
+        my $captures = _pin_arm_captures($factory, $name, $sim, $run_sim, $skip_sim);
+        # merge()'s receiver is Phi arm 0, the arm on Proj 0.
+        my ($first, $second) = $run_idx == 0
+            ? ($run_sim, $skip_sim) : ($skip_sim, $run_sim);
+        $first->merge($second, $factory, $if_node);
+        my $value = $first->pop_node;
+        my @arm = grep { defined } $value->can('inputs') ? $value->v1_inputs->@* : ();
+        $value->set_stamp(SoN::IR::Stamp::join(map { $_->stamp } @arm))
+            if $value->operation eq 'Phi' && @arm == 2
+            && !grep { !$_->can('stamp') || !_is_narrowed($_->stamp) } @arm;
+        $sim->set_control($first->control);
+        $sim->set_memory($first->memory);
+        my $merged = $first->scope_bindings;
+        $sim->define($_, $merged->{$_}) for keys %$merged;
+        # The merged captures stand for the arm's match until another runs.
+        if ($captures) {
+            $sim->set_last_match($captures);
+            $sim->set_capture_merge($captures);
+        }
+        $sim->push_node($value);
+        return $rhs_end;
+    }
+
+    # _pin_arm_captures -> the arm's match, or undef. A match in an `and`'s
+    # arm built as a branch: each group is read inside the arm and defined as
+    # #captureN on both paths (the skip path keeping the capture it had), so
+    # the merge carries them out of the arm's block.
+    sub _pin_arm_captures ($factory, $name, $sim, $run_sim, $skip_sim) {
         my $arm_match = $run_sim->last_match;
         # ONLY A PATTERN THAT CAPTURES: pinning a match with no groups split
         # the `and`'s own value merge (`$c =~ /a/ && $c =~ /b/`).
@@ -23859,26 +23891,7 @@ class SoN::FromOptree 0.01 {
                         stamp => SoN::IR::Stamp->new(type => 'Undef')));
             }
         }
-        # merge()'s receiver is Phi arm 0, the arm on Proj 0.
-        my ($first, $second) = $run_idx == 0
-            ? ($run_sim, $skip_sim) : ($skip_sim, $run_sim);
-        $first->merge($second, $factory, $if_node);
-        my $value = $first->pop_node;
-        my @arm = grep { defined } $value->can('inputs') ? $value->v1_inputs->@* : ();
-        $value->set_stamp(SoN::IR::Stamp::join(map { $_->stamp } @arm))
-            if $value->operation eq 'Phi' && @arm == 2
-            && !grep { !$_->can('stamp') || !_is_narrowed($_->stamp) } @arm;
-        $sim->set_control($first->control);
-        $sim->set_memory($first->memory);
-        my $merged = $first->scope_bindings;
-        $sim->define($_, $merged->{$_}) for keys %$merged;
-        # The merged captures stand for the arm's match until another runs.
-        if ($captures) {
-            $sim->set_last_match($arm_match);
-            $sim->set_capture_merge($arm_match);
-        }
-        $sim->push_node($value);
-        return $rhs_end;
+        return $captures ? $arm_match : undef;
     }
 
     sub _walk_branch ($cv, $op, $sim, $factory, $opmap, $visited, $exits = undef, $stop_at_exit = 0, $stop_addr = undef, $loop_node = undef, $break_projs = undef, $in_loop = 0) {
