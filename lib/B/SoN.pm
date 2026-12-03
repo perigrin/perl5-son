@@ -3754,6 +3754,13 @@ sub _extract_class {
         adjusts => [],
     );
 
+    # A CLASS'S DESTROY runs when perl frees the object, and nothing on the
+    # wire ever frees one: `method DESTROY { push @log, ... }` printed an empty
+    # log for perl's `d1` (sixth final audit, U6, uj34). A package's `sub
+    # DESTROY` is refused where its bless is seen; a class has no bless.
+    $START_UP //= "GAP: ${pkg_name}'s DESTROY method runs when perl frees an object, which nothing on the wire does -- not yet lowered"
+        if *{"${pkg_name}::DESTROY"}{CODE};
+
     # A `:reader` field synthesizes an accessor CV named after the field (sans
     # sigil). That CV is NOT flagged CVf_METHOD and its body reads the field via
     # a pad slot whose padname is NOT is_field-tagged, so it cannot lower as a

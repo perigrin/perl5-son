@@ -7,6 +7,7 @@ use SoN::IR::Stamp;
 no warnings 'experimental::class';
 
 class SoN::FromOptree::StackSim 0.01 {
+    our $ONE_SIDED;   # see merge
     field @stack;
     field @marks;
     field %scope;
@@ -110,6 +111,8 @@ class SoN::FromOptree::StackSim 0.01 {
     # FromOptree asks whether a TARGMY op's handler bound its target)
     field %defined;
     method defined_count ($targ) { return $defined{$targ} // 0 }
+    # (all keys: whether a storing op's handler bound anything at all)
+    method defined_total () { my $n = 0; $n += $_ for values %defined; return $n }
 
     method define ($targ, $node) {
         $defined{$targ}++;
@@ -305,6 +308,22 @@ class SoN::FromOptree::StackSim 0.01 {
         # hash order made the node ids, and so the IR, differ between runs.
         # (a forwarded loop Phi is the node it stands for: _r)
         my $other_scope = $other->scope_bindings;
+        # A SLOT ONE ARM BOUND AND THE OTHER DID NOT: a `my` declared under a
+        # modifier (`my @e = (7, 8) if $c`) is in scope after the join, and
+        # where its arm was skipped it holds what its pad holds. Kept as the
+        # one arm's value it was the list on both paths; dropped, the store
+        # was lost (sixth final audit, U3). $ONE_SIDED (set by the walk) says
+        # that value, or undef where the slot is no such `my`.
+        if ($ONE_SIDED) {
+            for my $targ (sort keys %scope) {
+                next if exists $other_scope->{$targ};
+                $other_scope->{$targ} = $ONE_SIDED->($factory, $targ, $scope{$targ}) // next;
+            }
+            for my $targ (sort keys %$other_scope) {
+                next if exists $scope{$targ};
+                $scope{$targ} = $ONE_SIDED->($factory, $targ, $other_scope->{$targ}) // next;
+            }
+        }
         for my $targ (sort keys %scope) {
             if (exists $other_scope->{$targ}
                 && _r($scope{$targ}) != _r($other_scope->{$targ})) {
