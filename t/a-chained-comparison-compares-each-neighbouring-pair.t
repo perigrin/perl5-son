@@ -41,8 +41,11 @@ for my $src (
     else { round_trips($src) }
 }
 
-# a later operand that calls is refused: the arm's calls would run twice (uh31)
-like stderr_of($_), qr/GAP: a chained comparison \(cmpchain_and\) whose later operand calls/, "refused: $_" for
-    'use v5.38; my $n = 0; sub t { $n++; $_[0] } say t(1) < t(2) < t(3) ? "y" : "n", $n;';
+# a later operand that calls runs once: the link's value is a Phi at the join, as
+# any value `and` whose arm calls (uh31; refused until that `and` stopped running
+# its arm's calls twice)
+round_trips($_) for
+    'use v5.38; my $n = 0; sub t { $n++; say "t$_[0]"; $_[0] } say t(1) < t(2) < t(3) ? "y" : "n", $n;',
+    'use v5.38; sub t { say "t$_[0]"; $_[0] } my $v = t(3) < t(2) < t(1); say "[$v]"; my $w = t(1) < t(2) < t(3); say "[$w]";';
 
 done_testing;

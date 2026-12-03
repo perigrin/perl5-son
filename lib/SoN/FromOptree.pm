@@ -3425,13 +3425,13 @@ class SoN::FromOptree 0.01 {
             # audit, U2). Its false value is a<b, as an `and`'s is.
             my $chain_mid;
             if ($name eq 'cmpchain_and') {
-                # (a call in the arm is refused: `$c && t(2) < t(3)` runs the
-                # arm's calls twice today, so the chain would too -- uh31)
-                die "GAP: a chained comparison (cmpchain_and) whose later operand calls, dies or stores is not"
+                # (a call in the arm is the value `and`'s effect arm, whose
+                # value is a Phi at the join -- uh31)
+                die "GAP: a chained comparison (cmpchain_and) whose later operand dies or stores is not"
                   . " yet lowered\n"
                     if ($op->flags & 3) == 1 || $sim->stack_depth < 2
-                    || _arm_has_die($op->other, ${ $op->next }) || _arm_has_void_call($op->other, ${ $op->next })
-                    || _arm_has_element_store($op->other, ${ $op->next }) || _arm_advances_control($op->other, ${ $op->next });
+                    || _arm_has_die($op->other, ${ $op->next })
+                    || _arm_has_element_store($op->other, ${ $op->next });
                 my $cond = $sim->pop_node;
                 $chain_mid = $sim->pop_node;
                 $sim->push_node($cond);
@@ -3808,7 +3808,9 @@ class SoN::FromOptree 0.01 {
                 # merge() builds the Region and the memory-Phi; the value node
                 # is then built on the merged control, exactly as the void form
                 # does minus the value.
-                my $value_phi = $effect_value_branch && $if_node && $PINS_MADE != $pins_before;
+                # (any effect arm, not only one that pinned a read: an And over
+                # `t(2) < 3` from the taken arm ran t twice in chalk -- f6, uh31)
+                my $value_phi = $effect_value_branch && $if_node;
                 if ($effect_value_branch && $if_node) {
                     _bind_arm_mys_undef($factory, $sim, $rhs_sim);
                     # AN ARM THAT PINNED A READ: the value is a Phi at the join -- the
