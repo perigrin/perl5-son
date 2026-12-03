@@ -377,7 +377,13 @@ class SoN::FromOptree 0.01 {
     sub _holds_a_floating_match (@nodes) {
         my %seen;
         while (defined(my $n = shift @nodes)) {
-            next if $seen{ refaddr $n }++ || defined $n->control_in;
+            next if $seen{ refaddr $n }++;
+            # (A /g MATCH IS PLACED wherever it is walked -- it stores pos(),
+            # sixth final audit U9 -- and its store in a multi-element arm is a
+            # memory version the list merge leaves unjoined: still refused.)
+            return true if $n->operation =~ /\A(?:RegexMatch|Match)\z/
+                && $n->can('flags') && ( $n->flags // '' ) =~ /g/;
+            next if defined $n->control_in;
             return true if $n->operation =~ /\A(?:RegexMatch|Match)\z/;
             push @nodes, grep { defined } $n->v1_inputs->@*;
         }
