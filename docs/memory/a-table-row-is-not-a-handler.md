@@ -40,6 +40,20 @@ reference, closure or named sub reaches. Keep `$$r` in the lists rule's places:
 taking it out sent 17 SAME probes (`f($$r, c())`) to REFUSED -- rerun the SAME
 probes after any narrowing, not just the class.
 
-Found, not fixed (not these classes): `$c && t(2) < t(3)` in value context
-runs the arm's calls twice (pre-existing in the `and` handler); the chain
-refuses an arm that calls for that reason (uh31).
+**An effect arm's value is a Phi at the join** (e877b01c). The value `and`
+built And(lhs, arm value) on the merged path unless the arm pinned a read, so
+`$c && t(2) < 3` handed chalk a tree over the call and t ran twice. As a Phi
+the arm is a block, and perl scopes `$1` to it: carry the captures out
+(`_pin_arm_captures`, shared with `_short_circuit_as_branch`). A grep-by-name
+subset of t/ (and|or|arm|value) missed that regression; another subset
+(share|capture|match) caught it -- run the full suite after a shared-path change.
+
+**A rule on the node beats a flag at each site** (U11): `shared` was set by
+hand at ~30 PadAccess builders and one (the s///r subject) forgot it. Set in
+PadAccess's ADJUST from `$SoN::FromOptree::SHARED_SLOTS`.
+
+**"Never other than its kind" is only true of its kind** (U18): a fresh
+[...] read as `%` always dies, yet `_through_ref_container` exempted every
+literal, so the deref was unpinned and an unused one fell out of the eval.
+Deparse does not render an unused pinned read, so its round trip cannot show
+the fix: test the wire (control_in plus an Exc edge).
