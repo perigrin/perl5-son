@@ -1452,6 +1452,26 @@ class SoN::FromOptree 0.01 {
         return 0;
     }
 
+    # _map_block_writes_its_scalar($cv, $mapstart, $ctx) -> true when a map or
+    # grep lists a `my` scalar its block stores (by the one table of stores).
+    # $_ is perl's alias of it and the walk lists the value: `my $x = 1; map {
+    # undef $x; $_ } $x` gave 1 for perl's undef (audit 7, V2 tn60). A slot a
+    # reference or a sub reaches is listed as its place and is not counted; a
+    # captured one is read from its cell, a value, and is.
+    sub _map_block_writes_its_scalar ($cv, $start, $ctx) {
+        my ( undef, $body, @items ) = do { my @k; for (my $k = $start->first; $k && $$k; $k = $k->sibling) { push @k, $k } @k };
+        return 0 unless $body;
+        my @targs = grep { $ctx->{cell_params}{$_} || $ctx->{cells}{$_} || !( $ADDR_TAKEN && $ADDR_TAKEN->{$_} ) && !$ctx->{addr_taken}{$_} && !$ctx->{shared_lexicals}{$_} }
+            map { $_->targ } grep { $_->name eq 'padsv' && $_->targ && !( $_->private & 128 ) } map { _strip_null($_) } @items;
+        return 0 unless @targs;
+        my @body = _subtree_ops($body);
+        for my $t (@targs) {
+            return 1 if grep { $_->name eq 'padsv' && $_->targ == $t && ( $_->flags & 32 ) } @body;    # OPf_MOD
+            return 1 if grep { SoN::FromOptree::ModSets::stores_var( $cv, $_, "p$t" ) } @body;
+        }
+        return 0;
+    }
+
     # _grep_block_writes_topic($grepstart) -> true when a grep read as a list
     # (not counted, not in void) has a block that writes $_ itself: an lvalue
     # $_, or a s///, tr///, chop or chomp with no target. Its results are the
@@ -10870,6 +10890,9 @@ class SoN::FromOptree 0.01 {
               . " grep returns are the elements, written after the walk read them\n"
                 if $word eq 'grep' && _grep_block_writes_topic($cv, $op);
             if ( my $gap = _alias_list_gap($cv, $op, $sim) ) { die $gap }
+            die "GAP: a map or grep over a `my` scalar its block may write is not yet lowered -- \$_ is"
+              . " perl's alias of the variable, and the walk binds it to the value\n"
+                if _map_block_writes_its_scalar($cv, $op, $ctx);
             my $items = $sim->pop_to_mark;
             die "GAP: $word over an empty list not yet lowered\n"
                 unless $items->@*;
@@ -11175,6 +11198,14 @@ class SoN::FromOptree 0.01 {
             }
             my $node = _undef_constant($factory);
             if (defined $undef_targ) {
+                # A CAPTURED SLOT IS ITS CELL, as `$x = undef` writes it: a
+                # PadAccess in the closure names a slot of a pad it does not
+                # own, and `$_[0]` kept the old value (audit 7, V2).
+                if ( my $cell = $ctx->{cell_params}{$undef_targ} // $ctx->{cells}{$undef_targ} ) {
+                    _place( $sim, $factory->make( 'CellWrite', inputs => [ $cell, $node ], mem => $sim->memory ) );
+                    $sim->push_node($node);
+                    return ($op->next, 'handled');
+                }
                 # A DEMOTED SLOT IS STORED, as `$h = undef` stores it. `f($h);
                 # undef $h` reads $h from memory afterwards; a rebind alone left
                 # that read at the call's memory version, still the reference.
