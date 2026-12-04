@@ -243,7 +243,10 @@ sub compile {
     # Unless it has not: perl runs CHECK after a parse that reported errors
     # ("had compilation errors"), and its failure status is in $? (tk45).
     # shortcut: a BEGIN whose system() failed also leaves $? set and is refused; key on the parser's error count if that shows up.
-    die "B::SoN: perl reports compilation errors; no wire for a program that does not compile\n" if $?;
+    # `partial` is the verifier's: it checks what compiled (chalk's Node/*.pm
+    # do not compile alone) and runs nothing.
+    die "B::SoN: perl reports compilation errors; no wire for a program that does not compile\n"
+        if $? && !grep { $_ eq 'partial' } @_;
     _xs_loads_restored();
     my @opts   = @_;
     my $format = 'text';

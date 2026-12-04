@@ -12,12 +12,12 @@ use File::Temp qw(tempdir);
 
 my $dir = tempdir( CLEANUP => 1 );
 my $n   = 0;
-sub son ($src) {
+sub son ($src, $opt = '') {
     my $f = "$dir/p" . ++$n . '.pl';
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $out = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $out = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN$opt $f 2>$dir/err);
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
     return ( $out, $err );
 }
@@ -33,5 +33,11 @@ for my $src (
 
 my ( $out ) = son('sub o { $_[0] } my $y = o(8); print "$y\n";');
 like $out, qr/^\{/, 'a program perl compiles still gets its wire';
+
+# THE VERIFIER ASKS FOR IT BY NAME: tools/wire-verify.pl checks the memory
+# threading of what compiled (chalk's Node/*.pm do not compile alone), and
+# runs nothing. `partial` writes that wire; nothing else gets one.
+( $out ) = son( 'sub o { $_[0] } o(7) = o(8) if 0; print "x\n";', ',partial' );
+like $out, qr/^\{/, 'partial: the verifier still gets the wire of what compiled';
 
 done_testing;

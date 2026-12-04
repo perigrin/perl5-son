@@ -88,7 +88,9 @@ subtest 'an ordinary lexical is not called a filehandle' => sub {
 # wrap the bareword in Coerce(Glob -> GlobRef) -- fabricating a reference from
 # a glob that is not one, which is why each spelling is stamped at its source.
 subtest 'a bareword handle is a Glob, and gains no coercion' => sub {
-    my $nodes = nodes_of('open(FOO, ">", "/dev/null") or die; close FOO;', 'bareword');
+    # (`use 5.42.0` forbids bareword handles: perl rejects the program, and
+    # B::SoN writes no wire for one perl rejects -- audit 7, tk45)
+    my $nodes = nodes_of('use feature "bareword_filehandles"; open(FOO, ">", "/dev/null") or die; close FOO;', 'bareword');
     my ($h) = grep { $_->{op} eq 'Constant' && ($_->{value} // '') eq 'FOO' } $nodes->@*;
     ok defined $h, 'the handle constant exists' or return;
     isnt $h->{stamp}, 'Str', 'the handle is not the string "FOO"';
