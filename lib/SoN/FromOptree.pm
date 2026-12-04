@@ -7258,6 +7258,22 @@ class SoN::FromOptree 0.01 {
         die "GAP: a tie of a lexical the sub also stores, or refers to, is not lowered\n"
             if grep { $_->name eq 'padsv' && $_->targ == $var->targ && $$_ != $$var
                       && ( $_->flags & B::OPf_MOD() ) && !$in_tied{ $$_ } } @ops;
+        # EACH READ IS A FETCH, and nothing on the wire says so: a read whose
+        # value nothing uses was dropped, and FETCH ran once for perl's three
+        # (audit 8 R26). One read op at most, and none in a sub closing over it.
+        my $t = $var->targ;
+        my $reads = grep { $_->name eq 'padsv' && $_->targ == $t && $$_ != $$var && !$in_tied{ $$_ } } @ops;
+        my $closed = grep { _anoncode_capture_info( $cv, $_ ) && grep { $_->{outer_idx} == $t } _anoncode_capture_info( $cv, $_ ) }
+            grep { $_->name eq 'anoncode' } @ops;
+        $closed ||= grep {
+            my $c = $_;
+            my $out = eval { $c->OUTSIDE };
+            my $names = ref($out) && $$out == $$cv ? eval { $c->PADLIST->ARRAYelt(0) } : undef;
+            $names && grep { my $pn = $names->ARRAYelt($_);
+                             ref($pn) eq 'B::PADNAME' && ( $pn->FLAGS & B::PADNAMEf_OUTER() ) && ( eval { $pn->PARENT_PAD_INDEX } // 0 ) == $t } 1 .. $names->MAX
+        } map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%*;
+        die "GAP: a tied lexical read more than once, or by a sub closing over it, is not lowered -- each read is a FETCH the wire does not say\n"
+            if $reads > 1 || $closed;
         return;
     }
 

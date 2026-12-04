@@ -23,4 +23,16 @@ unlike warnings_of($pkg . qq{tie my \$x, "C";\nprint \$x, "\\n";\n}),
 unlike warnings_of($pkg . qq{tie my \$x, "C";\nprint tied(\$x) ? "t" : "u", "\\n";\n}),
     qr/GAP: a tie/, 'tied() of it is not a store (pvm 416)';
 
+# EACH READ IS A FETCH, and the wire says none is: `my $v = $c` read nowhere
+# was dropped, and FETCH ran once for perl's three (audit 8 R26).
+like warnings_of($pkg . qq{tie my \$c, "C";\nmy \$v = \$c;\n\$v = \$c;\nprint \$c, "\\n";\n}),
+    qr/GAP: a tied lexical read more than once/, 'three reads';
+like warnings_of($pkg . qq{tie my \$c, "C";\nfor (1 .. 3) { my \$v = \$c }\nprint \$c, "\\n";\n}),
+    qr/GAP: a tied lexical read more than once/, 'a read in a loop and one after';
+# ...and a read in a sub that closes over it is not this sub's to see.
+like warnings_of($pkg . qq{tie my \$c, "C";\nsub f { print \$c }\nf();\n}),
+    qr/GAP: a tied lexical read more than once/, 'a named sub closes over it';
+like warnings_of($pkg . qq{tie my \$c, "C";\nmy \$f = sub { print \$c };\n\$f->();\n}),
+    qr/GAP: a tied lexical read more than once/, 'an anonymous sub closes over it';
+
 done_testing;
