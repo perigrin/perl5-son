@@ -7248,8 +7248,23 @@ class SoN::FromOptree 0.01 {
         my ($var) = grep { $_->name ne 'pushmark' }
             map { my @k; for (my $k = $op->first; $$k; $k = $k->sibling) { push @k, $k } @k }
             grep { $op->flags & B::OPf_KIDS() } $op;
-        return unless $var && $var->name eq 'padsv' && $var->targ;
         my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
+        # AN ELEMENT OF A TIED HASH OR ARRAY TAKEN AS A PLACE (`$h{a}++`,
+        # `f($h{a})`) was read twice, or read where perl FETCHes nothing (audit
+        # 8 R26): refused. (A multideref names its aggregate in its aux list.)
+        if ( $var && $var->name =~ /\Apad[ah]v\z/ && $var->targ && $root && $$root ) {
+            my $t = $var->targ;
+            my $place = sub ($e) {
+                my $p = eval { $e->parent } or return 0;
+                $p = $p->parent if $$p && $p->name =~ /\A(?:list|null)\z/ && ${ $p->parent };
+                return $$p && $p->name =~ /\A(?:i_)?(?:pre|post)(?:inc|dec)\z|\Aentersub\z/ ? 1 : 0;
+            };
+            die "GAP: an element of a tied hash or array taken as a place (++, --, a call's argument) is not lowered -- perl FETCHes it once, or not at all\n"
+                if grep { $place->($_) && (
+                    $_->name eq 'multideref' ? grep { !ref && /\A\d+\z/ && $_ == $t } eval { $_->aux_list($cv) }
+                  : $_->name =~ /\A[ah]elem\z/ && grep { $_->name =~ /\Apad[ah]v\z/ && $_->targ == $t } _subtree_ops($_) ) } _subtree_ops($root);
+        }
+        return unless $var && $var->name eq 'padsv' && $var->targ;
         return unless $root && $$root;
         my @ops = _subtree_ops($root);
         # tied() takes its operand as an lvalue, and does not store it.

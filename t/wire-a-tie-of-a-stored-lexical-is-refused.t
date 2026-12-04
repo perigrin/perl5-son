@@ -35,4 +35,14 @@ like warnings_of($pkg . qq{tie my \$c, "C";\nsub f { print \$c }\nf();\n}),
 like warnings_of($pkg . qq{tie my \$c, "C";\nmy \$f = sub { print \$c };\n\$f->();\n}),
     qr/GAP: a tied lexical read more than once/, 'an anonymous sub closes over it';
 
+# AN ELEMENT OF A TIED HASH OR ARRAY taken as a place (`$h{a}++`, `f($h{a})`)
+# was read twice, or read where perl FETCHes nothing (audit 8 R26).
+my $hpkg = qq{package H;\nsub TIEHASH { bless {}, "H" }\nsub FETCH { 42 }\nsub STORE { }\npackage main;\n};
+for my $body (q{$h{a}++;}, q{--$h{a};}, q{sub f { } f($h{a});}, q{my $k = "a"; $h{$k}++;}) {
+    like warnings_of($hpkg . qq{tie my %h, "H";\n$body\nprint "x\\n";\n}),
+        qr/GAP: an element of a tied hash or array taken as a place/, "refused: $body";
+}
+unlike warnings_of($hpkg . qq{tie my %h, "H";\n\$h{a} = 5;\nmy \$x = \$h{a} + \$h{a};\nprint "\$x\\n";\n}),
+    qr/GAP: an element of a tied/, 'a store and reads are not refused';
+
 done_testing;
