@@ -4592,13 +4592,35 @@ class SoN::FromOptree 0.01 {
         return $found;
     }
 
+    # _sub_last_statement($leavesub) -> the op whose value is the sub's: the
+    # body's last statement, and inside a `do` block or a bare block as that
+    # statement, ITS last statement -- the caller's context reaches it there
+    # too (audit 8, R9: `sub r { do { (1, 2, 3) } }` returned the 3). undef
+    # where the body is no statement list.
+    sub _sub_last_statement ($leave_op) {
+        return undef unless $leave_op && ref($leave_op) && $$leave_op;
+        my $body = $leave_op->first;
+        return undef unless $body && $$body && $body->name eq 'lineseq';
+        while (1) {
+            my ($last, $kid) = (undef, $body->first);
+            while ($kid && $$kid) { $last = $kid unless $kid->name =~ /\A(?:nextstate|dbstate|enter)\z/ || $kid->name eq 'null' && !( $kid->flags & B::OPf_KIDS ); $kid = $kid->sibling; }
+            return undef unless $last;
+            my $l = $last;
+            $l = $l->first while $l->name eq 'null' && ( $l->flags & B::OPf_KIDS ) && !${ $l->first->sibling };
+            if ( $l->name =~ /\A(?:leave|scope)\z/ && ( $l->flags & B::OPf_KIDS ) ) { $body = $l; next }
+            # (a bare block: enterloop and its lineseq, no condition)
+            if ( $l->name eq 'leaveloop' && $l->first->name eq 'enterloop'
+                 && ${ $l->first->sibling } && $l->first->sibling->name eq 'lineseq' && !${ $l->first->sibling->sibling } ) {
+                $body = $l->first->sibling;
+                next;
+            }
+            return $last;
+        }
+    }
+
     sub _leavesub_returns_list ($leave_op) {
-        return false unless $leave_op && ref($leave_op) && $$leave_op;
-        my $lineseq = $leave_op->first;
-        return false unless $lineseq && $$lineseq && $lineseq->name eq 'lineseq';
-        # The last kid of the lineseq is the sub's trailing (result) statement.
-        my ($last, $kid) = (undef, $lineseq->first);
-        while ($kid && $$kid) { $last = $kid; $kid = $kid->sibling; }
+        # The sub's trailing (result) statement.
+        my $last = _sub_last_statement($leave_op);
         # An implicit trailing list is an OP_LIST; an explicit `return (LIST)`
         # is an OP_RETURN wrapping the same pushmark+values (the return op is
         # peephole-elided from the EXEC chain, so this leavesub branch handles
@@ -4617,11 +4639,7 @@ class SoN::FromOptree 0.01 {
     }
     # _leavesub_list_items($leave_op) -> the operand ops of that list
     sub _leavesub_list_items ($leave_op) {
-        return () unless $leave_op && ref($leave_op) && $$leave_op;
-        my $lineseq = $leave_op->first;
-        return () unless $lineseq && $$lineseq && $lineseq->name eq 'lineseq';
-        my ($last, $kid) = (undef, $lineseq->first);
-        while ($kid && $$kid) { $last = $kid; $kid = $kid->sibling; }
+        my $last = _sub_last_statement($leave_op);
         return () unless $last && ($last->name eq 'list' || $last->name eq 'return');
         my @items;
         for (my $c = $last->first; $c && $$c; $c = $c->sibling) {
@@ -4647,11 +4665,7 @@ class SoN::FromOptree 0.01 {
     # the boundary still exists. `padav`/`padhv`/`rv2av`/`rv2hv` are the
     # aggregate reads; anything else contributes its own scalar value.
     sub _last_return_operand_is_aggregate ($leave_op) {
-        return false unless $leave_op && ref($leave_op) && $$leave_op;
-        my $lineseq = $leave_op->first;
-        return false unless $lineseq && $$lineseq && $lineseq->name eq 'lineseq';
-        my ($last, $kid) = (undef, $lineseq->first);
-        while ($kid && $$kid) { $last = $kid; $kid = $kid->sibling; }
+        my $last = _sub_last_statement($leave_op);
         return false
             unless $last && ($last->name eq 'list' || $last->name eq 'return');
         my $tail;
@@ -27549,9 +27563,8 @@ class SoN::FromOptree 0.01 {
     # return's own operands, or those of the trailing return perl nulled.
     sub _reread_exit_operands ($cv, $op, $sim, $factory, $opmap, $ctx) {
         if ( $op->name =~ /\Aleavesub(?:lv)?\z/ ) {
-            my $body = $op->first;
-            return unless $body && $$body && $body->name eq q{lineseq} && ( $body->flags & B::OPf_KIDS );
-            $op = $body->last;
+            # (its last statement, in a `do` or bare block too: audit 8, R9)
+            $op = _sub_last_statement($op);
             # (OR A LIST, the sub's value: `sub k { (f(1), $g, f(0), $g) }`)
             my $list = $op && $$op && ( $op->name eq 'list' || $op->name eq 'null' && $op->targ == B::opnumber(q{list}) )
                 && ( $op->flags & B::OPf_KIDS );
