@@ -357,6 +357,17 @@ sub compile {
 sub _translate_program {
     my ($filter) = @_;
     my ( $graphs, $classes ) = _discover_and_translate($filter);
+    # OPERATOR OVERLOADING has no word on the wire: `use overload '+' =>
+    # "add"` (a method name) left no trace and `+` added an address (audit 8 R25).
+    require overload;
+    # The program is refused as a GAP in its walk is (the wire is still written).
+    # (Overloaded is true after a bare `use overload;`, which overloads nothing)
+    if ( my ($pkg) = grep { overload::Overloaded($_) && do { my $p = $_; grep { overload::Method( $p, $_ ) } map { split ' ' } values %overload::ops } } sort keys %$classes ) {
+        my $g = 'main::__PROGRAM__';
+        delete $graphs->{$g};
+        $REFUSED{$g} = "GAP: operator overloading (use overload in $pkg) is not yet lowered";
+        warn "B::SoN: skipped $g: $REFUSED{$g}\n";
+    }
     my $phases = _phase_blocks();
     _start_up_refusal( $graphs, $phases );    # (before the start state joins the BEGIN blocks)
     _module_start_state( $graphs, $phases );
