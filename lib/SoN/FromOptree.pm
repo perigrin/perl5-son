@@ -1161,6 +1161,14 @@ class SoN::FromOptree 0.01 {
         return 1 if $node->can('each') && $node->each;
         return blessed($x) && $x->operation eq 'Subscript' && $x->v1_inputs->@* == 2 ? 1 : 0;
     }
+    # _ref_kind_type($node) -> the stamp a dereference of $node is read by:
+    # its own, or, through a bless (which hands on its reference, stamped
+    # Unknown), its operand's.
+    sub _ref_kind_type ($n) {
+        $n = $n->inputs->[0] while blessed($n) && $n->operation eq 'Call' && ( eval { $n->name } // '' ) eq 'bless'
+            && blessed( $n->inputs->[0] );
+        return blessed($n) && $n->stamp ? $n->stamp->type : 'Unknown';
+    }
     sub _through_ref_container ($c) {
         return 0 unless blessed($c) && $c->can('operation');
         my $op = $c->operation;
@@ -7530,6 +7538,22 @@ class SoN::FromOptree 0.01 {
         # Defined(the name): true for a sub that does not exist (audit 8 R27).
         die "GAP: `defined &{EXPR}` (whether a sub named at run time exists) is not yet lowered\n"
             if $name eq 'defined' && ($op->flags & 4) && $op->first->name eq 'rv2cv';
+        # @$n, %$n, $$n OF A VALUE OF ANOTHER KIND dies in perl whatever takes
+        # it; the wire says it only where an element is read (audit 8 R1:
+        # `\@$n`, `f(@$n{"a"})`, `sprintf "%s", %$n` lived). Refused where the
+        # stamp says so (TypeLibrary::deref_dies_of).
+        if ($name =~ /\Arv2([ahs])v\z/ && $sim->stack_depth > 0 && ( $op->flags & B::OPf_KIDS() )
+                && _strip_null( $op->first )->name ne 'gv' && $sim->peek_node && $sim->peek_node->stamp) {
+            my $sigil = { a => '@', h => '%', s => '$' }->{$1};
+            my $t = _ref_kind_type( $sim->peek_node );
+            die "GAP: a dereference of a value perl does not take as that kind (${sigil}{} of a $t) is not yet lowered -- perl dies there\n"
+                if B::SoN::TypeLibrary::deref_dies_of( $sigil, $t, $op->private & 2 );   # OPpHINT_STRICT_REFS
+            # ...and $$n OF UNDEF where perl makes the scalar -- a call's
+            # argument, `\$$n` (OPf_MOD), `defined $$n` (OPf_SPECIAL) -- is not
+            # made on the wire: chalk died, or left $n undef (audit 8 R2).
+            die "GAP: a scalar dereference of undef perl makes the scalar for (autovivification) is not yet lowered\n"
+                if $sigil eq '$' && $t eq 'Undef' && ( $op->flags & ( B::OPf_MOD() | B::OPf_SPECIAL() ) );
+        }
         # A STRING EVAL OF CODE KNOWN HERE (one of a few pure literals) is its
         # value, folded: it reads and writes nothing, so no lexical is seen.
         if ($name eq 'entereval' && defined(my $folded = _fold_string_eval($sim, $factory))) {
@@ -8687,6 +8711,13 @@ class SoN::FromOptree 0.01 {
             my $under_srefgen = $$nx && $nx->name eq 'srefgen';
 
             my $top = $sim->peek_node;
+            # `\&$x` OF A VALUE was a reference to the value (ScalarRef):
+            # perl's is the code itself, and of any other kind it dies ("Not
+            # a CODE reference") -- audit 8 R1.
+            # (A name, not under strict refs, is the sub of that name.)
+            die "GAP: `\\&\$x` of a value not known to be a code reference is not yet lowered\n"
+                if $under_srefgen && _strip_null( $op->first )->name ne 'gv'
+                && !( $top && $top->isa('SoN::IR::Node::Constant') && ( $top->const_type // '' ) eq 'string' && !( $op->private & 2 ) );
             if ($under_srefgen && $top
                 && $top->isa('SoN::IR::Node::Constant')
                 && ($top->const_type // '') eq 'string'
@@ -8770,6 +8801,19 @@ class SoN::FromOptree 0.01 {
             }
         }
 
+        # A GLOB OF A VALUE (`*$n`, `*{$n}{ARRAY}`) is handed on as the value:
+        # right for a glob, and perl dies of a value of any other kind it reads
+        # ("Not a GLOB reference"; undef; a string under strict refs) -- audit
+        # 8 R1. Refused by its stamp; a store's target (`*{"x"} = ...`) is not.
+        # shortcut: a value of no known kind (Unknown, Scalar) is handed on as
+        # before (Carp's `*$_{HASH}` of a stash entry); a proof it is a glob
+        # would refuse the rest.
+        if ($name eq 'rv2gv' && $sim->stack_depth > 0 && !( $op->flags & B::OPf_MOD() )
+                && _strip_null( $op->first )->name ne 'gv') {
+            my $t = _ref_kind_type( $sim->peek_node );
+            die "GAP: a glob of a value perl does not take as one (`*\$x` of a $t) is not yet lowered -- perl dies there\n"
+                unless $t =~ /Glob|\A(?:Unknown|Scalar)\z/ || $t eq 'Str' && !( $op->private & 2 );   # OPpHINT_STRICT_REFS
+        }
         if ($name eq 'rv2gv' && $sim->stack_depth > 0) {
             my $top = $sim->peek_node;
             if ($top && $top->isa('SoN::IR::Node::Constant')

@@ -622,6 +622,22 @@ sub core_tpm_path () {
 # core_builtins() -> the builtins CORE.tpm typed (a measured row may win).
 sub core_builtins () { return sort keys %CORE }
 
+# deref_dies_of($sigil, $type, $strict) -> true where perl's rv2av, rv2hv or
+# rv2sv ($sigil @, %, $) of a value of stamp $type dies whatever takes it:
+# a reference of another kind ("Not an ARRAY reference"; an object of the
+# class feature is reftype OBJECT; qr// is REGEXP, which `$$r` reads), and
+# under strict refs a string or a number. Undef is not here: a store or a
+# reference taken makes the aggregate (autovivification). (audit 8 R1)
+my %REF_KIND = ( '@' => 'ArrayRef', '%' => 'HashRef', '$' => 'ScalarRef' );
+sub deref_dies_of ( $sigil, $type, $strict ) {
+    my $want = $REF_KIND{$sigil} // return 0;
+    my $t = SoN::IR::Stamp->new( type => $type );
+    return 0 if $t->is_subtype_of( SoN::IR::Stamp->new( type => $want ) );
+    return 0 if $sigil eq '$' && $type eq 'Regex';
+    return 1 if grep { $t->is_subtype_of( SoN::IR::Stamp->new( type => $_ ) ) } qw(ArrayRef HashRef ScalarRef CodeRef GlobRef Object Regex);
+    return ( $strict && grep { $t->is_subtype_of( SoN::IR::Stamp->new( type => $_ ) ) } qw(Str Boolean) ) ? 1 : 0;
+}
+
 # declare($name, \%signature) -- assert a signature for a function we do not
 # compile. Same row shape as a builtin: { operands => [...], result => '...' }.
 sub declare ($name, $sig) {
