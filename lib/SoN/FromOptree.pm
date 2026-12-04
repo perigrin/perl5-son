@@ -1044,7 +1044,7 @@ class SoN::FromOptree 0.01 {
     # of a reference just made (`${ \ $a[i] }`, a foreach alias's read).
     sub _may_die_through_ref ($node) {
         my $op = $node->operation;
-        return 0 unless $op =~ /\A(?:Subscript|Exists|PostfixDeref)\z/;
+        return 0 unless $op =~ /\A(?:Subscript|Exists|PostfixDeref|Slice)\z/;
         # ONLY WHERE THE PROGRAM READS: the op stepped is the deref, the
         # element or the exists. A foreach's or a map's own reads of its list
         # (made stepping enteriter, mapstart) are its iteration -- the list
@@ -1053,7 +1053,9 @@ class SoN::FromOptree 0.01 {
         # (A READ names the memory it reads; one with none is a location -- the
         # element a `\$a[i]` refers to, a foreach alias's -- not a read)
         return 0 unless $node->v1_inputs->@* > ( $op eq 'PostfixDeref' ? 1 : 2 );
-        my $c = $node->v1_inputs->[0];
+        # (A SLICE's container is its last input before memory, its keys first:
+        # `@$h[0]` of a hash reference dies as an element does -- audit 7, V7)
+        my $c = $op eq 'Slice' ? $node->v1_inputs->[-2] : $node->v1_inputs->[0];
         # A FRESH [...] OR {...} READ AS THE OTHER KIND always dies ("Not a
         # HASH reference"): `%$n` of `my $n = [1]` (sixth final audit, U18).
         my $want = $op eq 'PostfixDeref' ? { '@' => 'ArrayLiteral', '%' => 'HashLiteral' }->{ $node->sigil // '' }
@@ -1076,6 +1078,12 @@ class SoN::FromOptree 0.01 {
         $kid = $kid->first while $kid->name eq 'null' && ( $kid->flags & B::OPf_KIDS() ) && ${ $kid->first };
         return $kid->name ne 'gv' if $name =~ /\A(?:rv2av|rv2hv|rv2sv)\z/;
         return _op_derefs($kid) if $name eq 'exists' || $name eq 'av2arylen';
+        # (a slice, read: its container is its last kid)
+        if ( $name =~ /\A(?:aslice|hslice)\z/ ) {
+            return 0 if $op->flags & B::OPf_MOD();
+            my $c = _strip_null( $op->last );
+            return $c->name =~ /\A(?:rv2av|rv2hv)\z/ && _op_derefs($c);
+        }
         return $kid->name =~ /\A(?:rv2av|rv2hv)\z/ && _op_derefs($kid) if $name =~ /\A(?:aelem|helem)\z/;
         return 0;
     }
