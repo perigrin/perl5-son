@@ -8714,10 +8714,11 @@ class SoN::FromOptree 0.01 {
             # `\&$x` OF A VALUE was a reference to the value (ScalarRef):
             # perl's is the code itself, and of any other kind it dies ("Not
             # a CODE reference") -- audit 8 R1.
-            # (A name, not under strict refs, is the sub of that name.)
+            # (A name -- `\&foo`, its gv under an ex-list, or `\&{"foo"}`,
+            # which strict refs allows -- is the sub of that name.)
             die "GAP: `\\&\$x` of a value not known to be a code reference is not yet lowered\n"
-                if $under_srefgen && _strip_null( $op->first )->name ne 'gv'
-                && !( $top && $top->isa('SoN::IR::Node::Constant') && ( $top->const_type // '' ) eq 'string' && !( $op->private & 2 ) );
+                if $under_srefgen && !( _find_gv_op($op) && _only_nulls_over_gv( $op->first ) )
+                && !( $top && $top->isa('SoN::IR::Node::Constant') && ( $top->const_type // '' ) eq 'string' );
             if ($under_srefgen && $top
                 && $top->isa('SoN::IR::Node::Constant')
                 && ($top->const_type // '') eq 'string'
@@ -8807,12 +8808,16 @@ class SoN::FromOptree 0.01 {
         # 8 R1. Refused by its stamp; a store's target (`*{"x"} = ...`) is not.
         # shortcut: a value of no known kind (Unknown, Scalar) is handed on as
         # before (Carp's `*$_{HASH}` of a stash entry); a proof it is a glob
-        # would refuse the rest.
+        # would refuse the rest. `open $fh` fills an undef `my $fh` in place
+        # and its stamp still says Undef. shortcut: Undef is handed on in a
+        # sub that opens a handle anywhere; ask which variable when it matters.
         if ($name eq 'rv2gv' && $sim->stack_depth > 0 && !( $op->flags & B::OPf_MOD() )
                 && _strip_null( $op->first )->name ne 'gv') {
             my $t = _ref_kind_type( $sim->peek_node );
+            my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
+            my $opens = $t eq 'Undef' && grep { $_->name =~ /\A(?:open|open_dir|socket|accept|pipe_op|sysopen|sockpair)\z/ } _subtree_ops($root);
             die "GAP: a glob of a value perl does not take as one (`*\$x` of a $t) is not yet lowered -- perl dies there\n"
-                unless $t =~ /Glob|\A(?:Unknown|Scalar)\z/ || $t eq 'Str' && !( $op->private & 2 );   # OPpHINT_STRICT_REFS
+                unless $t =~ /Glob|\A(?:Unknown|Scalar|Object|BlessedRef)\z/ || $opens ||$t eq 'Str' && !( $op->private & 2 );   # OPpHINT_STRICT_REFS
         }
         if ($name eq 'rv2gv' && $sim->stack_depth > 0) {
             my $top = $sim->peek_node;
@@ -27766,6 +27771,18 @@ class SoN::FromOptree 0.01 {
         my @later;
         for ( my $s = $o->sibling; $s && $$s; $s = $s->sibling ) { push @later, $s }
         return @later;
+    }
+
+    # every op under $op is a null (an ex-op) or the gv: a bare name, not
+    # `\&{$h{x}}` whose gv is the hash's
+    sub _only_nulls_over_gv ($op) {
+        return 1 unless $op && ref($op) && $$op;
+        return 0 unless $op->name =~ /\A(?:null|gv|pushmark)\z/;
+        return 1 unless $op->flags & 4;   # OPf_KIDS
+        for ( my $kid = $op->first; $kid && $$kid; $kid = $kid->sibling ) {
+            return 0 unless _only_nulls_over_gv($kid);
+        }
+        return 1;
     }
 
     sub _find_gv_op ($op) {

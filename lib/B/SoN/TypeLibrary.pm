@@ -634,7 +634,7 @@ sub deref_dies_of ( $sigil, $type, $strict ) {
     my $t = SoN::IR::Stamp->new( type => $type );
     return 0 if $t->is_subtype_of( SoN::IR::Stamp->new( type => $want ) );
     return 0 if $sigil eq '$' && $type eq 'Regex';
-    return 1 if grep { $t->is_subtype_of( SoN::IR::Stamp->new( type => $_ ) ) } qw(ArrayRef HashRef ScalarRef CodeRef GlobRef Object Regex);
+    return 1 if grep { $t->is_subtype_of( SoN::IR::Stamp->new( type => $_ ) ) } qw(ArrayRef HashRef ScalarRef CodeRef GlobRef Regex);  # not Object: `X->new` and `$self` are stamped it whatever they bless
     return ( $strict && grep { $t->is_subtype_of( SoN::IR::Stamp->new( type => $_ ) ) } qw(Str Boolean) ) ? 1 : 0;
 }
 
