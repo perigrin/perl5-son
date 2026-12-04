@@ -16438,7 +16438,8 @@ class SoN::FromOptree 0.01 {
             $w{ $op->targ } = 1 if $name eq 'padsv_store' && $op->targ;
             $w{ $op->targ } = 1 if ( $op->private & B::OPpTARGET_MY() ) && $op->targ && $name !~ /\Apad/;
             # a scalar-context range (flip-flop) keeps its state in its own slot
-            $w{ $op->targ } = 1 if $name =~ /\A(?:flip|flop|range)\z/ && $op->targ;
+            # (in list context it makes a list and keeps no state)
+            $w{ $op->targ } = 1 if $name =~ /\A(?:flip|flop|range)\z/ && $op->targ && ( $op->flags & 3 ) != 3;
             if ( $name eq 'padrange' && $intro ) { $w{$_} = 1 for $op->targ .. $op->targ + ( $op->private & B::OPpPADRANGE_COUNTMASK() ) - 1 }
             # an assignment's target (not an element's: memory)
             $pads->( $op->last )
@@ -16916,7 +16917,8 @@ class SoN::FromOptree 0.01 {
     # loop binds it, and puts it back where it ends.
     # ($all: the whole body; else the ops on its way round, as the header's
     # Phis ask)
-    sub _body_writes ($start, $key, $all = 1) {
+    # ($values: the iterator runs over a list of temporaries, _list_of_temporaries)
+    sub _body_writes ( $start, $key, $all = 1, $values = 0 ) {
         my $demoted = $key =~ /\A\d+\z/ && $ADDR_TAKEN && $ADDR_TAKEN->{$key};
         my @ops = _loop_cycle_ops( $start, $all );
         my %inner;
@@ -16929,7 +16931,17 @@ class SoN::FromOptree 0.01 {
             next unless $body && $$body && $$body != $$start && !grep { $$_ == $$start } _subtree_ops($body);
             $inner{$$_} = 1 for $o->name eq 'enteriter' ? _loop_cycle_ops( $body, 1 ) : _subtree_ops($body);
         }
-        return ( grep { !$inner{$$_} && _op_writes_key( $_, $key ) && ( !$demoted || _demoted_rebinds($_) ) } @ops ) ? 1 : 0;
+        return ( grep { !$inner{$$_} && _op_writes_key( $_, $key ) && ( !$demoted || _demoted_rebinds( $_, $values ) ) } @ops ) ? 1 : 0;
+    }
+
+    # _list_of_temporaries($array) -> true for a foreach list that is no one's
+    # variable (a literal list of values, no place among them): a demoted
+    # iterator over it is a slot of its own, not its element.
+    sub _list_of_temporaries ($array) {
+        return $array->can('operation') && $array->operation eq 'ArrayLiteral'
+            && !defined( eval { $array->symbol } )
+            && ( $array->stamp ? $array->stamp->type : '' ) ne 'ArrayRef'    # (a [...] is a container)
+            && !grep( { $_ isa SoN::IR::Node::Access && $_->place } $array->inputs->@* ) ? 1 : 0;
     }
 
     # _demoted_rebinds($op) -> whether a write _op_writes_key found rebinds a
@@ -16937,7 +16949,10 @@ class SoN::FromOptree 0.01 {
     # Measured on `eval { for my $x (@a) { WRITE } die }` (probes f/n03,
     # f/n20, al/g03) over `my @a` and `our @a`. A form this misses is
     # refused where the walk finds it (_check_writes).
-    sub _demoted_rebinds ($op) {
+    # ($values: over a list of temporaries the slot is read through its
+    # binding, and an increment stores and rebinds it -- the increment's
+    # "slot in memory read through a binding")
+    sub _demoted_rebinds ( $op, $values = 0 ) {
         # (an s/// rebinds it where the loop body's own walker meets it, a
         # statement of the pass; in an arm the main walker stores it in place:
         # chalk's EmitHelpers::_repair_stale_merge, `if (...) { $line =~ s/// }`)
@@ -16963,6 +16978,7 @@ class SoN::FromOptree 0.01 {
         return 0 unless $up && $$up;
         my $u = $up->name;
         return 1 if $u =~ /\A(?:subst|trans)\z/;
+        return 1 if $values && $u =~ /\A(?:i_)?(?:pre|post)(?:inc|dec)\z/;
         return 1 if ( $up->flags & B::OPf_STACKED() ) && $u !~ /\A(?:sassign|aassign|concat|multiconcat)\z/;
         return 0;
     }
@@ -17016,6 +17032,8 @@ class SoN::FromOptree 0.01 {
             $up = eval { $up->parent };
         }
         $up = eval { $up->parent } while $up && $$up && $up->name eq 'null';
+        # (a block deref, `@{$_}[1 .. 2]`, is its block's value: what derefs it)
+        $up = eval { $up->parent } while $up && $$up && $up->name eq 'scope' && $up->parent->name =~ /\Arv2[ash]v\z/;
         return 0 unless $up && $$up;
         my $u = $up->name;
         return 1 if $u =~ /\A(?:chomp|chop|schomp|schop)\z/;
@@ -18673,7 +18691,9 @@ class SoN::FromOptree 0.01 {
         # at runtime with a readonly error, so there is no legal program whose
         # write-back would target a constant.
         # (read off the body's ops, checked after the walk: _braun_phis)
-        my $writes_iter = _body_writes($body_start, $x_targ);
+        # (a demoted iterator over a list of temporaries holds a value: `++`
+        # rebinds it -- _demoted_rebinds; eighth final audit, trs015)
+        my $writes_iter = _body_writes($body_start, $x_targ, 1, _list_of_temporaries($array));
 
         # AN UNPROVEN LIST lowers only a body that reaches it through the
         # iterator alone -- see _unproven_list_reach. Read once: a nested loop
@@ -19137,11 +19157,7 @@ class SoN::FromOptree 0.01 {
         # it happens, so nothing is written back at the pass's end and a die
         # leaving the pass leaves the element written (final audit class G).
         # Over a list of temporaries (no one's variable) the slot is a copy.
-        my $iter_is_element = $demoted_iter
-            && !( $array->can('operation') && $array->operation eq 'ArrayLiteral'
-                  && !defined(eval { $array->symbol })
-                  && ( $array->stamp ? $array->stamp->type : '' ) ne 'ArrayRef'   # (a [...] is a container)
-                  && !grep { $_ isa SoN::IR::Node::Access && $_->place } $array->inputs->@* );
+        my $iter_is_element = $demoted_iter && !_list_of_temporaries($array);
         # (A LIST A CALL RETURNS -- `values %h`, a grep's -- may be perl's
         # aliases of what the call read: its element is no place on the wire.)
         die "GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's"

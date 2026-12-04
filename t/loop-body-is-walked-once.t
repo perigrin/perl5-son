@@ -117,6 +117,14 @@ EOS
 program_walked_once( 'an increment of $_ (aun115)', 'my @a=(1,2); $_++ for @a; print "@a\n";', 1 );
 program_walked_once( 'an s/// of $_ (POSIX::import)', 'my @l = ("a_h", "b"); s/^(?=\w+_h$)/:/ for @l; print "@l\n";', 1 );
 program_walked_once( 'an op= on a lexical alias (aun113)', 'my @a=(1,2); for my $e (@a) { $e *= 2 } print "@a\n";', 1 );
+# (a demoted iterator over a list of temporaries holds a value, not its
+# element: `++` and `--` rebind it, as an op= does -- eighth audit, trs015)
+# (translated whole, not rendered: the deparser has no name for a store into
+# a literal list -- `$e += 1` there is the same)
+program_walked_once( 'an increment of a demoted iterator over temporaries (trs015)',
+    'my $v = eval { for my $e (1, 2) { $e++ } 1 }; print $v ? "v" : "died", "\n";', 1, refused => 1 );
+program_walked_once( 'a pre-decrement of a demoted iterator over temporaries',
+    'my $s = ""; eval { for my $e (1, 2) { --$e; $s .= $e } 1 }; print "$s\n";', 1, refused => 1 );
 
 # A PHI'S STAMP the back edge does not keep: an element of @_, a method's value.
 program_walked_once( 'a Phi whose init is undef (corpus 106)',
