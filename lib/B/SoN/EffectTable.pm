@@ -240,6 +240,16 @@ sub bound_target ($op) {
     return $up->first;
 }
 
+# subst_r_target($op) -> for an `s///r`, the op whose SV it pushes when
+# nothing matches: perl hands on its target itself, not a copy (seventh final
+# audit, V6). Its first kid where bound by =~, else `$_` -- returned as the
+# subst itself, a place no rule can name. Undef for any other op.
+sub subst_r_target ($op) {
+    require B;
+    return undef unless $op->name eq 'subst' && ( ( eval { $op->pmflags } // 0 ) & B::PMf_NONDESTRUCT() );
+    return ( $op->flags & B::OPf_STACKED() ) ? $op->first : $op;
+}
+
 # pushes_new_value($op) -> true when what the op pushes is a value of its own
 # -- its TARG, a new reference, an immortal yes/no/undef, a constant -- and
 # not an SV of the program that a later operand could store (fifth final
@@ -265,6 +275,12 @@ sub pushes_new_value ($op) {
     # (in an lvalue's place substr, vec, pos and keys push a proxy of their operand)
     # (`keys %h = N` is one; in a list keys are new strings)
     return 0 if ( $n =~ /\A(?:substr|vec|pos|av2arylen)\z/ || $n eq q{keys} && $want != 3 ) && ( $op->flags & B::OPf_MOD() );
+    # (an `s///r` hands on its target where nothing matches: new only if that is)
+    if ( defined( my $t = subst_r_target($op) ) ) {
+        return 0 if $$t == $$op;
+        $t = $t->first while $t->name eq q{null} && ( $t->flags & B::OPf_KIDS() ) && ${ $t->first } && !${ $t->first->sibling };
+        return pushes_new_value($t);
+    }
     return 1 if $NEW_VALUE{$n};
     # (bless hands on its first operand: a new reference where that one is new)
     if ( $n eq q{bless} && ( $op->flags & B::OPf_KIDS() ) ) {

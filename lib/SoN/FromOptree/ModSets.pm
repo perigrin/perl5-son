@@ -126,7 +126,21 @@ sub _lex ( $cv, $targ ) {
 # or a closure reaches (SoN::FromOptree::_address_taken).
 my %REFERENCED;
 sub _referenced ($cv) {
-    return $REFERENCED{$$cv} //= _fo('_address_taken')->( $cv, _root($cv), 1 );
+    return $REFERENCED{$$cv} //= do {
+        my $t = _fo('_address_taken')->( $cv, _root($cv), 1 );
+        # (AND ITS ARRAYS AND HASHES `\@a`, `\%h`, `\(@a)` reach: _address_taken
+        # marks scalars only -- seventh final audit, V1: `(@a, c(\@a))`)
+        my $root = _root($cv);
+        for my $o ( $root ? _fo('_subtree_ops')->($root) : () ) {
+            next unless $o->name =~ /\A s?refgen \z/x;
+            my @k = _kids($o);
+            while ( my $k = shift @k ) {
+                if ( $k->name =~ /\Apad[ah]v\z/ ) { $t->{ $k->targ } = 1 if $k->targ; next }
+                push @k, _kids($k) if $k->name eq 'null';
+            }
+        }
+        $t;
+    };
 }
 
 # _lex_effects($cv, $targ, $reshape, $key) -> the effects of a store into a pad
@@ -251,6 +265,8 @@ sub _target_effects ( $cv, $op, $how = 'whole' ) {
     }
     return map { $_->{reshape} = 1; $_ } _target_effects( $cv, ( _kids($op) )[0], 'whole' ) if $n eq 'av2arylen';
     return _target_effects( $cv, ( _kids($op) )[0], 'whole' ) if $n =~ /\A(?:substr|vec|pos)\z/;
+    # (an `s///r` that matches nothing is its target -- `$_` unbound: unknown)
+    if ( my $t = B::SoN::EffectTable::subst_r_target($op) ) { return $$t == $$op ? _effect('U') : _target_effects( $cv, $t, $how ) }
     return _effect('U') if $n =~ /\Aentersub\z/;   # an lvalue sub
     return ();
 }

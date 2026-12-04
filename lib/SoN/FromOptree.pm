@@ -11929,7 +11929,11 @@ class SoN::FromOptree 0.01 {
             # already says NUMBER is Add the same operation; otherwise the
             # operand keeps its string until perl decides. Decrement has no
             # magic form, so `--` stays a Subtract whatever it is given.
+            # (NOT the read's stamp where a `local` was the name's last write:
+            # the stamp is the name's before it, the scalar a new undef, and
+            # `$x++` must yield 0 -- seventh final audit, V9: `f(local($x), $x++)`)
             my $old_type = ($old->can('stamp') && $old->stamp)
+                && !( defined $entry_lvalue && $old isa SoN::IR::Node::EntryDef && _last_write_is_local( $sim->memory, $old ) )
                 ? $old->stamp->type : 'Unknown';
             my $new = ($dir eq 'inc' && $old_type !~ /\A(?:Int|Num|Boolean)\z/)
                 ? $factory->make('Increment', inputs => [$old],
@@ -26836,7 +26840,8 @@ class SoN::FromOptree 0.01 {
         $o = _strip_null($o);
         my $n = $o->name;
         # (a grep's or foreach's own item is OPf_MOD: its alias may be written)
-        return ($o) if $n =~ /\A(?:pad|rv2)[ah]v\z/ && ( $o->flags & 3 ) == 3 && !( $o->flags & ( $item ? B::OPf_REF : B::OPf_MOD | B::OPf_REF ) );
+        # (no context, 0, is a sub's return list: the caller's, a list -- seventh final audit, V1)
+        return ($o) if $n =~ /\A(?:pad|rv2)[ah]v\z/ && ( $o->flags & 3 ) != 2 && ( $o->flags & 3 ) != 1 && !( $o->flags & ( $item ? B::OPf_REF : B::OPf_MOD | B::OPf_REF ) );
         my @k = _operand_kids_of_list($o);
         return _strip_null( $k[-1] ) if $n =~ /\A(?:aslice|hslice|kvaslice|kvhslice)\z/ && @k;
         return _strip_null( $k[0] ) if $n =~ /\A(?:values|avalues)\z/ && @k;
@@ -27191,6 +27196,10 @@ class SoN::FromOptree 0.01 {
         # (`$h{a} //= 1` hands on its target)
         return _sv_may_be_stored( $cv, _strip_null( $p->first ), $eff, $matches )
             if $p->name =~ /\A(?:or|and|dor)assign\z/ && ( $p->flags & B::OPf_KIDS );
+        # (so does an `s///r` that matches nothing)
+        if ( my $t = B::SoN::EffectTable::subst_r_target($p) ) {
+            return _sv_may_be_stored( $cv, _strip_null($t), $eff, $matches ) if $$t != $$p;
+        }
         my $n = $p->name;
         return $matches ? 1 : 0 if _capture_var( $cv, $p );
         return 0 unless @$eff;
@@ -27336,6 +27345,23 @@ class SoN::FromOptree 0.01 {
         # final audit, U12: `sub g { $x = 9; "@_" } g(($z ? 0 : $x))` printed 1
         # for 9. A later argument's store into them is the lists rule's, which
         # reads them again at the call.)
+        # (A LIST ASSIGNMENT hands on each of its targets. Beside another
+        # argument the walk cannot line its values up with ops, and takes a
+        # target's value for a place: a `my` target bound to a read of a
+        # variable the assignment or an argument stores became THAT variable
+        # -- seventh final audit, V3: `f($x, (($x, $y) = ($y, $x)))` was
+        # `5,5,5`. A callee's store through @_ reached no target.)
+        for my $o ( map { _strip_null($_) } @a ) {
+            next unless $o->name eq 'aassign' && ( $o->flags & 3 ) != 2 && !_assigns_one_array($o);
+            my $site = SoN::FromOptree::ModSets::_site( $cv, $call );
+            my $eff = [ map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @a ];
+            my $read_stored = grep { $_->name =~ /\A(?:padsv|gvsv|rv2sv)\z/ && _sv_may_be_stored( $cv, $_, $eff, 0 ) }
+                map { _strip_null($_) } grep { $_->name ne 'pushmark' } _list_kids( $o->first );
+            die "GAP: a call's argument perl hands on as an SV (aassign) is each of its targets, which the wire does not"
+              . " pass beside another argument when it reads a variable a store here may change, or to a callee that"
+              . " stores through \@_ -- not yet lowered\n"
+                if @a > 1 && $read_stored || $site->{unknown} || SoN::FromOptree::ModSets::call_stores_through_args( $cv, $call );
+        }
         my $named_sv = sub ($o) { $o->name ne 'rv2sv' || _scalar_gv_op($o) };
         my $placed = sub ($o) { $o = _strip_null($o); ( $o->name =~ /\A(?:padsv|gvsv|rv2sv|aelem|helem|multideref|aelemfast(?:_lex)?|sassign|padsv_store|(?:i_)?pre(?:inc|dec))\z/ || defined _arg_place_target($o) ) && !_capture_var( $cv, $o ) };
         my $var_arms = sub ($o) { $o = _strip_null($o); $o->name eq 'cond_expr'
@@ -27378,6 +27404,18 @@ class SoN::FromOptree 0.01 {
             }
         }
         return;
+    }
+
+    # _last_write_is_local($mem, $entrydef) -> true when the nearest write of
+    # the name on the chain back from $mem is its `local` (up to a Phi)
+    sub _last_write_is_local ( $mem, $n ) {
+        for ( my $m = $mem; blessed($m) && $m->operation ne 'Phi'; $m = $m->can('mem_in') ? $m->mem_in : undef ) {
+            next unless $m isa SoN::IR::Node::EntryWrite;
+            my $t = $m->v1_inputs->[0];
+            next unless blessed($t) && $t->can('symbol') && $t->symbol eq $n->symbol && ( $t->package // '' ) eq ( $n->package // '' );
+            return $m->local ? 1 : 0;
+        }
+        return 0;
     }
 
     # _before_local_of($entrydef, $mem, $since) -> $mem, or, where a `local`
