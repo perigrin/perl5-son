@@ -7582,6 +7582,11 @@ class SoN::FromOptree 0.01 {
             }
 
             my $subject = $sim->pop_node;
+            # AN ASSIGNMENT AS THE SUBJECT trims its target: `chomp(my $e = $@)`
+            # pushed $@, and the trim went into $@ (eighth final audit, R22)
+            if ( my $target = _assignment_target_of( $op->first ) ) {
+                $subject = _chomp_target_node( $cv, $target, $sim, $factory, $ctx );
+            }
             my $node = _make_chomp($factory, $sim, $subject, $name);
 
             # THE EXPRESSION YIELDS WHAT WAS REMOVED, NOT THE TRIMMED STRING.
@@ -13372,7 +13377,11 @@ class SoN::FromOptree 0.01 {
                     die "GAP: a copy of \@_ into an array in a sub that changes \@_ after it is not yet lowered --"
                       . " the wire binds the array to \@_ itself\n"
                         if grep { $_->name =~ /\A(?:shift|pop|splice|push|unshift)\z/
-                                  && ( !( $_->flags & B::OPf_KIDS ) || $is_args->( $_->first ) ) } $looped || !defined $at ? @all : @all[ $at + 1 .. $#all ];
+                                  && ( !( $_->flags & B::OPf_KIDS ) || $is_args->( $_->first ) )
+                              # (a list assignment into @_, `$#_ = N` -- eighth final audit, R28)
+                              || $_->name eq 'aassign' && grep( { $is_args->($_) } _list_kids( $_->last ) )
+                              || $_->name eq 'av2arylen' && ( $_->flags & B::OPf_MOD ) && $is_args->( $_->first )
+                            } $looped || !defined $at ? @all : @all[ $at + 1 .. $#all ];
                 }
             }
             # The LHS list is the most recent mark; the RHS list (if present) is
@@ -25776,6 +25785,41 @@ class SoN::FromOptree 0.01 {
     # subject is stored back, so the list form cannot drift from the scalar
     # one -- the "one operator, N declaration sites" failure this project
     # keeps hitting.
+    # _assignment_target_of($op) -> the target op of a scalar assignment $op
+    # is (under its ex-list), or undef
+    sub _assignment_target_of ($o) {
+        $o = _strip_null($o);
+        while ( $o->name eq 'null' && ( $o->flags & B::OPf_KIDS ) ) {
+            my @k = grep { $_->name ne 'pushmark' } _list_kids($o);
+            return undef unless @k == 1;
+            $o = _strip_null( $k[0] );
+        }
+        return $o if $o->name eq 'padsv_store';
+        return $o->name eq 'sassign' ? _strip_null( $o->last ) : undef;
+    }
+    # _chomp_target_node($cv, $target_op, ...) -> the subject node for a
+    # chomp of what $target_op names (a `my` or package scalar): refused by
+    # name where it is held elsewhere (an alias, a cell)
+    sub _chomp_target_node ( $cv, $t, $sim, $factory, $ctx ) {
+        if ( $t->name =~ /\Apad(?:sv|sv_store)\z/ ) {
+            my $targ = $t->targ;
+            unless ( $ITER_ELEMENT{$targ} || $ITER_ALIAS_REF{$targ} || $ctx->{cells}{$targ} || $ctx->{cell_params}{$targ} ) {
+                # (a demoted one is read where it stands: the read the trim takes)
+                return _pad_scalar_now( $cv, $targ, $sim, $factory, $ctx ) // die "GAP: a chomp/chop of an assignment to a"
+                    . " demoted scalar with no memory here is not yet lowered\n" if $ctx->{addr_taken}{$targ};
+                my ( $sg, $sy ) = _padparts( $cv, $targ );
+                return $factory->make( 'PadAccess', targ => $targ, sigil => $sg, symbol => $sy,
+                    ( $ctx->{shared_lexicals}{$targ} ? ( shared => 1 ) : () ) );
+            }
+        }
+        elsif ( my $g = _scalar_gv_op($t) ) {
+            my $gv = _op_gv( $cv, $g );
+            return $factory->make( 'EntryDef', package => $gv->STASH->NAME, sigil => '$', symbol => $gv->NAME ) if $gv;
+        }
+        die "GAP: a chomp/chop of an assignment whose target (" . $t->name . ") is not a plain `my` or package scalar"
+          . " is not yet lowered\n";
+    }
+
     sub _make_chomp ($factory, $sim, $subject, $name) {
         my $kind = ($name =~ /chop\z/ ? 'chop' : 'chomp');
         my $make = sub ($in) {
