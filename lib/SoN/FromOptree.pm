@@ -12137,6 +12137,27 @@ class SoN::FromOptree 0.01 {
                     stamp => SoN::IR::Stamp->new(type => 'Scalar'))
                 if $is_post && $dir eq 'inc'
                 && $old_type !~ /\A(?:Int|Num|Boolean)\z/;
+            # (eighth final audit, R19: a consumer that aliases its list -- a
+            # call, a foreach, a map or grep -- takes a read the store names for
+            # the variable itself, and the wire has no word for a copy: `g($x--,
+            # c())` handed g $x as c left it. And `++$$r` hands on the scalar
+            # itself, where the wire passes the value: `f(++$$r, ++$$r)`.)
+            if ( my $consumer = _aliasing_consumer($op) ) {
+                die "GAP: a post-increment's or post-decrement's value is the read its store names, which a $consumer"
+                  . " aliases as the variable -- the wire has no copy for it; not yet lowered\n"
+                    if $is_post && refaddr($post) == refaddr($old) && $old->can('mem_in') && defined $old->mem_in
+                    # (a call takes a read at an older version than its own as
+                    # the value read where the read is no place: a package
+                    # scalar, an unshared `my`, a deref -- chalk's arg_alias)
+                    && !( $consumer eq 'call' && !( $old->can('place') && $old->place )
+                        && ( $old isa SoN::IR::Node::EntryDef || $old isa SoN::IR::Node::PostfixDeref
+                            || $old isa SoN::IR::Node::PadAccess && !$old->shared ) );
+                my $t = _strip_null( $op->first );
+                die "GAP: a pre-increment or pre-decrement through a reference hands on the scalar itself, which a"
+                  . " $consumer reads when it runs; the wire passes its value -- not yet lowered\n"
+                    if !$is_post && $t->name eq 'rv2sv' && !_scalar_gv_op($t)
+                    && grep { $_->name !~ /\A(?:const|pushmark)\z/ } _later_siblings($op);
+            }
             $sim->push_node($is_post ? $post : $new);
             return ($op->next, 'handled');
         }
@@ -18403,6 +18424,25 @@ class SoN::FromOptree 0.01 {
         return undef unless $o->name eq 'rv2sv' && ( $o->flags & 4 );
         my $k = _strip_null( $o->first );
         return $k->name eq 'gv' ? $k : undef;
+    }
+    # _aliasing_consumer($op) -> what takes $op's value as an item of a list
+    # it aliases ('call', 'foreach', 'map' or 'grep'), or undef
+    sub _aliasing_consumer ($o) {
+        my $p = eval { $o->parent };
+        $p = $p->parent while $p && $$p && ( $p->name eq 'null' || $p->name eq 'list' ) && ${ $p->parent };
+        return undef unless $p && $$p;
+        return { entersub => 'call', enteriter => 'foreach', mapstart => 'map', grepstart => 'grep' }->{ $p->name };
+    }
+    # _later_siblings($op) -> the items after $op in its list (each up to its
+    # list, nulls stripped), the call's own code op left out
+    sub _later_siblings ($o) {
+        my @s;
+        for ( my $q = $o; $q && $$q; $q = eval { $q->parent } ) {
+            for ( my $k = $q->sibling; $k && $$k; $k = $k->sibling ) { push @s, _strip_null($k) }
+            my $p = eval { $q->parent };
+            last unless $p && $$p && ( $p->name eq 'null' || $p->name eq 'list' );
+        }
+        return grep { $_->name ne 'gv' && !( $_->name eq 'null' && $_->targ == B::opnumber('rv2cv') ) && $_->name ne 'rv2cv' } @s;
     }
     # _strip_null_up($op) -> the first op above $op (or $op) that is not a null
     sub _strip_null_up ($o) {
