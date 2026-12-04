@@ -1044,7 +1044,7 @@ class SoN::FromOptree 0.01 {
     # of a reference just made (`${ \ $a[i] }`, a foreach alias's read).
     sub _may_die_through_ref ($node) {
         my $op = $node->operation;
-        return 0 unless $op =~ /\A(?:Subscript|Exists|PostfixDeref)\z/;
+        return 0 unless $op =~ /\A(?:Subscript|Exists|PostfixDeref|Slice)\z/;
         # ONLY WHERE THE PROGRAM READS: the op stepped is the deref, the
         # element or the exists. A foreach's or a map's own reads of its list
         # (made stepping enteriter, mapstart) are its iteration -- the list
@@ -1053,7 +1053,9 @@ class SoN::FromOptree 0.01 {
         # (A READ names the memory it reads; one with none is a location -- the
         # element a `\$a[i]` refers to, a foreach alias's -- not a read)
         return 0 unless $node->v1_inputs->@* > ( $op eq 'PostfixDeref' ? 1 : 2 );
-        my $c = $node->v1_inputs->[0];
+        # (A SLICE's container is its last input before memory, its keys first:
+        # `@$h[0]` of a hash reference dies as an element does -- audit 7, V7)
+        my $c = $op eq 'Slice' ? $node->v1_inputs->[-2] : $node->v1_inputs->[0];
         # A FRESH [...] OR {...} READ AS THE OTHER KIND always dies ("Not a
         # HASH reference"): `%$n` of `my $n = [1]` (sixth final audit, U18).
         my $want = $op eq 'PostfixDeref' ? { '@' => 'ArrayLiteral', '%' => 'HashLiteral' }->{ $node->sigil // '' }
@@ -1076,6 +1078,12 @@ class SoN::FromOptree 0.01 {
         $kid = $kid->first while $kid->name eq 'null' && ( $kid->flags & B::OPf_KIDS() ) && ${ $kid->first };
         return $kid->name ne 'gv' if $name =~ /\A(?:rv2av|rv2hv|rv2sv)\z/;
         return _op_derefs($kid) if $name eq 'exists' || $name eq 'av2arylen';
+        # (a slice, read: its container is its last kid)
+        if ( $name =~ /\A(?:aslice|hslice)\z/ ) {
+            return 0 if $op->flags & B::OPf_MOD();
+            my $c = _strip_null( $op->last );
+            return $c->name =~ /\A(?:rv2av|rv2hv)\z/ && _op_derefs($c);
+        }
         return $kid->name =~ /\A(?:rv2av|rv2hv)\z/ && _op_derefs($kid) if $name =~ /\A(?:aelem|helem)\z/;
         return 0;
     }
@@ -1448,6 +1456,26 @@ class SoN::FromOptree 0.01 {
                 return 1 if defined $g ? $pkg{$g} : $reachable;    # (a store through a reference)
             }
             return 1 if $reachable && $n eq 'entersub';
+        }
+        return 0;
+    }
+
+    # _map_block_writes_its_scalar($cv, $mapstart, $ctx) -> true when a map or
+    # grep lists a `my` scalar its block stores (by the one table of stores).
+    # $_ is perl's alias of it and the walk lists the value: `my $x = 1; map {
+    # undef $x; $_ } $x` gave 1 for perl's undef (audit 7, V2 tn60). A slot a
+    # reference or a sub reaches is listed as its place and is not counted; a
+    # captured one is read from its cell, a value, and is.
+    sub _map_block_writes_its_scalar ($cv, $start, $ctx) {
+        my ( undef, $body, @items ) = do { my @k; for (my $k = $start->first; $k && $$k; $k = $k->sibling) { push @k, $k } @k };
+        return 0 unless $body;
+        my @targs = grep { $ctx->{cell_params}{$_} || $ctx->{cells}{$_} || !( $ADDR_TAKEN && $ADDR_TAKEN->{$_} ) && !$ctx->{addr_taken}{$_} && !$ctx->{shared_lexicals}{$_} }
+            map { $_->targ } grep { $_->name eq 'padsv' && $_->targ && !( $_->private & 128 ) } map { _strip_null($_) } @items;
+        return 0 unless @targs;
+        my @body = _subtree_ops($body);
+        for my $t (@targs) {
+            return 1 if grep { $_->name eq 'padsv' && $_->targ == $t && ( $_->flags & 32 ) } @body;    # OPf_MOD
+            return 1 if grep { SoN::FromOptree::ModSets::stores_var( $cv, $_, "p$t" ) } @body;
         }
         return 0;
     }
@@ -10938,6 +10966,9 @@ class SoN::FromOptree 0.01 {
               . " grep returns are the elements, written after the walk read them\n"
                 if $word eq 'grep' && _grep_block_writes_topic($cv, $op);
             if ( my $gap = _alias_list_gap($cv, $op, $sim) ) { die $gap }
+            die "GAP: a map or grep over a `my` scalar its block may write is not yet lowered -- \$_ is"
+              . " perl's alias of the variable, and the walk binds it to the value\n"
+                if _map_block_writes_its_scalar($cv, $op, $ctx);
             my $items = $sim->pop_to_mark;
             die "GAP: $word over an empty list not yet lowered\n"
                 unless $items->@*;
@@ -11243,6 +11274,14 @@ class SoN::FromOptree 0.01 {
             }
             my $node = _undef_constant($factory);
             if (defined $undef_targ) {
+                # A CAPTURED SLOT IS ITS CELL, as `$x = undef` writes it: a
+                # PadAccess in the closure names a slot of a pad it does not
+                # own, and `$_[0]` kept the old value (audit 7, V2).
+                if ( my $cell = $ctx->{cell_params}{$undef_targ} // $ctx->{cells}{$undef_targ} ) {
+                    _place( $sim, $factory->make( 'CellWrite', inputs => [ $cell, $node ], mem => $sim->memory ) );
+                    $sim->push_node($node);
+                    return ($op->next, 'handled');
+                }
                 # A DEMOTED SLOT IS STORED, as `$h = undef` stores it. `f($h);
                 # undef $h` reads $h from memory afterwards; a rebind alone left
                 # that read at the call's memory version, still the reference.
@@ -13518,8 +13557,11 @@ class SoN::FromOptree 0.01 {
                         # a container to name: bound as the call itself, `my
                         # @a = sort 3,1,2; pop @a` emitted `pop(sort ...)`,
                         # which perl rejects.
-                        my $is_list_builtin =
-                               $only->operation eq 'Call'
+                        # (A HASH is not the list: `my %inv = reverse %h`
+                        # bound as the call made `$inv{k}` read a list as a
+                        # hash -- audit 7, tj70. The literal below.)
+                        my $is_list_builtin = $sigil eq '@'
+                            && $only->operation eq 'Call'
                             && $only->can('name')
                             && defined $only->name
                             && $YIELDS_LIST->{ $only->name }
