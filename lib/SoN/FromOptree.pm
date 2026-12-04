@@ -4238,6 +4238,7 @@ class SoN::FromOptree 0.01 {
 
             # Handle die specially: creates an Unwind CFG node, nothing pushed to stack
             if ($name eq 'die') {
+                _reread_alias_operand_stored_later($cv, $op, $sim, $factory, $opmap, $ctx);   # (its list is read by alias too: R6)
                 my $args = _die_args($sim, $factory);
                 my $unwind = $factory->make_cfg('Unwind',
                     inputs => [$args]);
@@ -20859,6 +20860,7 @@ class SoN::FromOptree 0.01 {
             # ran on (audit 2026-11-22, risk 1). Its pass ends at the Unwind,
             # which is the way round as a dead input, as an arm's is a merge's.
             if ($name eq 'die') {
+                _reread_alias_operand_stored_later($cv, $op, $sim, $factory, $opmap, $ctx);   # (its list is read by alias too: R6)
                 my $unwind = $factory->make_cfg('Unwind', inputs => [ _die_args($sim, $factory) ]);
                 $unwind->set_eval_id($EVAL_ID) if defined $EVAL_ID;
                 _set_message_site($unwind, $op);
@@ -24552,6 +24554,7 @@ class SoN::FromOptree 0.01 {
             # past and vanished -- `for (...) { die "x" if $c }` ran on.
             if ($name eq 'die') {
                 $visited->{$$op}++;
+                _reread_alias_operand_stored_later($cv, $op, $sim, $factory, $opmap, $ctx);   # (its list is read by alias too: R6)
                 my $args = _die_args($sim, $factory);
                 my $unwind = $factory->make_cfg('Unwind',
                     inputs => [$args]);
@@ -27053,7 +27056,10 @@ class SoN::FromOptree 0.01 {
             !( ( $k->flags & 3 ) == 1                             # (a statement, not an operand)
             # (a store's own target -- but a variable perl marks OPf_MOD only
             # because its consumer may take it as an lvalue, sprintf's, is read)
-            || ( $k->flags & B::OPf_MOD ) && !( _strip_null($k)->name =~ /\A(?:padsv|gvsv)\z/ && $op->name =~ /\A(?:sprintf|join|print|say|prtf|multiconcat)\z/ )
+            # (printf stores none of its operands; perl marks every one OPf_MOD --
+            # eighth final audit, R6: `printf(.., $x[1], c())` read $x[1] early)
+            || ( $k->flags & B::OPf_MOD ) && $op->name ne 'prtf'
+                && !( _strip_null($k)->name =~ /\A(?:padsv|gvsv)\z/ && $op->name =~ /\A(?:sprintf|join|print|say|multiconcat)\z/ )
             || $_ == 0 && $stacked                                # (an op='s target)
             || $_ == $#kids && $op->name eq 'sassign'
             # (substr's string is its target where it stores: an lvalue, or a
