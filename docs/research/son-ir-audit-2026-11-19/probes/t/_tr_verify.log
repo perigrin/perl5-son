@@ -1,0 +1,25 @@
+V trc589 main::__PROGRAM__#9 alias-not-private: argument 0 (my:$x) is read by main::g after Call#4 may store it
+V trc589 main::__PROGRAM__#9 alias-not-private: argument 0 (my:$x) is read by main::g after Call#4 may store it
+V trc589 main::__PROGRAM__#9 alias-not-private: argument 0 (my:$x) is read by main::g after Call#4 may store it
+V trc793 main::__PROGRAM__#7 effect-floating: the builtin pos on no control chain
+V trc795 main::__PROGRAM__#12 effect-floating: the builtin pos on no control chain
+V trj080 main::k#13 read-unversioned:args: Count of ArgsSource
+V trj090 main::k#14 read-unversioned:args: Count of ArgsSource
+V trc792 main::__PROGRAM__#7 effect-floating: the builtin pos on no control chain
+V trc794 main::__PROGRAM__#8 effect-floating: the builtin pos on no control chain
+V trc796 main::__PROGRAM__#13 effect-floating: the builtin pos on no control chain
+V tre55 P::pop#3 version-off-chain: a version with no control_in
+V tre55 P::pop#3 effect-floating: the builtin pop on no control chain
+V tre55 P::pop#4 memory-order-disagrees: mem_in Call#3, control says MemStart#2
+V trf434 main::h#1 read-unversioned:package: EntryDef $x
+V trj081 main::k#15 read-unversioned:args: Count of ArgsSource
+V trj083 main::k#13 read-unversioned:args: Count of ArgsSource
+V trj085 main::k#13 read-unversioned:args: Count of ArgsSource
+V trn093 main::__PROGRAM__#30 read-unversioned:package: EntryDef $_
+# wires 10831 graphs 26437; no wire 0; probes with a violation 14; structure faults 0; Assigns with no mem_in 232
+# alias-not-private 3
+# effect-floating 6
+# memory-order-disagrees 1
+# read-unversioned:args 5
+# read-unversioned:package 2
+# version-off-chain 1

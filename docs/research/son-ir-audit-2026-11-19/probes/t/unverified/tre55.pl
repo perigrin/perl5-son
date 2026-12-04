@@ -1,0 +1,1 @@
+use v5.38; use experimental 'class'; class P { field @s; method push ($v) { push @s, $v; $self } method pop { pop @s } method top { $s[-1] } method size { scalar @s } } my $s = P->new; $s->push(1)->push(2)->push(3); say $s->pop, $s->top, $s->size;

@@ -73,6 +73,18 @@
   The 11 in `unverified/` break a verifier rule (10; chalk refuses all 10: the
   loader 9, an XS call 1) or the pre-scan agreement test (1, tk15).
   Not in chalk's `t/data/audit-probes` yet.
+  `probes/t/tr*.pl`: the 10831 probes of the 2026-12-04 eighth final audit
+  (../2026-12-04-memory-model-final-audit-8.md, section 4), in the same directory
+  as audit 7's; their side files are `_tr_`: `_tr_run1.log` is their sweep at
+  producer 055bb5e4, chalk b425f556 (436 WRONG), `_tr_classes.tsv` the class
+  (R1-R28) of each wrong one, `_tr_base.log` the 436 at audit 7's heads (6 SAME),
+  `_tr_nopromote.log` the 436 with `SON_NO_PROMOTE=1` (436 WRONG), `_tr_verify.log`
+  SoN::Verify and the clause 3 scan over the new wires. 18 of them are in
+  `unverified/`: 14 break a verifier rule (chalk's loader refuses all 14), 4 the
+  pre-scan agreement test (trq102, trr18, trr56, trs015).
+  `tools/tr/` has the eight generators (`gen_tr?.pl`), the filter that drops
+  what perl does not answer one way (`prefilter.pl`) and `classify.pl`.
+  Not in chalk's `t/data/audit-probes` yet.
 - `tools/`: the audit's scripts -- `ch.sh`/`runp.sh` (run a probe: B::SoN,
   then chalk T2, then lli, against perl), `d.pl`/`dump.pl` (compact wire
   dump), `census.pl` (which effects are on the memory chain),
