@@ -94,7 +94,9 @@ sub f ($e, $r) {
     if ($r eq "S" && $e->{l} == nul()) { }
 }
 no warnings;
-print f({l => 101}, "A"), f({l => 1}, "A"), f({}, "A"), f({l => 4.5}, "S") // "u", f({l => 1}, "B") // "u", "\n";
+# (each call for one value: in a list the empty if gives its condition or
+# nothing, which B::SoN refuses by name -- audit 8, R15)
+print scalar(f({l => 101}, "A")), scalar(f({l => 1}, "A")), scalar(f({}, "A")), f({l => 4.5}, "S") // "u", f({l => 1}, "B") // "u", "\n";
 P
 
 round_trips(<<'P', 'a value computed after the enclosing if');

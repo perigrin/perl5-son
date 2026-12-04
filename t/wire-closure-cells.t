@@ -124,7 +124,9 @@ subtest 'a non-capturing anon sub gets no cell' => sub {
 # closure's cells -- so `$w` in an arm became a PadAccess naming a slot the
 # closure does not own. A recursive closure reads itself exactly there.
 for my $case (
-    [ 'my $w; $w = sub { return $_[0] ? $w->(0) : 5 }; print $w->(1);', 'arm_ternary' ],
+    # (the recursive call for one value: in its caller's context a code
+    # value's count is unknown, refused by name -- audit 8, R16)
+    [ 'my $w; $w = sub { return $_[0] ? scalar($w->(0)) : 5 }; print $w->(1);', 'arm_ternary' ],
     [ 'my $n = 3; my $g = sub { if ($_[0]) { return $n } return 0 }; print $g->(1);', 'arm_if' ],
     [ 'my $n = 3; my $g = sub { my $t = 0; for my $i (1..2) { $t += $n } return $t }; print $g->();', 'loop_body' ],
 ) {

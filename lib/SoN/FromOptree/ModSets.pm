@@ -342,8 +342,10 @@ sub _user_subs () {
             if ( $name =~ /\A[A-Za-z_]\w*::\z/ && $st ne 'main::' . $name ) { push @stashes, $st eq 'main::' ? $name : $st . $name; next }
             next unless $name =~ /\A[A-Za-z_]\w*\z/;
             my $glob = ${$st}{$name};
-            next unless ref( \$glob ) eq 'GLOB';
-            my $code = *{$glob}{CODE} or next;
+            # (a sub perl keeps in the stash as a bare code reference, no glob
+            # made for it: audit 8, R11 -- `sub w { r(0) }` was no caller of r)
+            my $code = ref( \$glob ) eq 'GLOB' ? *{$glob}{CODE} : ref($glob) eq 'CODE' ? $glob : undef;
+            $code or next;
             my $c = B::svref_2object($code);
             next unless $c->isa('B::CV');
             next unless $st eq 'main::' || !$ours || $ours->($c);

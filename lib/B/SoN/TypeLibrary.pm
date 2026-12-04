@@ -619,6 +619,16 @@ sub core_tpm_path () {
     }
 }
 
+# list_in_list($name) -> a builtin whose value in list context is a list of
+# any length (none, or several) and in scalar context one value: in a
+# caller's context its count is not known from the op. Keyed by op name.
+my %LIST_IN_LIST = map { $_ => 1 } qw(
+    keys values each reverse sort readline caller localtime gmtime splice split
+    stat lstat times unpack glob gpwnam gpwuid gpwent ggrnam ggrgid ggrent
+    ghbyname ghbyaddr gpbyname gsbyname
+);
+sub list_in_list ($name) { return $LIST_IN_LIST{ $name // '' } ? 1 : 0 }
+
 # core_builtins() -> the builtins CORE.tpm typed (a measured row may win).
 sub core_builtins () { return sort keys %CORE }
 

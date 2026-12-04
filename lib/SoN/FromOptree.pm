@@ -4604,7 +4604,8 @@ class SoN::FromOptree 0.01 {
         while (1) {
             my ($last, $kid) = (undef, $body->first);
             while ($kid && $$kid) { $last = $kid unless $kid->name =~ /\A(?:nextstate|dbstate|enter)\z/ || $kid->name eq 'null' && !( $kid->flags & B::OPf_KIDS ); $kid = $kid->sibling; }
-            return undef unless $last;
+            # (a block of no statement: the block itself)
+            return $body == $leave_op->first ? undef : $body unless $last;
             my $l = $last;
             $l = $l->first while $l->name eq 'null' && ( $l->flags & B::OPf_KIDS ) && !${ $l->first->sibling };
             if ( $l->name =~ /\A(?:leave|scope)\z/ && ( $l->flags & B::OPf_KIDS ) ) { $body = $l; next }
@@ -4712,6 +4713,25 @@ class SoN::FromOptree 0.01 {
         # Always possible here: a runtime-sized aggregate refuses upstream (a
         # non-constant range is its own GAP), so every list return that reaches
         # this point has statically known arity.
+        # A LIST BUILTIN AMONG THE ITEMS is in its caller's context (perl's
+        # op says nothing, want 0) and the walk made it one value: each face
+        # gets its own call, the list's for a list, the scalar's (the last
+        # item's) for one value (audit 8, R10: `return (0, reverse @x)` gave
+        # reverse's joined string). One this does not make is refused.
+        state %FACE = ( reverse => 'Str', keys => 'Int', values => 'Int', localtime => 'Scalar',
+                        gmtime => 'Scalar', caller => 'Scalar' );
+        my $face = sub ($v, $want) {
+            return $v unless blessed($v) && $v->operation eq 'Call' && ( $v->dispatch_kind // '' ) eq 'builtin'
+                && !defined $v->want && B::SoN::TypeLibrary::list_in_list( $v->name )
+                && ( !$v->stamp || $v->stamp->type eq 'Unknown' );   # (one in a stated context is stamped)
+            die "GAP: a list builtin (" . $v->name . ") among a returned list's items, in its caller's context, is not yet lowered\n"
+                unless $FACE{ $v->name };
+            return $factory->make('Call', inputs => [ $v->inputs->@* ], dispatch_kind => 'builtin', name => $v->name,
+                want => $want, stamp => SoN::IR::Stamp->new( type => $want eq 'list' ? 'List' : $FACE{ $v->name } ),
+                ( $v->mem_operand ? ( mem => $v->mem_in ) : () ));
+        };
+        my $last_scalar = $values->@* > 1 ? $face->( $values->[-1], 'scalar' ) : $values->[-1];
+        $values = [ map { $values->@* > 1 ? $face->( $_, 'list' ) : $_ } $values->@* ];
         my @flat;
         for my $v ($values->@*) {
             my $st = $v->stamp;
@@ -4742,7 +4762,7 @@ class SoN::FromOptree 0.01 {
         my $scalar_src =
             _last_return_operand_is_aggregate($exit_op)
                 ? _make_count($factory, $values->[-1], $sim)   # (read where it returns)
-                : $values->[-1];
+                : $last_scalar;
 
         my $scalar = $factory->make('Coerce',
             inputs   => [$scalar_src],
@@ -5117,6 +5137,22 @@ class SoN::FromOptree 0.01 {
         return map { $factory->make('Call', inputs => [@in], dispatch_kind => 'builtin', name => 'reverse',
             stamp => SoN::IR::Stamp->new(type => $_)) } qw(List Str);
     }
+    # _list_builtin_return($factory, $value) -> ($list, $scalar): A LONE
+    # localtime or gmtime a sub returns reads its caller's context
+    # as reverse does (_reverse_return): a list, or the package or the date
+    # (audit 8, R23: `scalar(P::w())` with `sub w { caller() }` was 3).
+    # A caller, which reads the call stack where it stands on the control
+    # chain, has one node there: refused by name.
+    sub _list_builtin_return ($factory, $value) {
+        return ($value) unless blessed($value) && $value->operation eq 'Call' && ( $value->dispatch_kind // '' ) eq 'builtin'
+            && ( $value->name // '' ) =~ /\A(?:caller|localtime|gmtime)\z/ && !defined $value->want
+            && ( !$value->stamp || $value->stamp->type eq 'Unknown' );   # (one in scalar context is stamped)
+        die "GAP: a sub whose value is caller's, a list or the package by its caller's context, is not yet lowered\n"
+            if $value->name eq 'caller' && _sub_value_used($OPS_CV);
+        return map { $factory->make('Call', inputs => [ $value->inputs->@* ], dispatch_kind => 'builtin', name => $value->name,
+            want => $_->[0], stamp => SoN::IR::Stamp->new(type => $_->[1]),
+            ( $value->mem_operand ? ( mem => $value->mem_in ) : () )) } [ list => 'List' ], [ scalar => 'Scalar' ];
+    }
     # _die_args($sim, $factory) -> a die's message list. AN EMPTY ONE REUSES
     # $@ (perlfunc die): where $@ holds a message, it is that message and
     # "\t...propagated at FILE line N.\n"; else "Died" (audit 3, N12:
@@ -5215,16 +5251,59 @@ class SoN::FromOptree 0.01 {
                 my @i = grep { $_->name ne 'pushmark' } _operand_kids_of_list($l);
                 return @i && !( grep { $_->name ne q{stub} } @i ) ? 1 : 0;
             }
+            # (a bare block, `{ ; }` its stub, or its statements: audit 8, R15)
+            if ( $l->name eq 'leaveloop' && $l->first->name eq 'enterloop' && ${ $l->first->sibling } && !${ $l->first->sibling->sibling } ) {
+                my $in = $l->first->sibling;
+                return 1 if $in->name eq 'stub';
+                return 0 unless $in->name eq 'lineseq' && ( $in->flags & B::OPf_KIDS );
+                $body = $in;
+                next;
+            }
             return 0 unless $l->name =~ /\A(?:leave|scope|leavetry)\z/ && ( $l->flags & B::OPf_KIDS );
             $body = $l;
         }
+    }
+    # _empty_block($op) -> a stub, or a block of no statement but stubs:
+    # the empty list in its caller's context
+    sub _empty_block ($o) {
+        $o = $o->first while $o->name eq 'null' && ( $o->flags & B::OPf_KIDS ) && !${ $o->first->sibling };
+        return 1 if $o->name eq 'stub';
+        return 0 unless $o->name =~ /\A(?:scope|leave|lineseq)\z/ && ( $o->flags & B::OPf_KIDS );
+        return !grep { $_->name !~ /\A(?:nextstate|dbstate|enter|stub)\z/ && !( $_->name eq 'null' && !( $_->flags & B::OPf_KIDS ) ) }
+            _operand_kids_of_list($o);
+    }
+    # _sub_tail_gives_nothing_kept($leavesub) -> true where the sub's last
+    # statement may give no value at all and the walk keeps one: an empty
+    # block it did not see as `()`, an and/or/?: with an empty arm (`if ($x)
+    # { }` gives $x or nothing), an eval block that may die (nothing). The
+    # walk took what an earlier statement left (audit 8, R15).
+    sub _sub_tail_gives_nothing_kept ($exit) {
+        my $t = _sub_last_statement($exit) // return 0;
+        $t = $t->first while $t->name eq 'null' && ( $t->flags & B::OPf_KIDS ) && !${ $t->first->sibling };
+        return 1 if _empty_block($t);
+        if ( $t->name =~ /\A(?:and|or|dor|cond_expr)\z/ ) {
+            my @arms;
+            for ( my $k = $t->first->sibling; $k && $$k; $k = $k->sibling ) { push @arms, $k }
+            # (an empty BLOCK: `()` itself, a stub, the walk keeps as the empty list)
+            return 1 if grep { $_->name ne 'stub' && _empty_block($_) } @arms;
+        }
+        return 1 if $t->name eq 'leavetry' && grep { $_->name =~ /\A(?:die|entersub|require|dofile|entereval)\z/ } _subtree_ops($t);
+        return 0;
     }
     # _sub_value_used($cv) -> false only where every call the program makes
     # of $cv, by its name, is in void context: a value no caller reads may be
     # wrong. An anonymous sub, or one whose code is taken, is called by no
     # name the scan sees: used.
+    # _sub_value_listed($cv) -> the same, false where every such call is in
+    # void or scalar context: no caller may take a list of it (audit 8, R11
+    # R15 R16 refuse only a sub a caller may). A phase block's value no one
+    # takes.
     my %VALUE_USED;
-    sub _sub_value_used ($cv) {
+    sub _sub_value_listed ($cv) {
+        return 0 if ( eval { $cv->GV->NAME } // '' ) =~ /\A(?:BEGIN|UNITCHECK|CHECK|INIT|END)\z/;
+        return _sub_value_used( $cv, 1 );
+    }
+    sub _sub_value_used ($cv, $listed = 0) {
         return 1 unless $cv && $$cv && $cv->isa('B::CV');
         return 1 if $cv->CvFLAGS & B::CVf_ANON;
         my $name = eval { $cv->GV->NAME } // return 1;
@@ -5232,7 +5311,7 @@ class SoN::FromOptree 0.01 {
         return 1 if $name =~ /\A[A-Z_]+\z/;
         my $pkg = eval { $cv->GV->STASH->NAME } // 'main';
         return 1 if eval { require overload; overload::Overloaded($pkg) };
-        return $VALUE_USED{$$cv} //= do {
+        return $VALUE_USED{"$$cv:$listed"} //= do {
             my $used = 0;
             # (each root with its own CV: a gv op names its glob by that CV's pad)
             my @roots = ( [ B::main_cv(), B::main_root() ], map { my $c = $_; [ $c, eval { $c->ROOT } ] } map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* );
@@ -5250,7 +5329,7 @@ class SoN::FromOptree 0.01 {
                     # (a sort comparator by name)
                     $used = 1, last ROOT if $n eq 'sort' && grep { $_->name eq 'const' && ( eval { $_->sv->PV } // '' ) eq $name } _subtree_ops($o);
                     next unless $n eq 'entersub';
-                    next if ( $o->flags & 3 ) == 1;
+                    next if ( $o->flags & 3 ) == 1 || $listed && ( $o->flags & 3 ) == 2;
                     my @k = _subtree_ops($o);
                     my ($m) = grep { $_->name eq 'method_named' } @k;
                     my $callee = $m ? ( eval { $m->meth_sv->PV } // eval { ${ $m->meth_sv->object_2svref } } // '' )
@@ -5305,6 +5384,9 @@ class SoN::FromOptree 0.01 {
         elsif ( $kind eq 'leavesub' && $exit_op && _sub_ends_in_empty_list($exit_op) ) {
             $sim->pop_node while $sim->stack_depth > 0;
             $empty = 1;
+        }
+        elsif ( $kind eq 'leavesub' && $exit_op && _sub_tail_gives_nothing_kept($exit_op) && _sub_value_listed($OPS_CV) ) {
+            die "GAP: a sub whose last statement gives no value the walk kept (an empty block, an arm of one, an eval that may die) is not yet lowered\n";
         }
         elsif ($kind eq 'return') {
             my $args = $sim->pop_to_mark;
@@ -5376,6 +5458,7 @@ class SoN::FromOptree 0.01 {
                 ($value, $scalar_value) = _list_assign_return($factory, $sim, $value);
                 ($value, $scalar_value) = _merged_aggregate_return($factory, $value) unless defined $scalar_value;
                 ($value, $scalar_value) = _reverse_return($factory, $value) unless defined $scalar_value;
+                ($value, $scalar_value) = _list_builtin_return($factory, $value) unless defined $scalar_value;
             }
         }
         elsif ($sim->stack_depth > 0) {
@@ -5419,6 +5502,7 @@ class SoN::FromOptree 0.01 {
             else {
                 ($value, $scalar_value) = _list_assign_return($factory, $sim, $sim->pop_node);
                 ($value, $scalar_value) = _merged_aggregate_return($factory, $value) unless defined $scalar_value;                ($value, $scalar_value) = _reverse_return($factory, $value) unless defined $scalar_value;
+                ($value, $scalar_value) = _list_builtin_return($factory, $value) unless defined $scalar_value;
             }
         }
         # NOTHING ON THE STACK: the undef is the producer's, not the
@@ -5443,6 +5527,40 @@ class SoN::FromOptree 0.01 {
                  ( $valueless && $empty ? ( empty => 1 ) : () ),
                  ( defined $scalar_value
                      ? ( scalar_value => $scalar_value ) : () ) };
+    }
+
+    # _caller_context_way($value) -> a description of a way into the merge
+    # $value is (a value Phi, through nested ones) that perl evaluates in its
+    # caller's context and that gives a list there of a count the merge's one
+    # value does not say: a list builtin of no stated context, a match, a sub
+    # call of none (but a direct one a List merge hands on: chalk's), `()`
+    # where the merge is no list. undef if none (audit 8, R11 R16).
+    sub _caller_context_way ($v, $top = $v, $seen = {}) {
+        return undef unless blessed($v) && $v->operation eq 'Phi' && !$v->memory && !$seen->{ refaddr $v }++;
+        # (a direct call of another sub is stamped by what that sub returns
+        # only after the walk, and chalk hands it on in the caller's context;
+        # one of the sub itself, where no other way is refused here and none
+        # has a scalar face, is one value by induction)
+        my $direct = sub ($w) { $w->operation eq 'Call' && ( $w->dispatch_kind // '' ) eq 'direct' && !defined $w->want };
+        my $list_merge = !grep { $_->can('stamp') && $_->stamp && $_->stamp->type ne 'List' && !$direct->($_) } $top->v1_inputs->@*;
+        for my $w ( grep { blessed($_) } $v->v1_inputs->@* ) {
+            my $op = $w->operation;
+            if ( $op eq 'Phi' ) { my $why = _caller_context_way( $w, $top, $seen ); return $why if $why; next }
+            return 'a match' if $op =~ /\A(?:RegexMatch|Match)\z/;
+            return '`()`' if $op eq 'ArrayLiteral' && !$list_merge && ( !$w->stamp || $w->stamp->type eq 'List' );   # (not `[]`)
+            next unless $op eq 'Call' && !defined $w->want;
+            my $k = $w->dispatch_kind // '';
+            return '`' . $w->name . '`' if $k eq 'builtin' && B::SoN::TypeLibrary::list_in_list( $w->name );
+            next if $k eq 'builtin';
+            next if $direct->($w);
+            return 'a sub call';
+        }
+        return undef;
+    }
+    sub _refuse_caller_context_merge ($value, $scalar) {
+        return if defined $scalar || !_sub_value_listed($OPS_CV);
+        my $why = _caller_context_way($value) // return;
+        die "GAP: a sub whose value merges a way perl evaluates in its caller's context ($why), a list of a count the merge does not keep, is not yet lowered\n";
     }
 
     # _build_single_exit($factory, \@exits) -> the single Return node.
@@ -5532,6 +5650,7 @@ class SoN::FromOptree 0.01 {
             my $scalar = $exits->[0]{scalar_value};
             # ONE EXIT, AND NO `return` OP MADE IT: the sub falls off its end.
             my $implicit = ($exits->[0]{kind} // '') =~ /\A(?:leavesub|fallthrough)\z/;
+            _refuse_caller_context_merge($value, $scalar);
             my $ret = $factory->make_cfg('Return',
                 inputs => [$value, (defined $scalar ? ($scalar) : ())],
                 ($implicit ? (implicit => 1) : ()),
@@ -5652,6 +5771,7 @@ class SoN::FromOptree 0.01 {
                   region => $region,
                   (@preds ? (predecessors => [@preds]) : ()))
             : undef;
+        _refuse_caller_context_merge($phi, $scalar_phi);
         my $ret = $factory->make_cfg('Return',
             inputs => [$phi, (defined $scalar_phi ? ($scalar_phi) : ())]);
         _seat($ret, $region);
@@ -8450,9 +8570,13 @@ class SoN::FromOptree 0.01 {
             my $k = $op->first;
             $k = $k->first while $$k && $k->name eq 'null' && ( $k->flags & B::OPf_KIDS ) && ${ $k->first } && !${ $k->first->sibling };
             my @k = $$k && $k->name eq 'null' && ( $k->flags & B::OPf_KIDS ) ? _operand_kids_of_list($k) : ($k);
+            # (and to a list assignment, a reference to each target; to a
+            # store into substr or vec, its LVALUE: audit 8, R18)
             die "GAP: a reference to an assignment (`\\(\$v = ...)`) is to its target, which is not yet lowered\n"
                 if grep { $$_ && $_->name !~ /\A(?:pushmark|null)\z/ && _returns_its_target($_)
-                          && grep { $_->name =~ /\A(?:padsv|padsv_store)\z/ && ( $_->private & B::OPpLVAL_INTRO() ) } _subtree_ops($_) } @k;
+                          && ( _strip_null($_)->name eq 'aassign'
+                               || _strip_null($_)->name eq 'sassign' && _strip_null( _strip_null($_)->last )->name =~ /\A(?:substr|vec|pos)\z/
+                               || grep { $_->name =~ /\A(?:padsv|padsv_store)\z/ && ( $_->private & B::OPpLVAL_INTRO() ) } _subtree_ops($_) ) } @k;
         }
         if ($name eq 'refgen' && $sim->has_mark) {
             my @kids;
@@ -13342,6 +13466,35 @@ class SoN::FromOptree 0.01 {
         # than a stray, dead Assign node. Real list-assigns with values on the
         # stack fall through to the generic dispatch below.
         if ($name eq 'aassign') {
+            # ITS VALUE READ AS A LIST (want list) is each of its targets, as
+            # lvalues. The wire's do not line up in map's or foreach's list
+            # (but one array, the walk's alias list), under `\\`, as a call's
+            # argument from a split, a call or a match or beside a later read
+            # of a target, nor counted with an `undef` target (audit 8, R8
+            # R17 R18). Refused by name.
+            if ( ( $op->flags & 3 ) == 3 ) {
+                my $p = $op->parent;
+                $p = $p->parent while $$p && $p->name eq 'null';
+                my $kids = sub ($o) { my @k; for ( my $k = $o->first; $k && $$k; $k = $k->sibling ) { push @k, $k } @k };
+                my @lhs = map { _strip_null($_) } _list_kids( $op->last );
+                my %targ = map { ( $_->targ => 1 ) } grep { $_->name eq 'padsv' } @lhs;
+                my $why =
+                    !$$p ? undef
+                  : $p->name =~ /\A(?:mapstart|grepstart|enteriter)\z/ ? ( _assigns_one_array($op) ? undef : 'in a map or foreach list' )
+                  : $p->name =~ /\A(?:srefgen|refgen)\z/ ? 'under a reference'
+                  : $p->name eq 'aassign' && grep( { $_->name eq 'undef' } @lhs ) ? 'counted with an undef target'
+                  : $p->name eq 'entersub' && grep( { $_->name =~ /\A(?:split|entersub|match|subst|readline)\z/ } _subtree_ops( $op->first ) )
+                    ? 'as an argument from a split, a call or a match'
+                  : $p->name eq 'entersub' && do {
+                        my @a = map { _strip_null($_) } grep { $_->name ne 'pushmark' } map { _strip_null($_)->name eq 'null' ? $kids->( _strip_null($_) ) : $_ }
+                            $kids->( _strip_null( $p->first ) );
+                        my ($at) = grep { ${ $a[$_] } == $$op } 0 .. $#a;
+                        defined $at && grep { $_->name eq 'padsv' && $targ{ $_->targ } } @a[ $at + 1 .. $#a ];
+                    } ? 'beside a later argument that reads a target'
+                  : undef;
+                die "GAP: a list assignment whose value is read as a list (each of its targets, as lvalues) is not yet lowered $why\n"
+                    if defined $why;
+            }
             # (A `my` ARRAY ASSIGNED FROM ITSELF -- `@a = reverse @a`, `@a =
             # @a` -- while a reference to one of its elements may be live: perl
             # reverses or sorts in place (its peephole pass, which B::SoN does

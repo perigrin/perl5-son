@@ -327,7 +327,8 @@ refuses(q{my ($x, $y) = eval { (5,6) }; print "$x $y\n";},
     $leaves, 'two targets from an eval of a list');
 round_trips(q{my ($x) = eval { 4 }; print "$x\n";}, 'one target from a scalar eval');
 
-my $callers = qr/GAP: a block eval whose value goes back in its caller's context/;
+# (or B::SoN's own, audit 8 R11 R15: the eval's way that died is `()` in a list, the merge took one)
+my $callers = qr/GAP: (?:a block eval whose value goes back in its caller's context|a sub whose (?:value merges a way perl evaluates in its caller's context|last statement gives no value the walk kept))/;
 refuses(q{sub w { return eval { sort { my $q=$a; $q <=> $b } 3,1,2 } } my @r = w(); my $s = w(); print "@r|", defined $s ? "d" : "u", "\n";},
     $callers, 'a returned eval of a block sort');
 refuses(q{sub w { eval { sort { my $q=$a; $q <=> $b } 3,1,2 } } my @r = w(); print "@r\n";},
