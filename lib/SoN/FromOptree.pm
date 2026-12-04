@@ -8687,22 +8687,30 @@ class SoN::FromOptree 0.01 {
         # "Required parameter 'value' is missing" and the method vanished from
         # the wire -- an INTERNAL ERROR, in perl's own t/class/class.t.
         #
-        # THE VALUE IS KNOWN HERE, unlike wantarray's: the CV's stash names the
-        # class, which is the same `$cv->GV->STASH->NAME` this file already
-        # uses to resolve a `$self` dispatch and a package scalar. Nothing
-        # needs deferring to a callsite -- `__CLASS__` in class T is "T", for
-        # every call.
-        #
-        # Stamped Str: a class name is a string, and perl's own
-        # `$obj->classname eq "Testcase1"` compares it as one.
+        # IT IS THE INSTANCE'S CLASS, NOT THE METHOD'S STASH: pp_classname
+        # reads the class of the object in pad slot 1 ($self, PADIX_SELF), so
+        # a method P defines and Q inherits gives "Q" for a Q (audit 7, V5:
+        # folded to the stash, `class Q :isa(P)` printed P). It is ref($self),
+        # and lowered as the `ref` handler lowers it: a RefType of $self's
+        # binding at the memory version. $self anywhere but a plain binding
+        # (a cell, memory) is refused by name.
         if ($name eq 'classname') {
-            my $stash = eval { $cv->GV->STASH->NAME };
-            die "GAP: `__CLASS__` outside a class block is not yet lowered\n"
-                unless defined $stash && length $stash;
-            my $node = $factory->make('Constant',
-                value      => $stash,
-                const_type => 'string',
-                stamp      => SoN::IR::Stamp->new(type => 'Str'));
+            my $targ = 1;
+            my ($sg, $sy) = eval { _padparts($cv, $targ) };
+            die "GAP: `__CLASS__` where pad slot 1 is not \$self is not yet lowered\n"
+                unless ($sg // '') eq '$' && ($sy // '') eq 'self';
+            die "GAP: `__CLASS__` with \$self captured or in memory is not yet lowered\n"
+                if $ctx->{cell_params}{$targ} || $ctx->{cells}{$targ} || $ctx->{addr_taken}{$targ}
+                || $ITER_ALIAS_REF{$targ};
+            my $self = $sim->lookup($targ) // do {
+                my $n = _make_pad_or_field($cv, $targ, $factory);
+                $sim->define($targ, $n);
+                $n;
+            };
+            my $node = $factory->make('RefType',
+                inputs => [$self],
+                ( defined $sim->memory && B::SoN::EffectTable::reads_at_version('ref') ? ( mem => $sim->memory ) : () ),
+                stamp  => SoN::IR::Stamp->new(type => 'Str'));
             $sim->push_node($node);
             return ($op->next, 'handled');
         }
