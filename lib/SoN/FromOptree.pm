@@ -4585,17 +4585,21 @@ class SoN::FromOptree 0.01 {
     # list (or return) has, each one value on the simulated stack; 0 if it is
     # not a list.
     sub _leavesub_list_arity ($leave_op) {
-        return 0 unless $leave_op && ref($leave_op) && $$leave_op;
+        return scalar _leavesub_list_items($leave_op);
+    }
+    # _leavesub_list_items($leave_op) -> the operand ops of that list
+    sub _leavesub_list_items ($leave_op) {
+        return () unless $leave_op && ref($leave_op) && $$leave_op;
         my $lineseq = $leave_op->first;
-        return 0 unless $lineseq && $$lineseq && $lineseq->name eq 'lineseq';
+        return () unless $lineseq && $$lineseq && $lineseq->name eq 'lineseq';
         my ($last, $kid) = (undef, $lineseq->first);
         while ($kid && $$kid) { $last = $kid; $kid = $kid->sibling; }
-        return 0 unless $last && ($last->name eq 'list' || $last->name eq 'return');
-        my $n = 0;
+        return () unless $last && ($last->name eq 'list' || $last->name eq 'return');
+        my @items;
         for (my $c = $last->first; $c && $$c; $c = $c->sibling) {
-            $n++ if $c->name ne 'pushmark';
+            push @items, $c if $c->name ne 'pushmark';
         }
-        return $n;
+        return @items;
     }
 
     # _last_return_operand_is_aggregate($exit_op) -- does the return's LAST
@@ -5149,14 +5153,29 @@ class SoN::FromOptree 0.01 {
     }
 
     # _sub_ends_in_empty_list($leavesub) -> true when the body's last
-    # statement is `()`, a stub
+    # statement is `()`, a stub -- or a list of them (`((), ())`), a `do` or
+    # `eval` block whose last statement is (audit 7, V4: each returned the
+    # residue below it; an eval that dies is the empty list too), or no
+    # statement at all (`sub { }`)
     sub _sub_ends_in_empty_list ($exit) {
         return 0 unless $exit->name =~ /\Aleavesub(?:lv)?\z/ && ( $exit->flags & B::OPf_KIDS );
         my $body = $exit->first;
+        return 1 if $$body && $body->name eq 'nextstate' && !${ $body->sibling };
         return 0 unless $$body && $body->name eq 'lineseq' && ( $body->flags & B::OPf_KIDS );
-        my @st = grep { $_->name !~ /\A(?:nextstate|dbstate)\z/ && !( $_->name eq 'null' && !( $_->flags & B::OPf_KIDS ) ) }
-            _operand_kids_of_list($body);
-        return @st && $st[-1]->name eq 'stub' ? 1 : 0;
+        while (1) {
+            my @st = grep { $_->name !~ /\A(?:nextstate|dbstate|enter|entertry)\z/ && !( $_->name eq 'null' && !( $_->flags & B::OPf_KIDS ) ) }
+                _operand_kids_of_list($body);
+            return 0 unless @st;
+            my $l = $st[-1];
+            $l = $l->first while $l->name eq 'null' && ( $l->flags & B::OPf_KIDS ) && !${ $l->first->sibling };
+            return 1 if $l->name eq 'stub';
+            if ( $l->name eq 'list' && ( $l->flags & B::OPf_KIDS ) ) {
+                my @i = grep { $_->name ne 'pushmark' } _operand_kids_of_list($l);
+                return @i && !( grep { $_->name ne q{stub} } @i ) ? 1 : 0;
+            }
+            return 0 unless $l->name =~ /\A(?:leave|scope|leavetry)\z/ && ( $l->flags & B::OPf_KIDS );
+            $body = $l;
+        }
     }
     # _sub_value_used($cv) -> false only where every call the program makes
     # of $cv, by its name, is in void context: a value no caller reads may be
@@ -5215,6 +5234,9 @@ class SoN::FromOptree 0.01 {
     }
     sub _exit_record ($sim, $factory, $kind, $exit_op = undef, $is_program = 0) {
         my $value;
+        # (the sub ends in the empty list itself, not in a void statement:
+        # `sub { for (...) { } }` returns a false value to a list, one item)
+        my $empty = 0;
         # The scalar reading of a multi-value return, when there is one. It
         # rides on the Return as inputs[1] so it is reachable by contract.
         my $scalar_value;
@@ -5240,6 +5262,7 @@ class SoN::FromOptree 0.01 {
         # (`sub g { $x++; () }` returned the increment -- chalk probe xxt05).
         elsif ( $kind eq 'leavesub' && $exit_op && _sub_ends_in_empty_list($exit_op) ) {
             $sim->pop_node while $sim->stack_depth > 0;
+            $empty = 1;
         }
         elsif ($kind eq 'return') {
             my $args = $sim->pop_to_mark;
@@ -5327,11 +5350,29 @@ class SoN::FromOptree 0.01 {
                 # list's own operands, not what an earlier statement left
                 # there in void context (perl resets the stack at each
                 # statement): `my $n = shift; ($n, 1)` returned ($n, $n, 1).
+                # ONLY WHAT THE ITEMS PUSHED, above the list's mark: an empty
+                # item (`()`, a stub) pushes nothing, and one value per item
+                # took the residue below the mark -- `my $x = shift; ((), ())`
+                # returned the shift (audit 7, V4). A shortfall no `()` item
+                # accounts for is refused by name.
                 my @vals;
-                my $n = _leavesub_list_arity($exit_op);
-                unshift @vals, $sim->pop_node while $sim->stack_depth > 0 && $n-- > 0;
-                ($value, $scalar_value) =
-                    _list_return_value($factory, \@vals, $exit_op, $sim);
+                my @items = _leavesub_list_items($exit_op);
+                my $n     = @items;
+                my $floor = $sim->has_mark ? $sim->mark_depth : 0;
+                my $above = $sim->stack_depth - $floor;
+                if ($above < $n) {
+                    my $empty = grep { $_->name eq 'stub' } @items;
+                    die "GAP: a sub's last list whose items pushed fewer values than it has, not by `()`, is not yet lowered\n"
+                        unless $above == $n - $empty;
+                    $n = $above;
+                }
+                unshift @vals, $sim->pop_node while $sim->stack_depth > $floor && $n-- > 0;
+                if (@vals) {
+                    ($value, $scalar_value) =
+                        _list_return_value($factory, \@vals, $exit_op, $sim);
+                    # (a comma list's scalar reading is its last item's: `()` is undef)
+                    $scalar_value = _undef_constant($factory) if $items[-1]->name eq 'stub';
+                }
             }
             else {
                 ($value, $scalar_value) = _list_assign_return($factory, $sim, $sim->pop_node);
@@ -5357,6 +5398,7 @@ class SoN::FromOptree 0.01 {
         return { control => $sim->control, value => $value, kind => $kind,
                  memory => $sim->memory, bindings => $sim->scope_bindings,
                  ( $valueless ? ( valueless => 1 ) : () ),
+                 ( $valueless && $empty ? ( empty => 1 ) : () ),
                  ( defined $scalar_value
                      ? ( scalar_value => $scalar_value ) : () ) };
     }
@@ -5393,6 +5435,20 @@ class SoN::FromOptree 0.01 {
             $phi->set_v2_only;
             return $phi;
         };
+        # A CALL OF A CALLEE NOT KNOWN HERE (a code reference, a method) in
+        # an exit merged with another returns a count nobody knows, and the
+        # merge took it as one value: `return "t" if $x; $f->()` with `$f =
+        # sub { () }` gave one element (audit 7, V4). Refused by name.
+        if ( ( grep { !$dies->( $_->{control} ) } @$exits ) > 1 ) {
+            die "GAP: a sub whose exits merge a call of an unknown callee (its count unknown) with another value is not yet lowered\n"
+                if grep {
+                    my $v = $_->{value};
+                    !$dies->( $_->{control} ) && !defined $_->{scalar_value}
+                        && blessed($v) && $v->isa('SoN::IR::Node::Call')
+                        && $v->dispatch_kind =~ /\A(?:indirect|method|dynamic_method)\z/
+                        && ( $v->want // '' ) ne 'scalar';    # (`my $v = $o->n; return $v` is one value)
+                } @$exits;
+        }
         $exits = [ map {
             $dies->($_->{control})
                 ? { control => $_->{control}, kind => $_->{kind}, memory => $_->{memory},
@@ -5404,7 +5460,11 @@ class SoN::FromOptree 0.01 {
                 # is: the lone Return's `valueless` mark has no place in a
                 # merge, and its undef was one element (U5: `$x and return
                 # "t"; ()` gave `my @a = c1(0)` one item for perl's none).
-                : $_->{valueless} && @$exits > 1
+                # ...AND ALONE, TOO: a caller that merges this sub's call with
+                # another value (`return "t" if $x; e0()`) read the lone undef
+                # as one element (audit 7, V4), where the sub ends in the
+                # empty list itself. `valueless` stays on the Return.
+                : $_->{valueless} && ( @$exits > 1 || $_->{empty} )
                 ? { %$_, value => $factory->make('ArrayLiteral', inputs => [],
                         stamp => SoN::IR::Stamp->new(type => 'List')),
                     scalar_value => $factory->make('Constant', value => undef,
@@ -8687,22 +8747,30 @@ class SoN::FromOptree 0.01 {
         # "Required parameter 'value' is missing" and the method vanished from
         # the wire -- an INTERNAL ERROR, in perl's own t/class/class.t.
         #
-        # THE VALUE IS KNOWN HERE, unlike wantarray's: the CV's stash names the
-        # class, which is the same `$cv->GV->STASH->NAME` this file already
-        # uses to resolve a `$self` dispatch and a package scalar. Nothing
-        # needs deferring to a callsite -- `__CLASS__` in class T is "T", for
-        # every call.
-        #
-        # Stamped Str: a class name is a string, and perl's own
-        # `$obj->classname eq "Testcase1"` compares it as one.
+        # IT IS THE INSTANCE'S CLASS, NOT THE METHOD'S STASH: pp_classname
+        # reads the class of the object in pad slot 1 ($self, PADIX_SELF), so
+        # a method P defines and Q inherits gives "Q" for a Q (audit 7, V5:
+        # folded to the stash, `class Q :isa(P)` printed P). It is ref($self),
+        # and lowered as the `ref` handler lowers it: a RefType of $self's
+        # binding at the memory version. $self anywhere but a plain binding
+        # (a cell, memory) is refused by name.
         if ($name eq 'classname') {
-            my $stash = eval { $cv->GV->STASH->NAME };
-            die "GAP: `__CLASS__` outside a class block is not yet lowered\n"
-                unless defined $stash && length $stash;
-            my $node = $factory->make('Constant',
-                value      => $stash,
-                const_type => 'string',
-                stamp      => SoN::IR::Stamp->new(type => 'Str'));
+            my $targ = 1;
+            my ($sg, $sy) = eval { _padparts($cv, $targ) };
+            die "GAP: `__CLASS__` where pad slot 1 is not \$self is not yet lowered\n"
+                unless ($sg // '') eq '$' && ($sy // '') eq 'self';
+            die "GAP: `__CLASS__` with \$self captured or in memory is not yet lowered\n"
+                if $ctx->{cell_params}{$targ} || $ctx->{cells}{$targ} || $ctx->{addr_taken}{$targ}
+                || $ITER_ALIAS_REF{$targ};
+            my $self = $sim->lookup($targ) // do {
+                my $n = _make_pad_or_field($cv, $targ, $factory);
+                $sim->define($targ, $n);
+                $n;
+            };
+            my $node = $factory->make('RefType',
+                inputs => [$self],
+                ( defined $sim->memory && B::SoN::EffectTable::reads_at_version('ref') ? ( mem => $sim->memory ) : () ),
+                stamp  => SoN::IR::Stamp->new(type => 'Str'));
             $sim->push_node($node);
             return ($op->next, 'handled');
         }

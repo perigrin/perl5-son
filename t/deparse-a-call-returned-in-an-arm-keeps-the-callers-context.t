@@ -95,7 +95,11 @@ P
 # A METHOD CALL RETURNED IN AN ARM is bound to the exit's scalar too: no
 # `want` on the Call says it runs in the caller's context, and a list caller
 # got its last value alone. chalk's EagerPinning::_expand_node.
-round_trips(<<'P', 'a returned method call beside a returned scalar');
+# REFUSED NOW (audit 7, V4): the merge of a call no one can resolve here
+# with another exit's value is one value on the wire, and chalk printed 167
+# for perl's 367. The deparser's round trip was right; the wire was not.
+{
+    graph_of(<<'P');
 package O {
     sub new { bless {}, shift }
     sub items { return (4, 5, 6) }
@@ -104,6 +108,9 @@ package O {
 my @a = O->new->f(1); my $s = O->new->f(1); my $t = O->new->f(0);
 print scalar(@a), $s, $t, "\n";
 P
+    like producer_stderr(), qr/GAP: a sub whose exits merge a call of an unknown callee/,
+        'a returned method call beside a returned scalar: refused by name';
+}
 # A call whose context the program states is a value like any other.
 round_trips(<<'P', 'a scalar method call returned beside a scalar');
 package O { sub new { bless {}, shift } sub n { return 4 } }

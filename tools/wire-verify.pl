@@ -56,7 +56,7 @@ sub wire ( $source, $name, $file, $cwd = undef ) {
         # Target/LLVM and Lower -- four minutes alone -- beside other jobs.)
         my $limit = $ENV{SON_WIRE_TIMEOUT} // 900;
         my $rc = system( "ulimit -v 4000000; $cd/usr/bin/timeout $limit $^X -I$root/lib $inc "
-                . "-MO=-q,SoN,json,not_package=SoN '$file' > '$cache.tmp' 2>/dev/null" );
+                . "-MO=-q,SoN,json,not_package=SoN,partial '$file' > '$cache.tmp' 2>/dev/null" );
         # Dropped: timed out (124), killed (the shell says 128 + signal), or no
         # JSON. A program perl rejects (exit 255) keeps the wire B::SoN wrote of
         # what compiled, as it always did.

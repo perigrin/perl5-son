@@ -39,7 +39,9 @@ $tally{$_} = 0 for qw(COMPILES COMPILES_PARTIAL INVALID REFUSED NOJSON);
 $skipped_graphs = 0;
 
 for my $m (@mods) {
-    my $json = `cd '$snap' && $^X -I$son -Ilib -MO=-q,SoN,json,not_package=SoN $m 2>$out/err`;
+    # (`partial`: chalk's Node/*.pm do not compile alone -- a class reopened --
+    # and this census measures the round trip of what compiled, as it always did)
+    my $json = `cd '$snap' && $^X -I$son -Ilib -MO=-q,SoN,json,not_package=SoN,partial $m 2>$out/err`;
     my $err = do { local (@ARGV, $/) = "$out/err"; <> } // '';
     # A DROPPED ADJUST BLOCK IS A SKIPPED GRAPH TOO. It warns in its own
     # words, and counting only `skipped` passed chalk's Node/BinOp.pm as
