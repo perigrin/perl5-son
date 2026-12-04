@@ -13485,8 +13485,11 @@ class SoN::FromOptree 0.01 {
                         # a container to name: bound as the call itself, `my
                         # @a = sort 3,1,2; pop @a` emitted `pop(sort ...)`,
                         # which perl rejects.
-                        my $is_list_builtin =
-                               $only->operation eq 'Call'
+                        # (A HASH is not the list: `my %inv = reverse %h`
+                        # bound as the call made `$inv{k}` read a list as a
+                        # hash -- audit 7, tj70. The literal below.)
+                        my $is_list_builtin = $sigil eq '@'
+                            && $only->operation eq 'Call'
                             && $only->can('name')
                             && defined $only->name
                             && $YIELDS_LIST->{ $only->name }
