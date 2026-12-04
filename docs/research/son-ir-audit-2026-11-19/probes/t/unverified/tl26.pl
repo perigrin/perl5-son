@@ -1,0 +1,1 @@
+package main; use List::Util qw(sum max min first reduce shuffle uniq any all none sum0 product pairs); my @a = (3, 1, 4, 1, 5); print sum(@a), max(@a), min(@a), first { $_ > 3 } @a; print reduce { $a * $b } @a; print join("", uniq @a), (any { $_ == 4 } @a) ? "y" : "n", (all { $_ > 0 } @a) ? "y" : "n", (none { $_ > 9 } @a) ? "y" : "n", sum0(), product(2, 3), "\n";

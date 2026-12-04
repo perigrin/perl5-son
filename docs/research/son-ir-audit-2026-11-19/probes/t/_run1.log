@@ -1,0 +1,2311 @@
+ta01                           SAME     
+ta02                           SAME     
+ta03                           REFUSED  GAP: T2: out of its slices (sub main::f has a default that is not made the same anywhere)
+ta04                           SAME     
+ta05                           REFUSED  GAP: T2: out of its slices (an odd count into a signature's slurpy hash (perl dies))
+ta06                           REFUSED  load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a signature default with an effect
+ta07                           REFUSED  load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a signature default with an effect
+ta08                           REFUSED  GAP: T2: out of its slices (sub main::f has a default that is not made the same anywhere)
+ta09                           SAME     
+ta10                           SAME     
+ta11                           SAME     
+ta12                           SAME     
+ta13                           REFUSED  GAP: T2: out of its slices (sub main::f has an optional parameter of no default)
+ta14                           REFUSED  GAP: T2: out of its slices (sub main::f has an optional parameter of no default)
+ta15                           SAME     
+ta16                           SAME     
+ta17                           LOUD     chalk: refused at run time: a call of a signature of another arity
+ta18                           LOUD     chalk: refused at run time: a call of a signature of another arity
+ta19                           SAME     
+ta20                           REFUSED  GAP: T2: out of its slices (closure main::__PROGRAM__::__ANON__:1:3 has a default that is not made the same anywhere)
+ta21                           SAME     
+ta22                           SAME     
+ta23                           SAME     
+ta24                           REFUSED  GAP: T2: out of its slices (sub main::f has a default that is not made the same anywhere)
+ta25                           REFUSED  GAP: T2: out of its slices (sub main::f has an optional parameter of no default)
+ta26                           SAME     
+ta27                           SAME     
+ta28                           REFUSED  GAP: T2: out of its slices (sub main::f has an optional parameter of no default)
+ta29                           SAME     
+ta30                           SAME     
+ta31                           SAME     
+ta32                           SAME     
+ta33                           SAME     
+ta34                           SAME     
+ta35                           SAME     
+ta36                           SAME     
+ta37                           REFUSED  B::SoN: GAP: cmpchain_and inside a loop body not yet lowered
+ta38                           REFUSED  B::SoN: GAP: cmpchain_and inside a loop body not yet lowered
+ta39                           REFUSED  B::SoN: GAP: cmpchain_and inside a loop body not yet lowered
+ta40                           SAME     
+ta41                           SAME     
+ta42                           SAME     
+ta43                           SAME     
+ta44                           SAME     
+ta45                           SAME     
+ta46                           SAME     
+ta47                           SAME     
+ta48                           SAME     
+ta49                           SAME     
+ta50                           SAME     
+ta51                           SAME     
+ta52                           SAME     
+ta53                           SAME     
+ta54                           SAME     
+ta55                           REFUSED  B::SoN: GAP: cmpchain_and inside a loop body not yet lowered
+tb01                           SAME     
+tb02                           SAME     
+tb03                           REFUSED  GAP: T2: out of its slices (a choice of lists taken as a scalar (Call))
+tb04                           SAME     
+tb05                           SAME     
+tb06                           REFUSED  GAP: T2: out of its slices (PadAccess)
+tb07                           SAME     
+tb08                           SAME     
+tb09                           SAME     
+tb10                           SAME     
+tb100                          SAME     
+tb101                          SAME     
+tb11                           SAME     
+tb12                           REFUSED  B::SoN: GAP: a `local` under a condition (`local ... if`, `and local`, `?:`) is not yet lowered -- its restore would be made on every path or none
+tb13                           SAME     
+tb14                           SAME     
+tb15                           SAME     
+tb16                           SAME     
+tb17                           SAME     
+tb18                           SAME     
+tb19                           SAME     
+tb20                           SAME     
+tb21                           SAME     
+tb22                           SAME     
+tb23                           SAME     
+tb24                           SAME     
+tb25                           SAME     
+tb26                           SAME     
+tb27                           SAME     
+tb28                           SAME     
+tb29                           SAME     
+tb30                           SAME     
+tb31                           SAME     
+tb32                           SAME     
+tb33                           SAME     
+tb34                           REFUSED  B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
+tb35                           SAME     
+tb36                           SAME     
+tb37                           SAME     
+tb38                           SAME     
+tb39                           SAME     
+tb40                           SAME     
+tb41                           SAME     
+tb42                           SAME     
+tb43                           SAME     
+tb44                           SAME     
+tb45                           REFUSED  GAP: T2: out of its slices (Call builtin split)
+tb46                           SAME     
+tb47                           SAME     
+tb48                           SAME     
+tb49                           SAME     
+tb50                           SAME     
+tb51                           SAME     
+tb52                           SAME     
+tb53                           SAME     
+tb54                           REFUSED  GAP: T2: out of its slices (a phi stamped Array)
+tb55                           REFUSED  GAP: T2: out of its slices (a phi stamped Array)
+tb56                           SAME     
+tb57                           SAME     
+tb58                           REFUSED  GAP: T2: out of its slices (a list unshifted)
+tb59                           REFUSED  GAP: T2: out of its slices (Call builtin splice)
+tb60                           SAME     
+tb61                           SAME     
+tb62                           SAME     
+tb63                           SAME     
+tb64                           SAME     
+tb65                           SAME     
+tb66                           SAME     
+tb67                           SAME     
+tb68                           SAME     
+tb69                           REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+tb70                           SAME     
+tb71                           SAME     
+tb72                           SAME     
+tb73                           SAME     
+tb74                           SAME     
+tb75                           SAME     
+tb76                           SAME     
+tb77                           SAME     
+tb78                           SAME     
+tb79                           SAME     
+tb80                           SAME     
+tb81                           SAME     
+tb82                           SAME     
+tb83                           REFUSED  load: from_json failed: GAP: main::m1, which the program calls, is refused in its module: GAP: a /g match in the caller's context is not yet lowered -- it is a list o
+tb84                           REFUSED  load: from_json failed: GAP: main::m1, which the program calls, is refused in its module: GAP: a /g match in the caller's context is not yet lowered -- it is a list o
+tb85                           REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+tb86                           SAME     
+tb87                           SAME     
+tb88                           SAME     
+tb89                           SAME     
+tb90                           REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+tb91                           REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+tb92                           SAME     
+tb93                           SAME     
+tb94                           REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+tb95                           SAME     
+tb96                           SAME     
+tb97                           SAME     
+tb98                           SAME     
+tb99                           SAME     
+tc01                           SAME     
+tc02                           SAME     
+tc03                           SAME     
+tc04                           SAME     
+tc05                           SAME     
+tc06                           REFUSED  GAP: T2: out of its slices (an eval closed at another depth)
+tc07                           SAME     
+tc08                           SAME     
+tc09                           REFUSED  GAP: T2: out of its slices (a phi stamped List)
+tc10                           SAME     
+tc11                           REFUSED  GAP: T2: out of its slices (sub main::c1 returns a list as one value)
+tc12                           REFUSED  GAP: T2: out of its slices (sub main::c1 returns a list as one value)
+tc13                           SAME     
+tc14                           SAME     
+tc15                           REFUSED  GAP: T2: out of its slices (sub main::c1 returns a list as one value)
+tc16                           REFUSED  GAP: T2: out of its slices (sub main::c1 returns a list as one value)
+tc17                           SAME     
+tc18                           SAME     
+tc19                           SAME     
+tc20                           SAME     
+tc21                           SAME     
+tc22                           SAME     
+tc23                           SAME     
+tc24                           SAME     
+tc25                           SAME     
+tc26                           SAME     
+tc27                           SAME     
+tc28                           SAME     
+tc29                           SAME     
+tc30                           SAME     
+tc31                           SAME     
+tc32                           SAME     
+tc33                           REFUSED  GAP: T2: out of its slices (an eval in list context whose value is typed a scalar (a die gives the empty list))
+tc34                           SAME     
+tc35                           SAME     
+tc36                           WRONG    got=[1 ] want=[0 ]
+tc37                           SAME     
+tc38                           SAME     
+tc39                           SAME     
+tc40                           SAME     
+tc41                           SAME     
+tc42                           SAME     
+tc43                           SAME     
+tc44                           REFUSED  GAP: T2: out of its slices (sub main::c1 returns a choice of a list and a value, as one value)
+tc45                           SAME     
+tc46                           SAME     
+tc47                           SAME     
+tc48                           SAME     
+tc49                           SAME     
+tc50                           REFUSED  B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+tc51                           SAME     
+tc52                           SAME     
+tc53                           SAME     
+tc54                           SAME     
+tc55                           SAME     
+tc56                           SAME     
+tc57                           SAME     
+tc58                           SAME     
+tc59                           SAME     
+tc60                           REFUSED  B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+tc61                           REFUSED  B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+tc62                           SAME     
+tc63                           SAME     
+tc64                           SAME     
+tc65                           SAME     
+tc66                           SAME     
+tc67                           REFUSED  B::SoN: GAP: a foreach over a package variable whose body calls a sub (the callee sees the variable, not the element) not yet lowered
+tc68                           SAME     
+tc69                           SAME     
+tc70                           SAME     
+tc71                           SAME     
+tc72                           REFUSED  B::SoN: GAP: a foreach over an outer `my` whose body writes it, hands it to a call, refers to it or closes over it is not yet lowered -- perl's loop scalar is not the o
+tc73                           SAME     
+tc74                           SAME     
+tc75                           SAME     
+tc76                           SAME     
+tc77                           SAME     
+tc78                           REFUSED  GAP: T2: out of its slices (a value stamped List (Assign))
+tc79                           REFUSED  GAP: T2: out of its slices (a value stamped List (Assign))
+tc80                           SAME     
+tc81                           SAME     
+tc82                           SAME     
+tc83                           SAME     
+tc84                           SAME     
+tc85                           REFUSED  GAP: T2: out of its slices (a value stamped List (Assign))
+tc86                           SAME     
+tc87                           SAME     
+tc88                           REFUSED  B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+tc89                           REFUSED  GAP: T2: out of its slices (Call builtin splice)
+tc90                           REFUSED  GAP: T2: out of its slices (a phi stamped ArrayRef)
+tc91                           REFUSED  B::SoN: GAP: loop-carried value loses its stamp (unstamped back-edge); fixpoint restamping not yet lowered
+tc92                           SAME     
+tc93                           SAME     
+tc94                           SAME     
+tc95                           SAME     
+tc96                           SAME     
+tc97                           SAME     
+tc98                           SAME     
+tc99                           SAME     
+td01                           SAME     
+td02                           SAME     
+td03                           SAME     
+td04                           REFUSED  GAP: T2: out of its slices (a field default the producer does not model)
+td05                           REFUSED  GAP: T2: out of its slices (a field default the producer does not model)
+td06                           REFUSED  GAP: T2: out of its slices (a field default the producer does not model)
+td07                           SAME     
+td08                           SAME     
+td09                           SAME     
+td10                           SAME     
+td11                           SAME     
+td12                           SAME     
+td13                           SAME     
+td14                           SAME     
+td15                           REFUSED  GAP: T2: out of its slices (closure P::__ANON__::__ANON__:1:4 reads a field of its method's object, as a code value)
+td16                           SAME     
+td17                           SAME     
+td18                           REFUSED  GAP: T2: out of its slices (a field default the producer does not model)
+td19                           SAME     
+td20                           SAME     
+td21                           SAME     
+td22                           SAME     
+td23                           SAME     
+td24                           SAME     
+td25                           SAME     
+td26                           SAME     
+td27                           SAME     
+td28                           REFUSED  GAP: T2: out of its slices (a new with a parameter its class has not (x))
+td29                           REFUSED  GAP: T2: out of its slices (a new with a parameter its class has not (x))
+td30                           REFUSED  GAP: T2: out of its slices (a field default the producer does not model)
+td31                           REFUSED  GAP: T2: out of its slices (a field default the producer does not model)
+td32                           SAME     
+td33                           REFUSED  GAP: T2: out of its slices (closure P::cl::__ANON__:1:3 reads a field of its method's object, as a code value)
+td34                           SAME     
+td35                           REFUSED  load: from_json failed: GAP: wire invariant L2: P::pop: Call#3 is a memory version with no control_in
+td36                           SAME     
+td37                           SAME     
+td38                           SAME     
+td39                           WRONG    got=[PP ] want=[PQ ]
+td40                           LOUD     Can't locate object method "dflt" via package "P"
+td41                           REFUSED  GAP: T2: out of its slices (a new missing a required parameter (perl dies))
+td42                           REFUSED  GAP: T2: out of its slices (a new with a parameter its class has not (z))
+td43                           REFUSED  load: from_json failed: GAP: direct call to 'P::m' names class 'P', which IS in the MOP, but no sub 'm' is recorded on it. A `method` or `:reader` CV is emitted as a
+td44                           SAME     
+td45                           REFUSED  load: from_json failed: GAP: P's DESTROY method runs when perl frees an object, which nothing on the wire does -- not yet lowered
+td46                           SAME     
+td47                           REFUSED  GAP: T2: out of its slices (a field default the producer does not model)
+td48                           REFUSED  GAP: T2: out of its slices (a field default that is not made of itself)
+td49                           SAME     
+td50                           SAME     
+td51                           SAME     
+td52                           SAME     
+td53                           SAME     
+td54                           SAME     
+td55                           SAME     
+td56                           SAME     
+td57                           SAME     
+td58                           SAME     
+td59                           REFUSED  B::SoN: GAP: a `defer` or `finally` block is not yet lowered -- it runs on every way out of its scope, and nothing puts it on those ways
+td60                           REFUSED  B::SoN: GAP: a `defer` or `finally` block is not yet lowered -- it runs on every way out of its scope, and nothing puts it on those ways
+td61                           REFUSED  load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a `defer` or `finally` block is not yet lowered -- it runs on every way
+td62                           SAME     
+td63                           SAME     
+td64                           SAME     
+td65                           REFUSED  B::SoN: GAP: s///ge whose replacement has an effect is not yet lowered -- it runs once per match, and each run's effect would need its own ordering against the caller
+td66                           SAME     
+td67                           REFUSED  B::SoN: GAP: a `defer` or `finally` block is not yet lowered -- it runs on every way out of its scope, and nothing puts it on those ways
+te0001                         SAME     
+te0002                         SAME     
+te0003                         SAME     
+te0004                         SAME     
+te0005                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0006                         SAME     
+te0007                         SAME     
+te0008                         SAME     
+te0009                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0010                         SAME     
+te0011                         SAME     
+te0012                         SAME     
+te0013                         SAME     
+te0014                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0015                         SAME     
+te0016                         SAME     
+te0017                         SAME     
+te0018                         SAME     
+te0019                         SAME     
+te0020                         SAME     
+te0021                         SAME     
+te0022                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0023                         SAME     
+te0024                         SAME     
+te0025                         SAME     
+te0026                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0027                         SAME     
+te0028                         SAME     
+te0029                         SAME     
+te0030                         SAME     
+te0031                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0032                         SAME     
+te0033                         SAME     
+te0034                         SAME     
+te0035                         SAME     
+te0036                         SAME     
+te0037                         SAME     
+te0038                         SAME     
+te0039                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0040                         SAME     
+te0041                         SAME     
+te0042                         SAME     
+te0043                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0044                         SAME     
+te0045                         SAME     
+te0046                         SAME     
+te0048                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0049                         SAME     
+te0050                         SAME     
+te0051                         SAME     
+te0052                         SAME     
+te0053                         SAME     
+te0054                         SAME     
+te0055                         SAME     
+te0056                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0057                         SAME     
+te0058                         SAME     
+te0059                         SAME     
+te0060                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0061                         SAME     
+te0062                         SAME     
+te0063                         SAME     
+te0064                         SAME     
+te0065                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0066                         SAME     
+te0067                         REFUSED  GAP: T2: out of its slices (a closure of no sub)
+te0068                         SAME     
+te0069                         SAME     
+te0070                         SAME     
+te0071                         SAME     
+te0072                         SAME     
+te0073                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0074                         SAME     
+te0075                         SAME     
+te0076                         SAME     
+te0077                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0078                         SAME     
+te0079                         SAME     
+te0080                         SAME     
+te0081                         SAME     
+te0082                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0083                         SAME     
+te0084                         REFUSED  GAP: T2: out of its slices (a closure of no sub)
+te0085                         SAME     
+te0086                         SAME     
+te0087                         SAME     
+te0088                         SAME     
+te0089                         SAME     
+te0090                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0091                         SAME     
+te0092                         SAME     
+te0093                         SAME     
+te0094                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0095                         SAME     
+te0096                         SAME     
+te0097                         SAME     
+te0098                         SAME     
+te0099                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0100                         SAME     
+te0101                         SAME     
+te0102                         SAME     
+te0103                         SAME     
+te0104                         SAME     
+te0105                         SAME     
+te0106                         SAME     
+te0107                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0108                         SAME     
+te0109                         SAME     
+te0110                         SAME     
+te0111                         REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: PostfixDeref#9 reads changeable state (through-ref: PostfixDeref of Ref) at no memory version: whe
+te0112                         SAME     
+te0113                         SAME     
+te0114                         SAME     
+te0115                         SAME     
+te0116                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0117                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0118                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0119                         SAME     
+te0120                         SAME     
+te0121                         SAME     
+te0122                         SAME     
+te0123                         SAME     
+te0124                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0125                         SAME     
+te0126                         SAME     
+te0127                         SAME     
+te0128                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0129                         SAME     
+te0130                         SAME     
+te0131                         SAME     
+te0132                         SAME     
+te0133                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0134                         SAME     
+te0135                         REFUSED  B::SoN: GAP: an anonymous sub closing over $x has a capture that does not resolve to a slot in the enclosing pad (a nested closure's grandparent capture)
+te0136                         SAME     
+te0137                         SAME     
+te0138                         SAME     
+te0139                         SAME     
+te0140                         SAME     
+te0141                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0142                         SAME     
+te0143                         SAME     
+te0144                         SAME     
+te0145                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0146                         SAME     
+te0147                         SAME     
+te0148                         SAME     
+te0149                         SAME     
+te0150                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0151                         SAME     
+te0152                         REFUSED  B::SoN: GAP: an anonymous sub closing over $x has a capture that does not resolve to a slot in the enclosing pad (a nested closure's grandparent capture)
+te0153                         SAME     
+te0154                         SAME     
+te0155                         SAME     
+te0156                         SAME     
+te0157                         SAME     
+te0158                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0159                         SAME     
+te0160                         SAME     
+te0161                         SAME     
+te0162                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0163                         SAME     
+te0164                         SAME     
+te0165                         SAME     
+te0167                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0168                         SAME     
+te0169                         SAME     
+te0170                         SAME     
+te0171                         SAME     
+te0172                         SAME     
+te0173                         SAME     
+te0174                         SAME     
+te0175                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0176                         SAME     
+te0177                         SAME     
+te0178                         SAME     
+te0179                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0180                         SAME     
+te0181                         SAME     
+te0182                         SAME     
+te0183                         SAME     
+te0184                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0185                         SAME     
+te0186                         SAME     
+te0187                         SAME     
+te0188                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0189                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0190                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0191                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0192                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0193                         REFUSED  B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+te0194                         REFUSED  B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+te0195                         REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: an element operand is read by alias and a later operand (or a sub it cal
+te0196                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0197                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0198                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0199                         REFUSED  B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+te0200                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0201                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0202                         SAME     
+te0203                         SAME     
+te0204                         REFUSED  B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+te0205                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0206                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0207                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0208                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0209                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0210                         REFUSED  B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+te0211                         REFUSED  B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+te0212                         REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: an element operand is read by alias and a later operand (or a sub it cal
+te0213                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0214                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0215                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0216                         REFUSED  B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+te0217                         REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+te0218                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0219                         SAME     
+te0220                         SAME     
+te0221                         REFUSED  B::SoN: GAP: an element handed on by its index is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, push, delete, a
+te0222                         SAME     
+te0223                         SAME     
+te0224                         SAME     
+te0225                         SAME     
+te0226                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0227                         SAME     
+te0228                         SAME     
+te0229                         SAME     
+te0230                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0231                         SAME     
+te0232                         SAME     
+te0233                         SAME     
+te0234                         SAME     
+te0235                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0236                         SAME     
+te0237                         SAME     
+te0238                         SAME     
+te0239                         SAME     
+te0240                         SAME     
+te0241                         SAME     
+te0242                         SAME     
+te0243                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0244                         SAME     
+te0245                         SAME     
+te0246                         SAME     
+te0247                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0248                         SAME     
+te0249                         SAME     
+te0250                         SAME     
+te0251                         SAME     
+te0252                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0253                         SAME     
+te0254                         SAME     
+te0255                         SAME     
+te0256                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0257                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0258                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0259                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0260                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0261                         SAME     
+te0262                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0263                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::r)
+te0264                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0265                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0266                         SAME     
+te0267                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0268                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0269                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0270                         SAME     
+te0271                         SAME     
+te0272                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0273                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0274                         REFUSED  GAP: T2: out of its slices (a {...} of an odd list)
+te0275                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0276                         SAME     
+te0277                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0278                         REFUSED  B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
+te0279                         REFUSED  B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
+te0280                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::r)
+te0281                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0282                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0283                         SAME     
+te0284                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0285                         SAME     
+te0286                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0287                         SAME     
+te0288                         SAME     
+te0289                         REFUSED  B::SoN: GAP: an array flattened into a call's or a map's list is read when its consumer runs, after a later operand may move the container's elements (shift, unshift, p
+te0290                         SAME     
+te0291                         SAME     
+te0292                         SAME     
+te0293                         SAME     
+te0294                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0295                         SAME     
+te0296                         REFUSED  B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+te0297                         SAME     
+te0298                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0299                         SAME     
+te0300                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0301                         REFUSED  B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+te0302                         SAME     
+te0303                         REFUSED  B::SoN: GAP: a reference to each element of a slice is not yet lowered
+te0304                         REFUSED  B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+te0305                         REFUSED  B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+te0306                         REFUSED  B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+te0307                         SAME     
+te0308                         SAME     
+te0309                         SAME     
+te0310                         SAME     
+te0311                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0312                         SAME     
+te0313                         SAME     
+te0314                         SAME     
+te0315                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0316                         SAME     
+te0317                         SAME     
+te0318                         SAME     
+te0319                         SAME     
+te0320                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0321                         SAME     
+te0322                         SAME     
+te0323                         SAME     
+te0324                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0325                         SAME     
+te0326                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0327                         SAME     
+te0328                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0329                         SAME     
+te0330                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0331                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::r)
+te0332                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0333                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0334                         SAME     
+te0335                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0336                         SAME     
+te0337                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0338                         REFUSED  B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+te0339                         REFUSED  B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+te0340                         REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::__PROGRAM__)
+te0341                         SAME     
+te0342                         SAME     
+te0343                         SAME     
+te0344                         SAME     
+te0345                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0346                         SAME     
+te0347                         REFUSED  B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+te0348                         SAME     
+te0349                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0350                         SAME     
+te0351                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0352                         REFUSED  B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+te0354                         REFUSED  B::SoN: GAP: a reference to each element of a slice is not yet lowered
+te0355                         REFUSED  B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+te0356                         REFUSED  B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+te0357                         REFUSED  B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+te0358                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0359                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0360                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0361                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0362                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0363                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (values) is read when the list is used, after a later item may store it -- not yet lowered
+te0364                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (values) is read when the list is used, after a later item may store it -- not yet lowered
+te0365                         REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: a list item perl aliases element by element (an aggregate, a slice, valu
+te0366                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0367                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0368                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0369                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (values) is read when the list is used, after a later item may store it -- not yet lowered
+te0370                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0371                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0372                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (values) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0373                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (values) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0374                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (values) is read when the list is used, after a later item may store it -- not yet lowered
+te0375                         SAME     
+te0376                         SAME     
+te0377                         SAME     
+te0378                         SAME     
+te0379                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0380                         SAME     
+te0381                         SAME     
+te0382                         SAME     
+te0383                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0384                         SAME     
+te0385                         SAME     
+te0386                         SAME     
+te0387                         SAME     
+te0388                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0389                         SAME     
+te0390                         SAME     
+te0391                         SAME     
+te0392                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0393                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0394                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0395                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0396                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0397                         SAME     
+te0398                         REFUSED  GAP: T2: out of its slices (an array or hash through a reference handed to a sub beside a later call that may change it (perl takes its elements before the call
+te0399                         WRONG    got=[1,2,c ] want=[1,9,c ]
+te0400                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0401                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0402                         SAME     
+te0403                         REFUSED  GAP: T2: out of its slices (a read through a reference waiting across a call)
+te0404                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0405                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0406                         SAME     
+te0407                         SAME     
+te0408                         REFUSED  GAP: T2: out of its slices (a read through a reference waiting across a call)
+te0409                         SAME     
+te0410                         SAME     
+te0411                         SAME     
+te0413                         REFUSED  GAP: T2: out of its slices (an array through a reference made where it stands, read whole where it is not said (its elements, or the array))
+te0415                         REFUSED  GAP: T2: out of its slices (an array or hash through a reference handed to a sub beside a later call that may change it (perl takes its elements before the call
+te0416                         SAME     
+te0417                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0418                         SAME     
+te0419                         SAME     
+te0420                         REFUSED  GAP: T2: out of its slices (a read through a reference waiting across a call)
+te0422                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0423                         SAME     
+te0424                         SAME     
+te0425                         REFUSED  GAP: T2: out of its slices (a read through a reference waiting across a call)
+te0426                         SAME     
+te0427                         REFUSED  GAP: T2: out of its slices (a read through a reference waiting across a hash store)
+te0428                         SAME     
+te0429                         REFUSED  GAP: T2: out of its slices (a read through a reference waiting across a hash store)
+te0430                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0431                         SAME     
+te0432                         SAME     
+te0433                         SAME     
+te0434                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0435                         SAME     
+te0436                         SAME     
+te0437                         SAME     
+te0438                         REFUSED  GAP: T2: out of its slices (a read through a reference waiting across a hash store)
+te0439                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0440                         SAME     
+te0441                         SAME     
+te0442                         SAME     
+te0443                         SAME     
+te0444                         SAME     
+te0445                         SAME     
+te0446                         SAME     
+te0447                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0448                         SAME     
+te0449                         SAME     
+te0450                         SAME     
+te0451                         REFUSED  GAP: T2: out of its slices (a read through a reference waiting across a call)
+te0452                         SAME     
+te0453                         SAME     
+te0454                         SAME     
+te0455                         SAME     
+te0456                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0457                         SAME     
+te0458                         SAME     
+te0459                         SAME     
+te0460                         REFUSED  B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+te0461                         REFUSED  B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+te0462                         REFUSED  B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+te0463                         REFUSED  B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+te0464                         REFUSED  B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+te0465                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0466                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0467                         REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: an SV operand handed on by ?: is read when its consumer runs, after a la
+te0468                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0469                         REFUSED  B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+te0470                         REFUSED  B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+te0471                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0472                         REFUSED  B::SoN: GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it -- not yet lowered
+te0473                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0474                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0475                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0476                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0477                         SAME     
+te0478                         SAME     
+te0479                         SAME     
+te0480                         SAME     
+te0481                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0482                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0483                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0484                         SAME     
+te0485                         REFUSED  GAP: T2: out of its slices (PadAccess)
+te0486                         SAME     
+te0487                         SAME     
+te0488                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0489                         SAME     
+te0490                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0491                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0492                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0493                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0494                         SAME     
+te0495                         SAME     
+te0496                         SAME     
+te0497                         SAME     
+te0498                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0499                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0500                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0501                         SAME     
+te0502                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0503                         SAME     
+te0504                         SAME     
+te0505                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0506                         SAME     
+te0507                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0508                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0509                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0510                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0511                         SAME     
+te0512                         SAME     
+te0513                         SAME     
+te0514                         SAME     
+te0515                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0516                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0517                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0518                         SAME     
+te0519                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0520                         SAME     
+te0521                         SAME     
+te0522                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0523                         SAME     
+te0524                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0525                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0526                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0527                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0528                         SAME     
+te0529                         SAME     
+te0530                         SAME     
+te0531                         SAME     
+te0532                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0533                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0534                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0535                         SAME     
+te0536                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0537                         SAME     
+te0538                         SAME     
+te0539                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0540                         SAME     
+te0541                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0542                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0543                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0544                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0545                         SAME     
+te0546                         SAME     
+te0547                         SAME     
+te0548                         SAME     
+te0549                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0550                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0551                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0552                         SAME     
+te0553                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0554                         SAME     
+te0555                         SAME     
+te0556                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0557                         SAME     
+te0558                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0559                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0560                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0561                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0562                         SAME     
+te0563                         SAME     
+te0564                         SAME     
+te0565                         SAME     
+te0566                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0567                         SAME     
+te0568                         SAME     
+te0569                         SAME     
+te0570                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0571                         SAME     
+te0572                         SAME     
+te0573                         SAME     
+te0575                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0576                         SAME     
+te0577                         SAME     
+te0578                         SAME     
+te0579                         SAME     
+te0580                         SAME     
+te0581                         SAME     
+te0582                         SAME     
+te0583                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0584                         SAME     
+te0585                         SAME     
+te0586                         SAME     
+te0587                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0588                         SAME     
+te0589                         SAME     
+te0590                         SAME     
+te0591                         SAME     
+te0592                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0593                         SAME     
+te0594                         SAME     
+te0595                         SAME     
+te0596                         SAME     
+te0597                         SAME     
+te0598                         SAME     
+te0599                         SAME     
+te0600                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0601                         SAME     
+te0602                         SAME     
+te0603                         SAME     
+te0604                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0605                         SAME     
+te0606                         SAME     
+te0607                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (preinc) is read when the list is used, after a later item may store it -- not yet lowered
+te0608                         SAME     
+te0609                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0610                         SAME     
+te0611                         SAME     
+te0612                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (preinc) is read when the list is used, after a later item may store it -- not yet lowered
+te0613                         SAME     
+te0614                         SAME     
+te0615                         SAME     
+te0616                         SAME     
+te0617                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0618                         SAME     
+te0619                         SAME     
+te0620                         SAME     
+te0621                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0622                         SAME     
+te0623                         SAME     
+te0624                         SAME     
+te0625                         SAME     
+te0626                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0627                         SAME     
+te0628                         SAME     
+te0629                         SAME     
+te0630                         SAME     
+te0631                         SAME     
+te0632                         SAME     
+te0633                         SAME     
+te0634                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0635                         SAME     
+te0636                         SAME     
+te0637                         SAME     
+te0638                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0639                         SAME     
+te0640                         SAME     
+te0641                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (multiconcat) is read when the list is used, after a later item may store it -- not yet lowered
+te0643                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0644                         SAME     
+te0645                         SAME     
+te0646                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (multiconcat) is read when the list is used, after a later item may store it -- not yet lowered
+te0647                         SAME     
+te0648                         SAME     
+te0649                         SAME     
+te0650                         SAME     
+te0651                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0652                         SAME     
+te0653                         SAME     
+te0654                         SAME     
+te0655                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0656                         SAME     
+te0657                         SAME     
+te0658                         SAME     
+te0659                         SAME     
+te0660                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0661                         SAME     
+te0662                         SAME     
+te0663                         SAME     
+te0664                         SAME     
+te0665                         SAME     
+te0666                         SAME     
+te0667                         SAME     
+te0668                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0669                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (substr) is read when the list is used, after a later item may store it -- not yet lowered
+te0670                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (substr) is read when the list is used, after a later item may store it -- not yet lowered
+te0671                         SAME     
+te0672                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0673                         SAME     
+te0674                         SAME     
+te0675                         REFUSED  B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+te0677                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0678                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0679                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (substr) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0680                         REFUSED  B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+te0681                         SAME     
+te0682                         SAME     
+te0683                         SAME     
+te0684                         SAME     
+te0685                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0686                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
+te0687                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (av2arylen) is read when the list is used, after a later item may store it -- not yet lowered
+te0688                         SAME     
+te0689                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0690                         SAME     
+te0691                         SAME     
+te0692                         REFUSED  B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+te0693                         SAME     
+te0694                         REFUSED  B::SoN: GAP: a reference to an array's last index (`\$#a`) is not yet lowered
+te0695                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0696                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (av2arylen) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0697                         REFUSED  B::SoN: GAP: substr or $#a as a foreach, map or grep item is not yet lowered -- perl's alias is a magic lvalue, and the wire has no such place
+te0698                         SAME     
+te0699                         SAME     
+te0700                         SAME     
+te0701                         SAME     
+te0702                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0703                         SAME     
+te0704                         SAME     
+te0705                         SAME     
+te0706                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0707                         SAME     
+te0708                         SAME     
+te0709                         REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scalar), whose body may store, is not yet lowered
+te0710                         SAME     
+te0711                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0712                         SAME     
+te0713                         SAME     
+te0714                         SAME     
+te0715                         SAME     
+te0716                         SAME     
+te0717                         SAME     
+te0718                         SAME     
+te0719                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0720                         SAME     
+te0721                         SAME     
+te0722                         SAME     
+te0723                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0724                         SAME     
+te0725                         SAME     
+te0726                         SAME     
+te0728                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0729                         SAME     
+te0730                         SAME     
+te0731                         SAME     
+te0732                         SAME     
+te0733                         REFUSED  B::SoN: GAP: an SV perl hands on (rv2sv) is read when its consumer runs, after a later operand may store it -- not yet lowered
+te0734                         SAME     
+te0735                         REFUSED  B::SoN: GAP: an SV perl hands on (rv2sv) is read when its consumer runs, after a later operand may store it -- not yet lowered
+te0736                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0737                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (rv2sv) is read when the list is used, after a later item may store it -- not yet lowered
+te0738                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0739                         REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: capture $1 inside a s///e replacement reads the substitution's OWN match
+te0740                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0741                         SAME     
+te0742                         SAME     
+te0743                         REFUSED  B::SoN: GAP: a foreach over a capture variable whose body may match again is not yet lowered -- the alias reads the last match when it is read
+te0745                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0746                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0747                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0748                         SAME     
+te0749                         SAME     
+te0750                         SAME     
+te0751                         SAME     
+te0752                         SAME     
+te0753                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0754                         SAME     
+te0755                         SAME     
+te0756                         REFUSED  GAP: T2: out of its slices (a $_ aliased to an item of a list written out, where the program writes $_ (B::SoN may have folded the item))
+te0757                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0758                         SAME     
+te0759                         SAME     
+te0760                         SAME     
+te0761                         SAME     
+te0762                         REFUSED  B::SoN: GAP: a reference to a package foreach iterator is not yet lowered -- the alias is a binding, and the reference names the global
+te0763                         SAME     
+te0764                         SAME     
+te0765                         REFUSED  GAP: T2: out of its slices (a $_ aliased to an item of a list written out, where the program writes $_ (B::SoN may have folded the item))
+te0766                         SAME     
+te0768                         SAME     
+te0770                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0772                         SAME     
+te0773                         SAME     
+te0774                         REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: PostfixDeref#15 reads changeable state (through-ref: PostfixDeref of PadAccess $r) at no memory ve
+te0775                         SAME     
+te0776                         SAME     
+te0777                         SAME     
+te0779                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0780                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0781                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0782                         SAME     
+te0783                         SAME     
+te0784                         SAME     
+te0785                         SAME     
+te0786                         SAME     
+te0787                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0788                         SAME     
+te0789                         SAME     
+te0790                         SAME     
+te0791                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0792                         SAME     
+te0793                         SAME     
+te0794                         SAME     
+te0795                         SAME     
+te0796                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0797                         SAME     
+te0798                         SAME     
+te0799                         SAME     
+te0800                         SAME     
+te0801                         SAME     
+te0802                         SAME     
+te0803                         SAME     
+te0804                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0805                         SAME     
+te0806                         SAME     
+te0807                         SAME     
+te0808                         REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: PostfixDeref#9 reads changeable state (through-ref: PostfixDeref of Ref) at no memory version: whe
+te0809                         SAME     
+te0810                         SAME     
+te0811                         SAME     
+te0812                         SAME     
+te0813                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0814                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0815                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0816                         SAME     
+te0817                         SAME     
+te0818                         REFUSED  GAP: T2: out of its slices (a {...} of an odd list)
+te0819                         SAME     
+te0820                         SAME     
+te0821                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0822                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0823                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0824                         REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: an SV perl hands on (list) is read when its consumer runs, after a later
+te0825                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0826                         SAME     
+te0827                         REFUSED  B::SoN: GAP: an SV perl hands on (list) is read when its consumer runs, after a later operand may store it -- not yet lowered
+te0828                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0829                         SAME     
+te0830                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0831                         SAME     
+te0832                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (padsv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0833                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (padsv) is read when the list is used, after a later item may store it -- not yet lowered
+te0834                         SAME     
+te0835                         SAME     
+te0836                         SAME     
+te0837                         SAME     
+te0838                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0839                         SAME     
+te0840                         SAME     
+te0841                         SAME     
+te0842                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0843                         SAME     
+te0844                         SAME     
+te0845                         SAME     
+te0846                         SAME     
+te0847                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0848                         SAME     
+te0849                         SAME     
+te0850                         SAME     
+te0851                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0852                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0853                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0854                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0855                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0856                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (sort) is read when the list is used, after a later item may store it -- not yet lowered
+te0857                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (sort) is read when the list is used, after a later item may store it -- not yet lowered
+te0858                         REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: a list item perl aliases element by element (an aggregate, a slice, valu
+te0859                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0860                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0861                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0862                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (sort) is read when the list is used, after a later item may store it -- not yet lowered
+te0863                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0864                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0865                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (sort) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0866                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (sort) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0867                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (sort) is read when the list is used, after a later item may store it -- not yet lowered
+te0868                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0869                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0870                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0871                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0872                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0873                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (reverse) is read when the list is used, after a later item may store it -- not yet lowered
+te0874                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (reverse) is read when the list is used, after a later item may store it -- not yet lowered
+te0875                         REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: a list item perl aliases element by element (an aggregate, a slice, valu
+te0876                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0877                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0878                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0879                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (reverse) is read when the list is used, after a later item may store it -- not yet lowered
+te0880                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0881                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0882                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (reverse) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0883                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (reverse) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0884                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (reverse) is read when the list is used, after a later item may store it -- not yet lowered
+te0885                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0886                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0887                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0888                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0889                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0890                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (grepwhile) is read when the list is used, after a later item may store it -- not yet lowered
+te0891                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (grepwhile) is read when the list is used, after a later item may store it -- not yet lowered
+te0892                         REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: a list item perl aliases element by element (an aggregate, a slice, valu
+te0893                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0894                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0895                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0896                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (grepwhile) is read when the list is used, after a later item may store it -- not yet lowered
+te0897                         REFUSED  B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+te0898                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0899                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (grepwhile) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0900                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (grepwhile) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te0901                         REFUSED  B::SoN: GAP: a list item perl hands on as an SV (grepwhile) is read when the list is used, after a later item may store it -- not yet lowered
+te0902                         SAME     
+te0903                         SAME     
+te0904                         SAME     
+te0905                         SAME     
+te0906                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0907                         SAME     
+te0908                         SAME     
+te0909                         SAME     
+te0910                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0911                         SAME     
+te0912                         SAME     
+te0913                         SAME     
+te0914                         SAME     
+te0915                         REFUSED  B::SoN: GAP: a reference to a package foreach iterator is not yet lowered -- the alias is a binding, and the reference names the global
+te0916                         SAME     
+te0917                         SAME     
+te0918                         SAME     
+te0919                         SAME     
+te0920                         SAME     
+te0921                         SAME     
+te0922                         SAME     
+te0923                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0924                         SAME     
+te0925                         SAME     
+te0926                         SAME     
+te0927                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0928                         SAME     
+te0929                         SAME     
+te0930                         REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (shift), whose body may store, is not yet lowered
+te0931                         SAME     
+te0932                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0933                         SAME     
+te0934                         SAME     
+te0935                         SAME     
+te0936                         SAME     
+te0937                         SAME     
+te0938                         SAME     
+te0939                         SAME     
+te0940                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0941                         SAME     
+te0942                         SAME     
+te0943                         SAME     
+te0944                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0945                         SAME     
+te0946                         SAME     
+te0947                         REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (pop), whose body may store, is not yet lowered
+te0948                         SAME     
+te0949                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0950                         SAME     
+te0951                         SAME     
+te0952                         SAME     
+te0953                         SAME     
+te0954                         SAME     
+te0955                         SAME     
+te0956                         SAME     
+te0957                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0958                         SAME     
+te0959                         SAME     
+te0960                         SAME     
+te0961                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0962                         SAME     
+te0964                         REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (delete), whose body may store, is not yet lowered
+te0965                         SAME     
+te0966                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0967                         SAME     
+te0968                         SAME     
+te0969                         SAME     
+te0970                         SAME     
+te0971                         SAME     
+te0972                         SAME     
+te0973                         SAME     
+te0974                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0975                         SAME     
+te0976                         SAME     
+te0977                         SAME     
+te0978                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0979                         SAME     
+te0980                         SAME     
+te0981                         SAME     
+te0983                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te0984                         SAME     
+te0985                         REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: PadAccess#2 reads changeable state (my-in-memory: PadAccess $x) at no memory version: when it is r
+te0986                         SAME     
+te0987                         SAME     
+te0988                         SAME     
+te0989                         SAME     
+te0990                         SAME     
+te0991                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te0992                         SAME     
+te0993                         SAME     
+te0994                         SAME     
+te0995                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te0996                         SAME     
+te0997                         SAME     
+te0998                         SAME     
+te0999                         SAME     
+te1000                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te1001                         SAME     
+te1002                         SAME     
+te1003                         SAME     
+te1004                         SAME     
+te1005                         SAME     
+te1006                         SAME     
+te1007                         SAME     
+te1008                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te1009                         SAME     
+te1010                         SAME     
+te1011                         SAME     
+te1012                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te1013                         SAME     
+te1014                         SAME     
+te1015                         SAME     
+te1016                         SAME     
+te1017                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te1018                         SAME     
+te1019                         WRONG    got=[1 ] want=[u ]
+te1020                         SAME     
+te1021                         SAME     
+te1022                         SAME     
+te1023                         SAME     
+te1024                         SAME     
+te1025                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te1026                         SAME     
+te1027                         SAME     
+te1028                         SAME     
+te1029                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te1030                         SAME     
+te1031                         SAME     
+te1032                         SAME     
+te1033                         SAME     
+te1034                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te1035                         SAME     
+te1036                         REFUSED  GAP: T2: out of its slices (closure main::__PROGRAM__::__ANON__:1:3 uses a capture other than by reading or writing it (an op-assign))
+te1037                         SAME     
+te1038                         SAME     
+te1039                         REFUSED  GAP: T2: out of its slices (a {...} of an odd list)
+te1040                         SAME     
+te1041                         SAME     
+te1042                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te1043                         WRONG    got=[5,5,5 ] want=[5,5,1 ]
+te1044                         SAME     
+te1045                         SAME     
+te1046                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te1047                         SAME     
+te1048                         SAME     
+te1049                         SAME     
+te1050                         SAME     
+te1051                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te1052                         SAME     
+te1053                         REFUSED  GAP: T2: out of its slices (closure main::__PROGRAM__::__ANON__:1:4 uses a capture other than by reading or writing it (an op-assign))
+te1054                         SAME     
+te1055                         SAME     
+te1056                         SAME     
+te1057                         SAME     
+te1058                         SAME     
+te1059                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te1060                         SAME     
+te1061                         SAME     
+te1062                         REFUSED  GAP: T2: out of its slices (a $_ aliased to an item of a list written out, where the program writes $_ (B::SoN may have folded the item))
+te1063                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te1064                         SAME     
+te1065                         SAME     
+te1066                         SAME     
+te1067                         SAME     
+te1068                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te1069                         SAME     
+te1070                         REFUSED  GAP: T2: out of its slices (closure main::__PROGRAM__::__ANON__:1:3 uses a capture other than by reading or writing it (an op-assign))
+te1071                         REFUSED  GAP: T2: out of its slices (a $_ aliased to an item of a list written out, where the program writes $_ (B::SoN may have folded the item))
+te1072                         SAME     
+te1073                         SAME     
+te1074                         SAME     
+te1075                         SAME     
+te1076                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te1077                         SAME     
+te1078                         SAME     
+te1079                         SAME     
+te1080                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te1081                         SAME     
+te1082                         SAME     
+te1083                         SAME     
+te1084                         SAME     
+te1085                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te1086                         SAME     
+te1087                         REFUSED  load: from_json failed: GAP: a captured variable passed to a sub that writes its argument ($_[N] is the caller's variable; the closure would not see the write) (the c
+te1088                         SAME     
+te1089                         SAME     
+te1090                         SAME     
+te1091                         SAME     
+te1092                         SAME     
+te1093                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te1094                         SAME     
+te1095                         SAME     
+te1096                         SAME     
+te1097                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te1098                         SAME     
+te1099                         SAME     
+te1100                         SAME     
+te1101                         SAME     
+te1102                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te1103                         SAME     
+te1104                         SAME     
+te1105                         SAME     
+te1106                         SAME     
+te1107                         SAME     
+te1108                         SAME     
+te1109                         SAME     
+te1110                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te1111                         REFUSED  B::SoN: GAP: `||=` whose result is itself modified
+te1112                         SAME     
+te1113                         SAME     
+te1114                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te1115                         SAME     
+te1116                         SAME     
+te1117                         SAME     
+te1118                         SAME     
+te1119                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te1120                         SAME     
+te1121                         SAME     
+te1122                         SAME     
+te1123                         SAME     
+te1124                         SAME     
+te1125                         SAME     
+te1126                         SAME     
+te1127                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te1128                         SAME     
+te1129                         SAME     
+te1130                         SAME     
+te1131                         REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+te1132                         SAME     
+te1133                         SAME     
+te1134                         SAME     
+te1135                         SAME     
+te1136                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te1137                         SAME     
+te1138                         SAME     
+te1139                         SAME     
+te1140                         SAME     
+te1141                         SAME     
+te1142                         SAME     
+te1143                         SAME     
+te1144                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te1145                         SAME     
+te1146                         SAME     
+te1147                         SAME     
+te1148                         REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: PostfixDeref#12 reads changeable state (through-ref: PostfixDeref of Subscript) at no memory versi
+te1149                         SAME     
+te1150                         SAME     
+te1151                         SAME     
+te1152                         SAME     
+te1153                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te1154                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te1155                         REFUSED  B::SoN: GAP: a call's argument perl hands on as an SV (rv2sv) is read when the callee reads @_, after the call or a later argument may store it -- not yet lowered
+te1156                         SAME     
+te1174                         SAME     
+te1175                         SAME     
+te1176                         SAME     
+te1177                         SAME     
+te1178                         REFUSED  GAP: T2: out of its slices (a slice of kind )
+te1179                         SAME     
+te1180                         SAME     
+te1181                         SAME     
+te1182                         REFUSED  GAP: T2: out of its slices (a read through a reference waiting across a call)
+te1183                         SAME     
+te1184                         SAME     
+te1185                         SAME     
+te1186                         SAME     
+te1187                         REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+te1188                         SAME     
+te1189                         SAME     
+te1190                         SAME     
+tf01                           SAME     
+tf02                           SAME     
+tf03                           SAME     
+tf04                           SAME     
+tf05                           SAME     
+tf06                           SAME     
+tf07                           SAME     
+tf08                           SAME     
+tf09                           SAME     
+tf10                           SAME     
+tf100                          SAME     
+tf101                          REFUSED  GAP: T2: out of its slices (an m//gc in list context (pos() kept at its last match))
+tf102                          REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+tf11                           SAME     
+tf12                           SAME     
+tf13                           SAME     
+tf14                           SAME     
+tf15                           SAME     
+tf16                           SAME     
+tf17                           SAME     
+tf18                           SAME     
+tf19                           WRONG    got=[a c ] want=[9 c ]
+tf20                           SAME     
+tf21                           SAME     
+tf22                           SAME     
+tf23                           SAME     
+tf24                           SAME     
+tf25                           SAME     
+tf26                           SAME     
+tf27                           SAME     
+tf28                           SAME     
+tf29                           SAME     
+tf30                           SAME     
+tf31                           SAME     
+tf32                           SAME     
+tf33                           SAME     
+tf34                           SAME     
+tf35                           SAME     
+tf36                           SAME     
+tf37                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf38                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf39                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf40                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf41                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf42                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf43                           SAME     
+tf44                           SAME     
+tf45                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf46                           LOUD     chalk: refused at run time: a call of what is not a code value (T2)
+tf47                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf48                           REFUSED  GAP: T2: out of its slices (a hash element of a named hash)
+tf49                           SAME     
+tf50                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf51                           REFUSED  B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
+tf52                           SAME     
+tf53                           REFUSED  B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
+tf54                           SAME     
+tf55                           REFUSED  B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
+tf56                           LOUD     Instruction does not dominate all uses! %v14 = call ptr @t2_hpairs(%Slot %v11) %v24 = call %Str @t2_join(%Str %v23, ptr %v14) Bad module: 0x...
+tf57                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf58                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf59                           LOUD     chalk: refused at run time: a hash element read through no HASH reference
+tf60                           LOUD     chalk: refused at run time: an array element read through no ARRAY reference
+tf61                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf62                           WRONG    got=[v ] want=[died ]
+tf63                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf64                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf65                           LOUD     chalk: refused at run time: a hash element read through no HASH reference
+tf66                           LOUD     chalk: refused at run time: a hash element read through no HASH reference
+tf67                           SAME     
+tf68                           LOUD     chalk: refused at run time: a hash element read through no HASH reference
+tf69                           REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tf70                           SAME     
+tf71                           SAME     
+tf72                           SAME     
+tf73                           SAME     
+tf74                           SAME     
+tf75                           SAME     
+tf76                           SAME     
+tf77                           SAME     
+tf78                           SAME     
+tf79                           SAME     
+tf80                           SAME     
+tf81                           SAME     
+tf82                           SAME     
+tf83                           SAME     
+tf84                           SAME     
+tf85                           REFUSED  load: from_json failed: GAP: wire invariant L14: main::__PROGRAM__: Call#25 is an effect (the builtin pos) on no control chain: it would run where its value is first
+tf86                           SAME     
+tf87                           SAME     
+tf88                           SAME     
+tf89                           SAME     
+tf90                           SAME     
+tf91                           SAME     
+tf92                           SAME     
+tf93                           SAME     
+tf94                           SAME     
+tf95                           SAME     
+tf96                           SAME     
+tf97                           SAME     
+tf98                           SAME     
+tf99                           SAME     
+tg01                           SAME     
+tg02                           SAME     
+tg03                           SAME     
+tg04                           SAME     
+tg05                           SAME     
+tg06                           SAME     
+tg07                           SAME     
+tg08                           SAME     
+tg09                           SAME     
+tg10                           SAME     
+tg11                           SAME     
+tg12                           SAME     
+tg13                           SAME     
+tg14                           SAME     
+tg15                           SAME     
+tg16                           SAME     
+tg17                           SAME     
+tg18                           SAME     
+tg19                           SAME     
+tg20                           REFUSED  GAP: T2: out of its slices (a sprintf %b)
+tg21                           SAME     
+tg22                           REFUSED  GAP: T2: out of its slices (a sprintf conversion T2 does not read (%5%|
+tg23                           SAME     
+tg24                           SAME     
+tg25                           SAME     
+tg26                           SAME     
+tg27                           REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+tg28                           SAME     
+tg29                           SAME     
+tg30                           SAME     
+tg31                           SAME     
+tg32                           SAME     
+tg33                           SAME     
+tg34                           SAME     
+tg35                           SAME     
+tg36                           SAME     
+tg37                           SAME     
+tg38                           SAME     
+tg39                           SAME     
+tg40                           SAME     
+tg41                           SAME     
+tg42                           SAME     
+tg43                           SAME     
+tg44                           SAME     
+tg45                           SAME     
+tg46                           SAME     
+tg47                           SAME     
+tg48                           SAME     
+tg49                           SAME     
+tg50                           SAME     
+tg51                           SAME     
+tg52                           SAME     
+tg53                           SAME     
+tg54                           SAME     
+tg55                           SAME     
+tg56                           SAME     
+tg57                           SAME     
+tg58                           SAME     
+tg59                           REFUSED  B::SoN: GAP: a guarded arm in a loop body that leaves by neither a return nor loop control is not yet lowered
+tg60                           SAME     
+tg61                           SAME     
+tg62                           SAME     
+tg63                           SAME     
+tg65                           SAME     
+tg67                           SAME     
+tg68                           SAME     
+th01                           SAME     
+th02                           SAME     
+th03                           SAME     
+th04                           SAME     
+th05                           REFUSED  GAP: T2: out of its slices (a regex: \W inside [...] in regex pattern '([^\d\W_]+)(\d+)' is not lowered as a graph)
+th06                           REFUSED  GAP: T2: out of its slices (a hash element of a named hash)
+th07                           REFUSED  GAP: T2: out of its slices (a regex: a backreference in regex pattern '(a)(b)\2\1' is not lowered as a graph)
+th08                           REFUSED  GAP: T2: out of its slices (a regex: a named capture in regex pattern ' (?<first> \w+ ) \s+ (\w+) ' is not lowered as a graph)
+th09                           SAME     
+th10                           SAME     
+th11                           SAME     
+th12                           REFUSED  GAP: T2: out of its slices (an array that is not a `my` array (EntryDef -))
+th13                           REFUSED  GAP: T2: out of its slices (the match variable $` (B::SoN ties it to no match))
+th14                           REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+th15                           REFUSED  GAP: T2: out of its slices (Call builtin quotemeta)
+th16                           REFUSED  B::SoN: GAP: s///ge on a subject that is not a plain scalar variable is not yet lowered -- an element, deref or field subject is lost to $_
+th17                           SAME     
+th18                           REFUSED  GAP: T2: out of its slices (a tr: tr///d is not lowered)
+th19                           REFUSED  GAP: T2: out of its slices (a tr: tr///c is not lowered)
+th20                           SAME     
+th21                           SAME     
+th22                           SAME     
+th23                           SAME     
+th24                           REFUSED  GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+th25                           SAME     
+th26                           SAME     
+th27                           SAME     
+th28                           SAME     
+th29                           SAME     
+th30                           REFUSED  GAP: T2: out of its slices (a match in list context against a qr value made elsewhere)
+th31                           REFUSED  GAP: T2: out of its slices (a match in list context against a qr value made elsewhere)
+th32                           REFUSED  B::SoN: GAP: s///ge on a subject that is not a plain scalar variable is not yet lowered -- an element, deref or field subject is lost to $_
+th33                           SAME     
+th34                           SAME     
+th35                           REFUSED  GAP: T2: out of its slices (a regex: s/// replacement $1 of a pattern of 0 group(s))
+th36                           REFUSED  B::SoN: GAP: s///ge whose replacement has an effect is not yet lowered -- it runs once per match, and each run's effect would need its own ordering against the caller
+th37                           REFUSED  GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+th38                           REFUSED  GAP: T2: out of its slices (Call builtin rindex)
+th39                           SAME     
+th40                           SAME     
+th41                           SAME     
+th42                           SAME     
+th43                           REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+th44                           REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+th45                           SAME     
+th46                           REFUSED  GAP: T2: out of its slices ($" written)
+th47                           SAME     
+th48                           SAME     
+th49                           SAME     
+th50                           SAME     
+th51                           SAME     
+th52                           SAME     
+th53                           REFUSED  GAP: T2: out of its slices (a reverse of $_)
+th54                           SAME     
+th55                           SAME     
+th56                           SAME     
+th57                           REFUSED  GAP: T2: out of its slices (a range taken as a scalar (Call))
+th58                           REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+th59                           REFUSED  GAP: T2: out of its slices (a tr: tr///c is not lowered)
+th60                           REFUSED  GAP: T2: out of its slices (a slice of kind )
+th61                           SAME     
+th62                           REFUSED  GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+th90                           REFUSED  GAP: T2: out of its slices (a reference to a constant where the program dereferences a scalar (a write through it dies; its referent's type is not given))
+th91                           SAME     
+th92                           SAME     
+ti01                           SAME     
+ti03                           SAME     
+ti04                           SAME     
+ti05                           REFUSED  GAP: T2: out of its slices (Phi)
+ti06                           REFUSED  GAP: T2: out of its slices (Phi)
+ti07                           REFUSED  B::SoN: GAP: a loop control (`redo`) inside a branch arm is not yet lowered -- only `last` carries an exit edge
+ti08                           SAME     
+ti09                           SAME     
+ti10                           REFUSED  B::SoN: GAP: a `last` with no loop of its sub to leave (it leaves the sub, to its caller's loop or block) is not yet lowered
+ti11                           SAME     
+ti12                           SAME     
+ti13                           REFUSED  B::SoN: GAP: a ?: used as the target of an op= is not yet lowered -- its store would be lost
+ti14                           SAME     
+ti15                           SAME     
+ti16                           SAME     
+ti17                           REFUSED  B::SoN: GAP: nested and/or inside a loop body not yet lowered
+ti18                           REFUSED  B::SoN: GAP: a foreach over a range of strings (perl's magic increment) is not yet lowered
+ti19                           SAME     
+ti20                           SAME     
+ti21                           REFUSED  B::SoN: GAP: a bare block with a `continue` block and a next/last/redo is not yet lowered -- the three exits have three different destinations (next runs the continue,
+ti22                           SAME     
+ti23                           SAME     
+ti24                           SAME     
+ti25                           SAME     
+ti26                           SAME     
+ti27                           SAME     
+ti28                           SAME     
+ti29                           SAME     
+ti30                           SAME     
+ti31                           SAME     
+ti32                           REFUSED  B::SoN: GAP: a loop control (`last`) inside a branch arm is not yet lowered -- the arm walk carries no loop exit edge to route it to
+ti33                           SAME     
+ti34                           SAME     
+ti35                           REFUSED  GAP: T2: out of its slices (a hash first made in an arm or a loop body)
+ti36                           SAME     
+ti37                           SAME     
+ti38                           REFUSED  GAP: T2: out of its slices (a statement Call builtin sqrt)
+ti39                           SAME     
+ti40                           SAME     
+ti41                           SAME     
+ti42                           SAME     
+ti43                           SAME     
+ti44                           SAME     
+ti45                           SAME     
+ti46                           REFUSED  B::SoN: GAP: a bare block with a next/last/redo inside a loop body is not yet lowered -- the controls target the block, not the enclosing loop
+ti47                           REFUSED  B::SoN: GAP: a loop control (`next`) inside a branch arm is not yet lowered -- the arm walk carries no loop exit edge to route it to
+ti48                           SAME     
+ti49                           SAME     
+ti50                           SAME     
+ti51                           SAME     
+ti52                           SAME     
+ti53                           SAME     
+ti54                           SAME     
+ti55                           REFUSED  GAP: T2: out of its slices (a statement Call builtin sqrt)
+ti56                           SAME     
+ti57                           SAME     
+ti58                           SAME     
+ti59                           SAME     
+ti60                           REFUSED  GAP: T2: out of its slices (a local)
+ti61                           SAME     
+ti62                           REFUSED  B::SoN: GAP: an anonymous sub closing over $n is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+ti63                           REFUSED  B::SoN: GAP: an anonymous sub closing over $i is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+ti64                           REFUSED  B::SoN: GAP: an anonymous sub closing over $v is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+tj01                           SAME     
+tj02                           SAME     
+tj03                           REFUSED  GAP: T2: out of its slices (Call builtin splice)
+tj05                           REFUSED  GAP: T2: out of its slices (a slice of kind )
+tj06                           SAME     
+tj07                           REFUSED  B::SoN: GAP: a key/value slice (kvhslice) is not yet lowered
+tj08                           SAME     
+tj09                           REFUSED  GAP: T2: out of its slices (a statement Delete)
+tj10                           SAME     
+tj11                           SAME     
+tj12                           SAME     
+tj13                           SAME     
+tj14                           SAME     
+tj15                           SAME     
+tj16                           SAME     
+tj17                           SAME     
+tj18                           REFUSED  GAP: T2: out of its slices (a reference to what is not an array)
+tj19                           SAME     
+tj20                           SAME     
+tj21                           REFUSED  B::SoN: GAP: a sort comparator chosen at runtime (a subref, not a block or a named sub) is not yet lowered -- no static name addresses it
+tj22                           SAME     
+tj23                           LOUD     chalk: refused at run time: a hash element read through no HASH reference
+tj24                           REFUSED  GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
+tj25                           SAME     
+tj26                           SAME     
+tj27                           SAME     
+tj28                           SAME     
+tj29                           REFUSED  GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+tj30                           SAME     
+tj31                           SAME     
+tj32                           SAME     
+tj33                           REFUSED  GAP: T2: out of its slices (a slice of kind )
+tj34                           LOUD     chalk: refused at run time: an array element read through no ARRAY reference
+tj35                           REFUSED  GAP: T2: out of its slices (an array through an element read whole)
+tj36                           REFUSED  GAP: T2: out of its slices (an array through an element read whole)
+tj37                           SAME     
+tj38                           SAME     
+tj39                           SAME     
+tj40                           SAME     
+tj41                           SAME     
+tj42                           SAME     
+tj43                           REFUSED  GAP: T2: out of its slices (a reference to a constant where the program dereferences a scalar (a write through it dies; its referent's type is not given))
+tj44                           REFUSED  GAP: T2: out of its slices (PadAccess)
+tj45                           REFUSED  GAP: T2: out of its slices (PadAccess)
+tj46                           REFUSED  GAP: T2: out of its slices (a slice of kind )
+tj47                           REFUSED  GAP: T2: out of its slices (a range taken as a scalar (Call))
+tj48                           REFUSED  GAP: T2: out of its slices (Call builtin splice)
+tj49                           REFUSED  GAP: T2: out of its slices (a slice taken as a scalar (Call))
+tj50                           SAME     
+tj51                           REFUSED  GAP: T2: out of its slices (a range taken as a scalar (Call))
+tj52                           REFUSED  GAP: T2: out of its slices (a phi stamped List)
+tj53                           SAME     
+tj54                           SAME     
+tj55                           SAME     
+tj56                           SAME     
+tj57                           SAME     
+tj58                           REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (akeys), whose body may store, is not yet lowered
+tj59                           REFUSED  B::SoN: GAP: a foreach with several iterator variables not yet lowered
+tj60                           SAME     
+tj61                           SAME     
+tj62                           REFUSED  GAP: T2: out of its slices (a slice of kind )
+tj70                           LOUD     chalk: refused at run time: a hash element read through no HASH reference
+tk01                           REFUSED  GAP: T2: out of its slices (sub main::sl returns a list as one value)
+tk02                           REFUSED  GAP: T2: out of its slices (wantarray in a sub (T2 has no void context))
+tk03                           REFUSED  GAP: T2: out of its slices (sub main::mm returns a list as one value)
+tk04                           SAME     
+tk05                           SAME     
+tk06                           SAME     
+tk07                           REFUSED  GAP: T2: out of its slices (Call builtin splice)
+tk08                           SAME     
+tk09                           SAME     
+tk10                           SAME     
+tk11                           REFUSED  load: from_json failed: GAP: main::ms, which the program calls, is refused in its module: GAP: a slice perl's alias may make elements of is not yet lowered -- a forea
+tk12                           SAME     
+tk13                           SAME     
+tk14                           REFUSED  GAP: T2: out of its slices (a captured variable that is not one kept in memory)
+tk15                           REFUSED  GAP: T2: out of its slices (an array a closure shares)
+tk16                           REFUSED  GAP: T2: out of its slices (Call builtin runcv)
+tk17                           REFUSED  GAP: T2: out of its slices (a list assignment to a slice of @_)
+tk18                           REFUSED  GAP: T2: out of its slices (sub main::rest reads @_ other than by shifts, $_[N] or a signature)
+tk19                           REFUSED  GAP: T2: out of its slices (sub main::opt reads @_ other than by shifts, $_[N] or a signature)
+tk20                           REFUSED  load: from_json failed: GAP: main::pass3, which the program calls, is refused in its module: GAP: `goto` transfers control and is not compiled; the jump, the statemen
+tk21                           REFUSED  GAP: T2: out of its slices (sub main::last2 returns a list as one value)
+tk22                           SAME     
+tk23                           REFUSED  B::SoN: GAP: an element operand is read by alias and a later operand calls code whose stores cannot be known here (a dynamic method or code ref, a string eval, a sub ou
+tk24                           REFUSED  load: from_json failed: GAP: main::reduce_, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ ali
+tk25                           REFUSED  load: from_json failed: GAP: main::mymin, which the program calls, is refused in its module: GAP: nested and/or inside a loop body not yet lowered
+tk26                           REFUSED  GAP: T2: out of its slices (a hash first made in an arm or a loop body)
+tk27                           REFUSED  GAP: T2: out of its slices (an & call of a code value sharing @_ of a sub not taking it as a list)
+tk28                           REFUSED  GAP: T2: out of its slices (a direct call with no sub)
+tk29                           REFUSED  load: from_json failed: GAP: main::gen, which the program calls, is refused in its module: GAP: an anonymous sub closing over $n is not yet lowered -- it is built onc
+tk30                           SAME     
+tk31                           SAME     
+tk32                           REFUSED  GAP: T2: out of its slices (an array a closure shares)
+tk33                           REFUSED  GAP: T2: out of its slices (closure main::__PROGRAM__::__ANON__:1:12 uses a capture other than by reading or writing it (an op-assign))
+tk34                           REFUSED  GAP: T2: out of its slices (an array a closure shares)
+tk35                           REFUSED  B::SoN: GAP: an anonymous sub closing over $n is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+tk36                           REFUSED  load: from_json failed: GAP: main::va, which the program calls, is refused in its module: GAP: a copy of @_ into an array in a sub that changes @_ after it is not yet
+tk37                           SAME     
+tk38                           SAME     
+tk39                           SAME     
+tk40                           REFUSED  GAP: T2: out of its slices (Call builtin sort)
+tk41                           SAME     
+tk42                           SAME     
+tk43                           REFUSED  B::SoN: GAP: an SV perl hands on (lslice) is read when its consumer runs, after a later operand may store it -- not yet lowered
+tk44                           SAME     
+tk46                           REFUSED  load: from_json failed: GAP: main::tail, which the program calls, is refused in its module: GAP: `goto` transfers control and is not compiled; the jump, the statement
+tk47                           SAME     
+tk48                           REFUSED  load: from_json failed: GAP: main::rev, which the program calls, is refused in its module: GAP: a call's argument perl hands on as an SV (substr) is read when the cal
+tk49                           REFUSED  B::SoN: GAP: an assignment used as the target of a sub's write through $_[N] is not yet lowered -- the store would be lost
+tk50                           REFUSED  load: from_json failed: GAP: main::ret_or, which the program calls, is refused in its module: GAP: a short-circuit whose right side is a list of several values is not
+tk51                           REFUSED  GAP: T2: out of its slices (sub main::opt has a default that is not made the same anywhere)
+tk52                           REFUSED  GAP: T2: out of its slices (a call of a sub with a signature of another arity (perl dies))
+tk53                           REFUSED  B::SoN: GAP: an anonymous sub closing over $k is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+tk54                           REFUSED  load: from_json failed: GAP: main::outer, which the program calls, is refused in its module: GAP: a lexical sub closing over $x is not yet lowered -- its captures bel
+tk55                           SAME     
+tk56                           REFUSED  GAP: T2: out of its slices (a hash a closure shares)
+tk57                           SAME     
+tk58                           SAME     
+tk59                           SAME     
+tk60                           SAME     
+tk61                           REFUSED  GAP: T2: out of its slices (an array a closure shares)
+tl01                           SAME     
+tl02                           REFUSED  GAP: T2: out of its slices (sub Counter::new reads @_ other than by shifts, $_[N] or a signature)
+tl03                           REFUSED  GAP: T2: out of its slices (sub Stack::push reads @_ other than by shifts, $_[N] or a signature)
+tl04                           SAME     
+tl05                           SAME     
+tl06                           REFUSED  GAP: T2: out of its slices (UNIVERSAL::isa is XS: there is no Perl source to compile)
+tl07                           SAME     
+tl08                           SAME     
+tl09                           REFUSED  B::SoN: GAP: an anonymous sub closing over $f is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+tl10                           REFUSED  load: from_json failed: GAP: a DESTROY method (Auto::AUTOLOAD), or an AUTOLOAD perl calls for one: chalk never destroys an object, so it would never run
+tl11                           LOUD     Can't locate object method "cmp" via package "Cmp"
+tl12                           REFUSED  GAP: T2: out of its slices (sub Node::add reads @_ other than by shifts, $_[N] or a signature)
+tl13                           REFUSED  GAP: T2: out of its slices (a store through an element not made a hash or array first)
+tl14                           REFUSED  GAP: T2: out of its slices (a read through a reference waiting across a hash store)
+tl15                           SAME     
+tl16                           REFUSED  load: from_json failed: GAP: Ev::emit, which the program calls, is refused in its module: GAP: an array flattened into a call's or a map's list is read when its consu
+tl17                           SAME     
+tl18                           LOUD     a method named at run time by other than a plain name: stopped (chalk, T2)
+tl19                           REFUSED  load: from_json failed: GAP: a BEGIN block with effects of its own is not lowered (a BEGIN or END block runs outside the main program)
+tl20                           REFUSED  GAP: T2: out of its slices (Call builtin sort)
+tl21                           REFUSED  GAP: T2: out of its slices (sub Vec2::new reads @_ other than by shifts, $_[N] or a signature)
+tl22                           REFUSED  GAP: T2: out of its slices (Call builtin sort)
+tl23                           REFUSED  GAP: T2: out of its slices (a statement EntryWrite)
+tl24                           REFUSED  B::SoN: GAP: a reference to an assignment (`\($v = ...)`) is to its target, which is not yet lowered
+tl25                           REFUSED  GAP: T2: out of its slices (main::looks_like_number is XS: there is no Perl source to compile)
+tl26                           REFUSED  GAP: T2: out of its slices (main::sum is XS: there is no Perl source to compile)
+tl27                           SAME     
+tl28                           SAME     
+tl29                           SAME     
+tl30                           SAME     
+tl31                           WRONG    got=[bar:Foobar:Foobar:xbar:ydiff ] want=[bar:Foobar:Foobar:xbar:ysame ]
+tl32                           SAME     
+tl33                           REFUSED  load: from_json failed: GAP: a DESTROY method (D::DESTROY), or an AUTOLOAD perl calls for one: chalk never destroys an object, so it would never run
+tl34                           SAME     
+tl35                           REFUSED  GAP: T2: out of its slices (Call builtin sort)
+tm01                           REFUSED  B::SoN: GAP: a block eval in list or caller context whose body leaves a list is not yet lowered -- its value merges only the last element
+tm02                           SAME     
+tm03                           REFUSED  GAP: T2: out of its slices (sub MyErr::throw reads @_ other than by shifts, $_[N] or a signature)
+tm04                           SAME     
+tm05                           REFUSED  GAP: T2: out of its slices (an eval in list context whose value is typed a scalar (a die gives the empty list))
+tm06                           REFUSED  B::SoN: GAP: a loop control (`next`) inside a branch arm is not yet lowered -- the arm walk carries no loop exit edge to route it to
+tm07                           REFUSED  GAP: T2: out of its slices (a tr: tr///d is not lowered)
+tm08                           REFUSED  GAP: T2: out of its slices (a die in an eval where the wire gives it no way out (Call))
+tm09                           SAME     
+tm10                           SAME     
+tm11                           SAME     
+tm12                           SAME     
+tm13                           SAME     
+tm14                           SAME     
+tm15                           REFUSED  GAP: T2: out of its slices (a print to a filehandle other than STDOUT or STDERR)
+tm16                           REFUSED  GAP: T2: out of its slices (EntryDef)
+tm17                           REFUSED  GAP: T2: out of its slices (EntryDef)
+tm18                           REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+tm19                           REFUSED  GAP: T2: out of its slices (an open of a file (or of what is not a reference to a constant string))
+tm20                           REFUSED  GAP: T2: out of its slices (an open of a file (or of what is not a reference to a constant string))
+tm21                           REFUSED  GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+tm22                           SAME     
+tm23                           REFUSED  GAP: T2: out of its slices (a sprintf of a list)
+tm24                           SAME     
+tm25                           REFUSED  GAP: T2: out of its slices (a statement Call builtin srand)
+tm26                           SAME     
+tm28                           SAME     
+tm29                           SAME     
+tm30                           SAME     
+tm31                           SAME     
+tm32                           SAME     
+tm33                           REFUSED  GAP: T2: out of its slices (a slice of kind )
+tm34                           SAME     
+tm35                           SAME     
+tm36                           REFUSED  GAP: T2: out of its slices (a list assignment to an array or hash)
+tm37                           SAME     
+tm38                           REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+tm39                           SAME     
+tm40                           SAME     
+tm41                           SAME     
+tm42                           SAME     
+tm43                           SAME     
+tm44                           SAME     
+tm45                           REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+tm46                           REFUSED  B::SoN: GAP: a reference to a package foreach iterator is not yet lowered -- the alias is a binding, and the reference names the global
+tm47                           REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+tm48                           SAME     
+tm49                           SAME     
+tm50                           SAME     
+tm51                           REFUSED  GAP: T2: out of its slices (a list assignment to a slice whose indices are a list made at run time)
+tm52                           SAME     
+tm53                           REFUSED  GAP: T2: out of its slices (a statement Call builtin sqrt)
+tm90                           REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+tn01                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn02                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn03                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn04                           SAME     
+tn05                           SAME     
+tn06                           WRONG    got=[1,2,9 ] want=[9,2,9 ]
+tn07                           WRONG    got=[1 2 9 ] want=[9 2 9 ]
+tn08                           REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: a list item perl aliases element by element (an aggregate, a slice, valu
+tn09                           REFUSED  GAP: T2: out of its slices (a read through a reference waiting across a call)
+tn10                           SAME     
+tn101                          REFUSED  GAP: T2: out of its slices (a reverse of $_)
+tn102                          REFUSED  GAP: T2: out of its slices (a phi stamped List)
+tn103                          REFUSED  GAP: T2: out of its slices (a phi stamped List)
+tn104                          REFUSED  GAP: T2: out of its slices (a phi stamped List)
+tn105                          WRONG    got=[1 ] want=[0 ]
+tn106                          REFUSED  GAP: T2: out of its slices (a call used both as a list and as a scalar)
+tn107                          REFUSED  GAP: T2: out of its slices (a phi stamped List)
+tn108                          WRONG    got=[2 ] want=[1 ]
+tn109                          WRONG    got=[1 ] want=[0 ]
+tn11                           SAME     
+tn110                          WRONG    got=[1 ] want=[0 ]
+tn111                          WRONG    got=[12 ] want=[01 ]
+tn112                          WRONG    got=[12 ] want=[02 ]
+tn113                          SAME     
+tn114                          WRONG    got=[PP ] want=[PQ ]
+tn115                          SAME     
+tn116                          WRONG    got=[pp ] want=[pq ]
+tn117                          WRONG    got=[PP ] want=[PQ ]
+tn118                          WRONG    got=[PP ] want=[PQ ]
+tn119                          SAME     
+tn12                           REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: a hash flattened into a list hands on its value scalars, which a later i
+tn120                          WRONG    got=[basebase ] want=[basesub ]
+tn121                          SAME     
+tn122                          REFUSED  load: from_json failed: GAP: P::clone, which the program calls, is refused in its module: GAP: a call's argument perl hands on as an SV (classname) is read when the c
+tn123                          SAME     
+tn124                          WRONG    got=[P:P Q>P:Q ] want=[P:P Q>Q:Q ]
+tn125                          SAME     
+tn126                          WRONG    got=[a c ] want=[9 c ]
+tn127                          WRONG    got=[a c ] want=[9 c ]
+tn128                          WRONG    got=[a ] want=[9 ]
+tn129                          WRONG    got=[9a ] want=[99 ]
+tn13                           SAME     
+tn130                          WRONG    got=[a ] want=[9 ]
+tn131                          WRONG    got=[a ] want=[9 ]
+tn132                          WRONG    got=[a d ] want=[9 d ]
+tn133                          WRONG    got=[a,d ] want=[9,d ]
+tn134                          SAME     
+tn135                          WRONG    got=[a 9 ] want=[9 9 ]
+tn136                          WRONG    got=[a 9 ] want=[9 9 ]
+tn137                          WRONG    got=[a 9 ] want=[9 9 ]
+tn138                          WRONG    got=[a 9 ] want=[9 9 ]
+tn139                          SAME     
+tn14                           REFUSED  GAP: T2: out of its slices (a read through a reference waiting across a call)
+tn140                          SAME     
+tn141                          WRONG    got=[a aq ] want=[aq aq ]
+tn142                          WRONG    got=[a 9 ] want=[9 9 ]
+tn143                          WRONG    got=[a 9 ] want=[9 9 ]
+tn144                          WRONG    got=[a 9 ] want=[9 9 ]
+tn145                          WRONG    got=[a 9 ] want=[9 9 ]
+tn146                          WRONG    got=[a 9 ] want=[9 9 ]
+tn147                          SAME     
+tn148                          WRONG    got=[a 9 ] want=[9 9 ]
+tn149                          SAME     
+tn15                           REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: a list item perl aliases element by element (an aggregate, a slice, valu
+tn150                          WRONG    got=[a9 ] want=[99 ]
+tn151                          WRONG    got=[a 9 ] want=[9 9 ]
+tn152                          WRONG    got=[a9 ] want=[99 ]
+tn153                          WRONG    got=[a9 ] want=[99 ]
+tn154                          WRONG    got=[a9 ] want=[99 ]
+tn155                          SAME     
+tn156                          REFUSED  GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
+tn157                          REFUSED  load: from_json failed: GAP: main::inc, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ aliases
+tn158                          WRONG    got=[a ] want=[a! ]
+tn159                          REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+tn16                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn160                          REFUSED  GAP: T2: out of its slices (a reference to what is not an array)
+tn161                          WRONG    got=[v ] want=[died ]
+tn162                          WRONG    got=[v ] want=[died ]
+tn163                          WRONG    got=[v ] want=[died ]
+tn164                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn165                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn166                          WRONG    got=[v ] want=[died ]
+tn167                          WRONG    got=[v ] want=[died ]
+tn168                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn169                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn17                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn170                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn171                          REFUSED  B::SoN: GAP: a key/value slice (kvaslice) is not yet lowered
+tn172                          REFUSED  B::SoN: GAP: a key/value slice (kvhslice) is not yet lowered
+tn173                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn174                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn175                          SAME     
+tn176                          SAME     
+tn177                          SAME     
+tn178                          WRONG    got=[v ] want=[died ]
+tn179                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn18                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn180                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn181                          WRONG    got=[v ] want=[died ]
+tn182                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn183                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn184                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn185                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn186                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn187                          REFUSED  GAP: T2: out of its slices (an eval whose body returns)
+tn188                          LOUD     chalk: refused at run time: a hash element read through no HASH reference
+tn189                          LOUD     chalk: refused at run time: an array element read through no ARRAY reference
+tn19                           REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: a list item perl aliases element by element (an aggregate, a slice, valu
+tn190                          WRONG    got=[v ] want=[died ]
+tn191                          LOUD     chalk: refused at run time: an array element read through no ARRAY reference
+tn192                          LOUD     chalk: refused at run time: an array element read through no ARRAY reference
+tn193                          SAME     
+tn194                          WRONG    got=[diffdiff ] want=[samesame ]
+tn195                          WRONG    got=[diffdiff ] want=[samesame ]
+tn196                          SAME     
+tn197                          REFUSED  B::SoN: GAP: an anonymous sub closing over $n is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+tn198                          SAME     
+tn199                          SAME     
+tn20                           REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: a list item perl aliases element by element (an aggregate, a slice, valu
+tn200                          SAME     
+tn201                          SAME     
+tn202                          SAME     
+tn203                          SAME     
+tn204                          SAME     
+tn205                          REFUSED  GAP: T2: out of its slices (Call builtin refaddr)
+tn206                          SAME     
+tn207                          SAME     
+tn208                          SAME     
+tn209                          SAME     
+tn21                           SAME     
+tn22                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn23                           REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: a ternary with a multi-element list arm not yet lowered
+tn24                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn25                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn26                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn27                           SAME     
+tn28                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn29                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn30                           WRONG    got=[a,1,c ] want=[a,9,c ]
+tn31                           REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::r)
+tn32                           REFUSED  load: from_json failed: GAP: a `my` aggregate a sub also reaches, flattened beside a call that may change it (in main::r)
+tn33                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn34                           SAME     
+tn35                           WRONG    got=[1,2,c,1,9 ] want=[1,9,c,1,9 ]
+tn36                           SAME     
+tn37                           REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: a list item perl aliases element by element (an aggregate, a slice, valu
+tn38                           REFUSED  load: from_json failed: GAP: main::r, which the program calls, is refused in its module: GAP: an SV perl hands on (repeat) is read when its consumer runs, after a lat
+tn39                           WRONG    got=[1,2,c ] want=[1,9,c ]
+tn40                           WRONG    got=[1 ] want=[u ]
+tn41                           SAME     
+tn42                           WRONG    got=[d ] want=[u ]
+tn43                           SAME     
+tn44                           REFUSED  load: from_json failed: GAP: main::w, which the program calls, is refused in its module: GAP: undef(EXPR) on this operand not yet lowered (aelem) -- on an aggregate i
+tn45                           REFUSED  GAP: T2: out of its slices (a direct call of a closure made elsewhere)
+tn46                           SAME     
+tn47                           REFUSED  GAP: T2: out of its slices (a closure of no sub)
+tn48                           REFUSED  GAP: T2: out of its slices (a closure of no sub)
+tn49                           REFUSED  GAP: T2: out of its slices (a closure of no sub)
+tn50                           REFUSED  B::SoN: GAP: an anonymous sub closing over $x has a capture that does not resolve to a slot in the enclosing pad (a nested closure's grandparent capture)
+tn51                           SAME     
+tn52                           SAME     
+tn53                           WRONG    got=[1,2,3 ] want=[u,u,3 ]
+tn54                           WRONG    got=[3 ] want=[u ]
+tn55                           WRONG    got=[ARRAY ] want=[none ]
+tn56                           WRONG    got=[11 ] want=[1u ]
+tn57                           SAME     
+tn58                           REFUSED  GAP: T2: out of its slices (sub main::__PROGRAM__::__ANON__:1:3 returns a list as one value)
+tn59                           REFUSED  B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
+tn60                           WRONG    got=[1 ] want=[u ]
+tn61                           WRONG    got=[5,5,5 ] want=[5,5,1 ]
+tn62                           WRONG    got=[5,5,5 ] want=[5,5,1 ]
+tn63                           SAME     
+tn64                           REFUSED  B::SoN: GAP: a list item perl hands on as an SV (aassign) is read when the list is used, after a later item may store it -- not yet lowered
+tn65                           SAME     
+tn66                           SAME     
+tn67                           SAME     
+tn68                           WRONG    got=[1,1,1 ] want=[1,5,1 ]
+tn69                           SAME     
+tn70                           REFUSED  B::SoN: GAP: an assignment used as the target of a sub's write through $_[N] is not yet lowered -- the store would be lost
+tn71                           SAME     
+tn72                           SAME     
+tn73                           SAME     
+tn74                           SAME     
+tn75                           REFUSED  B::SoN: GAP: a list item perl hands on as an SV (aassign) is read when the list is used, after a later item may store it -- not yet lowered
+tn76                           SAME     
+tn77                           SAME     
+tn78                           SAME     
+tn79                           SAME     
+tn80                           SAME     
+tn82                           REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (aassign), whose body may store, is not yet lowered
+tn83                           REFUSED  B::SoN: GAP: an assignment used as the target of a sub's write through $_[N] is not yet lowered -- the store would be lost
+tn84                           REFUSED  B::SoN: GAP: a string op= whose target is multiconcat (a Concat) is not yet lowered -- its store would be lost
+tn85                           WRONG    got=[1 ] want=[0 ]
+tn86                           WRONG    got=[2 ] want=[0 ]
+tn87                           WRONG    got=[1 ] want=[0 ]
+tn88                           SAME     
+tn89                           SAME     
+tn90                           REFUSED  GAP: T2: out of its slices (a phi stamped List)
+tn91                           REFUSED  GAP: T2: out of its slices (a phi stamped List)
+tn92                           SAME     
+tn93                           REFUSED  GAP: T2: out of its slices (a phi stamped List)
+tn94                           REFUSED  GAP: T2: out of its slices (a phi stamped List)
+tn95                           REFUSED  GAP: T2: out of its slices (a phi stamped List)
+tn96                           SAME     
+tn97                           SAME     
+tn98                           WRONG    got=[1 ] want=[0 ]
+tn99                           REFUSED  GAP: T2: out of its slices (a phi stamped List)
+to01                           WRONG    got=[1 ] want=[u ]
+to02                           WRONG    got=[full ] want=[empty ]
+to03                           WRONG    got=[1 ] want=[u ]
+to04                           WRONG    got=[1 ] want=[u ]
+to05                           WRONG    got=[1 ] want=[u ]
+to06                           WRONG    got=[1 ] want=[u ]
+to07                           WRONG    got=[1 ] want=[u ]
+to08                           WRONG    got=[1 ] want=[u ]
+to09                           WRONG    got=[1d ] want=[1u ]
+to10                           WRONG    got=[1 ] want=[u ]
+to11                           SAME     
+to12                           SAME     
+to13                           SAME     
+to14                           WRONG    got=[11 ] want=[1u ]
+to15                           SAME     
+to16                           SAME     
+to17                           WRONG    got=[11 ] want=[uu ]
+to18                           WRONG    got=[dd ] want=[ud ]
+to19                           REFUSED  GAP: T2: out of its slices (closure main::__PROGRAM__::__ANON__:1:5 uses a capture other than by reading or writing it (an op-assign))
+to20                           SAME     
+to21                           SAME     
+to22                           REFUSED  GAP: T2: out of its slices (a slice of kind )
+to23                           REFUSED  GAP: T2: out of its slices (a value stamped List (Assign))
+to24                           REFUSED  B::SoN: GAP: a list item perl hands on as an SV (aassign) is read when the list is used, after a later item may store it -- not yet lowered
+to25                           SAME     
+to26                           REFUSED  B::SoN: GAP: a `my` array assigned whole from itself while a reference to one of its elements may be live is not yet lowered -- perl keeps or copies the element the ref
+to27                           WRONG    got=[2,2,1,2 ] want=[2,3,1,2 ]
+to28                           SAME     
+to29                           SAME     
+to30                           SAME     
+to31                           SAME     
+to32                           SAME     
+to33                           SAME     
+to34                           SAME     
+to35                           WRONG    got=[1 ] want=[0 ]
+to36                           REFUSED  GAP: T2: out of its slices (a phi stamped List)
+to37                           SAME     
+to38                           SAME     
+to39                           SAME     
+to40                           REFUSED  GAP: T2: out of its slices (sub main::c1 reads @_ other than by shifts, $_[N] or a signature)
+to41                           REFUSED  GAP: T2: out of its slices (Call builtin sort)
+to42                           REFUSED  GAP: T2: out of its slices (sub main::c1 reads @_ other than by shifts, $_[N] or a signature)
+to43                           REFUSED  GAP: T2: out of its slices (sub main::c1 reads @_ other than by shifts, $_[N] or a signature)
+to44                           REFUSED  GAP: T2: out of its slices (sub main::c1 reads @_ other than by shifts, $_[N] or a signature)
+to45                           REFUSED  GAP: T2: out of its slices (sub main::c1 reads @_ other than by shifts, $_[N] or a signature)
+to46                           SAME     
+to47                           WRONG    got=[2 ] want=[1 ]
+to48                           WRONG    got=[20 a ] want=[1a ]
+to49                           WRONG    got=[2 ] want=[1 ]
+to50                           SAME     
+to51                           WRONG    got=[3 ] want=[2 ]
+to52                           WRONG    got=[3 ] want=[1 ]
+to53                           WRONG    got=[1 ] want=[0 ]
+to54                           REFUSED  GAP: T2: out of its slices (a phi stamped List)
+to55                           REFUSED  GAP: T2: out of its slices (a phi stamped List)
+to56                           WRONG    got=[samesamediff ] want=[samesamesame ]
+to57                           WRONG    got=[diffeqv ] want=[sameeqv ]
+to58                           REFUSED  GAP: T2: out of its slices (a glob read other than as a string, or a reference to it other than by ref (its slots are the stash's))
+to59                           REFUSED  GAP: T2: out of its slices (UNIVERSAL::can is XS: there is no Perl source to compile)
+to60                           WRONG    got=[diffdiff ] want=[samesame ]
+to61                           WRONG    got=[diffdiff ] want=[diffsame ]
+to62                           WRONG    got=[2 ] want=[1 ]
+to63                           WRONG    got=[1 ] want=[2 ]
+to64                           WRONG    got=[diffdiff ] want=[samesame ]
+to65                           REFUSED  GAP: T2: out of its slices (a list assignment to an array or hash)
+to66                           SAME     
+to67                           REFUSED  GAP: T2: out of its slices (a regex: a backreference in regex pattern '((.)\2*)' is not lowered as a graph)
+to68                           REFUSED  load: from_json failed: GAP: main::roman, which the program calls, is refused in its module: GAP: a foreach, map or grep over the scalars sort, grep or reverse hand o
+to69                           SAME     
+to70                           SAME     
+to71                           REFUSED  GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+to72                           SAME     
+to73                           SAME     
+to74                           SAME     
+to75                           SAME     
+to76                           REFUSED  GAP: T2: out of its slices (a read through a reference waiting across a call)
+to77                           REFUSED  B::SoN: GAP: s///ge on a subject that is not a plain scalar variable is not yet lowered -- an element, deref or field subject is lost to $_
+to78                           SAME     
+to79                           REFUSED  GAP: T2: out of its slices (an array first made in an arm or a loop body)
+to80                           REFUSED  GAP: T2: out of its slices (a slice of kind )
+to81                           REFUSED  B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+to82                           SAME     
+to83                           SAME     
+tp01                           SAME     
+tp02                           SAME     
+tp03                           REFUSED  B::SoN: GAP: a list item perl hands on as an SV (aassign) is read when the list is used, after a later item may store it -- not yet lowered
+tp04                           SAME     
+tp05                           REFUSED  load: from_json failed: GAP: wire invariant L12: main::__PROGRAM__: Assign#8 is a record (a binding, no store) of package-var: its stores would never be made
+tp06                           WRONG    got=[1,u,11 ] want=[1,0,11 ]
+tp07                           SAME     
+tp08                           SAME     
+tp09                           REFUSED  B::SoN: GAP: a list item perl hands on as an SV (rv2sv) is read when the list is used, after a later item may store it -- not yet lowered
+tp10                           SAME     
+tp11                           SAME     
+tp12                           REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#2 reads changeable state (package: EntryDef $x) at no memory version: when it is read is
+tp13                           SAME     
+tp14                           SAME     
+tp15                           SAME     
+tp16                           SAME     
+tq01                           SAME     
+tq02                           SAME     
+tq03                           SAME     
+tq04                           SAME     
+tq05                           SAME     
+tq06                           WRONG    got=[1,u1 ] want=[1,01 ]
+tq07                           SAME     
+tq08                           SAME     
+tq09                           SAME     
+tq10                           SAME     
+tq11                           SAME     
+tq12                           SAME     
+tq13                           SAME     
+tq14                           SAME     
+tq15                           SAME     
+tq16                           SAME     
+tq17                           SAME     
+tq18                           SAME     
+tq19                           SAME     
+tq20                           SAME     
+# LOUD=19 REFUSED=785 SAME=1389 WRONG=117 

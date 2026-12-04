@@ -1,0 +1,1 @@
+sub curry { my $f = shift; my @pre = @_; sub { $f->(@pre, @_) } } sub apply_n { my ($f, $n, $x) = @_; $x = $f->($x) for 1..$n; $x } my $add = sub { $_[0] + $_[1] }; my $add5 = curry($add, 5); print $add5->(3), apply_n(sub { $_[0] * 2 }, 10, 1), apply_n($add5, 3, 0), "\n";

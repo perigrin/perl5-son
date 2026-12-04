@@ -1,0 +1,23 @@
+V td35 P::pop#3 version-off-chain: a version with no control_in
+V td35 P::pop#3 effect-floating: the builtin pop on no control chain
+V td35 P::pop#4 memory-order-disagrees: mem_in Call#3, control says MemStart#2
+V te0111 main::__PROGRAM__#9 read-unversioned:through-ref: PostfixDeref of Ref
+V te0774 main::__PROGRAM__#15 read-unversioned:through-ref: PostfixDeref of PadAccess $r
+V te0808 main::__PROGRAM__#9 read-unversioned:through-ref: PostfixDeref of Ref
+V te0985 main::__PROGRAM__#2 read-unversioned:my-in-memory: PadAccess $x
+V te1148 main::__PROGRAM__#12 read-unversioned:through-ref: PostfixDeref of Subscript
+V tf85 main::__PROGRAM__#25 effect-floating: the builtin pos on no control chain
+V tf85 main::__PROGRAM__#25 read-unversioned:variable: Call pos
+V tl26 List::Util::_Pair::key#4 read-unversioned:through-ref: Subscript of Call
+V tl26 List::Util::_Pair::value#4 read-unversioned:through-ref: Subscript of Call
+V tp05 main::__PROGRAM__#8 record: a record of package-var
+V tp12 main::__PROGRAM__#2 read-unversioned:package: EntryDef $x
+# wires 2310 graphs 4014; probes with a violation 10; structure faults 0; Assigns with no mem_in 100 (the verifier allows 99)
+# effect-floating 2
+# memory-order-disagrees 1
+# read-unversioned:my-in-memory 1
+# read-unversioned:package 1
+# read-unversioned:through-ref 6
+# read-unversioned:variable 1
+# record 1
+# version-off-chain 1
