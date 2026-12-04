@@ -83,4 +83,11 @@ round_trips(q{$main::c = "sub late { 1 }"; eval $main::c; print defined &late ? 
     is $q->{fields}{unless}, ['main::f'], 'and the graph whose run may change it';
 }
 
+# A NAME MADE AT RUN TIME (`defined &$n`, `defined &{"nope"}`) was Defined(the
+# string): true for a sub that does not exist (audit 8 R27). Refused by name.
+for my $src (q{my $n = "nope"; { no strict "refs"; print defined &$n ? "d" : "u", "\n" }},
+             q{print defined &{"nope"} ? "d" : "u", "\n";}) {
+    like producer_stderr($src), qr/GAP: `defined &\{EXPR\}`/, "refused by name: $src";
+}
+
 done_testing;

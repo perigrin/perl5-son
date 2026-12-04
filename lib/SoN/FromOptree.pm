@@ -7495,6 +7495,10 @@ class SoN::FromOptree 0.01 {
                 return ($op->next, 'handled');
             }
         }
+        # A NAME MADE AT RUN TIME (`defined &$n`, `defined &{"nope"}`) was
+        # Defined(the name): true for a sub that does not exist (audit 8 R27).
+        die "GAP: `defined &{EXPR}` (whether a sub named at run time exists) is not yet lowered\n"
+            if $name eq 'defined' && ($op->flags & 4) && $op->first->name eq 'rv2cv';
         # A STRING EVAL OF CODE KNOWN HERE (one of a few pure literals) is its
         # value, folded: it reads and writes nothing, so no lexical is seen.
         if ($name eq 'entereval' && defined(my $folded = _fold_string_eval($sim, $factory))) {
