@@ -240,6 +240,10 @@ sub _emit_package {
 # after the program has been compiled and the full optree is available.
 sub compile {
     # O calls this at CHECK: the program has compiled, its XS loads are done.
+    # Unless it has not: perl runs CHECK after a parse that reported errors
+    # ("had compilation errors"), and its failure status is in $? (tk45).
+    # shortcut: a BEGIN whose system() failed also leaves $? set and is refused; key on the parser's error count if that shows up.
+    die "B::SoN: perl reports compilation errors; no wire for a program that does not compile\n" if $?;
     _xs_loads_restored();
     my @opts   = @_;
     my $format = 'text';
