@@ -42,3 +42,15 @@ handed on -- and is not a `Copy`.
 
 Separate from f8-a (list-assignment lvalue targets, call-context input) and
 f8-c (run-time deref dies): no field, node or input of theirs is touched.
+
+## Also (the same day, audit 8 LOUD)
+
+B::SoN also makes a `Copy` around a value the walk knows as a `Constant`
+where the op that pushed it makes a new scalar (EffectTable's
+`pushes_new_value`) and its consumer aliases it: `set(1 + 1)` (a const perl
+folded, PADTMP), `for ($x++)` of a known `$x`, `set(scalar(($x, $y) =
+LIST))`. Chalk keeps a `Constant` read-only, as perl's literal; perl's TARG
+or folded PADTMP is not. Not a literal, an inlined `use constant` (FOLD but
+read-only), a `gv`, a foreach's package iterator, or an op that may push
+perl's immortal yes, no or undef (`ReadOnly`). No field or input changes;
+chalk's phase-block loader counts a `Copy` (or `ReadOnly`) as a value.
