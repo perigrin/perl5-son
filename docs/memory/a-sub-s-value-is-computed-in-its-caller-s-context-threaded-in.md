@@ -40,3 +40,32 @@ Branch f8-a / f8-a-c, on top of [[a-sub-s-value-is-its-caller-s-context-read-the
 - `map { } %$r`: a hash through a reference stays the list itself; wrapped in
   an ArrayLiteral its deref floated and the die was lost (tri1679).
 - `git stash -- path` in a dirty tree stashes that file's whole diff: pop it at once.
+
+**Second round (lower what was still refused).**
+- trr04: a call's list result passed to a sub that takes no signature is
+  flattened into a fresh list and handed out one by one (chalk Calls.pm,
+  `_returns_a_list`). Never guess how many items it gives.
+- R9: an aggregate flattened beside a call that stores into it is re-read
+  at the memory after the store. An array is read as a Range slice of its
+  count before the store, because a store past the end must not add items.
+  `values %h` is read as a slice over the old keys. A whole hash is
+  lowered only when no store can add a key. Keep these notes in a table of
+  their own (`%AGG_OPERAND`). Putting them in `%ALIAS_OPERAND` made other
+  rules re-read too (aum42 went WRONG).
+- WireCheck W10: exempt a call only when it cannot reach the aggregate,
+  walking into the subs it calls. An "after the read" exemption was unsound:
+  aum43 went WRONG.
+- tra158 stays refused. A `my` hash is flattened in a sub that holds no
+  literal of it, so a new key cannot be ruled out, and the wire has no
+  key/value slice to read it with.
+- LVALUE reference (trb812): Ref `lvalue: "substr"` with V16. The chalk
+  runtime keeps a table `@t2_lvalues` keyed by address; ref() says LVALUE;
+  a read gives the substring now; a write is refused at run time.
+  `sassign` leaves its value on the stack, so the substr store is
+  `$sim->memory`.
+- An LLVM label must not share a name with a value in the same function.
+  `%cell` clashed in t2_sderef_cell.
+- Runtime.pm is one single-quoted string, so every apostrophe in a `;`
+  comment needs a backslash.
+- Survey after round 2 (10813 tr probes against _tr_run1.log): REFUSED->SAME
+  298, WRONG->SAME 150, WRONG->REFUSED 6; no SAME->REFUSED, no new WRONG.
