@@ -69,3 +69,26 @@ Branch f8-a / f8-a-c, on top of [[a-sub-s-value-is-its-caller-s-context-read-the
   comment needs a backslash.
 - Survey after round 2 (10813 tr probes against _tr_run1.log): REFUSED->SAME
   298, WRONG->SAME 150, WRONG->REFUSED 6; no SAME->REFUSED, no new WRONG.
+
+**Third round (the last refusals).**
+- tra158: Slice `kind: "kvhash"` holds keys(h) taken at the memory where
+  the hash was pushed, plus h after the later items. That is the list
+  perl holds, and a new key is not in it. Only "a key that may be new"
+  upgrades the walk's verdict to reshape. Track that apart (`$kv_only`),
+  so a delete or clear stays refused. The deparser cannot order a read
+  before an effect for a `my` aggregate (its keys/values binding covers
+  literals only), so it refuses kvhash by name rather than print a new
+  key.
+- A write through an LVALUE reference follows perl's magic_setsubstr. Its
+  length becomes the new value's unless it was open or negative, and a
+  negative offset moves by the change. Check against perl with a negative
+  offset and a length; two writes in a row show it.
+- An LVALUE reference names its variable through a substr Call, so every
+  chalk rule that looks for `Ref -> PadAccess` misses it. `fresh_var`
+  missed it (one cell for all passes: WRONG b2,b2) and so did the heap
+  rule. Use `Ref::lvalue_variable`.
+- A captured `my` reaches substr as a MakeCell (through a Coerce), not a
+  CellRead.
+- Survey after round 3 (10813 tr probes, -j1): REFUSED->SAME 328,
+  WRONG->SAME 151, WRONG->REFUSED 5; no SAME->REFUSED, no new WRONG; every
+  R8-R18 R23 class probe and trr04 SAME.
