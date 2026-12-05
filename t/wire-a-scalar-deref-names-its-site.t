@@ -25,7 +25,7 @@ sub derefs ($src) {
 {   my (undef, @d) = derefs(q{my $x = 1; my $r = \$x; print $$r, "\n";});
     ok(!$d[0]{fields}{strict}, 'not under strict refs');
 }
-{   my (undef, @d) = derefs(q{use strict; my $r = [1]; eval { my $t = $$r; 1 }; print "x\n";});
+{   my (undef, @d) = derefs(q{use strict; my $r = $ENV{SON_NO_SUCH} // [1]; eval { my $t = $$r; 1 }; print "x\n";});  # (of [1] it is refused now, audit 8 R1)
     ok(@d && defined $d[0]{fields}{eval_id}, 'in an eval body: names its eval');
     ok(@d && defined $d[0]{control_in}, 'and is on the chain, though its value is unused');
 }

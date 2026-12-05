@@ -83,4 +83,19 @@ round_trips(q{$main::c = "sub late { 1 }"; eval $main::c; print defined &late ? 
     is $q->{fields}{unless}, ['main::f'], 'and the graph whose run may change it';
 }
 
+# A NAME MADE AT RUN TIME (`defined &$n`, `defined &{"nope"}`) was Defined(the
+# string): true for a sub that does not exist (audit 8 R27). It is the builtin
+# sub_defined of the value and the package it is named in, looked up at run time.
+for my $src (q{my $n = "nope"; { no strict "refs"; print defined &$n ? "d" : "u", "\n" }},
+             q{print defined &{"nope"} ? "d" : "u", "\n";}) {
+    unlike producer_stderr($src), qr/GAP/, "not refused: $src";
+    my $f = write_src($src);
+    my $d = JSON::PP->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null));
+    my @n = $d->{methods}{'main::__PROGRAM__'}{nodes}->@*;
+    my %by = map { $_->{id} => $_ } @n;
+    my ($c) = grep { $_->{op} eq 'Call' && ( $_->{fields}{builtin} // $_->{fields}{name} // '' ) eq 'sub_defined' } @n;
+    ok $c, "a sub_defined call: $src" or next;
+    is $by{ $c->{inputs}[1] }{fields}{value}, 'main', '... in the package it is named in';
+}
+
 done_testing;

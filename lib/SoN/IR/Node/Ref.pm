@@ -16,6 +16,10 @@ class SoN::IR::Node::Ref :isa(SoN::IR::Node::UnaryOp) {
     # `\$x` OF A `my` THAT A LOOP RENEWS EACH PASS: perl's \$x on each pass is
     # to that pass's variable. A consumer with one location per lexical refuses.
     field $fresh_each_pass :param :reader = 0;
+    # A REFERENCE TO A NEW SCALAR perl makes (autovivification: `f($$n)`,
+    # `defined $$n`, `\$$n` of an undef $n): writable, holding the operand's
+    # value; each run of it another scalar (docs/research/2026-12-05-wire-ref-anon.md).
+    field $anon :param :reader = 0;
 
     # ONE THAT MAY DIE -- a reference to an array element at an index that
     # may be before the start (`\$a[$i]`, `\$a[-5]`): perl dies "Modification
@@ -34,7 +38,7 @@ class SoN::IR::Node::Ref :isa(SoN::IR::Node::UnaryOp) {
     method op_str()    { '\\' }
 
     method content_hash() {
-        return join('|', 'Ref', ($each ? 'each' : ()), ($fresh_each_pass ? 'fresh' : ()), ( defined $lvalue ? ( 'lvalue', $lvalue ) : () ),
+        return join('|', 'Ref', ($each ? 'each' : ()), ($fresh_each_pass ? 'fresh' : ()), ( defined $lvalue ? ( 'lvalue', $lvalue ) : () ), ($anon ? 'anon' : ()),
             ( defined $line ? ( 'site', $file // '', $line ) : () ),
             $self->_serialize_inputs());
     }

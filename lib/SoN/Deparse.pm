@@ -142,6 +142,12 @@ class SoN::Deparse 0.01 {
     our %BUILTIN_SPELLING = (
         # `ref \$x`: what kind of thing $x is (B::SoN made no reference).
         reftype_of_ref => sub { sprintf('ref(\\(%s))', $_[0]) },
+        # `defined &{EXPR}`: B::SoN's sub_defined(value, package) -- whether
+        # the code value's sub, or the sub of that name, is defined.
+        sub_defined => sub { sprintf('do { package %s; no strict q(refs); defined &{%s} }', ( $_[1] =~ s/\A"(.*)"\z/$1/r ), $_[0]) },
+        # `+ - *` of what may be an object: perl's own operator, which
+        # consults the operand's overloading as it runs.
+        overload_binop => sub { sprintf('(%s %s %s)', $_[1], ( $_[0] =~ s/\A"(.*)"\z/$1/r ), $_[2]) },
         # `$#a = N`: B::SoN's write of an array's last index (its first
         # argument rendered as a location, see the call site).
         # (an array, `@a`, gets a reference taken; a reference is one already)

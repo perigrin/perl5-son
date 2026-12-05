@@ -89,7 +89,7 @@ subtest 'print STDOUT ... names the handle, never a silent fd-1 misroute' => sub
 };
 
 subtest 'print $fh ... names the lexical handle' => sub {
-    my $g = translate('sub { my $fh; print $fh "x\n"; 1 }');
+    my $g = translate('sub { my $fh; open $fh, ">", "/dev/null"; print $fh "x\n"; 1 }');  # (unopened, perl dies: refused, audit 8 R1)
     my @p = prints($g);
     is(scalar @p, 1, 'a Print node is built') or return;
     ok($p[0]->has_filehandle, 'it says it targets an explicit handle');

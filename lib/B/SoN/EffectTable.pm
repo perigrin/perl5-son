@@ -103,6 +103,9 @@ _rows { reads => 'handle' }, qw(tell);
 # form is the op `sselect`, which waits and changes nothing here).
 _rows { writes => 1 }, qw(select);
 
+# `overload_binop` is the walk's `+ - *` of what may be an object whose class
+# overloads it by method name: it may call that method, which may do anything.
+_rows { writes => 1, version => 1 }, qw(overload_binop);
 # A WARN IS OUTPUT, and its __WARN__ handler is code that may store.
 _rows { writes => 1, version => 1 }, qw(warn);
 
@@ -113,7 +116,10 @@ _rows { reads => 'variable' }, qw(pos);    # (its lvalue form is a store's targe
 _rows { reads => 'object-class' }, qw(ref reftype blessed reftype_of_ref);
 # THE CLOCK a sleep moves: `time` is read where it stands, on the chain.
 _rows { reads => 'clock' }, qw(time);
+# (`sub_defined` is the walk's name for `defined &{EXPR}`: a sub the stash
+# holds then -- a glob assignment may have made it)
 _rows { reads => 'external' }, qw(
+    sub_defined
     localtime gmtime glob tied tms getlogin
     stat lstat readlink fileno telldir
     ftis ftsize ftdir ftfile ftlink ftzero ftchr ftmtime fteread fteexec
