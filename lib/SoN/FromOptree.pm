@@ -7607,11 +7607,12 @@ class SoN::FromOptree 0.01 {
         my $up = $op;
         $up = $up->parent while ${ $up->parent } && $up->parent->name eq q{scalar};
         return unless _aliasing_consumer($up);
-        # (nor a foreach range's bound: it counts, aliasing no bound)
         my $c = $up->parent;
         $c = $c->parent while $$c && $c->name =~ /\A(?:null|list)\z/ && ${ $c->parent };
-        return if $c->name eq 'enteriter' && ( $c->flags & B::OPf_STACKED() );
-        return if $op->name eq 'const' && !$op->folded || B::SoN::EffectTable::may_push_readonly($op);
+        # (nor a foreach's package iterator, its rv2gv a kid of the enteriter
+        # beside the list; nor a gv, a call's sub: names)
+        return if $c->name eq 'enteriter' && ${ $up->parent } == $$c;
+        return if $op->name eq 'gv' || $op->name eq 'const' && !$op->folded || B::SoN::EffectTable::may_push_readonly($op);
         return unless B::SoN::EffectTable::pushes_new_value($op);
         my $n = $sim->stack_depth ? $sim->peek_node : undef;
         return unless blessed($n) && $n isa SoN::IR::Node::Constant && !( blessed($before) && refaddr($before) == refaddr($n) );
