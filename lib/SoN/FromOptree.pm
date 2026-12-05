@@ -27231,6 +27231,7 @@ class SoN::FromOptree 0.01 {
             next unless @eff || @call_all && grep { $_->name eq 'padhv' } @src;
             my $worst = '';
             my $any_new_key = 0;
+            my $kv_only = 1;   # (every reshape only a key that may be new: a key/value slice reads it)
             for my $s (@src) {
                 my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $s );
                 # (a key the hash's literal does not hold is a new one: no
@@ -27258,6 +27259,7 @@ class SoN::FromOptree 0.01 {
                     else { $new_key = @use }   # (no literal: any key may be new)
                 }
                 my $c = $pl ? ( @use ? SoN::FromOptree::ModSets::conflict( $pl, \@use ) : undef ) : 'unknown';
+                $kv_only = 0 if ( $c // '' ) !~ /\A(?:store|)\z/;
                 $c = 'reshape' if $live && $new_key;   # (a live read sees a new key the list never held)
                 $any_new_key ||= $new_key;
                 $worst = $c if $c && ( !$worst || $c ne 'store' );
@@ -27292,7 +27294,7 @@ class SoN::FromOptree 0.01 {
             # then, read now (a store past its end adds an element the list
             # never held). Its values: the slice of its keys then, read now.
             # A hash flattened: read now, where no key stored may be new.
-            if ( $worst eq 'store' && ( my $d = $AGG_OPERAND{$$p} ) ) {
+            if ( ( $worst eq 'store' || $worst eq 'reshape' && $kv_only && $any_new_key ) && ( my $d = $AGG_OPERAND{$$p} ) ) {
                 my @all = map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @later;
                 my $only_stores = !grep {
                     my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $_ );
@@ -27325,6 +27327,18 @@ class SoN::FromOptree 0.01 {
                         $now = $an ? $list->( $range, $an ) : undef;
                     }
                     elsif ( !$any_new_key ) { $now = _at_memory( $factory, $old, $mem ) }
+                    # A HASH FLATTENED WHERE A KEY STORED MAY BE NEW: its keys
+                    # where it was pushed, each with its value now -- a key/value
+                    # slice (kind kvhash): the new key is no element the list
+                    # holds (audit 8, R9, tra158).
+                    elsif ( ( eval { $old->sigil } // '' ) eq '%' || $old->stamp && $old->stamp->type eq 'Hash' ) {
+                        my $then = $old->mem_in // $d->{mem};
+                        my $keys = $factory->make('Call', inputs => [$old], dispatch_kind => 'builtin', name => 'keys', want => 'list',
+                            stamp => SoN::IR::Stamp->new(type => 'List'), ( defined $then ? ( mem => $then ) : () ));
+                        my $hn = _at_memory( $factory, $old, $mem ) // ( $old->operation eq 'PadAccess' && $old->shared ? $old : undef );
+                        $now = $hn ? $factory->make('Slice', inputs => [ $keys, $hn ], mem => $mem, kind => 'kvhash',
+                            stamp => SoN::IR::Stamp->new(type => 'List')) : undef;
+                    }
                     if ($now) { $sim->replace_at( $d->{depth}, $now ); next }
                 }
             }

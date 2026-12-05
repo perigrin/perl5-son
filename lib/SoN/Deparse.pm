@@ -8549,6 +8549,12 @@ class SoN::Deparse 0.01 {
             # and needs no name for anything.
             my $f  = $n->{fields} // {};
             my $ix = $f->{index_count} // 0;
+            # A KEY/VALUE SLICE (kind kvhash: R9's re-read of a hash flattened)
+            # takes its keys at an earlier memory version than its values,
+            # which this rendering does not order: refused, not spelled with
+            # the keys read late (a key stored between would be listed).
+            die "GAP: a key/value slice (its keys read before its values) is not yet rendered\n"
+                if ( $f->{kind} // '' ) eq 'kvhash';
             if ($ix) {
                 die "GAP: a list Slice claiming $ix indices has only "
                   . scalar(@in) . " inputs\n" if $ix >= @in;

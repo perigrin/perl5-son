@@ -43,4 +43,29 @@ unlike compile($_), qr/GAP/, "lowered: $_" for
     'our %h=(a=>1); sub f { $h{b}=2; 0 } my @c=(%h, f()); print scalar(@c),"\n";',
     # (a hash flattened is read where the list is used: lowered to perl's answer)
     'my %h=(a=>1); my @b=(%h, $h{a}=9); print "@b\n";';
+# A `my` HASH A SUB REACHES, flattened beside a call that stores a key that
+# may be new (no literal of it in view): the keys then, each read now --
+# a key/value slice (Slice kind kvhash: audit 8, R9, tra158). A delete is
+# still refused: the list holds a scalar the hash no longer does.
+for my $src (
+    'my %h = (a => 1); sub c { $h{a} = 9; "c" } sub r { do { (%h, c()) } } print join(",", r()), "\n";',
+    'my %h = (a => 1); sub c { $h{b} = 2; "c" } sub r { (%h, c()) } print join(",", r()), "\n";',
+) {
+    my $w = compile($src);
+    unlike $w, qr/GAP/, "lowered: $src";
+    like $w, qr/"kind"\s*:\s*"kvhash"/, "as a key/value slice: $src";
+}
+# (the deparser does not order its keys before its values: refused by name)
+{
+    require JSON::PP; require SoN::Deparse;
+    my $src = 'my %h = (a => 1); sub c { $h{b} = 2; "c" } sub r { (%h, c()) } print join(",", r()), "\n";';
+    my $f = "$dir/kv.pl";
+    open my $o, '>', $f or die $!; print $o $src; close $o;
+    my $w = JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null) );
+    my $d = SoN::Deparse->new;
+    ok !defined $d->render($w), 'the deparser renders no program for it';
+    like $d->gap // '', qr/GAP: a key\/value slice/, 'the deparser refuses a key/value slice by name';
+}
+like compile('my %h = (a => 1); sub c { delete $h{a}; "c" } sub r { (%h, c()) } print join(",", r()), "\n";'), $gap,
+    'refused: a hash flattened beside a call that deletes a key';
 done_testing;
