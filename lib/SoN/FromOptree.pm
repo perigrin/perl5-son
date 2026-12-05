@@ -11774,14 +11774,9 @@ class SoN::FromOptree 0.01 {
             # "a List is not an Array" miscompile from the other direction.
             # (one aggregate operand too: `map { z(); $_ } values %h` -- yyp14)
             _refuse_aliased_call_list($cv, $op);
-            # (an array: a hash is its keys and values, a list made of it --
-            # it was walked by its count of keys, `map { } %h` its first key.
-            # Not a hash through a reference, which may die where it stands:
-            # in the list it would float -- tri1679)
-            my $input = ($items->@* == 1 && _is_aggregate_node($items->[0])
-                    && ( $items->[0]->operation eq 'PostfixDeref'
-                         || !( $items->[0]->operation eq 'HashLiteral' || ( eval { $items->[0]->sigil } // '' ) eq '%'
-                               || $items->[0]->stamp && ( $items->[0]->stamp->type // '' ) eq 'Hash' ) ))
+            # (a hash too: chalk walks its keys and values through their
+            # aliases, HPairsAlias -- a list made of it lost the alias, f8 merge)
+            my $input = ($items->@* == 1 && _is_aggregate_node($items->[0]))
                 ? $items->[0]
                 : do { $factory->make('ArrayLiteral', inputs => _alias_list_items($items, $factory, [ _alias_list_item_ops($op) ], $cv, $ctx),
                     stamp => SoN::IR::Stamp->new(type => 'List')) };
