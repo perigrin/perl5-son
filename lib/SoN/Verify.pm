@@ -391,7 +391,7 @@ sub _describe ( $n, $by ) {
 #                        the sub's Return through merges and choices.
 #   lvalue-ref           V16 (2026-12-05): a Ref marked lvalue that is not of a
 #                        builtin substr Call [scalar variable (through its
-#                        Coerce), offset, length].
+#                        Coerce; a captured one's MakeCell), offset, length].
 #   effect-floating      V2b: an effect on no control chain -- a Print, a
 #                        builtin the EffectTable pins, a division that may
 #                        fault, and (audit 3) a sub call, a store's target too.
@@ -780,7 +780,7 @@ sub _graph_v2 ( $name, $g, $res ) {
         $bad->( $n, 'lvalue-ref', 'an LVALUE reference of ' . ( $c ? "$c->{op}#$c->{id}" : scalar(@in) . ' inputs' ) )
             unless ( _fields($n)->{lvalue} // '' ) eq 'substr' && $c && $c->{op} eq 'Call' && ( _fields($c)->{name} // '' ) eq 'substr'
                 && ( _fields($c)->{dispatch_kind} // '' ) eq 'builtin' && scalar( ( $c->{inputs} // [] )->@* ) == 3
-                && $v && $v->{op} =~ /\A(?:PadAccess|EntryDef|CellRead)\z/ && ( _fields($v)->{sigil} // '$' ) eq '$';
+                && $v && $v->{op} =~ /\A(?:PadAccess|EntryDef|CellRead|MakeCell)\z/ && ( _fields($v)->{sigil} // '$' ) eq '$';
     }
 
     # (V8) PHIS PAIR WITH THEIR REGION; MEMORY AND VALUES DO NOT MIX.

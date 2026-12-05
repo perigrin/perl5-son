@@ -8600,7 +8600,8 @@ class SoN::FromOptree 0.01 {
                     my @in = $top->inputs->@*;
                     my ( $var, $off, $len, $repl ) = @in;
                     $var = $var->inputs->[0] while blessed($var) && $var->operation eq 'Coerce';   # (`our $g`: read as a string)
-                    if ( blessed($var) && $var->operation =~ /\A(?:PadAccess|EntryDef|CellRead)\z/ && ( eval { $var->sigil } // '$' ) eq '$'
+                    # (the variable: a `my`, a package scalar, a captured `my`'s cell)
+                    if ( blessed($var) && $var->operation =~ /\A(?:PadAccess|EntryDef|CellRead|MakeCell)\z/ && ( eval { $var->sigil } // '$' ) eq '$'
                          && ( $sub == 1 ? @in == 2 || @in == 3 : @in == 4 ) ) {
                         my $now = defined $sim->memory ? _at_memory( $factory, $var, $sim->memory ) // $var : $var;
                         $len = $factory->make('Length', inputs => [$repl], stamp => SoN::IR::Stamp->new(type => 'Int')) if $sub == 2;
@@ -8608,7 +8609,14 @@ class SoN::FromOptree 0.01 {
                         my $sc = $factory->make('Call', inputs => [ $now, $off, $len ], dispatch_kind => 'builtin', name => 'substr',
                             stamp => SoN::IR::Stamp->new(type => 'Str'));
                         if ( $name eq 'refgen' && $sim->has_mark ) { $sim->pop_to_mark } else { $sim->pop_node }
-                        $sim->push_node( $factory->make('Ref', inputs => [$sc], lvalue => 'substr', stamp => SoN::IR::Stamp->new(type => 'ScalarRef')) );
+                        # (A `my` MADE ANEW EACH PASS: this pass's, as `\$x`'s -- fresh_each_pass)
+                        my $so = _strip_null( $sub == 1 ? $o : $o->last );
+                        my ($str) = grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && $_->targ == B::opnumber('pushmark') ) } _operand_kids_of_list($so);
+                        $str = _strip_null($str) if $str;
+                        my $fresh = $str && $str->name eq 'padsv' && $str->targ
+                            && _renewed_per_pass( $cv, $op, 0, { name => _padname( $cv, $str->targ ), outer_idx => $str->targ } ) ? 1 : 0;
+                        $sim->push_node( $factory->make('Ref', inputs => [$sc], lvalue => 'substr', ( $fresh ? ( fresh_each_pass => 1 ) : () ),
+                            stamp => SoN::IR::Stamp->new(type => 'ScalarRef')) );
                         return ( $op->next, 'handled' );
                     }
                 }

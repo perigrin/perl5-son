@@ -43,3 +43,53 @@ are. The entry is `[\target, offset, length]`.
 
 Everything else chalk does with a tag-9 value works unchanged: truth,
 equality by address, and passing it around.
+
+## A write through it (round 3)
+
+`$$r = V` does what perl's `sv_setsv` on the PVLV does: the variable is
+replaced by `substr($var, offset, length, V)`, with offset and length taken
+from the entry when the write happens. Afterwards the entry's length is V's
+length, because perl's PVLV then names the replacement. A later read gives
+V itself while the variable keeps that shape. A write that falls outside
+the string stops at run time, as a 4-argument substr outside the string
+does. `t2_sstore` makes the change; `t2_sderef_cell` still stops for any
+other use of the cell itself (`\$$r`, an alias), naming it.
+
+## A `my` scalar chalk keeps in a register (round 3)
+
+The variable of an LVALUE reference must be a place. The producer's
+`_address_taken` pass already marks a `my` scalar that a mutating substr
+names (`\substr` included), so every read of it is a memory read at its
+version. Three more cases follow from that:
+
+- **A captured `my`.** The substr's input is the variable's `MakeCell`,
+  and that is accepted as the variable (V16 too). Chalk takes the cell
+  itself.
+- **A `my` made anew each pass.** The Ref carries `fresh_each_pass`, as
+  `\$x`'s does, so chalk gives each pass's reference that pass's own cell
+  (`fresh_var` reads the variable through `Ref::lvalue_variable`). Missing
+  this, every reference named the last pass's variable.
+- **The heap rule.** Chalk keeps a referenced `my` on the heap so a
+  reference that outlives the call stays valid, and an LVALUE reference
+  counts as referencing its variable.
+
+# A hash flattened beside a store of a key that may be new (R9, tra158)
+
+perl's list holds the hash's key and value scalars as they were when the
+hash was pushed. A later item that stores into a value is seen through
+that alias. A key the later item adds is not in the list. A whole-hash
+read after the store would show that new key, so the producer could not
+lower the case where a new key might be added, and refused it.
+
+**Slice gains `kind: "kvhash"`.** Its inputs are the keys, then the hash,
+as for `kind: "hash"`. It yields each key followed by the hash's value at
+that key, or undef where the key no longer exists. This is perl's
+`%h{...}`. For a hash flattened beside a later item whose only effects are
+stores (including stores of new keys), the producer emits
+`Slice(kvhash, [keys(h) at the memory where the hash was pushed, h at the
+memory after the later items])`. The keys are the ones the list holds, in
+its order, and the values are read where the list is used. A delete, a
+clear or a call nothing can be said of is still refused, because there the
+list holds a scalar the hash no longer holds. The deparser spells the
+slice `%h{...}`. The wire version stays 2: a reader that does not know the
+kind refuses it by name (chalk's "a slice of kind ...").
