@@ -386,6 +386,9 @@ sub _describe ( $n, $by ) {
 #   promoted-not-private V14 (design B): a node SoN::Promote marked `promoted`
 #                        that V14's own rule (SoN::PromotedPrivate, not the pass's
 #                        SoN::AliasProof) does not show private.
+#   want-caller          V15 (2026-12-05): a node made in its caller's context
+#                        (`want: caller`) in the program, or read by other than
+#                        the sub's Return through merges and choices.
 #   effect-floating      V2b: an effect on no control chain -- a Print, a
 #                        builtin the EffectTable pins, a division that may
 #                        fault, and (audit 3) a sub call, a store's target too.
@@ -732,6 +735,36 @@ sub _graph_v2 ( $name, $g, $res ) {
         $bad->( $L, 'loop', scalar(@s) . ' control successors' ) if @s > 1;
         $bad->( $L, 'loop', 'a Proj of it: ' . join ', ', map { $say->($_) } @{ [ grep { $by{$_}{op} eq 'Proj' } ( $succ{ $L->{id} } // [] )->@* ] } )
             if grep { $by{$_}{op} eq 'Proj' } ( $succ{ $L->{id} } // [] )->@*;
+    }
+
+    # (V15) A VALUE MADE IN ITS CALLER'S CONTEXT (`want: caller`) IS A SUB'S
+    # VALUE: in a sub graph, and read only by its Return, or by a merge or a
+    # choice that is itself so read (docs/research/2026-12-05-list-assign-
+    # targets-and-the-caller-s-context.md, part 2). Used anywhere else, it
+    # is evaluated in a context the walk knows, and must say which.
+    {
+        # (what follows it in control or in memory, or takes its way out when it
+        # dies, reads no value of it)
+        my $CONTROL = qr/\A(?:Region|Loop|If|Proj|Exc)\z/;
+        my %ok;
+        my $to_return;
+        $to_return = sub ($id, $seen) {
+            return $ok{$id} if exists $ok{$id};
+            return 1 if $seen->{$id}++;    # (a loop of merges: its way out decides)
+            my @c = grep { $_->[0]{op} !~ $CONTROL && !$memphi->( $_->[0] ) } ( $cons{$id} // [] )->@*;
+            return $ok{$id} = @c && !grep {
+                my ( $c, $i ) = @$_;
+                !( $c->{op} eq 'Return' && $i == 0
+                   || ( $c->{op} eq 'Phi' && !_fields($c)->{memory} || $c->{op} =~ /\A(?:And|Or|DefinedOr|TernaryExpr)\z/ )
+                      && $to_return->( $c->{id}, $seen ) )
+            } @c;
+        };
+        for my $n ( grep { ( _fields($_)->{want} // '' ) eq 'caller' } @nodes ) {
+            if ( $name =~ /::__PROGRAM__\z/ ) { $bad->( $n, 'want-caller', 'in the program, which has no caller' ); next }
+            $bad->( $n, 'want-caller', 'read by other than the sub\'s value: '
+                    . join( ', ', map { "$_->[0]{op}#$_->[0]{id}" } grep { $_->[0]{op} !~ $CONTROL && !$memphi->( $_->[0] ) } ( $cons{ $n->{id} } // [] )->@* ) )
+                unless $to_return->( $n->{id}, {} );
+        }
     }
 
     # (V8) PHIS PAIR WITH THEIR REGION; MEMORY AND VALUES DO NOT MIX.

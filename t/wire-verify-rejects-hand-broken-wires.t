@@ -415,4 +415,26 @@ for my $case (@Q10) {
     $a->{fields}{place} = JSON::PP::true;
     rejected( 'M25 a promoted parameter record of a sub a call hands a place', $w, qr/\Apromoted-not-private\z/ );
 }
+# V15 (2026-12-05, docs/research/2026-12-05-list-assign-targets-and-the-caller-s-context.md):
+# a value made in its caller's context (`want: caller`) is a sub's value: in
+# a sub graph, reaching its Return only through merges and choices.
+{   my $src = 'sub w { my $x = shift; return "t" if $x; keys %ENV } my @a = w(0); print scalar(@a), "\n";';
+    my $w = wire($src);
+    is( [ map { "$_->{graph}#$_->{node} $_->{rule}: $_->{detail}" } SoN::Verify::verify($w)->{violations}->@* ], [], 't16: clean' );
+    # (a call on the control chain, one that may die in an eval: what follows it reads no value of it)
+    for my $src ( 'sub t { my ($f, $x) = @_; $x ? "n" : $f->() } my @a = t(sub { () }, 0); print scalar(@a), "\n";',
+                  'sub e0 { () } sub c1 { my $x = shift; eval { e0() } } my @a = c1(0); print scalar(@a), "\n";' ) {
+        is( [ map { "$_->{graph}#$_->{node} $_->{rule}: $_->{detail}" } SoN::Verify::verify( wire($src) )->{violations}->@* ], [], "t16: clean: $src" );
+    }
+    my ($k) = grep { $_->{op} eq 'Call' && ( $_->{fields}{want} // '' ) eq 'caller' } $w->{methods}{'main::w'}{nodes}->@*;
+    ok( $k, 't16: the keys is made in its caller\'s context' );
+    my $p = find( $w, sub ($x) { $x->{op} eq 'Call' && fname($x) eq 'main::w' } );
+    $p->{fields}{want} = 'caller';
+    rejected( 'M46 a value in its caller\'s context in the program', $w, qr/\Awant-caller\z/ );
+}
+{   my $w = wire('sub w { my $x = shift; my $n = keys %ENV; print $n + 1, "\\n"; return "t" if $x; $n } my @a = w(0); print scalar(@a), "\n";');
+    my ($k) = grep { $_->{op} eq 'Call' && fname($_) eq 'keys' } $w->{methods}{'main::w'}{nodes}->@*;
+    $k->{fields}{want} = 'caller';
+    rejected( 'M47 a value in its caller\'s context read by other than the sub\'s value', $w, qr/\Awant-caller\z/ );
+}
 done_testing;
