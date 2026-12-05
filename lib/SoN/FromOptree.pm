@@ -6440,6 +6440,15 @@ class SoN::FromOptree 0.01 {
             if grep { _strip_null($_)->name =~ /\A(?:substr|av2arylen)\z/ } _alias_list_item_ops($op);
         my @body = $op->name eq 'enteriter' ? grep { $$_ } $op->sibling : do { my $b = $op->first->sibling; $b && $$b ? ($b) : () };
         return unless @body;
+        # (A HASH'S VALUE, aliased -- `values %h`, the hash, a slice of it --
+        # where the body may delete an entry: perl's alias is the value's SV,
+        # which lives on; chalk's is the entry, read where it is read, undef
+        # once deleted -- audit 8, trt001)
+        die "GAP: a foreach, map or grep over a hash's values whose body may delete an entry is not yet lowered -- perl's"
+          . " alias keeps the deleted value, the wire's is the entry\n"
+            if grep( { my $p = _strip_null($_); $p->name =~ /\A(?:values|hslice|kvhslice)\z/
+                       || $p->name =~ /\A(?:pad|rv2)hv\z/ && ( $p->flags & 3 ) != 2 } _alias_list_item_ops($op) )
+            && _body_may_delete( map { _subtree_ops($_) } @body );
         # (a variable, an element or an assignment item is aliased as its
         # place: read where the body reads it)
         my @items = _alias_list_item_ops($op);
@@ -9270,6 +9279,17 @@ class SoN::FromOptree 0.01 {
             while $$p && $p->name =~ /\A(?:null|cond_expr|and|or|dor)\z/
                 && eval { ${ $p->parent } };
         return $$p ? $p->name : q{};
+    }
+    # _body_may_delete(@ops) -> true when the ops may delete a hash entry: a
+    # delete (or a peeped one, multideref's OPpMULTIDEREF_DELETE), or a call
+    # where the program deletes anywhere or runs code it cannot see
+    our %DELETES_SOMEWHERE;    # (by the program, its main_root)
+    sub _body_may_delete (@ops) {
+        my $del = sub ($o) { $o->name eq 'delete' || $o->name eq 'multideref' && ( $o->private & B::OPpMULTIDEREF_DELETE() ) };
+        return 1 if grep { $del->($_) } @ops;
+        return 0 unless grep { $_->name =~ /\A(?:entersub|entereval|dofile|require|goto)\z/ } @ops;
+        return $DELETES_SOMEWHERE{ ${ B::main_root() } } //= grep( { $del->($_) || $_->name =~ /\A(?:entereval|dofile|anoncode)\z/ }
+            map { _subtree_ops($_) } B::main_root(), map { $_->ROOT } grep { ${ $_->ROOT } } map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* ) ? 1 : 0;
     }
     # _do_value_up($op) -> the one-statement `do` block (a scope) whose value
     # $op is, or $op: it hands on what the op pushed. Not a `leave`: a block
@@ -27199,7 +27219,9 @@ class SoN::FromOptree 0.01 {
         }
         # (a store's target, or a call's place -- a variable marked so is
         # noted still: its consumer decides, _reread_alias_operand_stored_later)
-        return if ( $op->flags & B::OPf_MOD ) && $n !~ /\A(?:padsv|gvsv)\z/;
+        # (printf and sprintf flag their operands OPf_MOD and only read them:
+        # an element there is read where printf runs -- audit 8, R6, tra368)
+        return if ( $op->flags & B::OPf_MOD ) && $n !~ /\A(?:padsv|gvsv)\z/ && _operand_consumer($op) !~ /\A(?:prtf|sprintf)\z/;
         if ( $n eq 'padsv' ) {
             return if $op->private & B::OPpLVAL_INTRO;
             $ALIAS_OPERAND{$$op} = { %d, how => 'target', targ => $op->targ };
@@ -27218,8 +27240,10 @@ class SoN::FromOptree 0.01 {
         $ALIAS_OPERAND{$$op} = { %d, how => $top->isa('SoN::IR::Node::Subscript') ? 'element' : 'read' };
         # (AN ELEMENT A LATER OPERAND'S CALL MAY STORE: whether it existed is
         # asked here, where perl pushed it -- pinned, so that it is spelled
-        # before the call; perl pushed undef for an element that did not)
-        if ( $factory && $top isa SoN::IR::Node::Subscript
+        # before the call; perl pushed undef for an element that did not.
+        # Not printf's: its deferred element is read as it is when printf
+        # runs -- a `$x[5]` a later call made is that call's value)
+        if ( $factory && $top isa SoN::IR::Node::Subscript && _operand_consumer($op) !~ /\A(?:prtf|sprintf)\z/
             && grep { my $s = $_; grep { $_->name =~ /\Aentersub\z/ } _subtree_ops($s) } _later_siblings($op) ) {
             my $ex = $factory->make('Exists', kind => $top->kind, inputs => [ $top->v1_inputs->@[ 0, 1 ] ],
                 mem => $sim->memory, stamp => SoN::IR::Stamp->new(type => 'Boolean'));
@@ -27471,7 +27495,9 @@ class SoN::FromOptree 0.01 {
                     my $c0 = $old->v1_inputs->[0];
                     my $temp = blessed($c0) && ( $c0->operation =~ /\A(?:Call|Range)\z/
                         || $c0->operation eq 'ArrayLiteral' && !defined( eval { $c0->symbol } ) && ( $c0->stamp ? $c0->stamp->type : '' ) eq 'List' );
-                    if ( $new && $d->{how} eq 'element' && !$temp ) {
+                    # (printf's element is deferred, OPpLVAL_DEFER: read as it is
+                    # when printf runs, made by a later operand or not -- R6)
+                    if ( $new && $d->{how} eq 'element' && !$temp && $op->name !~ /\A(?:prtf|sprintf)\z/ ) {
                         # (perl pushed the element only if it existed: else undef)
                         # (made at the old version, not where this op stands: never pinned here)
                         my $ex = $d->{existed} // do { local $SoN::IR::NodeFactory::ON_VALUE = undef;
