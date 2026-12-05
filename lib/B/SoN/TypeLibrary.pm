@@ -98,6 +98,8 @@ my %SIGNATURES = (
     And        => { operands => [], result => 'Unknown' },
     Or         => { operands => [], result => 'Unknown' },
     DefinedOr  => { operands => [], result => 'Unknown' },
+    # (a new scalar of its input's value: its input's type)
+    Copy       => { operands => [],             result => 'Unknown' },
     UnaryPlus  => { operands => ['Num'],        result => 'Num' },
     # `++` on a maybe-string: NO operand requirement, because a Num requirement
     # would have the coercion pass insert the very Coerce that destroys the

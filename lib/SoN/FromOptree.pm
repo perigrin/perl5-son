@@ -12246,13 +12246,14 @@ class SoN::FromOptree 0.01 {
                 if $is_post && $dir eq 'inc'
                 && $old_type !~ /\A(?:Int|Num|Boolean)\z/;
             # (eighth final audit, R19: a consumer that aliases its list -- a
-            # call, a foreach, a map or grep -- takes a read the store names for
-            # the variable itself, and the wire has no word for a copy: `g($x--,
-            # c())` handed g $x as c left it. And `++$$r` hands on the scalar
-            # itself, where the wire passes the value: `f(++$$r, ++$$r)`.)
+            # call, a foreach, a map or grep -- took a read the store names for
+            # the variable itself: `g($x--, c())` handed g $x as c left it. It
+            # gets a Copy, perl's TARG: docs/research/2026-12-05-wire-copy-node.md.
+            # And `++$$r` hands on the scalar itself, where the wire passes the
+            # value: `f(++$$r, ++$$r)`.)
             if ( my $consumer = _aliasing_consumer($op) ) {
-                die "GAP: a post-increment's or post-decrement's value is the read its store names, which a $consumer"
-                  . " aliases as the variable -- the wire has no copy for it; not yet lowered\n"
+                $post = $factory->make('Copy', inputs => [$old],
+                        ( $old->can('stamp') && $old->stamp ? ( stamp => $old->stamp ) : () ))
                     if $is_post && refaddr($post) == refaddr($old) && $old->can('mem_in') && defined $old->mem_in
                     # (a call takes a read at an older version than its own as
                     # the value read where the read is no place: a package
@@ -12260,11 +12261,9 @@ class SoN::FromOptree 0.01 {
                     && !( $consumer eq 'call' && !( $old->can('place') && $old->place )
                         && ( $old isa SoN::IR::Node::EntryDef || $old isa SoN::IR::Node::PostfixDeref
                             || $old isa SoN::IR::Node::PadAccess && !$old->shared ) );
-                my $t = _strip_null( $op->first );
-                die "GAP: a pre-increment or pre-decrement through a reference hands on the scalar itself, which a"
-                  . " $consumer reads when it runs; the wire passes its value -- not yet lowered\n"
-                    if !$is_post && $t->name eq 'rv2sv' && !_scalar_gv_op($t)
-                    && grep { $_->name !~ /\A(?:const|pushmark)\z/ } _later_siblings($op);
+                # (a pre-op through a reference hands on the scalar: its place,
+                # the deref with no version, read where the consumer reads it)
+                $new = $lvalue if !$is_post && defined $lvalue && $lvalue isa SoN::IR::Node::PostfixDeref;
             }
             $sim->push_node($is_post ? $post : $new);
             return ($op->next, 'handled');
