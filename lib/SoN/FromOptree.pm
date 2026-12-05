@@ -828,6 +828,9 @@ class SoN::FromOptree 0.01 {
     # one is a method call (FETCH, FETCHSIZE, FIRSTKEY, ...) that may change
     # anything, so it is ordered as a call is: see _pin_tied_read.
     our %TIED_AGG;
+    # %TIED_SCALAR: the `my` scalars (by targ) a `tie` on the sub's straight
+    # line has tied, as the walk passes it: each read after is a FETCH.
+    our %TIED_SCALAR;
     # $ARM_PINS: the arm being walked has its own Proj (an if's), so a read
     # may be pinned there; a select's arm has none.
     our $ARM_PINS = 0;
@@ -3098,6 +3101,7 @@ class SoN::FromOptree 0.01 {
             defined $program_root ? B::main_root() : undef);
         local $HASH_WRITTEN = _hash_slots_written(defined $program_root ? B::main_root() : eval { $cv->ROOT });
         local %TIED_AGG = _tied_aggregates($cv, defined $program_root ? B::main_root() : eval { $cv->ROOT })->%*;
+        local %TIED_SCALAR = ();
         # (not a BEGIN block: it has run, as perl compiled the program, and
         # what it would have died of it has)
         _refuse_fatal_warnings(defined $program_root ? B::main_root() : eval { $cv->ROOT })
@@ -7252,22 +7256,37 @@ class SoN::FromOptree 0.01 {
     # walk folds a lexical's stored value into its reads -- `tie my $x, C;
     # $x = 5; print $x` reached the wire as `print 5`, where perl calls
     # STORE and FETCH -- and nothing on the wire says a read is a FETCH.
+    # _on_straight_line($op) -> $op is a statement of its sub's body, under no
+    # loop, arm or block of its own.
+    sub _on_straight_line ($op) {
+        for ( my $p = eval { $op->parent }; $p && $$p; $p = eval { $p->parent } ) {
+            return 0 unless $p->name =~ /\A(?:lineseq|null|leave|leavesub|leavesublv|scope)\z/;
+        }
+        return 1;
+    }
+    # _makes_the_scalar($rv2sv) -> perl makes the scalar a `$$n` of undef
+    # names, and hands it on, not a store through it: a call's argument,
+    # `defined $$n`, `\$$n` (audit 8 R2). (`$$r += 1` is a place.)
+    sub _makes_the_scalar ($op) {
+        my $p = eval { _strip_null_up( $op->parent ) } or return 0;
+        return $$p && $p->name =~ /\A(?:entersub|defined|srefgen|refgen)\z/ ? 1 : 0;
+    }
     sub _refuse_tie_of_a_stored_lexical ($cv, $op) {
         my ($var) = grep { $_->name ne 'pushmark' }
             map { my @k; for (my $k = $op->first; $$k; $k = $k->sibling) { push @k, $k } @k }
             grep { $op->flags & B::OPf_KIDS() } $op;
         my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
-        # AN ELEMENT OF A TIED HASH OR ARRAY TAKEN AS A PLACE (`$h{a}++`,
-        # `f($h{a})`) was read twice, or read where perl FETCHes nothing (audit
-        # 8 R26): refused. (A multideref names its aggregate in its aux list.)
+        # AN ELEMENT OF A TIED HASH OR ARRAY HANDED TO A CALL (`f($h{a})`) is
+        # read where perl FETCHes nothing (audit 8 R26): refused. (`$h{a}++`
+        # reads it once, pinned once: the increment's own read.) (A multideref names its aggregate in its aux list.)
         if ( $var && $var->name =~ /\Apad[ah]v\z/ && $var->targ && $root && $$root ) {
             my $t = $var->targ;
             my $place = sub ($e) {
                 my $p = eval { $e->parent } or return 0;
                 $p = $p->parent if $$p && $p->name =~ /\A(?:list|null)\z/ && ${ $p->parent };
-                return $$p && $p->name =~ /\A(?:i_)?(?:pre|post)(?:inc|dec)\z|\Aentersub\z/ ? 1 : 0;
+                return $$p && $p->name =~ /\Aentersub\z/ ? 1 : 0;
             };
-            die "GAP: an element of a tied hash or array taken as a place (++, --, a call's argument) is not lowered -- perl FETCHes it once, or not at all\n"
+            die "GAP: an element of a tied hash or array taken as a place (a call's argument) is not lowered -- perl FETCHes it only if the callee reads it\n"
                 if grep { $place->($_) && (
                     $_->name eq 'multideref' ? grep { !ref && /\A\d+\z/ && $_ == $t } eval { $_->aux_list($cv) }
                   : $_->name =~ /\A[ah]elem\z/ && grep { $_->name =~ /\Apad[ah]v\z/ && $_->targ == $t } _subtree_ops($_) ) } _subtree_ops($root);
@@ -7295,8 +7314,14 @@ class SoN::FromOptree 0.01 {
             $names && grep { my $pn = $names->ARRAYelt($_);
                              ref($pn) eq 'B::PADNAME' && ( $pn->FLAGS & B::PADNAMEf_OUTER() ) && ( eval { $pn->PARENT_PAD_INDEX } // 0 ) == $t } 1 .. $names->MAX
         } map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%*;
-        die "GAP: a tied lexical read more than once, or by a sub closing over it, is not lowered -- each read is a FETCH the wire does not say\n"
-            if $reads > 1 || $closed;
+        die "GAP: a tied lexical read by a sub closing over it is not lowered -- each read is a FETCH the wire does not say\n"
+            if $closed;
+        # ON THE SUB'S STRAIGHT LINE, each read after it is `tied($c)->FETCH`,
+        # a method call where the read stands (the padsv step); elsewhere one
+        # read at most, as Chalk rewrites it.
+        if ( _on_straight_line($op) ) { $TIED_SCALAR{$t} = 1; return }
+        die "GAP: a tied lexical read more than once, the tie in an arm or a loop, is not lowered -- each read is a FETCH the wire does not say\n"
+            if $reads > 1;
         return;
     }
 
@@ -9142,6 +9167,18 @@ class SoN::FromOptree 0.01 {
 
         if ($name eq 'padsv') {
             my $targ = $op->targ;
+            # A READ OF A TIED `my` SCALAR is its object's FETCH, once per read,
+            # where it stands (audit 8 R26): `tied($c)->FETCH`.
+            if ( $TIED_SCALAR{$targ} && !( $op->private & B::OPpLVAL_INTRO() )
+                    && ( eval { _strip_null_up($op->parent)->name } // q() ) !~ /\A(?:tied|untie|tie)\z/
+                    && blessed( my $var = $sim->lookup($targ) ) ) {
+                my $tied = $factory->make('Call', dispatch_kind => 'builtin', name => 'tied', inputs => [$var], mem => $sim->memory);
+                my $fetch = $factory->make('Call', dispatch_kind => 'method', name => 'FETCH', inputs => [$tied], want => 'scalar');
+                _pin($sim, $fetch);
+                _call_memory_barrier($sim, $fetch, $ctx);
+                $sim->push_node($fetch);
+                return ($op->next, 'handled');
+            }
             # A deref padsv ($r->[0], $r->{k}) carries OPf_MOD for
             # autovivification but is READING $r to dereference it -- resolve
             # it to the bound value (the ref), not a fresh lvalue PadAccess, so
@@ -11980,6 +12017,9 @@ class SoN::FromOptree 0.01 {
             if ($old->isa('SoN::IR::Node::Subscript')
                 && !$old->mem_operand) {
                 $lvalue = $old;
+                # (made here, pinned here: once, a tied one's FETCH with its
+                # Exc edge -- not again by the step's ON_VALUE, audit 8 R26)
+                local $SoN::IR::NodeFactory::ON_VALUE = undef;
                 $old = $factory->make('Subscript', kind => $lvalue->kind,
                     inputs => [$lvalue->v1_inputs->[0], $lvalue->v1_inputs->[1]],
                     mem => $sim->memory);
@@ -11999,7 +12039,8 @@ class SoN::FromOptree 0.01 {
                 # Transform::T2::run never narrowed), and `++$h{k}` added one
                 # twice. Pinned, it is bound before the store, as `$field++`'s
                 # read is.
-                _pin($sim, $old);
+                if ( %TIED_AGG && grep { blessed($_) && _names_tied($_) } $old->v1_inputs->@* ) { local $PIN_OP = $op; _pin_tied_read($sim, $old) }
+                _pin($sim, $old) unless defined $old->control_in;
             }
             # `$$r++` IS THE SAME SPLIT through a scalar deref: the 1-input
             # PostfixDeref matched no arm, the Add reached no store, and `$v`
@@ -26919,6 +26960,7 @@ class SoN::FromOptree 0.01 {
         return if ( $op->flags & B::OPf_MOD ) && $n !~ /\A(?:padsv|gvsv)\z/;
         if ( $n eq 'padsv' ) {
             return if $op->private & B::OPpLVAL_INTRO;
+            return if $TIED_SCALAR{ $op->targ };   # (its read is its FETCH, made where it stands)
             $ALIAS_OPERAND{$$op} = { %d, how => 'target', targ => $op->targ };
             return;
         }
