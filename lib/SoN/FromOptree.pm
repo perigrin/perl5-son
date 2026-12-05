@@ -14666,7 +14666,12 @@ class SoN::FromOptree 0.01 {
                     # A copy of it, made where it stands, is what perl pushes.
                     if ( $name ne 'splice' ) {
                         my @k = grep { $_->name ne 'pushmark' } _operand_kids_of_list($op);
-                        for my $i ( _refuse_moved_handed_on( $cv, [ @k[ 1 .. $#k ] ], arrays => 1, report => 1 ) ) {
+                        # (an array the walk flattened into its literal's
+                        # elements is read here already: a copy where it stands)
+                        my $live = sub ($x) { blessed($x) && ( ( $x isa SoN::IR::Node::Access || $x isa SoN::IR::Node::PostfixDeref ) && ( $x->sigil // '' ) eq '@'
+                            || $x isa SoN::IR::Node::ArrayLiteral && defined( eval { $x->symbol } ) ) };
+                        for my $i ( @k != @inputs && !grep( { $live->($_) } @inputs[ 1 .. $#inputs ] ) ? ()
+                                    : _refuse_moved_handed_on( $cv, [ @k[ 1 .. $#k ] ], arrays => 1, report => 1 ) ) {
                             my $n = @k == @inputs ? $inputs[ $i + 1 ] : undef;
                             die "GAP: an array flattened into a push's list is read when the push runs, after a later"
                               . " operand may move its elements, and no copy of it is made where it stands -- not yet lowered\n"
