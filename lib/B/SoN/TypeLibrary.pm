@@ -99,6 +99,8 @@ my %SIGNATURES = (
     Or         => { operands => [], result => 'Unknown' },
     DefinedOr  => { operands => [], result => 'Unknown' },
     # (a new scalar of its input's value: its input's type)
+    # (perl's immortal yes, no or undef where aliased: its input's type)
+    ReadOnly   => { operands => [],             result => 'Unknown' },
     Copy       => { operands => [],             result => 'Unknown' },
     UnaryPlus  => { operands => ['Num'],        result => 'Num' },
     # `++` on a maybe-string: NO operand requirement, because a Num requirement

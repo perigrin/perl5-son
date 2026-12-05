@@ -4231,7 +4231,9 @@ class SoN::FromOptree 0.01 {
 
             # Handle subst - regex substitution op: s/pattern/replacement/flags
             if ($name eq 'subst' && $op->isa('B::PMOP')) {
+                my $before = $sim->stack_depth ? $sim->peek_node : undef;
                 _translate_subst($cv, $op, $sim, $factory, $opmap, \%visited);
+                _mark_readonly( $op, $sim, $factory, $before );   # (its yes or no, aliased: R3)
                 $op = $op->next;
                 next;
             }
@@ -6402,6 +6404,14 @@ class SoN::FromOptree 0.01 {
     sub _readonly_off_the_wire ($o) {
         return B::SoN::EffectTable::may_push_readonly($o) && !( $o->name eq 'undef' && !( $o->flags & B::OPf_KIDS ) );
     }
+    # _readonly_unmarked($op) -> true for such an op whose value is not marked
+    # ReadOnly (_mark_readonly): its consumer does not alias it (it is under a
+    # ?:, say), or it is a match in list context
+    sub _readonly_unmarked ($o) {
+        return 0 unless _readonly_off_the_wire($o);
+        return 1 unless _aliasing_consumer($o);
+        return $o->name eq 'match' && ( $o->flags & 3 ) != 2 ? 1 : 0;
+    }
     sub _refuse_aliased_call_list ($cv, $op) {
         # (substr or $#a as an item: perl's alias is a magic lvalue, not on
         # the wire -- audit 3, N11)
@@ -6468,7 +6478,7 @@ class SoN::FromOptree 0.01 {
         die "GAP: a foreach, map or grep whose body may store its alias of a read-only value (what defined, !, ==,"
           . " exists, ref or a match yield) is not yet lowered -- perl dies, the wire has no read-only value\n"
             if $writes_iter
-            && grep { _readonly_off_the_wire($_) } map { _handed_on_leaves($_) } _alias_list_item_ops($op);
+            && grep { _readonly_unmarked($_) } map { _handed_on_leaves($_) } _alias_list_item_ops($op);
         my @own = grep { $_->{loc} ne ( $iter // '' ) } @eff;
         my @stores = grep { !$_->{reshape} } @own;
         # (A VARIABLE OR A HASH ELEMENT IN THE LIST -- or an array beside other
@@ -7505,7 +7515,28 @@ class SoN::FromOptree 0.01 {
             if $targmy && $targmy->[0] == $sim->defined_count( $op->targ )
             && $targmy->[1] == ( Scalar::Util::refaddr( $sim->memory ) // 0 );
         _note_alias_operand($cv, $op, $sim, $target, $factory);
+        _mark_readonly( $op, $sim, $factory, $top );
         return @r;
+    }
+
+    # _mark_readonly($op, $sim, $factory, $top_before): AN OP THAT PUSHES PERL'S
+    # IMMORTAL yes, no or undef (EffectTable's may_push_readonly) for a consumer
+    # that aliases it -- a call, a foreach, a map, a grep -- pushes it marked
+    # ReadOnly: a store through the alias dies, as perl's does (eighth final
+    # audit, R3; docs/research/2026-12-05-wire-read-only-node.md). `ref`,
+    # `blessed` and an s///g only when the answer is false. A match in list
+    # context pushes its captures, new scalars: not marked (nor a bare undef,
+    # a Constant chalk keeps read-only).
+    sub _mark_readonly ( $op, $sim, $factory, $before ) {
+        return unless _readonly_off_the_wire($op) && !_readonly_unmarked($op);
+        my $n = $sim->stack_depth ? $sim->peek_node : undef;
+        return unless blessed($n) && $n isa SoN::IR::Value && !( blessed($before) && refaddr($before) == refaddr($n) );
+        return if $n isa SoN::IR::Node::ReadOnly;
+        my $if_false = $op->name =~ /\A(?:ref|blessed)\z/ || $op->name eq 'subst' && ( $op->pmflags & B::PMf_GLOBAL() ) ? 1 : 0;
+        $sim->pop_node;
+        $sim->push_node( $factory->make('ReadOnly', inputs => [$n], if_false => $if_false,
+            ( $n->can('stamp') && $n->stamp ? ( stamp => $n->stamp ) : () )) );
+        return;
     }
 
     sub _step_op ($cv, $op, $sim, $factory, $opmap, $ctx) {
@@ -24790,7 +24821,9 @@ class SoN::FromOptree 0.01 {
             # no pattern and no target.
             if ($name eq 'subst' && $op->isa('B::PMOP')) {
                 $visited->{$$op}++;
+                my $before = $sim->stack_depth ? $sim->peek_node : undef;
                 _translate_subst($cv, $op, $sim, $factory, $opmap, $visited);
+                _mark_readonly( $op, $sim, $factory, $before );   # (its yes or no, aliased: R3)
                 $op = $op->next;
                 next;
             }
@@ -27697,7 +27730,7 @@ class SoN::FromOptree 0.01 {
         # through @_: perl dies, the wire passes a value -- eighth final audit, R3)
         die "GAP: a call's argument that is a read-only value (what defined, !, ==, exists, ref or a match yield),"
           . " to a sub that may store through \@_, is not yet lowered -- perl dies, the wire has no read-only value\n"
-            if grep( { _readonly_off_the_wire($_) } map { _handed_on_leaves($_) } @a )
+            if grep( { _readonly_unmarked($_) } map { _handed_on_leaves($_) } @a )
             && ( SoN::FromOptree::ModSets::_site( $cv, $call )->{unknown} || SoN::FromOptree::ModSets::call_stores_through_args( $cv, $call ) );
         my $eff = [];
         for my $j ( 0 .. $#a ) {
