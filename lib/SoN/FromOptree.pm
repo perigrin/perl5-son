@@ -6487,14 +6487,17 @@ class SoN::FromOptree 0.01 {
                 if ( $n =~ /\A(?:padsv|gvsv)\z/ || $n eq 'rv2sv' && _scalar_gv_op($l) ) {
                     return _sv_may_be_stored( $cv, $l, \@stores, 0 );
                 }
+                # (an element or a hash's values under `$_` or a package iterator
+                # are read through the topic's alias where read: design B)
                 if ( $n =~ /\A(?:helem|multideref)\z/ ) {
+                    return 0 unless $op->name eq 'enteriter' && $op->targ;
                     return 0 if $n eq 'multideref'
                         && ( ( eval { SoN::FromOptree::ModSets::place( $cv, $l ) } // { levels => [ {} ] } )->{levels}[-1]{kind} // '' ) eq 'array';
                     return _sv_may_be_stored( $cv, $l, \@by_name, 0 );
                 }
                 my @agg = $n =~ /\A(?:pad|rv2)av\z/ && !$one_array ? ($l)
                     : $n eq 'aassign' ? grep { $_->name =~ /\A(?:pad|rv2)[ah]v\z/ } map { _strip_null($_) } _list_kids( $l->last )
-                    : $n eq 'values' && ( $l->flags & B::OPf_KIDS ) ? grep { $_->name =~ /\A(?:pad|rv2)hv\z/ } map { _strip_null($_) } _operand_kids_of_list($l)
+                    : $n eq 'values' && $op->name eq 'enteriter' && $op->targ && ( $l->flags & B::OPf_KIDS ) ? grep { $_->name =~ /\A(?:pad|rv2)hv\z/ } map { _strip_null($_) } _operand_kids_of_list($l)
                     : ();
                 # (one no `my` of this sub names -- through a reference, or no
                 # place at all: a store by name into a `my` no reference reaches
@@ -6505,7 +6508,9 @@ class SoN::FromOptree 0.01 {
             };
             die "GAP: a foreach, map or grep over a variable, a hash element or an array beside other items, which its"
               . " body may store by name, is not yet lowered -- perl's alias reads it as it then is, the walk binds its value\n"
-                if @stores && grep { $stale->($_) } map { _handed_on_leaves($_) } @it;
+                if @stores && grep { $stale->($_) } map { _handed_on_leaves($_) }
+                    # (a map's or grep's $_ is read where read but over a ?:'s arm)
+                    $op->name eq 'enteriter' ? @it : grep { _strip_null($_)->name eq 'cond_expr' } @it;
         }
         for my $k ( _alias_list_item_ops($op) ) {
             my $p = _strip_null($k);
@@ -11808,7 +11813,9 @@ class SoN::FromOptree 0.01 {
             die "GAP: local on an array or hash element with no value assigned is not yet lowered -- the element"
               . " is a new undef\n"
                 if ( $op->private & B::OPpLVAL_INTRO() ) && !( ${ $op->next } && $op->next->name eq 'sassign' )
-                && !_is_list_assign_target($op);
+                && !_is_list_assign_target($op)
+                # (a package aggregate's: lowered, `f(local($x[0]), ...)` -- tp10)
+                && _strip_null( $op->first )->name =~ /\Apad[ah]v\z/;
             _local_elem_scope($op) if $local;
             my $index     = $sim->pop_node;
             my $container = $sim->pop_node;
