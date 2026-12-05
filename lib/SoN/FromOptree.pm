@@ -1973,6 +1973,28 @@ class SoN::FromOptree 0.01 {
         }
         return 0;
     }
+    # _only_undef_stored($root, $targ) -> the `my` at $targ is never given a
+    # value under $root but undef (`my $n;`, `my $n = undef`), nor handed on
+    # where a callee or a reference could: what a `$$n` of it reads is undef,
+    # or the scalar the walk made for it (audit 8 R2).
+    sub _only_undef_stored ($root, $targ) {
+        my $undef = sub ($v) { $v = _strip_null($v); $$v && ( $v->name eq 'undef' && !( $v->flags & B::OPf_KIDS() ) ) };
+        for my $o ( _subtree_ops($root) ) {
+            my $n = $o->name;
+            if ( $n eq 'padsv_store' && $o->targ == $targ ) { return 0 unless $undef->( $o->first ); next }
+            if ( $n eq 'sassign' ) {
+                my $l = _strip_null( $o->last );
+                return 0 if $$l && $l->name eq 'padsv' && $l->targ == $targ && !$undef->( $o->first );
+                next;
+            }
+            next unless $n eq 'padsv' && $o->targ == $targ && ( $o->flags & B::OPf_MOD() );
+            my $p = _strip_null_up( $o->parent );
+            next if $$p && $p->name =~ /\A(?:rv2sv|sassign|padsv_store)\z/;   # (`$$n`; a store, above)
+            next if ( $o->private & B::OPpLVAL_INTRO() ) && ( $o->flags & 3 ) == 1;   # (a bare `my $n;`)
+            return 0;
+        }
+        return 1;
+    }
     sub _address_taken ($cv, $root = undef, $skip_call_args = 0) {
         my %taken;
         $root //= eval { $cv->ROOT };
@@ -2037,7 +2059,8 @@ class SoN::FromOptree 0.01 {
             # rebinding of an outer `my` does not reach the join.
             if ($op->name eq 'rv2sv' && ( $op->flags & ( B::OPf_MOD() | B::OPf_SPECIAL() ) ) && ( $op->flags & 4 ) && _makes_the_scalar($op) && _in_eval_body($op)) {
                 my $kid = _strip_null( $op->first );
-                $taken{ $kid->targ } = 1 if $$kid && $kid->name eq 'padsv' && $kid->targ && !( $kid->private & B::OPpLVAL_INTRO() );
+                $taken{ $kid->targ } = 1 if $$kid && $kid->name eq 'padsv' && $kid->targ && !( $kid->private & B::OPpLVAL_INTRO() )
+                    && _only_undef_stored( $root, $kid->targ );
             }
 
             # `\($x, $y)` TAKES A REFERENCE TO EACH ITEM, exactly as `\$x` does
@@ -7702,7 +7725,12 @@ class SoN::FromOptree 0.01 {
             if ( $sigil eq '$' && ( $op->flags & ( B::OPf_MOD() | B::OPf_SPECIAL() ) ) && _makes_the_scalar($op)
                     && $t !~ /\A(?:ScalarRef|Ref|GlobRef|CodeRef|ArrayRef|HashRef|Object|BlessedRef|Regex|Str|Int|Num|Boolean)\z/ ) {
                 my $k = _strip_null( $op->first );
-                if ( $k->name eq 'padsv' && !( $k->private & B::OPpLVAL_INTRO() ) && !$ctx->{cells}{ $k->targ } && !$ctx->{cell_params}{ $k->targ } ) {
+                # (of a stamp not Undef only where the `my` is kept in memory
+                # for it, in an eval's body: elsewhere a value of no known kind
+                # -- `\$x` read back as Scalar -- is handed on as before, read
+                # by alias where the call reads it)
+                if ( $k->name eq 'padsv' && !( $k->private & B::OPpLVAL_INTRO() ) && !$ctx->{cells}{ $k->targ } && !$ctx->{cell_params}{ $k->targ }
+                        && ( $t eq 'Undef' || ( $ctx->{addr_taken} // {} )->{ $k->targ } && _in_eval_body($op) ) ) {
                     my $cur = $sim->pop_node;
                     my $ref = $factory->make_unique('Ref', anon => 1,
                         inputs => [ $factory->make('Constant', value => undef, const_type => 'undef', stamp => SoN::IR::Stamp->new(type => 'Undef')) ],
