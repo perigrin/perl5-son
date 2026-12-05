@@ -9479,7 +9479,7 @@ class SoN::FromOptree 0.01 {
                     && !grep { $_->isa('SoN::IR::Node::TernaryExpr')
                         # (nor @_: its elements are the caller's variables, read
                         # where the copy was made -- audit 2, K1)
-                        || $_->isa('SoN::IR::Node::ArgsSource') && _args_may_change($cv)
+                        || $_->isa('SoN::IR::Node::ArgsSource') && ( _args_may_change($cv) || _args_change_whole($cv) )
                         || ( ( $_->isa('SoN::IR::Node::HashLiteral') || $_->isa('SoN::IR::Node::ArrayLiteral') ) && defined $_->symbol )
                         # (nor another aggregate read whole at a version -- a
                         # shared `my @a` a sub reaches: pushed here, `"@c"`
@@ -13477,41 +13477,11 @@ class SoN::FromOptree 0.01 {
                         && _array_elements_referenced( $cv, $targ );
                 }
             }
-            # (`my @r = @_` IS A COPY, and the wire binds @r to @_ itself: where
-            # the sub then changes @_ -- a shift, pop, splice, push, unshift
-            # or store into it -- @r would follow. Refused by name, audit 3
-            # yya78: `1 2 3|2 3` printed as `2 3|2 3`.)
-            {
-                my @l = grep { $_->name ne 'pushmark' } _list_kids( $op->last );
-                my @r = grep { $_->name ne 'pushmark' } _list_kids( $op->first );
-                my $is_args = sub ($o) { $o = _strip_null($o); $o->name eq 'rv2av' && ( $o->flags & B::OPf_KIDS ) && _strip_null( $o->first )->name eq 'gv'
-                    && ( eval { _op_gv( $cv, _strip_null( $o->first ) )->NAME } // '' ) eq '_' };
-                if ( @r == 1 && $is_args->( $r[0] ) && grep { _strip_null($_)->name =~ /\A(?:padav|rv2av)\z/ } @l ) {
-                    my $root = $$cv == ${ B::main_cv() } ? B::main_root() : $cv->ROOT;
-                    # (in the sub's text order: depth first)
-                    my @all;
-                    my $dfs; $dfs = sub ($o) { return unless $o && $$o; push @all, $o; return unless $o->flags & B::OPf_KIDS;
-                        for ( my $k = $o->first; $k && $$k; $k = $k->sibling ) { $dfs->($k) } };
-                    $dfs->($root);
-                    my ($at) = grep { ${ $all[$_] } == $$op } 0 .. $#all;
-                    # (after it in the sub's text, or anywhere in a loop around it)
-                    my $looped = 0;
-                    # (in a loop's body: its list -- `s/// for my @l = @_` -- runs once)
-                    my $in_body = 0;
-                    for ( my $q = eval { $op->parent }; $q && $$q; $q = eval { $q->parent } ) {
-                        $in_body = 1 if $q->name =~ /\A(?:lineseq|scope|leave)\z/;
-                        if ( $q->name eq 'leaveloop' ) { $looped = 1 if $in_body; last }
-                    }
-                    die "GAP: a copy of \@_ into an array in a sub that changes \@_ after it is not yet lowered --"
-                      . " the wire binds the array to \@_ itself\n"
-                        if grep { $_->name =~ /\A(?:shift|pop|splice|push|unshift)\z/
-                                  && ( !( $_->flags & B::OPf_KIDS ) || $is_args->( $_->first ) )
-                              # (a list assignment into @_, `$#_ = N` -- eighth final audit, R28)
-                              || $_->name eq 'aassign' && grep( { $is_args->($_) } _list_kids( $_->last ) )
-                              || $_->name eq 'av2arylen' && ( $_->flags & B::OPf_MOD ) && $is_args->( $_->first )
-                            } $looped || !defined $at ? @all : @all[ $at + 1 .. $#all ];
-                }
-            }
+            # (`my @r = @_` IS A COPY, and the wire bound @r to @_ itself: where
+            # the sub then changes @_ -- a shift, pop, splice, push, unshift,
+            # `@_ = ...` or `$#_ = N` -- @r followed (audit 3 yya78; eighth
+            # final audit, R28). A copy, made where it stands:
+            # _args_change_whole, below.)
             # The LHS list is the most recent mark; the RHS list (if present) is
             # the mark before it. Perl lays out aassign as
             # pushmark RHS... pushmark LHS..., so popping to the last mark yields
@@ -13734,7 +13704,7 @@ class SoN::FromOptree 0.01 {
                         # ...OR @_, WHOSE ELEMENTS ARE THE CALLER'S VARIABLES:
                         # bound as @_ itself, `my @l = @_; $a[0] = 9; "@l"`
                         # read the store (audit 2, K1). A copy, made here.
-                        $names_storage ||= $only->isa('SoN::IR::Node::ArgsSource') && _args_may_change($cv);
+                        $names_storage ||= $only->isa('SoN::IR::Node::ArgsSource') && ( _args_may_change($cv) || _args_change_whole($cv) );
                         $names_storage ||= ( $only->isa('SoN::IR::Node::HashLiteral') || $only->isa('SoN::IR::Node::ArrayLiteral') )
                             && defined $only->symbol
                             && _copies_pad_hash($op);
@@ -13857,7 +13827,7 @@ class SoN::FromOptree 0.01 {
                     } $rhs->@*;
                     # (and @_, whose elements are the caller's variables: a
                     # copy read where it stands -- audit 2, K1)
-                    $copies_container ||= _args_may_change($cv) && grep { $_->isa('SoN::IR::Node::ArgsSource') } $rhs->@*;
+                    $copies_container ||= ( _args_may_change($cv) || _args_change_whole($cv) ) && grep { $_->isa('SoN::IR::Node::ArgsSource') } $rhs->@*;
                     # (and a target of a list assign made where it stands --
                     # `my ($root, %o) = @_; my @s = ($root)`: its value is
                     # that assign's, so the literal is read after it)
@@ -14136,7 +14106,7 @@ class SoN::FromOptree 0.01 {
             my $param_bind = $introduces && @rhs == 1
                 && $rhs[0]->isa('SoN::IR::Node::ArgsSource')
                 && !grep( { !$_->isa('SoN::IR::Node::PadAccess') } $lhs->@* )
-                && !_args_may_change($cv);
+                && !_args_may_change($cv) && !_args_change_whole($cv);
             my $stores = grep { !/\A(?:ssa|skip)\z/
                                && !( $positional && $_ eq 'package' )
                                && !( $param_bind && $_ eq 'aggregate' ) } @storage;
@@ -16202,6 +16172,21 @@ class SoN::FromOptree 0.01 {
     # reads the same @_ wherever it reads it.
     sub _args_may_change ($cv) {
         return scalar( SoN::FromOptree::ModSets::summary($cv)->@* ) ? 1 : 0;
+    }
+
+    # _args_change_whole($cv) -> true when the sub changes @_ itself, not what
+    # it holds: a shift, pop, splice, push or unshift of it, `@_ = ...`, or
+    # `$#_ = N`. A copy of @_ made before is the elements there, not @_ after.
+    sub _args_change_whole ($cv) {
+        my $root = $$cv == ${ B::main_cv() } ? B::main_root() : $cv->ROOT;
+        return do {
+            my $is_args = sub ($o) { $o = _strip_null($o); $o->name eq 'rv2av' && ( $o->flags & B::OPf_KIDS ) && _strip_null( $o->first )->name eq 'gv'
+                && ( eval { _op_gv( $cv, _strip_null( $o->first ) )->NAME } // '' ) eq '_' };
+            ( grep { $_->name =~ /\A(?:shift|pop|splice|push|unshift)\z/ && ( !( $_->flags & B::OPf_KIDS ) || $is_args->( $_->first ) )
+                    || $_->name eq 'aassign' && grep( { $is_args->($_) } _list_kids( $_->last ) )
+                    || $_->name eq 'av2arylen' && ( $_->flags & B::OPf_MOD ) && $is_args->( $_->first )
+                } _subtree_ops($root) ) ? 1 : 0;
+        };
     }
 
     # _foreach_list_items($enteriter) -> the ops of a foreach's list, one per item.
