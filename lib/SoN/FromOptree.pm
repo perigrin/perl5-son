@@ -4253,7 +4253,7 @@ class SoN::FromOptree 0.01 {
             if ($name eq 'subst' && $op->isa('B::PMOP')) {
                 my $before = $sim->stack_depth ? $sim->peek_node : undef;
                 _translate_subst($cv, $op, $sim, $factory, $opmap, \%visited);
-                _mark_readonly( $op, $sim, $factory, $before );   # (its yes or no, aliased: R3)
+                _mark_readonly( $cv, $op, $sim, $factory, $before );   # (its yes or no, aliased: R3)
                 $op = $op->next;
                 next;
             }
@@ -6437,10 +6437,7 @@ class SoN::FromOptree 0.01 {
         # the wire -- audit 3, N11)
         die "GAP: substr or \$#a as a foreach, map or grep item is not yet lowered -- perl's alias is a"
           . " magic lvalue, and the wire has no such place\n"
-            if grep { _strip_null($_)->name =~ /\A(?:substr|av2arylen)\z/
-                # (or an assignment to one: its value is the lvalue -- audit 8, trb804)
-                || _strip_null($_)->name eq 'sassign' && _strip_null( _strip_null($_)->last )->name =~ /\A(?:substr|av2arylen)\z/ }
-                _alias_list_item_ops($op);
+            if grep { _strip_null($_)->name =~ /\A(?:substr|av2arylen)\z/ } _alias_list_item_ops($op);
         my @body = $op->name eq 'enteriter' ? grep { $$_ } $op->sibling : do { my $b = $op->first->sibling; $b && $$b ? ($b) : () };
         return unless @body;
         # (a variable, an element or an assignment item is aliased as its
@@ -6473,6 +6470,13 @@ class SoN::FromOptree 0.01 {
             : do { my ($g) = grep { _strip_null($_)->name eq 'gv' } _operand_kids_of_list($op);
                    $g ? SoN::FromOptree::ModSets::_gv_key( '$', _op_gv( $cv, _strip_null($g) ) ) : 'N:$main::_' };
         my $writes_iter = grep { $_->{loc} eq ( $iter // 'U' ) || $_->{loc} eq 'U' } @eff;
+        # (AN ASSIGNMENT TO A substr OR $#a whose alias the body may store:
+        # its value is the magic lvalue -- audit 8, trb804; only read, it is
+        # the value assigned)
+        die "GAP: substr or \$#a as a foreach, map or grep item is not yet lowered -- perl's alias is a"
+          . " magic lvalue, and the wire has no such place\n"
+            if $writes_iter && grep { my $p = _strip_null($_); $p->name eq 'sassign' && _strip_null( $p->last )->name =~ /\A(?:substr|av2arylen)\z/ }
+                _alias_list_item_ops($op);
         # (A MAP OR GREP OVER A ?: OF A HASH whose body may store $_: perl
         # aliases its values, the wire holds a list of them -- eighth final
         # audit, R4. A hash or a ?: of arrays is aliased: chalk's element
@@ -7569,11 +7573,11 @@ class SoN::FromOptree 0.01 {
             if $targmy && $targmy->[0] == $sim->defined_count( $op->targ )
             && $targmy->[1] == ( Scalar::Util::refaddr( $sim->memory ) // 0 );
         _note_alias_operand($cv, $op, $sim, $target, $factory);
-        _mark_readonly( $op, $sim, $factory, $top );
+        _mark_readonly( $cv, $op, $sim, $factory, $top );
         return @r;
     }
 
-    # _mark_readonly($op, $sim, $factory, $top_before): AN OP THAT PUSHES PERL'S
+    # _mark_readonly($cv, $op, $sim, $factory, $top_before): AN OP THAT PUSHES PERL'S
     # IMMORTAL yes, no or undef (EffectTable's may_push_readonly) for a consumer
     # that aliases it -- a call, a foreach, a map, a grep -- pushes it marked
     # ReadOnly: a store through the alias dies, as perl's does (eighth final
@@ -7581,8 +7585,8 @@ class SoN::FromOptree 0.01 {
     # `blessed` and an s///g only when the answer is false. A match in list
     # context pushes its captures, new scalars: not marked (nor a bare undef,
     # a Constant chalk keeps read-only).
-    sub _mark_readonly ( $op, $sim, $factory, $before ) {
-        _mark_copy( $op, $sim, $factory, $before );
+    sub _mark_readonly ( $cv, $op, $sim, $factory, $before ) {
+        _mark_copy( $cv, $op, $sim, $factory, $before );
         return unless _readonly_off_the_wire($op) && !_readonly_unmarked($op);
         my $n = $sim->stack_depth ? $sim->peek_node : undef;
         return unless blessed($n) && $n isa SoN::IR::Value && !( blessed($before) && refaddr($before) == refaddr($n) );
@@ -7594,15 +7598,17 @@ class SoN::FromOptree 0.01 {
         return;
     }
 
-    # _mark_copy($op, $sim, $factory, $top_before): AN OP THAT PUSHES A NEW
+    # _mark_copy($cv, $op, $sim, $factory, $top_before): AN OP THAT PUSHES A NEW
     # SCALAR (EffectTable's pushes_new_value: a TARG, a mortal) whose value
     # the walk knows as a Constant -- `$x++` of a known $x, `1 + 1` folded,
     # `scalar(($x, $y) = LIST)` -- pushes it, for a consumer that aliases it,
     # as a Copy: chalk keeps a Constant read-only, as perl's literal is, and
     # a store through the alias died where perl's lands in the new scalar
-    # (audit 8, LOUD). Not a literal (an unfolded const) nor an op that may
-    # push perl's immortal yes, no or undef (ReadOnly).
-    sub _mark_copy ( $op, $sim, $factory, $before ) {
+    # (audit 8, LOUD). Not a literal nor an op that may push perl's immortal
+    # yes, no or undef (ReadOnly). A const is new only where perl made it
+    # PADTMP, an expression it folded (`1 + 1`): an inlined `use constant`
+    # is FOLD too, and read-only (`for (K) { $_++ }` dies, trs037).
+    sub _mark_copy ( $cv, $op, $sim, $factory, $before ) {
         # (through a `scalar`, which no step runs: `f(scalar(($x) = LIST))`)
         my $up = $op;
         $up = $up->parent while ${ $up->parent } && $up->parent->name eq q{scalar};
@@ -7612,7 +7618,9 @@ class SoN::FromOptree 0.01 {
         # (nor a foreach's package iterator, its rv2gv a kid of the enteriter
         # beside the list; nor a gv, a call's sub: names)
         return if $c->name eq 'enteriter' && ${ $up->parent } == $$c;
-        return if $op->name eq 'gv' || $op->name eq 'const' && !$op->folded || B::SoN::EffectTable::may_push_readonly($op);
+        return if $op->name eq 'gv' || B::SoN::EffectTable::may_push_readonly($op);
+        return if $op->name eq 'const'
+            && !do { my $sv = SoN::FromOptree::ModSets::_sv_of( $cv, $op ); $sv && ( $sv->FLAGS & B::SVs_PADTMP() ) };
         return unless B::SoN::EffectTable::pushes_new_value($op);
         my $n = $sim->stack_depth ? $sim->peek_node : undef;
         return unless blessed($n) && $n isa SoN::IR::Node::Constant && !( blessed($before) && refaddr($before) == refaddr($n) );
@@ -14713,7 +14721,7 @@ class SoN::FromOptree 0.01 {
                         my @k = grep { $_->name ne 'pushmark' } _operand_kids_of_list($op);
                         # (an array the walk flattened into its literal's
                         # elements is read here already: a copy where it stands)
-                        my $live = sub ($x) { blessed($x) && ( ( $x isa SoN::IR::Node::Access || $x isa SoN::IR::Node::PostfixDeref ) && ( $x->sigil // '' ) eq '@'
+                        my $live = sub ($x) { blessed($x) && ( ( $x isa SoN::IR::Node::Access || $x isa SoN::IR::Node::PostfixDeref ) && $x->can('sigil') && ( $x->sigil // '' ) eq '@'
                             || $x isa SoN::IR::Node::ArrayLiteral && defined( eval { $x->symbol } ) ) };
                         for my $i ( @k != @inputs && !grep( { $live->($_) } @inputs[ 1 .. $#inputs ] ) ? ()
                                     : _refuse_moved_handed_on( $cv, [ @k[ 1 .. $#k ] ], arrays => 1, report => 1 ) ) {
@@ -24927,7 +24935,7 @@ class SoN::FromOptree 0.01 {
                 $visited->{$$op}++;
                 my $before = $sim->stack_depth ? $sim->peek_node : undef;
                 _translate_subst($cv, $op, $sim, $factory, $opmap, $visited);
-                _mark_readonly( $op, $sim, $factory, $before );   # (its yes or no, aliased: R3)
+                _mark_readonly( $cv, $op, $sim, $factory, $before );   # (its yes or no, aliased: R3)
                 $op = $op->next;
                 next;
             }

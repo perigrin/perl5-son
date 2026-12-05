@@ -27,3 +27,13 @@ aliases @a's elements (a one-statement `do` is a `scope`, which hands on
 what its op pushed -- `_do_value_up`), but `do { 1; @a }` is a `leave`,
 which copies; and chalk's _element_repr reads a literal with @_ in it
 (`my @c = @_` made where a store may change @_) as scalars, not arrays.
+
+**The sweep's corrections (same day):** FOLD is not the test for a new
+const -- an inlined `use constant` is FOLD too and read-only (`for (K) {
+$_++ }` dies, trs037 went SAME->WRONG); the folded expression's SV is PADTMP
+(`_sv_of($cv, $op)->FLAGS & SVs_PADTMP`), so _mark_readonly/_mark_copy take
+$cv. A folded `-norequire` in `use parent` is a Copy in the BEGIN block:
+chalk's phase-block loader must count Copy/ReadOnly as values, not effects
+(tl05). The substr-assignment refusal is only where the body may store the
+alias (trb803/807 only read it). And a Subscript is an Access with no
+`sigil` method: ask `can('sigil')` (trb346 was an internal error).
