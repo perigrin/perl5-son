@@ -6450,15 +6450,15 @@ class SoN::FromOptree 0.01 {
             : do { my ($g) = grep { _strip_null($_)->name eq 'gv' } _operand_kids_of_list($op);
                    $g ? SoN::FromOptree::ModSets::_gv_key( '$', _op_gv( $cv, _strip_null($g) ) ) : 'N:$main::_' };
         my $writes_iter = grep { $_->{loc} eq ( $iter // 'U' ) || $_->{loc} eq 'U' } @eff;
-        # (A MAP OR GREP OVER A HASH, OR A ?: OF AN ARRAY OR HASH, whose body may
-        # store $_: perl aliases the values or elements, the wire holds a list
-        # of them -- eighth final audit, R4: `map { $_ *= 2 } %h` left %h)
-        die "GAP: a map or grep over a hash, or a ?: of an array or hash, whose body may store \$_ is not yet lowered"
+        # (A MAP OR GREP OVER A ?: OF A HASH whose body may store $_: perl
+        # aliases its values, the wire holds a list of them -- eighth final
+        # audit, R4. A hash or a ?: of arrays is aliased: chalk's element
+        # store into a hash flattened, or a ?:'s list, goes through aliases.)
+        die "GAP: a map or grep over a ?: of a hash, whose body may store \$_, is not yet lowered"
           . " -- perl aliases its values, the wire holds a list of them\n"
             if $writes_iter && $op->name ne 'enteriter' && grep {
                 my $p = _strip_null($_);
-                $p->name =~ /\A(?:pad|rv2)hv\z/ && ( $p->flags & 3 ) != 2
-                    || $p->name eq 'cond_expr' && grep { $_->name =~ /\A(?:pad|rv2)[ah]v\z/ } _handed_on_leaves($p)
+                $p->name eq 'cond_expr' && grep { $_->name =~ /\A(?:pad|rv2)hv\z/ } _handed_on_leaves($p)
             } _alias_list_item_ops($op);
         # (AN ASSIGNMENT TO AN ASSIGNMENT, `(($x += 1) *= 2)`: perl aliases the
         # variable both store, the walk has no place for the outer one's target
@@ -6470,6 +6470,7 @@ class SoN::FromOptree 0.01 {
             if $writes_iter && grep {
                 my $p = _strip_null($_);
                 $assigns->($p) && grep { $$_ && $assigns->($_) } $p->name eq 'sassign' ? $p->last : $p->first
+                    and ( $ALIAS_OPERAND{$$p} // {} )->{how} ne 'target'
             } _alias_list_item_ops($op);
         # (PERL'S IMMORTAL YES, NO OR UNDEF -- what defined, !, ==, exists, ref,
         # a match push -- aliased by an iterator the body may store: perl dies,
@@ -19049,7 +19050,9 @@ class SoN::FromOptree 0.01 {
         # A TIED ARRAY is counted each pass, in the header (FETCHSIZE before every
         # element, as perl calls it), and not once before the loop.
         my $tied = %TIED_AGG && _names_tied($array);
-        my $len = $tied ? undef : _make_count($factory, $array, $sim);
+        # (A HASH is its keys and values: twice its count -- `map { ... } %h`)
+        my $is_hash = blessed($array) && $array->can('stamp') && $array->stamp && $array->stamp->type eq 'Hash';
+        my $len = $tied ? undef : $is_hash ? _list_count($factory, $sim, $array) : _make_count($factory, $array, $sim);
         my $zero = $factory->make('Constant',
             value => 0, const_type => 'integer',
             stamp => SoN::IR::Stamp->new(type => 'Int'));
@@ -19101,7 +19104,7 @@ class SoN::FromOptree 0.01 {
             # at entry, `$c->($x)` pushing onto @p ran one pass for four.
             # (unpinned: the header makes it each pass)
             local $SoN::IR::NodeFactory::ON_VALUE;
-            $len = _make_count($factory, $array, $sim);
+            $len = $is_hash ? _list_count($factory, $sim, $array) : _make_count($factory, $array, $sim);
         }
         my $range_cond = $factory->make('NumGt',
             inputs => [$len, $i_phi],
@@ -19366,7 +19369,7 @@ class SoN::FromOptree 0.01 {
                 my $lvalue = $factory->make('Subscript', kind => 'array',
                     inputs => [$array, $i_phi]);
                 _place($s, $factory->make('Assign', inputs => [$lvalue, $new]));
-                $MUTATED_LITERALS{ Scalar::Util::refaddr($array) } = $array if $array->can('id');
+                _mark_list_mutated($array);
                 # A DEMOTED ITERATOR'S COPY (over temporaries) is read through
                 # its slot, so the slot is stored too (probes/f/n20).
                 if ($demoted_iter && !$iter_is_element) {
@@ -19507,7 +19510,7 @@ class SoN::FromOptree 0.01 {
                 # NODE. Threading a slot through would be a second spelling of
                 # the same fact; the literal is what the shortcut ultimately
                 # tests, so marking it directly is the smaller change.
-                $MUTATED_LITERALS{ Scalar::Util::refaddr($array) } = $array if $array->can('id');
+                _mark_list_mutated($array);
             }
         }
 
@@ -27037,7 +27040,16 @@ class SoN::FromOptree 0.01 {
         return undef if ( $op->flags & 3 ) == 1;   # (void)
         my $n = $op->name;
         require B::Op_private;
-        my $pad = sub ($o) { $o = _strip_null($o); $o && $$o && $o->name eq 'padsv' ? { targ => $o->targ } : undef };
+        # (the target kid a pad slot, or itself a store whose target was
+        # noted -- `($x += 1) *= 2`: the outer store's target is $x)
+        my $pad = sub ($o) {
+            $o = _strip_null($o);
+            return undef unless $o && $$o;
+            return { targ => $o->targ } if $o->name eq 'padsv';
+            my $d = $ALIAS_OPERAND{$$o};
+            return undef unless $d && $d->{how} eq 'target';
+            return defined $d->{targ} ? { targ => $d->{targ} } : $d->{lv} ? { lv => $d->{lv} } : undef;
+        };
         my $node_at = sub ($d) { $d >= 0 && $d < $sim->stack_depth ? { lv => $sim->node_at($d) } : undef };
         if ( $n eq 'sassign' && ( $op->flags & B::OPf_KIDS ) && !( $op->private & B::OPpASSIGN_BACKWARDS() ) ) {
             return $pad->( $op->last ) // $node_at->( $sim->stack_depth - 1 );
@@ -27948,6 +27960,20 @@ class SoN::FromOptree 0.01 {
                 || !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@values );
         }
         return @moved;
+    }
+
+    # _mark_list_mutated($list): a store through a foreach, map or grep alias
+    # into $list: the list's literal, and each named aggregate it is of -- a
+    # ?:'s arms, a list written out -- is marked, so no later read flattens
+    # one as first built (eighth final audit, R4: `map { $_ *= 2 } $c ? @a :
+    # ()` then `"@a"` read the literal's constants).
+    sub _mark_list_mutated ($n) {
+        return unless blessed($n) && $n->can('id');
+        $MUTATED_LITERALS{ Scalar::Util::refaddr($n) } = $n;
+        my $op = $n->can('operation') ? $n->operation : '';
+        if ( $op eq 'TernaryExpr' ) { _mark_list_mutated($_) for $n->v1_inputs->@[ 1, 2 ] }
+        elsif ( $op eq 'ArrayLiteral' && !defined( eval { $n->symbol } ) ) { _mark_list_mutated($_) for grep { blessed($_) && $_->can('operation') && $_->operation =~ /\A(?:Array|Hash)Literal|TernaryExpr\z/ } $n->v1_inputs->@* }
+        return;
     }
 
     # _array_copy_here($factory, $node) -> a copy of the array $node reads, made
