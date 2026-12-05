@@ -1,5 +1,5 @@
-# ABOUTME: A program with an overloaded package is refused by name: the wire has no word
-# ABOUTME: for overloading, and `use overload '+' => "add"` (a method name) left no trace.
+# ABOUTME: A program whose overloading names a method (`use overload '+' => "add"`) is refused
+# ABOUTME: by name: the wire has no word for it; a code handler (Math::BigInt's) is not.
 
 use v5.42.0;
 use Test2::V0;
@@ -18,10 +18,13 @@ sub producer_stderr ($src) {
 for my $src (
     q{package V; use overload '+' => "add"; sub add { "V::add" } sub new { bless {}, shift } package main; print V->new + 1, "\n";},
     q{package V; use overload '""' => "str"; sub str { "S" } sub new { bless {}, shift } package main; print V->new . "", "\n";},
-    q{package V; use overload '+' => sub { 1 }; sub new { bless {}, shift } package main; print V->new + 1, "\n";},
 ) {
     like producer_stderr($src), qr/GAP: operator overloading \(use overload in V\)/, "refused by name: $src";
 }
+
+# A code handler (a module's, as Math::BigInt's) is not this refusal's.
+unlike producer_stderr(q{package V; use overload '+' => sub { 1 }; sub new { bless {}, shift } package main; print "x\n";}),
+    qr/GAP: operator overloading/, 'a code handler: not refused here';
 
 # `use overload;` with no operator overloads nothing.
 is producer_stderr(q{use overload; print defined &overload::StrVal ? "sv\n" : "no\n";}), '', 'use overload alone: no refusal';

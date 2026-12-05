@@ -357,12 +357,20 @@ sub compile {
 sub _translate_program {
     my ($filter) = @_;
     my ( $graphs, $classes ) = _discover_and_translate($filter);
-    # OPERATOR OVERLOADING has no word on the wire: `use overload '+' =>
-    # "add"` (a method name) left no trace and `+` added an address (audit 8 R25).
+    # OPERATOR OVERLOADING BY METHOD NAME has no word on the wire: `use overload '+' =>
+    # "add"` left no trace and `+` added an address (audit 8 R25).
     require overload;
     # The program is refused as a GAP in its walk is (the wire is still written).
     # (Overloaded is true after a bare `use overload;`, which overloads nothing)
-    if ( my ($pkg) = grep { overload::Overloaded($_) && do { my $p = $_; grep { overload::Method( $p, $_ ) } map { split ' ' } values %overload::ops } } sort keys %$classes ) {
+    # A HANDLER BY METHOD NAME only: overload keeps the name in the `(op`
+    # glob's scalar over overload::nil. (A code handler -- Math::BigInt's --
+    # rides as before: its BEGIN is refused downstream, not here.)
+    my $by_name = sub ($p) {
+        no strict 'refs';
+        grep { my $g = ${"${p}::"}{"($_"}; ref( \$g ) eq 'GLOB' && defined ${ *$g{SCALAR} } && ( *$g{CODE} // 0 ) == \&overload::nil }
+            map { split ' ' } values %overload::ops;
+    };
+    if ( my ($pkg) = grep { overload::Overloaded($_) && $by_name->($_) } sort keys %$classes ) {
         my $g = 'main::__PROGRAM__';
         delete $graphs->{$g};
         $REFUSED{$g} = "GAP: operator overloading (use overload in $pkg) is not yet lowered";
