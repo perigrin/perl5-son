@@ -354,27 +354,68 @@ sub compile {
 # Now a scalar of a package the first scan did not read whole is taken as
 # written, and a writer of any other met late is refused by name
 # (_scan_run_set_cv): every sub is walked once (clause 3).
+# overload_table() -> ({ package => { key => method name } }, $why): each
+# package's own handlers by METHOD NAME -- the `(key` glob of its stash whose
+# CODE is overload::nil and whose SCALAR holds the name, overload.pm's record --
+# and why the program is refused (a key the wire does not lower, fallback =>
+# 0), or undef. A code handler is not here. Read once, after BEGIN.
+my %OV_LOWERED = map { $_ => 1 } ( '+', '-', '*', '""', '0+' );
+my @OV_TABLE;
+# (the packages whose fallback is true; whether some package has none)
+our ( %FALLBACK, $NO_FALLBACK );
+sub overload_table {
+    return @OV_TABLE if @OV_TABLE;
+    require overload;
+    no strict 'refs';
+    my ( %t, $why );
+    my @todo = ('main::');
+    my %seen;
+    while ( defined( my $st = shift @todo ) ) {
+        next if $seen{$st}++;
+        my $pkg = $st eq 'main::' ? 'main' : $st =~ s/::\z//r;
+        my $stash = \%{$st};
+        for my $k ( keys %$stash ) {
+            if ( $k =~ /::\z/ && $k ne 'main::' ) { push @todo, ( $st eq 'main::' ? '' : $st ) . $k; next }
+            next unless $k =~ /\A\((.+)\z/s;
+            my $key = $1;
+            next if $key eq '(' || $key eq ')';   # (`((` marks it overloaded, `()` keeps fallback)
+            my $g = $stash->{$k};
+            next unless ref( \$g ) eq 'GLOB' && ( *$g{CODE} // 0 ) == \&overload::nil && defined ${ *$g{SCALAR} };
+            $t{$pkg}{$key} = ${ *$g{SCALAR} };
+            $why //= "of `$key` by method name (in $pkg)" unless $OV_LOWERED{$key};
+        }
+        if ( $t{$pkg} ) {
+            my $fb = $stash->{'()'};
+            my $v = ref( \$fb ) eq 'GLOB' ? ${ *$fb{SCALAR} } : undef;
+            $why //= "with fallback => 0 (in $pkg)" if defined $v && !$v;
+            # (`fallback => 1`: an op with no handler is perl's plain op, its
+            # conversions the class's; undef: perl dies where none is found)
+            $FALLBACK{$pkg} = 1 if $v;
+            $NO_FALLBACK = 1 unless $v;
+        }
+    }
+    return @OV_TABLE = ( \%t, $why );
+}
+
 sub _translate_program {
     my ($filter) = @_;
     my ( $graphs, $classes ) = _discover_and_translate($filter);
-    # OPERATOR OVERLOADING BY METHOD NAME has no word on the wire: `use overload '+' =>
-    # "add"` left no trace and `+` added an address (audit 8 R25).
-    require overload;
-    # The program is refused as a GAP in its walk is (the wire is still written).
-    # (Overloaded is true after a bare `use overload;`, which overloads nothing)
-    # A HANDLER BY METHOD NAME only: overload keeps the name in the `(op`
-    # glob's scalar over overload::nil. (A code handler -- Math::BigInt's --
-    # rides as before: its BEGIN is refused downstream, not here.)
-    my $by_name = sub ($p) {
-        no strict 'refs';
-        grep { my $g = ${"${p}::"}{"($_"}; ref( \$g ) eq 'GLOB' && defined ${ *$g{SCALAR} } && ( *$g{CODE} // 0 ) == \&overload::nil }
-            map { split ' ' } values %overload::ops;
-    };
-    if ( my ($pkg) = grep { overload::Overloaded($_) && $by_name->($_) } sort keys %$classes ) {
+    # OPERATOR OVERLOADING BY METHOD NAME rides with its class (audit 8 R25,
+    # docs/research/2026-12-05-wire-overload-by-method-name.md): the table, and
+    # the walk made `+ - *` of what may be an object an overload_binop. A key
+    # not lowered, or fallback => 0, refuses the program by name.
+    my ( $table, $why ) = overload_table();
+    if ( defined $why ) {
         my $g = 'main::__PROGRAM__';
         delete $graphs->{$g};
-        $REFUSED{$g} = "GAP: operator overloading (use overload in $pkg) is not yet lowered";
+        $REFUSED{$g} = "GAP: operator overloading $why is not yet lowered";
         warn "B::SoN: skipped $g: $REFUSED{$g}\n";
+    }
+    else {
+        for ( grep { $classes->{$_} } keys %$table ) {
+            $classes->{$_}{overloads} = $table->{$_};
+            $classes->{$_}{overload_fallback} = JSON::PP::true() if $FALLBACK{$_};
+        }
     }
     my $phases = _phase_blocks();
     _start_up_refusal( $graphs, $phases );    # (before the start state joins the BEGIN blocks)

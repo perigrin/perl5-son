@@ -7329,6 +7329,21 @@ class SoN::FromOptree 0.01 {
         }
         return 1;
     }
+    # _overload_key_of($opname) -> the `use overload` key of an add, subtract
+    # or multiply some class of the program overloads by method name, or undef
+    # (B::SoN::overload_table, read once after BEGIN).
+    my %OV_KEY = ( add => '+', i_add => '+', subtract => '-', i_subtract => '-', multiply => '*', i_multiply => '*' );
+    sub _overload_no_fallback () {
+        return 0 unless defined &B::SoN::overload_table;
+        B::SoN::overload_table();
+        return $B::SoN::NO_FALLBACK ? 1 : 0;
+    }
+    sub _overload_key_of ($name) {
+        my $key = $OV_KEY{$name} // return undef;
+        return undef unless defined &B::SoN::overload_table;
+        my ($t) = B::SoN::overload_table();
+        return ( grep { exists $_->{$key} } values %$t ) ? $key : undef;
+    }
     # _makes_the_scalar($rv2sv) -> perl makes the scalar a `$$n` of undef
     # names, and hands it on, not a store through it: a call's argument,
     # `defined $$n`, `\$$n` (audit 8 R2). (`$$r += 1` is a place.)
@@ -15487,8 +15502,33 @@ class SoN::FromOptree 0.01 {
                     if $node_type eq 'Call' && $name =~ /\A(?:push|unshift|splice|shift|pop)\z/
                     && !$extra{mem} && defined $sim->memory
                     && @inputs && blessed($inputs[0]) && $inputs[0]->isa('SoN::IR::Node::Phi');
-                my $make = $pin_bit ? 'make_unique' : 'make';
+                # `+ - *` OF WHAT MAY BE AN OBJECT, where a class overloads the
+                # key by method name (audit 8 R25): overload_binop(key, a, b),
+                # which calls the handler the operand's class resolves, else
+                # does the op -- pinned, as a call is.
+                # (docs/research/2026-12-05-wire-overload-by-method-name.md)
+                my $maybe_object = grep {
+                    my $in = $_;
+                    $in = $in->v1_inputs->[0] while $in->isa('SoN::IR::Node::Coerce') && $in->v1_inputs->[0];
+                    ( $in->stamp ? $in->stamp->type : 'Unknown' ) =~ /\A(?:Object|BlessedRef|Unknown|Scalar)\z/
+                } grep { blessed($_) } @inputs;
+                my $ov = _overload_key_of($name);
+                $ov = undef unless defined $ov && @inputs == 2 && $maybe_object;
+                # (A STRING COMPARISON OR A REPETITION of what may be an object,
+                # where a class overloads by method name with no fallback: perl
+                # dies where no handler is found, the plain op would answer.)
+                die "GAP: `$name` of what may be an object whose class overloads by method name with no fallback is not yet lowered -- perl dies where no handler is found\n"
+                    if $name =~ /\A(?:seq|sne|slt|sgt|sle|sge|scmp|repeat)\z/ && $maybe_object && _overload_no_fallback();
+                if ( defined $ov ) {
+                    @inputs = map { my $in = $_; $in = $in->v1_inputs->[0] while $in->isa('SoN::IR::Node::Coerce') && $in->v1_inputs->[0]; $in } @inputs;
+                    unshift @inputs, $factory->make('Constant', value => $ov, const_type => 'string', stamp => SoN::IR::Stamp->new(type => 'Str'));
+                    ( $node_type, %extra ) = ( 'Call', dispatch_kind => 'builtin', name => 'overload_binop',
+                        ( defined $sim->memory ? ( mem => $sim->memory ) : () ), stamp => SoN::IR::Stamp->new(type => 'Scalar') );
+                    $pin_on_control = 1 if defined $sim->control;
+                }
+                my $make = $pin_bit || defined $ov ? 'make_unique' : 'make';
                 my $node = $factory->$make($node_type, inputs => \@inputs, %extra);
+                _call_memory_barrier($sim, $node, $ctx) if defined $ov && defined $sim->control;
                 # A WARN NAMES ITS FILE AND LINE, as a die does: perl appends
                 # " at FILE line N." to a message not ending in a newline.
                 _set_message_site($node, $op) if $node_type eq 'Call' && $name eq 'warn';

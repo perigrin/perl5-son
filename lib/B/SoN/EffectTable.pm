@@ -103,6 +103,9 @@ _rows { reads => 'handle' }, qw(tell);
 # form is the op `sselect`, which waits and changes nothing here).
 _rows { writes => 1 }, qw(select);
 
+# `overload_binop` is the walk's `+ - *` of what may be an object whose class
+# overloads it by method name: it may call that method, which may do anything.
+_rows { writes => 1, version => 1 }, qw(overload_binop);
 # A WARN IS OUTPUT, and its __WARN__ handler is code that may store.
 _rows { writes => 1, version => 1 }, qw(warn);
 
