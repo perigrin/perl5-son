@@ -831,6 +831,13 @@ sub subtree_effects ( $cv, $op ) {
     return ( @e, _alias_loops( $cv, \@loops, \%stored ), op_effects( $cv, $op ) );
 }
 
+# own_effects($cv, $op) -> what $op's subtree's own ops store, by name: no
+# call's, no loop's through its iterator (subtree_effects less those)
+sub own_effects ( $cv, $op ) {
+    local $KEEP_OWN = 1;
+    return map { _stores( $cv, $_ ) } _fo('_subtree_ops')->($op);
+}
+
 # aggregate_place($cv, $op) -> where a whole aggregate (padav, padhv, or a
 # package one's rv2av/rv2hv) lives, as place() gives an element's: any element.
 sub aggregate_place ( $cv, $op ) {

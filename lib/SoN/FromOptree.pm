@@ -6396,6 +6396,12 @@ class SoN::FromOptree 0.01 {
         }
         return 1;
     }
+    # _readonly_off_the_wire($op) -> true for an op that may push perl's
+    # read-only yes, no or undef (EffectTable) as a value the wire does not
+    # mark read-only: a bare `undef` is a Constant, which chalk keeps read-only
+    sub _readonly_off_the_wire ($o) {
+        return B::SoN::EffectTable::may_push_readonly($o) && !( $o->name eq 'undef' && !( $o->flags & B::OPf_KIDS ) );
+    }
     sub _refuse_aliased_call_list ($cv, $op) {
         # (substr or $#a as an item: perl's alias is a magic lvalue, not on
         # the wire -- audit 3, N11)
@@ -6414,6 +6420,9 @@ class SoN::FromOptree 0.01 {
         my @eff = map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @body;
         # (a foreach over an array walks the array itself, live: not flattened)
         _refuse_moved_handed_on( $cv, [ _alias_list_item_ops($op) ], after => \@eff, arrays => $op->name ne 'enteriter' );
+        # (unless beside a later item: flattened then, which a call there may
+        # grow -- eighth final audit, R7)
+        _refuse_moved_handed_on( $cv, [ _alias_list_item_ops($op) ], arrays => 1 ) if $op->name eq 'enteriter' && _alias_list_item_ops($op) > 1;
         _refuse_hash_values_stored( $cv, [ _alias_list_item_ops($op) ] );
         return unless @eff;
         # (AN ITEM WITH NO PLACE THE WALK KNOWS -- a list assignment's
@@ -6429,8 +6438,75 @@ class SoN::FromOptree 0.01 {
             : $op->targ ? ( SoN::FromOptree::ModSets::_lex( $cv, $op->targ ) )[0]
             : do { my ($g) = grep { _strip_null($_)->name eq 'gv' } _operand_kids_of_list($op);
                    $g ? SoN::FromOptree::ModSets::_gv_key( '$', _op_gv( $cv, _strip_null($g) ) ) : 'N:$main::_' };
+        my $writes_iter = grep { $_->{loc} eq ( $iter // 'U' ) || $_->{loc} eq 'U' } @eff;
+        # (A MAP OR GREP OVER A HASH, OR A ?: OF AN ARRAY OR HASH, whose body may
+        # store $_: perl aliases the values or elements, the wire holds a list
+        # of them -- eighth final audit, R4: `map { $_ *= 2 } %h` left %h)
+        die "GAP: a map or grep over a hash, or a ?: of an array or hash, whose body may store \$_ is not yet lowered"
+          . " -- perl aliases its values, the wire holds a list of them\n"
+            if $writes_iter && $op->name ne 'enteriter' && grep {
+                my $p = _strip_null($_);
+                $p->name =~ /\A(?:pad|rv2)hv\z/ && ( $p->flags & 3 ) != 2
+                    || $p->name eq 'cond_expr' && grep { $_->name =~ /\A(?:pad|rv2)[ah]v\z/ } _handed_on_leaves($p)
+            } _alias_list_item_ops($op);
+        # (AN ASSIGNMENT TO AN ASSIGNMENT, `(($x += 1) *= 2)`: perl aliases the
+        # variable both store, the walk has no place for the outer one's target
+        # -- eighth final audit, R4: `$_ .= "!"` over it was lost)
+        my $assigns = sub ($o) { $o = _strip_null($o); $o->name =~ /\A(?:sassign|padsv_store|(?:i_)?pre(?:inc|dec))\z/
+            || B::class($o) eq 'BINOP' && ( $o->flags & B::OPf_STACKED ) && $o->name !~ /\A(?:aassign|sort)\z/ };
+        die "GAP: an assignment to an assignment, as a foreach, map or grep item whose body may store it, is not yet"
+          . " lowered -- perl aliases the variable both store, the walk has no place for it\n"
+            if $writes_iter && grep {
+                my $p = _strip_null($_);
+                $assigns->($p) && grep { $$_ && $assigns->($_) } $p->name eq 'sassign' ? $p->last : $p->first
+            } _alias_list_item_ops($op);
+        # (PERL'S IMMORTAL YES, NO OR UNDEF -- what defined, !, ==, exists, ref,
+        # a match push -- aliased by an iterator the body may store: perl dies,
+        # "Modification of a read-only value attempted"; the wire holds a value
+        # -- eighth final audit, R3)
+        die "GAP: a foreach, map or grep whose body may store its alias of a read-only value (what defined, !, ==,"
+          . " exists, ref or a match yield) is not yet lowered -- perl dies, the wire has no read-only value\n"
+            if $writes_iter
+            && grep { _readonly_off_the_wire($_) } map { _handed_on_leaves($_) } _alias_list_item_ops($op);
         my @own = grep { $_->{loc} ne ( $iter // '' ) } @eff;
         my @stores = grep { !$_->{reshape} } @own;
+        # (A VARIABLE OR A HASH ELEMENT IN THE LIST -- or an array beside other
+        # items, under a ?:, or a list assignment's -- that the body may store by
+        # its name: perl's alias reads it as it then is, the walk binds the
+        # iterator to its value where the pass begins -- eighth final audit,
+        # R5: `for my $e ($x) { $x .= "a"; print $e }` was `1` for `1a`. An
+        # array's element, or one array alone, is read through its alias.)
+        {
+            my @it = _alias_list_item_ops($op);
+            my $one_array = @it == 1 && _strip_null( $it[0] )->name =~ /\A(?:pad|rv2)av\z/;
+            # (an element or an aggregate a CALL stores is read through its
+            # alias: only the body's own stores by name are counted for those)
+            my @by_name = grep { !$_->{reshape} && $_->{loc} ne ( $iter // '' ) } map { SoN::FromOptree::ModSets::own_effects( $cv, $_ ) } @body;
+            my $stale = sub ($l) {
+                my $n = $l->name;
+                if ( $n =~ /\A(?:padsv|gvsv)\z/ || $n eq 'rv2sv' && _scalar_gv_op($l) ) {
+                    return _sv_may_be_stored( $cv, $l, \@stores, 0 );
+                }
+                if ( $n =~ /\A(?:helem|multideref)\z/ ) {
+                    return 0 if $n eq 'multideref'
+                        && ( ( eval { SoN::FromOptree::ModSets::place( $cv, $l ) } // { levels => [ {} ] } )->{levels}[-1]{kind} // '' ) eq 'array';
+                    return _sv_may_be_stored( $cv, $l, \@by_name, 0 );
+                }
+                my @agg = $n =~ /\A(?:pad|rv2)av\z/ && !$one_array ? ($l)
+                    : $n eq 'aassign' ? grep { $_->name =~ /\A(?:pad|rv2)[ah]v\z/ } map { _strip_null($_) } _list_kids( $l->last )
+                    : $n eq 'values' && ( $l->flags & B::OPf_KIDS ) ? grep { $_->name =~ /\A(?:pad|rv2)hv\z/ } map { _strip_null($_) } _operand_kids_of_list($l)
+                    : ();
+                # (one no `my` of this sub names -- through a reference, or no
+                # place at all: a store by name into a `my` no reference reaches
+                # is not it)
+                my @reached = grep { $_->{loc} !~ /\AL:.:(\d+):(\d+)\z/ || $1 != $$cv || SoN::FromOptree::ModSets::_referenced($cv)->{$2} } @by_name;
+                return scalar grep { my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $_ );
+                    !$pl ? @reached : SoN::FromOptree::ModSets::conflict( $pl, $pl->{levels}[0]{loc} =~ /\AL:/ ? \@by_name : \@reached ) } @agg;
+            };
+            die "GAP: a foreach, map or grep over a variable, a hash element or an array beside other items, which its"
+              . " body may store by name, is not yet lowered -- perl's alias reads it as it then is, the walk binds its value\n"
+                if @stores && grep { $stale->($_) } map { _handed_on_leaves($_) } @it;
+        }
         for my $k ( _alias_list_item_ops($op) ) {
             my $p = _strip_null($k);
             my $n = $p->name;
@@ -6474,6 +6550,7 @@ class SoN::FromOptree 0.01 {
             # (`values %h` is the hash's own scalars, aliased each by the
             # consumer -- chalk's alias_list; an array's values are not yet)
             # (a foreach's: a map's or grep's $_ over them is not -- yyp14)
+            # (a store into it by name is the stale-alias rule's, above)
             next if $op->name eq 'enteriter' && _strip_null($k)->name eq 'values' && ( _operand_kids_of_list( _strip_null($k) ) )[0]
                 && _strip_null( ( _operand_kids_of_list( _strip_null($k) ) )[0] )->name =~ /hv\z/;
             next unless _strip_null($k)->name =~ /\A(?:values|avalues|reverse|sort|grepwhile|cond_expr)\z/;
@@ -6508,6 +6585,10 @@ class SoN::FromOptree 0.01 {
                      || $n->operation eq 'Subscript'
                      || $n->operation eq 'PadAccess' && $n->sigil eq '$' && ( $n->shared || defined $n->mem_in ) )
                 ? _alias_place($n, $factory, vivify => $n->operation eq 'Subscript') : undef;
+            # (AN ELEMENT ALIASED IS THE AGGREGATE'S OWN: a store through the alias
+            # changes it, so a later read may not flatten it as first built --
+            # eighth final audit, R4: `$_++ for $a[$#a]; print "@a"` was `1 2 3`)
+            _note_literal_mutation($n) if $p && $n->operation eq 'Subscript';
             $ALIAS_STATS{ 'list-' . ( $p ? 'place' : 'value' ) }++ if $n isa SoN::IR::Node::Access;
             push @out, $p // $n;
         }
@@ -9331,9 +9412,11 @@ class SoN::FromOptree 0.01 {
             # the callee's `$_[0] = 5` lands in it: a later list read flattened
             # the literal (`1 2` for perl's `5 2`). A sub's, not a sort's:
             # a sort reads its list.
+            # (OR A SLICE OF IT -- eighth final audit,
+            # R4: `set(@a[0 .. $#a])` left it as first built)
             $ctx->{mutated_aggregate}{$targ} = 1
                 if $name eq 'padav'
-                && _operand_consumer($op->parent->name eq 'aelem' ? $op->parent : $op)
+                && _operand_consumer($op->parent->name =~ /\A(?:aelem|aslice|kvaslice)\z/ ? $op->parent : $op)
                     eq 'entersub';
             # A LIST-context read of an existing array as an assignment SOURCE
             # (`my @b = @a`, `my @b = (@a, 4)`) FLATTENS its elements onto the
@@ -11719,6 +11802,13 @@ class SoN::FromOptree 0.01 {
             die "GAP: local on an array or hash element (restored at scope"
               . " exit) not yet lowered\n"
                 if $local && !(${ $op->next } && $op->next->name eq 'sassign');
+            # (WITH NO VALUE it makes the element a new undef, which exists --
+            # at program scope too, where no store came of it: `local $x{k};`
+            # left $x{k} as it was, eighth final audit, R21)
+            die "GAP: local on an array or hash element with no value assigned is not yet lowered -- the element"
+              . " is a new undef\n"
+                if ( $op->private & B::OPpLVAL_INTRO() ) && !( ${ $op->next } && $op->next->name eq 'sassign' )
+                && !_is_list_assign_target($op);
             _local_elem_scope($op) if $local;
             my $index     = $sim->pop_node;
             my $container = $sim->pop_node;
@@ -14493,6 +14583,11 @@ class SoN::FromOptree 0.01 {
                              # a count after the push read the method's entry, 1 for perl's 2)
                              || blessed($inputs[0]) && $inputs[0]->isa('SoN::IR::Node::FieldAccess') )
                         && defined $sim->control && defined $sim->memory) {
+                    # (AN ARRAY FLATTENED INTO THE LIST is read when the push runs,
+                    # after a later operand -- a call -- may grow it: eighth final
+                    # audit, R7, `push @t, @$r, c()` was `1 2 9 c` for `1 2 c`)
+                    _refuse_moved_handed_on( $cv, [ do { my @k = grep { $_->name ne 'pushmark' } _operand_kids_of_list($op); @k[ 1 .. $#k ] } ], arrays => 1 )
+                        if $name ne 'splice';
                     # SAME SHAPE AS shift/pop BELOW. These mutate the array's
                     # length, so the Call becomes the new memory version and a
                     # later whole-aggregate read observes it.
@@ -18443,6 +18538,13 @@ class SoN::FromOptree 0.01 {
         my $k = _strip_null( $o->first );
         return $k->name eq 'gv' ? $k : undef;
     }
+    # _is_list_assign_target($op) -> true where $op is an item of a list
+    # assignment's left side (through nulls and lists)
+    sub _is_list_assign_target ($o) {
+        my ( $c, $p ) = ( $o, eval { $o->parent } );
+        ( $c, $p ) = ( $p, eval { $p->parent } ) while $p && $$p && ( $p->name eq 'null' || $p->name eq 'list' );
+        return $p && $$p && $p->name eq 'aassign' && ${ $p->last } == $$c ? 1 : 0;
+    }
     # _aliasing_consumer($op) -> what takes $op's value as an item of a list
     # it aliases ('call', 'foreach', 'map' or 'grep'), or undef
     sub _aliasing_consumer ($o) {
@@ -18450,17 +18552,6 @@ class SoN::FromOptree 0.01 {
         $p = $p->parent while $p && $$p && ( $p->name eq 'null' || $p->name eq 'list' ) && ${ $p->parent };
         return undef unless $p && $$p;
         return { entersub => 'call', enteriter => 'foreach', mapstart => 'map', grepstart => 'grep' }->{ $p->name };
-    }
-    # _later_siblings($op) -> the items after $op in its list (each up to its
-    # list, nulls stripped), the call's own code op left out
-    sub _later_siblings ($o) {
-        my @s;
-        for ( my $q = $o; $q && $$q; $q = eval { $q->parent } ) {
-            for ( my $k = $q->sibling; $k && $$k; $k = $k->sibling ) { push @s, _strip_null($k) }
-            my $p = eval { $q->parent };
-            last unless $p && $$p && ( $p->name eq 'null' || $p->name eq 'list' );
-        }
-        return grep { $_->name ne 'gv' && !( $_->name eq 'null' && $_->targ == B::opnumber('rv2cv') ) && $_->name ne 'rv2cv' } @s;
     }
     # _strip_null_up($op) -> the first op above $op (or $op) that is not a null
     sub _strip_null_up ($o) {
@@ -27583,6 +27674,12 @@ class SoN::FromOptree 0.01 {
         my $var_arms = sub ($o) { $o = _strip_null($o); $o->name eq 'cond_expr'
             && !grep { !( $placed->($_) || $_->name =~ /\A(?:const|stub|pad[ah]v|rv2[ah]v)\z/ ) } _handed_on_leaves($o) };
         _refuse_list_stored_later( $cv, \@a, { map { ( ${ _strip_null($_) } => 1 ) } grep { $placed->($_) } @a } );
+        # (perl's immortal yes, no or undef handed to a sub that may store
+        # through @_: perl dies, the wire passes a value -- eighth final audit, R3)
+        die "GAP: a call's argument that is a read-only value (what defined, !, ==, exists, ref or a match yield),"
+          . " to a sub that may store through \@_, is not yet lowered -- perl dies, the wire has no read-only value\n"
+            if grep( { _readonly_off_the_wire($_) } map { _handed_on_leaves($_) } @a )
+            && ( SoN::FromOptree::ModSets::_site( $cv, $call )->{unknown} || SoN::FromOptree::ModSets::call_stores_through_args( $cv, $call ) );
         my $eff = [];
         for my $j ( 0 .. $#a ) {
             my $top = _strip_null( $a[$j] );
