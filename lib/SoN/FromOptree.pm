@@ -799,6 +799,7 @@ class SoN::FromOptree 0.01 {
     # op= whose target is that op= (design 3). Local to each CV's walk.
     our %ASSIGN_LVALUE;
     our %ALIAS_OPERAND;   # (see _note_alias_operand)
+    our %AGG_OPERAND;     # (an aggregate flattened, or its values: _note_alias_operand, _reread_alias_lists)
     # THE LAST MATCH AFTER A s///: perl's captures are the substitution's
     # where it matched, which no RegexCapture reads (its input is a match):
     # a capture read after one is refused by name (fifth final audit, Q5).
@@ -27044,6 +27045,16 @@ class SoN::FromOptree 0.01 {
             $ALIAS_OPERAND{$$op} = { %d, how => 'slice' };
             return;
         }
+        # (AN AGGREGATE FLATTENED, or `values` of one: read again where its
+        # list is used if a later item only stores into its elements --
+        # _reread_alias_lists)
+        # (a `my` one a sub reaches is read with no version, live: made at
+        # one, after the later items)
+        if ( $n =~ /\A(?:pad|rv2)[ah]v\z/ && ( defined $top->mem_in || $top->operation eq 'PadAccess' && $top->shared ) && $top->operation =~ /\A(?:EntryDef|PadAccess|PostfixDeref|CellRead|FieldAccess)\z/
+             || $n eq 'values' && $top->operation eq 'Call' && ( $top->name // '' ) eq 'values' && defined $top->mem_in ) {
+            $AGG_OPERAND{$$op} = { %d };   # (its own note: the others' rules re-read what $ALIAS_OPERAND names)
+            return;
+        }
         my $sv = $n =~ /\A(?:gvsv|rv2sv)\z/;
         my $el = $n =~ /\A(?:aelem|helem|multideref|aelemfast_lex)\z/;
         return unless $sv || $el;
@@ -27179,8 +27190,10 @@ class SoN::FromOptree 0.01 {
             # used, its own list's stores seen: only a call's count.)
             my @eff = grep { !$_->{reshape} } map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @later;
             my @call_eff = grep { !$_->{reshape} } map { SoN::FromOptree::ModSets::op_effects( $cv, $_ ) } @later;
-            next unless @eff;
+            my @call_all = map { SoN::FromOptree::ModSets::op_effects( $cv, $_ ) } @later;
+            next unless @eff || @call_all && grep { $_->name eq 'padhv' } @src;
             my $worst = '';
+            my $any_new_key = 0;
             for my $s (@src) {
                 my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $s );
                 # (a key the hash's literal does not hold is a new one: no
@@ -27188,17 +27201,28 @@ class SoN::FromOptree 0.01 {
                 # (only a hash flattened whole: `values %h` and a hash slice push
                 # the values themselves, which a later item's own store changes
                 # -- audit 3, N5: `(values %h, $h{a}=9)` gave `1 9` for `9 9`)
-                my @use = $s->name =~ /hv\z/ && _strip_null($k)->name =~ /\A(?:pad|rv2)hv\z/ ? @call_eff : @eff;
+                # (but a `my` hash a sub reaches is read with no version, live,
+                # where the list is used: a call's new key there is a key the
+                # list never held -- its reshape counts too)
+                my $live = $s->name eq 'padhv' && ( $AGG_OPERAND{ ${ _strip_null($k) } } // {} )->{node}
+                    && $AGG_OPERAND{ ${ _strip_null($k) } }{node} isa SoN::IR::Node::PadAccess && $AGG_OPERAND{ ${ _strip_null($k) } }{node}->shared;
+                my @use = $s->name =~ /hv\z/ && _strip_null($k)->name =~ /\A(?:pad|rv2)hv\z/
+                    ? ( $live ? @call_all : @call_eff ) : @eff;
+                my $new_key = 0;
                 if ( $s->name =~ /hv\z/ ) {
                     my $lit = $s->name eq 'padhv' ? $sim->lookup( $s->targ )
                         : do { my ($e) = SoN::FromOptree::ModSets::_target_effects( $cv, $s ); $e && $e->{loc} =~ /\AN:%(.*)\z/s ? $sim->lookup( '%' . $1 ) : undef };
                     if ( $lit isa SoN::IR::Node::HashLiteral && !$MUTATED_LITERALS{ refaddr $lit } ) {
                         my @in = $lit->v1_inputs->@*;
                         my %keys = map { $in[ 2 * $_ ] isa SoN::IR::Node::Constant ? ( $in[ 2 * $_ ]->value => 1 ) : ( '*' => 1 ) } 0 .. $#in / 2;
+                        $new_key = grep { !( $_->{loc} eq 'U' || $keys{'*'} || $_->{key} eq '*' || $keys{ $_->{key} } ) } @use;
                         @use = grep { $_->{loc} eq 'U' || $keys{'*'} || $_->{key} eq '*' || $keys{ $_->{key} } } @use;
                     }
+                    else { $new_key = @use }   # (no literal: any key may be new)
                 }
                 my $c = $pl ? ( @use ? SoN::FromOptree::ModSets::conflict( $pl, \@use ) : undef ) : 'unknown';
+                $c = 'reshape' if $live && $new_key;   # (a live read sees a new key the list never held)
+                $any_new_key ||= $new_key;
                 $worst = $c if $c && ( !$worst || $c ne 'store' );
             }
             next unless $worst;
@@ -27222,6 +27246,49 @@ class SoN::FromOptree 0.01 {
                         $sim->replace_at( $d->{depth}, $factory->make('ArrayLiteral', inputs => \@el, stamp => SoN::IR::Stamp->new(type => 'List')) );
                         next;
                     }
+                }
+            }
+            # AN AGGREGATE, OR ITS VALUES, A LATER ITEM ONLY STORES INTO (no
+            # reshape, nothing unknown): perl's list holds the elements there
+            # when it was pushed, their values read when it is used (audit 8,
+            # R9: tra058 tra108 tra257). An array: the slice of its indices
+            # then, read now (a store past its end adds an element the list
+            # never held). Its values: the slice of its keys then, read now.
+            # A hash flattened: read now, where no key stored may be new.
+            if ( $worst eq 'store' && ( my $d = $AGG_OPERAND{$$p} ) ) {
+                my @all = map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @later;
+                my $only_stores = !grep {
+                    my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $_ );
+                    !$pl || ( SoN::FromOptree::ModSets::conflict( $pl, \@all ) // '' ) !~ /\A(?:store|)\z/
+                } @src;
+                my $old = $d->{node};
+                if ( $only_stores && $d->{depth} < $sim->stack_depth
+                        && refaddr( $sim->node_at( $d->{depth} ) ) == refaddr($old) && defined $sim->memory ) {
+                    local $SoN::IR::NodeFactory::ON_VALUE = undef;
+                    my $mem = $sim->memory;
+                    my $list = sub (@in) { $factory->make('Slice', inputs => [@in], mem => $mem, stamp => SoN::IR::Stamp->new(type => 'List'),
+                        kind => $in[-1]->stamp && $in[-1]->stamp->type eq 'Hash' || ( eval { $in[-1]->sigil } // '' ) eq '%' ? 'hash' : 'array') };
+                    my $now;
+                    if ( $old->operation eq 'Call' ) {   # values %h
+                        my ($h) = $old->inputs->@*;
+                        my $then = $old->mem_in;
+                        my $keys = $factory->make('Call', inputs => [$h], dispatch_kind => 'builtin', name => 'keys', want => 'list',
+                            stamp => SoN::IR::Stamp->new(type => 'List'), ( defined $then ? ( mem => $then ) : () ));
+                        my $hn = blessed($h) ? _at_memory( $factory, $h, $mem ) : undef;
+                        $now = $hn ? $list->( $keys, $hn ) : undef;
+                    }
+                    elsif ( ( eval { $old->sigil } // '' ) eq '@' || $old->stamp && $old->stamp->type eq 'Array' ) {
+                        my $n = $factory->make('Count', inputs => [$old], ( defined $old->mem_in ? ( mem => $old->mem_in ) : () ),
+                            stamp => SoN::IR::Stamp->new(type => 'Int'));
+                        my $one  = $factory->make('Constant', value => 1, const_type => 'integer', stamp => SoN::IR::Stamp->new(type => 'Int'));
+                        my $zero = $factory->make('Constant', value => 0, const_type => 'integer', stamp => SoN::IR::Stamp->new(type => 'Int'));
+                        my $hi = $factory->make('Subtract', inputs => [ $n, $one ], stamp => SoN::IR::Stamp->new(type => 'Int'));
+                        my $range = $factory->make('Range', inputs => [ $zero, $hi ], stamp => SoN::IR::Stamp->new(type => 'List'));
+                        my $an = _at_memory( $factory, $old, $mem );
+                        $now = $an ? $list->( $range, $an ) : undef;
+                    }
+                    elsif ( !$any_new_key ) { $now = _at_memory( $factory, $old, $mem ) }
+                    if ($now) { $sim->replace_at( $d->{depth}, $now ); next }
                 }
             }
             die "GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort,"

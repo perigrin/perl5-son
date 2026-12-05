@@ -40,8 +40,9 @@ for my $c (
     is returned_list_size( $json, $c->[1] ), $c->[2], "the list, each item: $c->[0]";
 }
 
-# (the lists rule reaches it too: an aggregate beside a later call that stores it)
+# (the lists rule reaches it too: an aggregate beside a later call that only
+# stores into it is the slice of its elements then, read now -- audit 8, R9)
 my ($err) = wire('our @x = (1, 2); sub c { $x[1] = 9; "c" } sub r { do { (@x, c()) } } print join(",", r()), "\n";');
-like $err, qr/GAP: a list item perl aliases element by element/, 'tra058: refused by name';
+unlike $err, qr/GAP/, 'tra058: lowered';
 
 done_testing;

@@ -25,9 +25,14 @@ like compile($_), $gap, "refused: $_" for
     'my @a=(1,2,3); my @b=(@a, $a[0]=9); print "@b\n";',
     'my @a=(1,2,3); print "@{[ @a, $a[0]++ ]}\n";',
     'my @a=(1,2,3); my @b=(@a, map { $_++ } @a); print "@b\n";',
-    'my @a=(1,2,3); sub g { $a[0]=9 } my @b=(@a, g()); print "@b\n";',
-    'my @a=(1,2,3); my @b=(@a, ++$a[0]); print "@b\n";',
-    'our %h=(a=>1); sub f { $h{a}=2; 0 } my @c=(%h, f()); print "@c\n";';
+    'my @a=(1,2,3); my @b=(@a, ++$a[0]); print "@b\n";';
+# (a hash flattened beside a call that stores a value: refused, by the rule of
+# the values it hands on)
+like compile('our %h=(a=>1); sub f { $h{a}=2; 0 } my @c=(%h, f()); print "@c\n";'), qr/GAP: a hash flattened into a list hands on its value scalars/,
+    'refused: a hash flattened beside a call that stores a value';
+# (a call that only stores into the array's elements: the slice of its
+# elements then, read now -- audit 8, R9; perl's answer through chalk)
+unlike compile('my @a=(1,2,3); sub g { $a[0]=9 } my @b=(@a, g()); print "@b\n";'), qr/GAP/, 'lowered: a call that stores an element';
 # (a reshape -- a push, a new key -- moves no element the list holds)
 unlike compile($_), qr/GAP/, "lowered: $_" for
     'my @a=(1,2,3); my @b=(@a, map { $_*2 } @a); print "@b\n";',

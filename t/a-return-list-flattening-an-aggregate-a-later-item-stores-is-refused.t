@@ -22,15 +22,19 @@ sub compile ($src) {
 }
 my $gap = qr/GAP: a list item perl aliases element by element .* is read when its list is used, and a later item may store into or reshape/;
 like compile($_), $gap, "refused: $_" for
-    'my $r = [1, 2]; sub c { $r->[1] = 9; "c" } sub r { return (@$r, c()) } print join(",", r()), "\n";',
-    'my $r = [1, 2]; sub c { $r->[1] = 9; "c" } sub r { (@$r, c()) } print join(",", r()), "\n";',
-    'my $r = [1, 2]; sub r { return (@$r, ($r->[0] = 9)) } my @l = r(); print "@l\n";',
     'sub r { my %h = (a => 1); return (%h, c(\%h)) } sub c { $_[0]{a} = 9; "c" } print join(",", r()), "\n";',
-    'our @x = (1, 2); sub c { $x[1] = 9; "c" } sub r { return (@x, c()) } print join(",", r()), "\n";',
-    'my $r = [1, 2]; sub c { $r->[1] = 9; "c" } sub r { return (@$r, c(), @$r) } print join(",", r()), "\n";',
     'sub r { my @a = (1, 2); return (@a, c(\@a)) } sub c { $_[0][1] = 9; "c" } print join(",", r()), "\n";',
     # (a `my` aggregate of the sub handed to a call by reference: in any list)
     'sub r { my @a = (1, 2); my @l = (@a, c(\@a)); "@l" } sub c { $_[0][1] = 9; "c" } print r(), "\n";';
+# (a later item that only stores into its elements: the elements there when
+# it was pushed, read when the list is used -- a slice of its indices then,
+# read now; audit 8, R9. Each prints perl's answer through chalk.)
+unlike compile($_), qr/GAP/, "lowered: $_" for
+    'my $r = [1, 2]; sub c { $r->[1] = 9; "c" } sub r { return (@$r, c()) } print join(",", r()), "\n";',
+    'my $r = [1, 2]; sub c { $r->[1] = 9; "c" } sub r { (@$r, c()) } print join(",", r()), "\n";',
+    'my $r = [1, 2]; sub r { return (@$r, ($r->[0] = 9)) } my @l = r(); print "@l\n";',
+    'our @x = (1, 2); sub c { $x[1] = 9; "c" } sub r { return (@x, c()) } print join(",", r()), "\n";',
+    'my $r = [1, 2]; sub c { $r->[1] = 9; "c" } sub r { return (@$r, c(), @$r) } print join(",", r()), "\n";';
 # (nothing later stores into it: lowered)
 unlike compile($_), qr/GAP/, "lowered: $_" for
     'my $r = [1, 2]; sub r { return (@$r, $r->[0]) } print join(",", r()), "\n";',
