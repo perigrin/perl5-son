@@ -96,7 +96,11 @@ round_trips(q{sub g { $_[0] = 9; scalar @_ } sub f { my ($x, $c) = @_; my $s = j
 for ( [ 'a topic write',             q{$_ .= "!" for ($c ? @$x : ());} ],
       [ 'a map block writing its topic', q{my @r = map { $_ .= "!"; 1 } ($c ? @$x : ());} ] ) {
     round_trips_or_refuses(qq{sub f { my (\$x, \$c) = \@_; $_->[1] return "\@\$x" } print f([1,2], 1), f([3], 0), "\\n";},
-        qr/GAP: an element (?:store into an anonymous container|of a `TernaryExpr`)/, "$_->[0] over a ternary list arm");
+        qr/GAP: an element (?:store into an anonymous container|of a `TernaryExpr`)|GAP: a call to `main::f`, which is not in the graph/, "$_->[0] over a ternary list arm");
+    # (the map's: B::SoN lowers it -- eighth final audit, R4: chalk's store
+    # goes through the arm's aliases; the deparser's own refusal stands)
+    unlike producer_stderr(), qr/GAP: a map or grep over/, "$_->[0]: B::SoN lowers it"
+        if $_->[0] =~ /map/;
 }
 round_trips_or_refuses(q{sub f { my ($x, $y, $c) = @_; for ($c ? ($x, $y) : ()) { $_ = 5 } return "$x$y" } print f(1, 2, 1), f(3, 4, 0), "\n";},
     qr/GAP: an element store into an anonymous container/, 'a topic write over a ternary arm of scalars');

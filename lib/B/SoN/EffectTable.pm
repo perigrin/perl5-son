@@ -297,6 +297,24 @@ sub pushes_new_value ($op) {
     return 0;
 }
 
+# may_push_readonly($op) -> true when the op may push perl's immortal yes,
+# no or undef (PL_sv_yes/no/undef), read-only: a foreach, map or call that
+# stores through its alias of it dies (eighth final audit, R3). A match
+# or an s/// (not /r) pushes yes or no; `ref` of no reference pushes no.
+my %READONLY = map { $_ => 1 } qw(
+    defined not exists lt gt le ge eq ne slt sgt sle sge seq sne i_lt i_gt i_le i_ge i_eq i_ne xor isa
+    wantarray ref match is_bool is_weak blessed eof
+);
+sub may_push_readonly ($op) {
+    require B;
+    my $n = $op->name;
+    return 1 if $READONLY{$n} || $n =~ /\Aft/;    # (a file test: yes, no or undef)
+    return 1 if $n eq 'undef' && !( $op->flags & B::OPf_KIDS() );
+    return 1 if $n eq 'subst' && !subst_r_target($op);
+    return 1 if $n eq 'multideref' && ( $op->private & B::OPpMULTIDEREF_EXISTS() );    # (a peeped `exists $h{a}`)
+    return 0;
+}
+
 # names() -> every builtin with a row, sorted (for the tests).
 sub names () { return sort keys %ROW }
 

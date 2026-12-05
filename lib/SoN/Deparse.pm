@@ -1804,7 +1804,7 @@ class SoN::Deparse 0.01 {
         state $VALUE_CONSUMER = { map { $_ => 1 } keys %BINOP, qw(
             Assign Ref Coerce Print Interpolate Length Not Negate Defined
             DefinedOr And Or TernaryExpr UnaryPlus Increment Return Phi If
-            Chomp ChompValue
+            Chomp ChompValue Copy ReadOnly
         ) };
         my %consumers;
         for my $c ( $self->_nodes_in_order ) {
@@ -8774,6 +8774,20 @@ class SoN::Deparse 0.01 {
             # scope. Spelled as itself; the emitted sub is called in the same
             # context its caller's graph records.
             $text = 'wantarray';
+        }
+        elsif ($op eq 'ReadOnly') {
+            # PERL'S IMMORTAL yes, no or undef: spelled as the expression
+            # that yields it, which perl makes the immortal again.
+            die "GAP: a ReadOnly with " . scalar(@in) . " inputs is not yet"
+              . " rendered\n" unless @in == 1;
+            $text = $self->_expr($in[0]);
+        }
+        elsif ($op eq 'Copy') {
+            # A NEW SCALAR of its input's value: a consumer that aliases its
+            # list gets the copy, not the variable read.
+            die "GAP: a Copy with " . scalar(@in) . " inputs is not yet"
+              . " rendered\n" unless @in == 1;
+            $text = sprintf('do { my $c = %s; $c }', $self->_expr($in[0]));
         }
         elsif ($op eq 'Increment') {
             # perl's `++`, magic on a string. The node is the value AFTER the
