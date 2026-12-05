@@ -6421,8 +6421,9 @@ class SoN::FromOptree 0.01 {
         # (a foreach over an array walks the array itself, live: not flattened)
         _refuse_moved_handed_on( $cv, [ _alias_list_item_ops($op) ], after => \@eff, arrays => $op->name ne 'enteriter' );
         # (unless beside a later item: flattened then, which a call there may
-        # grow -- eighth final audit, R7)
-        _refuse_moved_handed_on( $cv, [ _alias_list_item_ops($op) ], arrays => 1 ) if $op->name eq 'enteriter' && _alias_list_item_ops($op) > 1;
+        # grow -- eighth final audit, R7. Copied where it stands, or refused:
+        # _foreach_arrays_to_copy)
+        _foreach_arrays_to_copy( $cv, $op, \@eff ) if $op->name eq 'enteriter';
         _refuse_hash_values_stored( $cv, [ _alias_list_item_ops($op) ] );
         return unless @eff;
         # (AN ITEM WITH NO PLACE THE WALK KNOWS -- a list assignment's
@@ -12827,6 +12828,13 @@ class SoN::FromOptree 0.01 {
                 # Subscript and stores back into it for an iterator write --
                 # so it is not a reference and must not read as one.
                 _refuse_aliased_call_list($cv, $op);
+                # (an array a later item may move: a copy, where it stands)
+                for my $i ( _foreach_arrays_to_copy( $cv, $op, [ map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } grep { $$_ } $op->sibling ] ) ) {
+                    my $n = $bounds->@* == _alias_list_item_ops($op) ? _array_copy_here( $factory, $bounds->[$i] ) : undef;
+                    die "GAP: an array flattened into a foreach list beside a later item that may move its elements, of which"
+                      . " no copy is made where it stands, is not yet lowered\n" unless $n;
+                    $bounds->[$i] = $n;
+                }
                 my $arr = $factory->make('ArrayLiteral',
                     inputs => _alias_list_items($bounds, $factory, [ _alias_list_item_ops($op) ], $cv, $ctx),
                     stamp  => SoN::IR::Stamp->new(type => 'Array'));
@@ -14573,8 +14581,17 @@ class SoN::FromOptree 0.01 {
                     # (AN ARRAY FLATTENED INTO THE LIST is read when the push runs,
                     # after a later operand -- a call -- may grow it: eighth final
                     # audit, R7, `push @t, @$r, c()` was `1 2 9 c` for `1 2 c`)
-                    _refuse_moved_handed_on( $cv, [ do { my @k = grep { $_->name ne 'pushmark' } _operand_kids_of_list($op); @k[ 1 .. $#k ] } ], arrays => 1 )
-                        if $name ne 'splice';
+                    # A copy of it, made where it stands, is what perl pushes.
+                    if ( $name ne 'splice' ) {
+                        my @k = grep { $_->name ne 'pushmark' } _operand_kids_of_list($op);
+                        for my $i ( _refuse_moved_handed_on( $cv, [ @k[ 1 .. $#k ] ], arrays => 1, report => 1 ) ) {
+                            my $n = @k == @inputs ? $inputs[ $i + 1 ] : undef;
+                            die "GAP: an array flattened into a push's list is read when the push runs, after a later"
+                              . " operand may move its elements, and no copy of it is made where it stands -- not yet lowered\n"
+                                unless $n = _array_copy_here( $factory, $n );
+                            $inputs[ $i + 1 ] = $n;
+                        }
+                    }
                     # SAME SHAPE AS shift/pop BELOW. These mutate the array's
                     # length, so the Call becomes the new memory version and a
                     # later whole-aggregate read observes it.
@@ -27834,7 +27851,10 @@ class SoN::FromOptree 0.01 {
     # a later push or shift. Refused by name where a later item, or what runs
     # after them all (`after`: a body), may move what it holds (sixth final
     # audit, U16).
+    # With `report`, an array item it would refuse is not refused: its index
+    # among @items is returned, for the caller to copy where it stands.
     sub _refuse_moved_handed_on ( $cv, $items, %o ) {
+        my @moved;
         for my $i ( 0 .. $#$items ) {
             my $p    = _strip_null( $items->[$i] );
             my $n    = $p->name;
@@ -27850,12 +27870,19 @@ class SoN::FromOptree 0.01 {
             # (a sub's own @_ no other sub's code reaches: `&f;` shares it, and says so -- 'P')
             @eff = grep { $_->{loc} ne 'U' } @eff if $pl && !$elem && $pl->{levels}[0]{loc} eq 'P';
             next unless @eff;
+            # (only where each later move grows the array: a shift or a splice
+            # frees the element perl's list still holds, and perl reads the
+            # freed scalar -- `for (@$r, c())`, c shifting @$r, is `c,2,c,`)
+            if ( $o{report} && !$elem && !grep { !$_->{grows} } @eff ) {
+                push @moved, $i if !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@eff );
+                next;
+            }
             die "GAP: " . ( $elem ? "an element handed on by its index" : "an array flattened into a call's or a map's list" )
               . " is read when its consumer runs, after a later operand may move the container's elements (shift,"
               . " unshift, push, delete, a call) -- perl's alias is the scalar, not the index; not yet lowered\n"
                 if !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@eff );
         }
-        return;
+        return @moved;
     }
 
     # _refuse_hash_values_stored($cv, \@items, \@callee_effects): A HASH
@@ -27865,6 +27892,47 @@ class SoN::FromOptree 0.01 {
     # as it stands where its list is used. Refused by name where a later item
     # may store a value of the first kind, or the callee one of either (sixth
     # final audit, U15: `g(%x)` with `sub g { $x{a} = 9; "@_" }` is `a 9`).
+    # _foreach_arrays_to_copy($cv, $enteriter, \@body_effects) -> the indexes
+    # of the foreach's list items that are arrays flattened beside a later item
+    # that may move their elements (`for my $e (@$r, c())`, c pushing @$r):
+    # perl's list is the elements there. A copy made where the array stands
+    # holds them, by value -- so refused by name where the loop may store
+    # through its alias or a value into the array (eighth final audit, R7).
+    sub _foreach_arrays_to_copy ( $cv, $op, $eff ) {
+        my @items = _alias_list_item_ops($op);
+        return () unless @items > 1;
+        my @moved = _refuse_moved_handed_on( $cv, \@items, arrays => 1, report => 1 );
+        return () unless @moved;
+        my $iter = $op->targ ? ( SoN::FromOptree::ModSets::_lex( $cv, $op->targ ) )[0] : undef;
+        for my $i (@moved) {
+            my @values = grep { !$_->{reshape} }
+                $eff->@*, map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @items[ $i + 1 .. $#items ];
+            my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, _strip_null( $items[$i] ) );
+            die "GAP: an array flattened into a foreach list beside a later item that may move its elements, whose"
+              . " elements the loop may store, is not yet lowered -- perl aliases them, a copy made where it stands holds"
+              . " their values\n"
+                if !defined $iter || grep( { $_->{loc} eq $iter || $_->{loc} eq 'U' } $eff->@* )
+                || !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@values );
+        }
+        return @moved;
+    }
+
+    # _array_copy_here($factory, $node) -> a copy of the array $node reads, made
+    # where the read stands (B::SoN's `copy`: chalk makes it a new array of the
+    # elements there), or undef where $node is no read through a reference
+    # at a version.
+    sub _array_copy_here ( $factory, $n ) {
+        # (a package or `my` array read whole at a version is a copy already:
+        # chalk makes it a new array there)
+        return $n if blessed($n) && ( $n isa SoN::IR::Node::EntryDef || $n isa SoN::IR::Node::PadAccess )
+            && ( $n->sigil // '' ) eq '@' && $n->can('mem_in') && defined $n->mem_in;
+        return undef unless blessed($n) && $n isa SoN::IR::Node::PostfixDeref && ( $n->sigil // '' ) eq '@' && $n->mem_operand;
+        return $n if $n->copy;
+        return $factory->make('PostfixDeref', inputs => [ $n->inputs->@* ], mem => $n->mem_in, sigil => '@',
+            stamp => $n->stamp, copy => 1,
+            ( defined $n->line ? ( map { $_ => $n->$_ } qw(eval_id file line strict package) ) : () ));
+    }
+
     sub _refuse_hash_values_stored ( $cv, $items, $callee = [], $sim = undef ) {
         for my $i ( 0 .. $#$items ) {
             my $p = _strip_null( $items->[$i] );
