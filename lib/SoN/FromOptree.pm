@@ -6437,7 +6437,10 @@ class SoN::FromOptree 0.01 {
         # the wire -- audit 3, N11)
         die "GAP: substr or \$#a as a foreach, map or grep item is not yet lowered -- perl's alias is a"
           . " magic lvalue, and the wire has no such place\n"
-            if grep { _strip_null($_)->name =~ /\A(?:substr|av2arylen)\z/ } _alias_list_item_ops($op);
+            if grep { _strip_null($_)->name =~ /\A(?:substr|av2arylen)\z/
+                # (or an assignment to one: its value is the lvalue -- audit 8, trb804)
+                || _strip_null($_)->name eq 'sassign' && _strip_null( _strip_null($_)->last )->name =~ /\A(?:substr|av2arylen)\z/ }
+                _alias_list_item_ops($op);
         my @body = $op->name eq 'enteriter' ? grep { $$_ } $op->sibling : do { my $b = $op->first->sibling; $b && $$b ? ($b) : () };
         return unless @body;
         # (a variable, an element or an assignment item is aliased as its
@@ -7579,6 +7582,7 @@ class SoN::FromOptree 0.01 {
     # context pushes its captures, new scalars: not marked (nor a bare undef,
     # a Constant chalk keeps read-only).
     sub _mark_readonly ( $op, $sim, $factory, $before ) {
+        _mark_copy( $op, $sim, $factory, $before );
         return unless _readonly_off_the_wire($op) && !_readonly_unmarked($op);
         my $n = $sim->stack_depth ? $sim->peek_node : undef;
         return unless blessed($n) && $n isa SoN::IR::Value && !( blessed($before) && refaddr($before) == refaddr($n) );
@@ -7587,6 +7591,32 @@ class SoN::FromOptree 0.01 {
         $sim->pop_node;
         $sim->push_node( $factory->make('ReadOnly', inputs => [$n], if_false => $if_false,
             ( $n->can('stamp') && $n->stamp ? ( stamp => $n->stamp ) : () )) );
+        return;
+    }
+
+    # _mark_copy($op, $sim, $factory, $top_before): AN OP THAT PUSHES A NEW
+    # SCALAR (EffectTable's pushes_new_value: a TARG, a mortal) whose value
+    # the walk knows as a Constant -- `$x++` of a known $x, `1 + 1` folded,
+    # `scalar(($x, $y) = LIST)` -- pushes it, for a consumer that aliases it,
+    # as a Copy: chalk keeps a Constant read-only, as perl's literal is, and
+    # a store through the alias died where perl's lands in the new scalar
+    # (audit 8, LOUD). Not a literal (an unfolded const) nor an op that may
+    # push perl's immortal yes, no or undef (ReadOnly).
+    sub _mark_copy ( $op, $sim, $factory, $before ) {
+        # (through a `scalar`, which no step runs: `f(scalar(($x) = LIST))`)
+        my $up = $op;
+        $up = $up->parent while ${ $up->parent } && $up->parent->name eq q{scalar};
+        return unless _aliasing_consumer($up);
+        # (nor a foreach range's bound: it counts, aliasing no bound)
+        my $c = $up->parent;
+        $c = $c->parent while $$c && $c->name =~ /\A(?:null|list)\z/ && ${ $c->parent };
+        return if $c->name eq 'enteriter' && ( $c->flags & B::OPf_STACKED() );
+        return if $op->name eq 'const' && !$op->folded || B::SoN::EffectTable::may_push_readonly($op);
+        return unless B::SoN::EffectTable::pushes_new_value($op);
+        my $n = $sim->stack_depth ? $sim->peek_node : undef;
+        return unless blessed($n) && $n isa SoN::IR::Node::Constant && !( blessed($before) && refaddr($before) == refaddr($n) );
+        $sim->pop_node;
+        $sim->push_node( $factory->make('Copy', inputs => [$n], ( $n->can('stamp') && $n->stamp ? ( stamp => $n->stamp ) : () )) );
         return;
     }
 
@@ -7983,7 +8013,9 @@ class SoN::FromOptree 0.01 {
                     _place($sim, $w);
                 }
             }
-            elsif ($name ne 'transr' && !($stacked && $counts_only)) {
+            # (nor a count-only tr/// of $_: `map { tr/a// } qw(...)` stored
+            # into the read-only item, and died -- audit 8, trm30)
+            elsif ($name ne 'transr' && !$counts_only) {
                 if (my $targ = $op->targ) {
                     $sim->define($targ, $node);
                 }
@@ -9230,6 +9262,16 @@ class SoN::FromOptree 0.01 {
                 && eval { ${ $p->parent } };
         return $$p ? $p->name : q{};
     }
+    # _do_value_up($op) -> the one-statement `do` block (a scope) whose value
+    # $op is, or $op: it hands on what the op pushed. Not a `leave`: a block
+    # of statements copies its value (pp_leave), `set(do { 1; @a })` is 1 2 3
+    sub _do_value_up ($op) {
+        while ( my $p = eval { $op->parent } ) {
+            last unless $$p && $p->name eq q{scope} && !${ $op->sibling };
+            $op = $p;
+        }
+        return $op;
+    }
 
         if ($name eq 'padsv') {
             my $targ = $op->targ;
@@ -9502,9 +9544,11 @@ class SoN::FromOptree 0.01 {
             # a sort reads its list.
             # (OR A SLICE OF IT -- eighth final audit,
             # R4: `set(@a[0 .. $#a])` left it as first built)
+            # (OR A do BLOCK'S VALUE: `set(do { @a })` hands on @a's
+            # elements -- audit 8, trk0428)
             $ctx->{mutated_aggregate}{$targ} = 1
                 if $name eq 'padav'
-                && _operand_consumer($op->parent->name =~ /\A(?:aelem|aslice|kvaslice)\z/ ? $op->parent : $op)
+                && _operand_consumer($op->parent->name =~ /\A(?:aelem|aslice|kvaslice)\z/ ? $op->parent : _do_value_up($op))
                     eq 'entersub';
             # A LIST-context read of an existing array as an assignment SOURCE
             # (`my @b = @a`, `my @b = (@a, 4)`) FLATTENS its elements onto the
