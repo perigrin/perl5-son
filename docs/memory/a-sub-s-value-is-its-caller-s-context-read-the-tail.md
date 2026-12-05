@@ -36,4 +36,6 @@ Probes of the twelve classes (151 WRONG): SAME 95, REFUSED 56, WRONG 0.
   an empty block as the tail, trs186 `values` in a merge), 2 REFUSED->SAME.
   The corpus lost Tie::Hash::TIEHASH (a method call as the tail): #graphs 1067.
 
+Superseded in part (its refusals of R8 R11 R15-R18 R23 are lowered now): [[a-sub-s-value-is-computed-in-its-caller-s-context-threaded-in]].
+
 Related: [[a-list-with-no-context-is-the-caller-s-list]], [[an-empty-item-pushes-nothing-and-class-is-the-instances]], [[the-eighth-final-audit-s-wrong-answers]].

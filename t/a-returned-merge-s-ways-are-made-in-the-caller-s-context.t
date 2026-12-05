@@ -55,5 +55,10 @@ for my $src (
     my ( $err, $json ) = wire('sub f { 1 } sub r { my $v = f(); return 2 if $v > 5; $v } my @a = r(); print "@a\n";');
     is caller_calls( $json, 'main::r' ), '', 'a call made in scalar context is not handed the caller\'s';
 }
+# (nor a builtin made in a stated context, then returned: `my $p = caller(); $p` -- trs365)
+{
+    my ( $err, $json ) = wire('sub w { my $p = caller(); $p } print w(), "\n";');
+    is caller_calls( $json, 'main::w' ), '', 'a builtin made in scalar context is not handed the caller\'s';
+}
 
 done_testing;

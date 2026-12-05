@@ -5566,6 +5566,9 @@ class SoN::FromOptree 0.01 {
         return unless $value->operation eq 'Call' && !defined $value->want;
         my $k = $value->dispatch_kind // '';
         return if $k eq 'builtin' && !B::SoN::TypeLibrary::list_in_list( $value->name );
+        # (a builtin made in a stated context is stamped: `my $p = caller(); $p`
+        # is caller's scalar, whatever the sub's caller wants -- trs365)
+        return if $k eq 'builtin' && $value->stamp && $value->stamp->type ne 'Unknown';
         $value->set_want('caller');
     }
 
@@ -11171,10 +11174,13 @@ class SoN::FromOptree 0.01 {
             # (one aggregate operand too: `map { z(); $_ } values %h` -- yyp14)
             _refuse_aliased_call_list($cv, $op);
             # (an array: a hash is its keys and values, a list made of it --
-            # it was walked by its count of keys, `map { } %h` its first key)
+            # it was walked by its count of keys, `map { } %h` its first key.
+            # Not a hash through a reference, which may die where it stands:
+            # in the list it would float -- tri1679)
             my $input = ($items->@* == 1 && _is_aggregate_node($items->[0])
-                    && !( $items->[0]->operation eq 'HashLiteral' || ( eval { $items->[0]->sigil } // '' ) eq '%'
-                          || $items->[0]->stamp && ( $items->[0]->stamp->type // '' ) eq 'Hash' ))
+                    && ( $items->[0]->operation eq 'PostfixDeref'
+                         || !( $items->[0]->operation eq 'HashLiteral' || ( eval { $items->[0]->sigil } // '' ) eq '%'
+                               || $items->[0]->stamp && ( $items->[0]->stamp->type // '' ) eq 'Hash' ) ))
                 ? $items->[0]
                 : do { $factory->make('ArrayLiteral', inputs => _alias_list_items($items, $factory, [ _alias_list_item_ops($op) ], $cv, $ctx),
                     stamp => SoN::IR::Stamp->new(type => 'List')) };
