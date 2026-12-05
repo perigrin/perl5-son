@@ -842,6 +842,10 @@ class SoN::FromOptree 0.01 {
     our $PINS_MADE = 0;
     # $PIN_OP: the op whose step made the node _pin_tied_read is given.
     our $PIN_OP;
+    # $KIND_DIES: the op stepped derefs, or reads through a deref of, a value
+    # its stamp says perl does not take as that kind (_deref_kind_dies).
+    our $KIND_DIES;
+    my %KIND_DIES_OP;
     # %PINNED_MAY_DIE: the reads pinned only because they may die (by
     # refaddr) -- memory versions that change nothing, unlike a tied FETCH.
     our %PINNED_MAY_DIE;
@@ -1026,6 +1030,7 @@ class SoN::FromOptree 0.01 {
         return unless $tied
             || ( $IN_EVAL_BODY && $node->operation eq 'PostfixDeref' && ( $node->sigil // '' ) eq '$' )   # (in an eval its die is caught mid-way: there it stands)
             || _may_die_through_ref($node)
+            || ( $KIND_DIES && $node->operation =~ /\A(?:Subscript|Exists|PostfixDeref|Slice)\z/ )
             # A REFERENCE TO AN ELEMENT is to the one at its index where it is
             # taken (_op_takes_an_element): it stands there, the memory version
             # after it -- one that changes no value, as a pinned read is.
@@ -1036,6 +1041,25 @@ class SoN::FromOptree 0.01 {
         $PINS_MADE++;
         return;
     }
+    # _deref_kind_dies($op, $sim) -> true for an rv2av/rv2hv/rv2sv of a value
+    # TypeLibrary::deref_dies_of says perl dies on, noted by op, and for the
+    # element, slice, exists or `$#` whose container is one.
+    sub _deref_kind_dies ($op, $sim) {
+        my $name = $op->name;
+        if ($name =~ /\Arv2([ahs])v\z/) {
+            return 0 unless $sim->stack_depth > 0 && ( $op->flags & B::OPf_KIDS() )
+                && _strip_null( $op->first )->name ne 'gv' && $sim->peek_node && $sim->peek_node->stamp;
+            my $sigil = { a => '@', h => '%', s => '$' }->{$1};
+            return $KIND_DIES_OP{$$op} = B::SoN::TypeLibrary::deref_dies_of( $sigil, _ref_kind_type( $sim->peek_node ), $op->private & 2 ) ? 1 : 0;   # OPpHINT_STRICT_REFS
+        }
+        return 0 unless $name =~ /\A(?:aelem|helem|aslice|hslice|exists|av2arylen|delete|kvaslice|kvhslice)\z/ && ( $op->flags & B::OPf_KIDS() );
+        my $k = $name =~ /slice\z/ ? $op->last : $op->first;
+        $k = $k->first while $k && $$k && $k->name eq 'null' && ( $k->flags & B::OPf_KIDS() );
+        $k = $k->first if $k && $$k && $k->name =~ /\A(?:aelem|helem)\z/ && $name =~ /\A(?:exists|delete)\z/;
+        $k = $k->first while $k && $$k && $k->name eq 'null' && ( $k->flags & B::OPf_KIDS() );
+        return $k && $$k && $KIND_DIES_OP{$$k} ? 1 : 0;
+    }
+
     # _may_die_through_ref($node) -> true for a READ THROUGH A REFERENCE that
     # may die where it stands -- no HASH or ARRAY reference there (perlref):
     # an element, an exists, a whole hash or array (`keys %$h`, `@$r`) of what
@@ -1942,6 +1966,13 @@ class SoN::FromOptree 0.01 {
     # Structural, not exec-order: srefgen can sit anywhere in the tree.
     # $root is given for the PROGRAM body, whose tree is B::main_root() rather
     # than $cv->ROOT ($cv is B::main_cv there and its ROOT is not the program).
+    # _in_eval_body($op) -> $op is under a block eval's entertry.
+    sub _in_eval_body ($op) {
+        for ( my $p = eval { $op->parent }; $p && $$p; $p = eval { $p->parent } ) {
+            return 1 if $p->name eq 'leavetry';
+        }
+        return 0;
+    }
     sub _address_taken ($cv, $root = undef, $skip_call_args = 0) {
         my %taken;
         $root //= eval { $cv->ROOT };
@@ -1998,6 +2029,15 @@ class SoN::FromOptree 0.01 {
                     $taken{ '$' . $gv->STASH->NAME . '::' . $gv->NAME } = 1
                         if $gv && $$gv;
                 }
+            }
+
+            # `$$x` WHERE PERL MAKES THE SCALAR (a call's argument, `defined
+            # $$x`, `\$$x`) of an undef `my $x` stores a reference into $x
+            # (Ref[anon]): in an eval's body, in memory -- the body's
+            # rebinding of an outer `my` does not reach the join.
+            if ($op->name eq 'rv2sv' && ( $op->flags & ( B::OPf_MOD() | B::OPf_SPECIAL() ) ) && ( $op->flags & 4 ) && _makes_the_scalar($op) && _in_eval_body($op)) {
+                my $kid = _strip_null( $op->first );
+                $taken{ $kid->targ } = 1 if $$kid && $kid->name eq 'padsv' && $kid->targ && !( $kid->private & B::OPpLVAL_INTRO() );
             }
 
             # `\($x, $y)` TAKES A REFERENCE TO EACH ITEM, exactly as `\$x` does
@@ -7177,6 +7217,31 @@ class SoN::FromOptree 0.01 {
     # here are put back first, immediately before it: nothing observable runs
     # between (a __DIE__ handler would; one is refused), and a caller's eval
     # that catches it sees them restored (probe lo2).
+    # _symref_dies_message($value, $type, $strict, $what, $KIND) -> perl's
+    # message for a $what dereference (`*$x`: 'a symbol', GLOB; `\&$x`: 'a
+    # subroutine', CODE) of a value of stamp $type it dies on, or undef where
+    # the stamp does not settle it (a string not known here).
+    sub _symref_dies_message ($v, $t, $strict, $what, $kind) {
+        return "Not a $kind reference" if $t =~ /\A(?:ArrayRef|HashRef|ScalarRef|CodeRef|GlobRef|Regex)\z/;
+        return "Can't use an undefined value as $what reference" if $t eq 'Undef';
+        return undef unless $strict && blessed($v) && $v->operation eq 'Constant' && defined $v->value
+            && ( $v->const_type // '' ) =~ /\A(?:string|integer|number)\z/;
+        my $s = $v->value;
+        my $shown = length($s) > 32 ? '"' . substr($s, 0, 32) . '"...' : qq{"$s"};
+        my $ref = $what eq 'a symbol' ? 'a symbol ref' : 'a subroutine ref';
+        return qq{Can't use string ($shown) as $ref while "strict refs" in use};
+    }
+    # _die_here($sim, $factory, $op, $msg): perl dies at $op with $msg (and
+    # " at FILE line N.\n") -- an Unwind, as `die "$msg"` makes.
+    sub _die_here ($sim, $factory, $op, $msg) {
+        my $unwind = $factory->make_cfg('Unwind', inputs => [ [ $factory->make('Constant', value => $msg,
+            const_type => 'string', stamp => SoN::IR::Stamp->new(type => 'Str')) ] ]);
+        $unwind->set_eval_id($EVAL_ID) if defined $EVAL_ID;
+        _set_message_site($unwind, $op);
+        _pin_die($sim, $factory, $unwind);
+        return;
+    }
+
     sub _pin_die ($sim, $factory, $unwind) {
         if ( !defined $EVAL_ID && defined $sim->memory ) {
             my @saves = map { $_->@* } @SAVES_STACK;
@@ -7366,7 +7431,12 @@ class SoN::FromOptree 0.01 {
     # TARGMY path makes it: a captured slot's CellWrite, a demoted slot's
     # Assign, a field's Assign, or the slot rebound (declared where `my`).
     sub _store_into_targ ($cv, $op, $sim, $factory, $ctx, $node) {
-        my $targ = $op->targ;
+        return _store_into_slot( $cv, $op->targ, $sim, $factory, $ctx, $node,
+            ( $ctx->{mode} // '' ) eq 'main' && ( $op->private & B::OPpLVAL_INTRO() ) );
+    }
+    # _store_into_slot($cv, $targ, $sim, $factory, $ctx, $node, $declares):
+    # the store of $node into the `my` scalar $targ, as _store_into_targ's.
+    sub _store_into_slot ($cv, $targ, $sim, $factory, $ctx, $node, $declares = 0) {
         if ( my $param = $ctx->{cell_params}{$targ} ) {
             return _place( $sim, $factory->make( 'CellWrite', inputs => [ $param, $node ], mem => $sim->memory ) );
         }
@@ -7378,7 +7448,7 @@ class SoN::FromOptree 0.01 {
         }
         my $lv = _make_pad_or_field( $cv, $targ, $factory );
         return _place( $sim, $factory->make( 'Assign', inputs => [ $lv, $node ] ) ) if $lv->isa('SoN::IR::Node::FieldAccess');
-        _declare( $factory, $lv, $node ) if ( $ctx->{mode} // '' ) eq 'main' && ( $op->private & B::OPpLVAL_INTRO() );
+        _declare( $factory, $lv, $node ) if $declares;
         $sim->define( $targ, $node );
         return;
     }
@@ -7490,10 +7560,15 @@ class SoN::FromOptree 0.01 {
         # and pinned there the read forked the chain -- "a control node with 2
         # successors". An arm on its own Proj -- if, ternary, &&, ||, // that
         # pins -- sets $ARM_PINS.)
-        local $SoN::IR::NodeFactory::WHOLE_DEREF_DIES = _op_whole_deref_may_die($op);
+        # A DEREF OF A VALUE OF ANOTHER KIND (its stamp says so) dies in perl
+        # whatever takes it -- `\@$n`, `f(@$n{a})`, `sprintf "%s", %$n` (audit
+        # 8 R1): the node it makes, or its element's, slice's or exists', is
+        # pinned where it stands with its site, as a read of the wrong kind is.
+        local $KIND_DIES = _deref_kind_dies($op, $sim);
+        local $SoN::IR::NodeFactory::WHOLE_DEREF_DIES = _op_whole_deref_may_die($op) || $KIND_DIES;
         # (A DIVISION is never a store's target: sprintf flags its arguments
         # OPf_MOD, and `sprintf("%d", 1/$d)` floated -- final audit 2026-11-24)
-        local $SoN::IR::NodeFactory::ON_VALUE = ( !( $op->flags & B::OPf_MOD() ) || _op_reads_through_ref($op) || _op_takes_an_element($op)
+        local $SoN::IR::NodeFactory::ON_VALUE = ( !( $op->flags & B::OPf_MOD() ) || $KIND_DIES || _op_reads_through_ref($op) || _op_takes_an_element($op)
                                                   || $op->name =~ /\A(?:i_)?(?:divide|modulo)\z/ ) && ( ( $ctx->{mode} // '' ) ne 'branch' || $ARM_PINS ) ? sub ($n) { local $PIN_OP = $op; _pin_tied_read($sim, $n) } : undef;
         my $name = $op->name;
         my $mode = $ctx->{mode};
@@ -7561,8 +7636,21 @@ class SoN::FromOptree 0.01 {
         }
         # A NAME MADE AT RUN TIME (`defined &$n`, `defined &{"nope"}`) was
         # Defined(the name): true for a sub that does not exist (audit 8 R27).
-        die "GAP: `defined &{EXPR}` (whether a sub named at run time exists) is not yet lowered\n"
-            if $name eq 'defined' && ($op->flags & 4) && $op->first->name eq 'rv2cv';
+        # Asked where it runs: sub_defined(value, package) -- a code value's
+        # sub, or the sub of that name (in the package the statement is in,
+        # unless the name says one) in the stash then.
+        if ($name eq 'defined' && ($op->flags & 4) && $op->first->name eq 'rv2cv' && $sim->stack_depth) {
+            my $v = $sim->pop_node;
+            my $pkg = $factory->make('Constant', value => $CURRENT_PACKAGE // 'main', const_type => 'string',
+                stamp => SoN::IR::Stamp->new(type => 'Str'));
+            my $q = $factory->make_unique('Call', dispatch_kind => 'builtin', name => 'sub_defined',
+                inputs => [ $v, $pkg ], mem => $sim->memory, stamp => SoN::IR::Stamp->new(type => 'Boolean'));
+            # (a read of the stash: where it stands -- but not in an arm with
+            # no Proj of its own, `$ok && defined &{$n}`: two successors)
+            _pin($sim, $q) if defined $sim->control && ( ( $ctx->{mode} // '' ) ne 'branch' || $ARM_PINS );
+            $sim->push_node($q);
+            return ($op->next, 'handled');
+        }
         # @$n, %$n, $$n OF A VALUE OF ANOTHER KIND dies in perl whatever takes
         # it; the wire says it only where an element is read (audit 8 R1:
         # `\@$n`, `f(@$n{"a"})`, `sprintf "%s", %$n` lived). Refused where the
@@ -7571,13 +7659,55 @@ class SoN::FromOptree 0.01 {
                 && _strip_null( $op->first )->name ne 'gv' && $sim->peek_node && $sim->peek_node->stamp) {
             my $sigil = { a => '@', h => '%', s => '$' }->{$1};
             my $t = _ref_kind_type( $sim->peek_node );
-            die "GAP: a dereference of a value perl does not take as that kind (${sigil}{} of a $t) is not yet lowered -- perl dies there\n"
-                if B::SoN::TypeLibrary::deref_dies_of( $sigil, $t, $op->private & 2 );   # OPpHINT_STRICT_REFS
+            # (pinned by _step_op; not in a branch arm with no Proj of its own)
+            die "GAP: a dereference of a value perl does not take as that kind (${sigil}{} of a $t) in an arm that pins nothing is not yet lowered -- perl dies there\n"
+                if $KIND_DIES && ( $ctx->{mode} // '' ) eq 'branch' && !$ARM_PINS;
+            # THE DEREF DIES HERE, whatever takes it: made here as a whole
+            # deref of the value, pinned with its site (ON_VALUE), and what
+            # the op goes on to take is a fresh one of the kind -- never read,
+            # as perl never gets past the die -- so `\%$n`, `@$n{a}` as an
+            # argument, `sprintf "%s", %$n` are the shapes of a right kind.
+            if ($KIND_DIES && $sigil ne '$') {
+                my $n = $sim->pop_node;
+                $factory->make('PostfixDeref', inputs => [$n], mem => $sim->memory, sigil => $sigil,
+                    stamp => SoN::IR::Stamp->new(type => $sigil eq '@' ? 'Array' : 'Hash'));
+                local $SoN::IR::NodeFactory::ON_VALUE = undef;
+                my $fresh = $factory->make_unique($sigil eq '@' ? 'ArrayLiteral' : 'HashLiteral', inputs => [],
+                    stamp => SoN::IR::Stamp->new(type => $sigil eq '@' ? 'ArrayRef' : 'HashRef'));
+                _pin($sim, $fresh) if defined $sim->control;   # (made where it runs, as `{}` is)
+                $sim->push_node($fresh);
+                $KIND_DIES = $KIND_DIES_OP{$$op} = 0;   # (what takes the fresh one cannot die)
+            }
             # ...and $$n OF UNDEF where perl makes the scalar -- a call's
             # argument, `\$$n` (OPf_MOD), `defined $$n` (OPf_SPECIAL) -- is not
             # made on the wire: chalk died, or left $n undef (audit 8 R2).
-            die "GAP: a scalar dereference of undef perl makes the scalar for (autovivification) is not yet lowered\n"
-                if $sigil eq '$' && $t eq 'Undef' && ( $op->flags & ( B::OPf_MOD() | B::OPf_SPECIAL() ) );
+            # (of a `my` scalar: `$x = $x // \(new scalar)` stored, and that
+            # derefed -- Ref[anon], docs/research/2026-12-05-wire-ref-anon.md;
+            # an undef known here needs no test)
+            if ( $sigil eq '$' && ( $op->flags & ( B::OPf_MOD() | B::OPf_SPECIAL() ) ) && _makes_the_scalar($op)
+                    && $t !~ /\A(?:ScalarRef|Ref|GlobRef|CodeRef|ArrayRef|HashRef|Object|BlessedRef|Regex|Str|Int|Num|Boolean)\z/ ) {
+                my $k = _strip_null( $op->first );
+                if ( $k->name eq 'padsv' && !( $k->private & B::OPpLVAL_INTRO() ) && !$ctx->{cells}{ $k->targ } && !$ctx->{cell_params}{ $k->targ } ) {
+                    my $cur = $sim->pop_node;
+                    my $ref = $factory->make_unique('Ref', anon => 1,
+                        inputs => [ $factory->make('Constant', value => undef, const_type => 'undef', stamp => SoN::IR::Stamp->new(type => 'Undef')) ],
+                        stamp => SoN::IR::Stamp->new(type => 'ScalarRef'));
+                    _place($sim, $ref) if defined $sim->control;   # (made where it runs: each run another scalar)
+                    my $new = $t eq 'Undef' ? $ref
+                        : $factory->make_unique('DefinedOr', inputs => [ $cur, $ref ], stamp => SoN::IR::Stamp->new(type => 'Scalar'));
+                    _store_into_slot($cv, $k->targ, $sim, $factory, $ctx, $new);
+                    $sim->push_node($new);
+                    # (of a value of no known kind -- a `my` an eval's body
+                    # keeps in memory -- the deref may die: pinned with its site)
+                    if ( $t ne 'Undef' && ( ( $ctx->{mode} // '' ) ne 'branch' || $ARM_PINS ) ) {
+                        $KIND_DIES = 1;
+                        $SoN::IR::NodeFactory::ON_VALUE //= sub ($n) { local $PIN_OP = $op; _pin_tied_read($sim, $n) };
+                    }
+                }
+                elsif ( $t eq 'Undef' ) {
+                    die "GAP: a scalar dereference of undef perl makes the scalar for (autovivification) is not yet lowered\n";
+                }
+            }
         }
         # A STRING EVAL OF CODE KNOWN HERE (one of a few pure literals) is its
         # value, folded: it reads and writes nothing, so no lexical is seen.
@@ -8741,9 +8871,19 @@ class SoN::FromOptree 0.01 {
             # a CODE reference") -- audit 8 R1.
             # (A name -- `\&foo`, its gv under an ex-list, or `\&{"foo"}`,
             # which strict refs allows -- is the sub of that name.)
-            die "GAP: `\\&\$x` of a value not known to be a code reference is not yet lowered\n"
-                if $under_srefgen && !( _find_gv_op($op) && _only_nulls_over_gv( $op->first ) )
-                && !( $top && $top->isa('SoN::IR::Node::Constant') && ( $top->const_type // '' ) eq 'string' );
+            if ( $under_srefgen && !( _find_gv_op($op) && _only_nulls_over_gv( $op->first ) )
+                && !( $top && $top->isa('SoN::IR::Node::Constant') && ( $top->const_type // '' ) eq 'string' ) ) {
+                # OF A REFERENCE OF ANOTHER KIND perl dies: a die, and a dead
+                # value handed on. (Of a string or undef perl makes a stub.)
+                my $t = _ref_kind_type($top);
+                die "GAP: `\\&\$x` of a value not known to be a code reference is not yet lowered\n"
+                    unless $t =~ /\A(?:ArrayRef|HashRef|ScalarRef|GlobRef|Regex)\z/;
+                _die_here($sim, $factory, $op, _symref_dies_message($top, $t, 1, 'a subroutine', 'subroutine'));
+                $sim->pop_node;
+                $sim->push_node($factory->make('Constant', value => undef, const_type => 'undef',
+                    stamp => SoN::IR::Stamp->new(type => 'Undef')));   # (never read: perl does not get past the die)
+                return ($op->next, 'handled');
+            }
             if ($under_srefgen && $top
                 && $top->isa('SoN::IR::Node::Constant')
                 && ($top->const_type // '') eq 'string'
@@ -8841,8 +8981,17 @@ class SoN::FromOptree 0.01 {
             my $t = _ref_kind_type( $sim->peek_node );
             my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
             my $opens = $t eq 'Undef' && grep { $_->name =~ /\A(?:open|open_dir|socket|accept|pipe_op|sysopen|sockpair)\z/ } _subtree_ops($root);
-            die "GAP: a glob of a value perl does not take as one (`*\$x` of a $t) is not yet lowered -- perl dies there\n"
-                unless $t =~ /Glob|\A(?:Unknown|Scalar|Object|BlessedRef)\z/ || $opens ||$t eq 'Str' && !( $op->private & 2 );   # OPpHINT_STRICT_REFS
+            unless ( $t =~ /Glob|\A(?:Unknown|Scalar|Object|BlessedRef)\z/ || $opens || $t eq 'Str' && !( $op->private & 2 ) ) {   # OPpHINT_STRICT_REFS
+                # PERL DIES HERE, with a message its stamp (and a constant's
+                # value) settles: a die, and a dead glob handed on.
+                my $msg = _symref_dies_message( $sim->peek_node, $t, $op->private & 2, 'a symbol', 'GLOB' )
+                    // die "GAP: a glob of a value perl does not take as one (`*\$x` of a $t) is not yet lowered -- perl dies there\n";
+                _die_here($sim, $factory, $op, $msg);
+                $sim->pop_node;
+                $sim->push_node($factory->make('Constant', value => 'main::STDERR', const_type => 'glob',
+                    stamp => SoN::IR::Stamp->new(type => 'Glob')));   # (never read: perl does not get past the die)
+                return ($op->next, 'handled');
+            }
         }
         if ($name eq 'rv2gv' && $sim->stack_depth > 0) {
             my $top = $sim->peek_node;

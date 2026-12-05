@@ -1,5 +1,5 @@
-# ABOUTME: `%$n` of `my $n = [1]` dies (not a HASH reference): refused by its stamp (audit 8;
-# ABOUTME: it was pinned where it stands); a read of its own kind is not pinned.
+# ABOUTME: `%$n` of `my $n = [1]` dies (not a HASH reference): the deref is pinned where it
+# ABOUTME: stands, as a read that may die, so an eval around it catches the die.
 use v5.42.0;
 use Test2::V0;
 use JSON::PP;
@@ -20,11 +20,6 @@ sub run_perl ($src) { my $f = file($src); scalar qx(/usr/bin/timeout 10 $^X $f 2
 sub wire ($src) {
     my $f = file($src);
     JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null) );
-}
-
-sub refusal ($src) {
-    my $f = file($src);
-    scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>&1 >/dev/null);
 }
 
 # the deref (or element, or exists) of the literal stands on the control chain,
@@ -48,8 +43,7 @@ for my $src (
     'my $n = {a=>1}; my $v = eval { my $s = "@$n"; 1 };',
     'my $n = {a=>1}; my $v = eval { my $c = $#$n; 1 };') {
     is run_perl("use strict; $src $E"), "died\n", "perl dies: $src";
-    # audit 8 R1: now refused by its stamp before it is lowered at all
-    like refusal("use strict; $src $E"), qr/GAP: a dereference of a value perl does not take as that kind/, "refused: $src";
+    ok scalar pinned_reads("use strict; $src $E"), "pinned, with an Exc edge: $src";
 }
 # its own kind cannot die: nothing pinned for it
 for my $src (

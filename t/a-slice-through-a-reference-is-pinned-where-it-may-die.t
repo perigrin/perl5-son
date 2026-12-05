@@ -1,5 +1,5 @@
 # ABOUTME: `@$h[0]` of `my $h = {a=>1}`, `@$a{a}` of `my $a = [1]`: a slice through a reference
-# ABOUTME: may die (not an ARRAY/HASH reference): refused by its stamp, pinned with an Exc edge where unknown.
+# ABOUTME: may die (not an ARRAY/HASH reference): pinned with an Exc edge (its whole deref where the stamp says it dies).
 use v5.42.0;
 use Test2::V0;
 use JSON::PP;
@@ -20,9 +20,11 @@ sub wire ($src) {
     JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null) );
 }
 
-sub refusal ($src) {
-    my $f = file($src);
-    scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>&1 >/dev/null);
+# of the other kind by its stamp: the whole deref of it stands where the slice is, an Exc edge to its eval
+sub pinned_derefs ($src) {
+    my @n   = wire($src)->{methods}{'main::__PROGRAM__'}{nodes}->@*;
+    my %exc = map { $_->{inputs}[0] => 1 } grep { $_->{op} eq 'Exc' } @n;
+    return grep { $_->{op} eq 'PostfixDeref' && defined $_->{control_in} && $exc{ $_->{id} } } @n;
 }
 
 # the Slice stands on the control chain, and the eval's catch is reached from it by an Exc edge
@@ -43,11 +45,8 @@ for my $src (
     'my $n = {a=>1}; my $v = eval { my $c = join ",", @$n[0]; 1 };',
     'my $n = "x"; my $v = eval { my @c = @$n[0]; 1 };') {
     is run_perl("use strict; $src $E"), "died\n", "perl dies: $src";
-    # audit 8 R1: of a value whose stamp is the other kind it is refused by name;
-    # of a value of no known kind it is pinned
-    # (`@{$n}`: the block's $n reads as of no known kind, so it is pinned only)
-    like refusal("use strict; $src $E"), qr/GAP: a dereference of a value perl does not take as that kind/, "refused: $src"
-        unless $src =~ /\@\{\$n\}/;
+    # audit 8 R1: of a value whose stamp is the other kind its whole deref dies there
+    ok scalar(pinned_derefs("use strict; $src $E")) || scalar(pinned_slices("use strict; $src $E")), "its deref pinned: $src";
     my $unknown = $src =~ s/my \$n = ([^;]+);/my \$n = \$ENV{SON_NO_SUCH} \/\/ $1;/r;
     ok scalar pinned_slices("use strict; $unknown $E"), "pinned, with an Exc edge: $unknown";
 }

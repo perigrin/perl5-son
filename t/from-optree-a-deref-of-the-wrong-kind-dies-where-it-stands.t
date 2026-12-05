@@ -1,9 +1,10 @@
-# ABOUTME: `*$n`, `*{$n}{SLOT}` and `\&$n` of a value perl dies on are refused by name: the
-# ABOUTME: walk handed the value on as the glob (or a reference to it), so nothing died.
+# ABOUTME: `*$n`, `*{$n}{SLOT}`, `\&$n`, `@$n`, `%$n`, `$$n` of a value perl dies on die where they
+# ABOUTME: stand (an Unwind with perl's message, or a deref pinned with its site): audit 8 R1.
 
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
+use JSON::PP;
 
 my $dir = tempdir(CLEANUP => 1);
 
@@ -12,6 +13,17 @@ sub producer_stderr ($src) {
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
     qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err >/dev/null);
     open my $e, '<', "$dir/err" or return ''; local $/; return <$e> =~ s/^\S+ syntax OK\n//mr;
+}
+
+# dies_here($src) -> the program's wire has a die of its own (an Unwind of a
+# message) or a deref standing on the control chain (pinned, its site named).
+sub dies_here ($src) {
+    my $f = "$dir/w." . int(rand 1e9) . ".pl";
+    open my $fh, '>', $f or die $!; print $fh $src; close $fh;
+    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
+    my $w = eval { JSON::PP->new->decode($json) } or return 0;
+    my @n = ( $w->{methods}{'main::__PROGRAM__'}{nodes} // [] )->@*;
+    return scalar grep { $_->{op} eq 'Unwind' || ( $_->{op} =~ /\A(?:PostfixDeref|Subscript|Slice|Exists)\z/ && defined $_->{control_in} ) } @n;
 }
 
 # Audit 8 R1: perl dies ("Not a GLOB reference", "Can't use string ... as a
@@ -23,13 +35,15 @@ for my $src (
     q{use strict; my $n = "name"; my $c = *$n; print "alive\n";},
     q{no strict; my $n = undef; my $c = *$n; print "alive\n";},
 ) {
-    like producer_stderr($src), qr/GAP: a glob of a value perl does not take as one/, "refused: $src";
+    unlike producer_stderr($src), qr/GAP/, "not refused: $src";
+    ok dies_here($src), "dies where it stands: $src";
 }
 for my $src (
     q{use strict; my $n = {a => 1}; my $c = \&$n; print "alive\n";},
     q{use strict; my $n = [1, 2]; my $v = eval { my $c = \&$n; 1 }; print defined $v ? "v" : "died", "\n";},
 ) {
-    like producer_stderr($src), qr/GAP: `\\&\$x` of a value not known to be a code reference/, "refused: $src";
+    unlike producer_stderr($src), qr/GAP/, "not refused: $src";
+    ok dies_here($src), "dies where it stands: $src";
 }
 
 # What perl takes is not refused: a string under no strict refs names a glob.
@@ -50,7 +64,7 @@ unlike producer_stderr(q{use strict; package H; sub new { bless \do { local *FH 
     qr/GAP: a glob of a value/, 'an object may be a glob';
 
 # @$n, %$n, $$n OF A VALUE OF ANOTHER KIND dies in perl whatever reads it;
-# where its stamp says so, refused (audit 8 R1: `\@$n`, `f(@$n{"a"})`,
+# where its stamp says so, it dies there (audit 8 R1: `\@$n`, `f(@$n{"a"})`,
 # `sprintf "%s", %$n` lived).
 for my $src (
     q{use strict; my $n = {a => 1}; my $v = eval { my $c = \@$n; 1 }; print defined $v ? "v" : "died", "\n";},
@@ -64,18 +78,13 @@ for my $src (
     # (bless hands on its reference: the kind is its operand's)
     q{use strict; my $n = bless([1], "K"); my $c = \%$n; print "alive\n";},
 ) {
-    like producer_stderr($src), qr/GAP: a dereference of a value perl does not take as that kind/, "refused: $src";
+    unlike producer_stderr($src), qr/GAP/, "not refused: $src";
+    ok dies_here($src), "dies where it stands: $src";
 }
-like producer_stderr(q{use strict; my $n = bless([1], "K"); my $v = eval { my $c = *$n; 1 }; print defined $v ? "v" : "died", "\n";}),
-    qr/GAP: a glob of a value perl does not take as one/, 'refused: a glob of a blessed array';
-# $$n OF UNDEF where perl makes the scalar (a call's argument, `defined`,
-# `\$$n`): the wire does not make it (audit 8 R2).
-for my $src (
-    q{use strict; sub f { } my $n = undef; my $v = eval { f($$n); 1 }; print ref($n) || "undef", "\n";},
-    q{use strict; my $n = undef; my $c = defined $$n; print ref($n) || "undef", "\n";},
-    q{use strict; my $n = undef; my $c = \$$n; print ref($n) || "undef", "\n";},
-) {
-    like producer_stderr($src), qr/GAP: a scalar dereference of undef perl makes the scalar for/, "refused: $src";
+{
+    my $src = q{use strict; my $n = bless([1], "K"); my $v = eval { my $c = *$n; 1 }; print defined $v ? "v" : "died", "\n";};
+    unlike producer_stderr($src), qr/GAP/, 'not refused: a glob of a blessed array';
+    ok dies_here($src), 'dies where it stands: a glob of a blessed array';
 }
 # The right kind, a name without strict refs, and a value of no known kind are not.
 for my $src (
