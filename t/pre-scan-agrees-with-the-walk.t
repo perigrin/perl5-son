@@ -26,11 +26,12 @@ use PvmCorpus qw(read_cases);
 # the loop again (_braun_seal) -- where the scan reads an op as a write the
 # walk does not make one: `$#a = 0` (the array resized, the binding kept), an
 # inner `while` or foreach over the slot, a list assign of the iterator, a
-# grep over the slot. The one the walk found and the scan did not, z/ps12 (an
+# grep over the slot. (Corpus 159's `@p[1 .. $#p]` was one until the scan
+# learned that a list-context range keeps no flip-flop state.) The one the
+# walk found and the scan did not, z/ps12 (an
 # s/// in a postfix `if` on the iterator), is refused by name where it is
 # found (_check_writes) -- the audit's own probe of it.
 my %known = (
-    '159.pl'    => [ ('SLOTS main::f missed=- extra=12') x 2 ],
     'a/aun38.pl' => ['SLOTS ? missed=- extra=1,2'],
     'l/lw22.pl'  => ['SLOTS ? missed=- extra=1'],
     'l/lw31.pl'  => ['SLOTS ? missed=- extra=1'],
