@@ -11809,13 +11809,17 @@ class SoN::FromOptree 0.01 {
                 if $local && !(${ $op->next } && $op->next->name eq 'sassign');
             # (WITH NO VALUE it makes the element a new undef, which exists --
             # at program scope too, where no store came of it: `local $x{k};`
-            # left $x{k} as it was, eighth final audit, R21)
-            die "GAP: local on an array or hash element with no value assigned is not yet lowered -- the element"
-              . " is a new undef\n"
-                if ( $op->private & B::OPpLVAL_INTRO() ) && !( ${ $op->next } && $op->next->name eq 'sassign' )
+            # left $x{k} as it was, eighth final audit, R21. The graph stores
+            # undef into it, and the `local` yields that undef. Only where the
+            # result is dropped or read by `defined`: a store into the result
+            # would be into a constant.)
+            my $local_undef = ( $op->private & B::OPpLVAL_INTRO() ) && !( ${ $op->next } && $op->next->name eq 'sassign' )
                 && !_is_list_assign_target($op)
                 # (a package aggregate's: lowered, `f(local($x[0]), ...)` -- tp10)
                 && _strip_null( $op->first )->name =~ /\Apad[ah]v\z/;
+            die "GAP: local on an array or hash element with no value assigned, whose result is not"
+              . " dropped or read by defined, is not yet lowered\n"
+                if $local_undef && !( ${ $op->next } && $op->next->name =~ /\A(?:nextstate|dbstate|defined|leave|unstack)\z/ );
             _local_elem_scope($op) if $local;
             my $index     = $sim->pop_node;
             my $container = $sim->pop_node;
@@ -11933,6 +11937,13 @@ class SoN::FromOptree 0.01 {
                 my $store = $factory->make('Assign', inputs => [ $sub, $viv ]);
                 _place($sim, $store);
                 $sim->push_node($viv);
+                return ($op->next, 'handled');
+            }
+            if ($local_undef) {
+                my $undef = _undef_constant($factory);
+                _note_literal_mutation($sub);
+                _place($sim, $factory->make('Assign', inputs => [ $sub, $undef ]));
+                $sim->push_node($undef);
                 return ($op->next, 'handled');
             }
             $sim->push_node($sub);
