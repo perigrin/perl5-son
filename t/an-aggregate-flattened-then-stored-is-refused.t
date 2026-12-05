@@ -68,4 +68,9 @@ for my $src (
 }
 like compile('my %h = (a => 1); sub c { delete $h{a}; "c" } sub r { (%h, c()) } print join(",", r()), "\n";'), $gap,
     'refused: a hash flattened beside a call that deletes a key';
+# (A `local` of an element puts a new scalar in its slot: perl's list keeps
+# the old one, `1 2 9` -- yyc169, f8 merge; re-read at the store it was 9)
+like compile($_), $gap, "refused: $_" for
+    'our @a=(1,2); my @b=(@a, local $a[0]=9); print "@b\n";',
+    'our %h=(a=>1); my @b=(values %h, local $h{a}=9); print "@b\n";';
 done_testing;

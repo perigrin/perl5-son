@@ -28029,6 +28029,10 @@ class SoN::FromOptree 0.01 {
                     my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $_ );
                     !$pl || ( SoN::FromOptree::ModSets::conflict( $pl, \@all ) // '' ) !~ /\A(?:store|)\z/
                 } @src;
+                # (a `local` of an element or the aggregate puts a new scalar
+                # in its slot: the list keeps the old one -- yyc169)
+                $only_stores &&= !grep { $$_ && ( $_->private & B::OPpLVAL_INTRO )
+                        && $_->name =~ /\A(?:aelem|helem|multideref|aelemfast|[ah]slice|rv2[ah]v)\z/ } map { _subtree_ops($_) } @later;
                 my $old = $d->{node};
                 if ( $only_stores && $d->{depth} < $sim->stack_depth
                         && refaddr( $sim->node_at( $d->{depth} ) ) == refaddr($old) && defined $sim->memory ) {
