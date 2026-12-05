@@ -40,9 +40,9 @@ for my $src (
 ) {
     unlike err_of($src), qr/GAP/, "lowered: $src";
 }
-# (perl's LVALUE: a reference to a substring of $x, no place on the wire)
-like err_of('my $x = "ab"; my $rf = \((substr($x, 0, 1) = "z")); print ref($rf), "\n";'),
-    qr/GAP: a reference to an assignment/, 'a reference to a substr assignment: refused by name';
+# (perl's LVALUE: a reference to a substring of $x -- t/a-reference-to-a-substr-is-an-lvalue-reference.t)
+unlike err_of('my $x = "ab"; my $rf = \((substr($x, 0, 1) = "z")); print ref($rf), "\n";'),
+    qr/GAP/, 'a reference to a substr assignment: an LVALUE reference';
 # (a hash's list of references, each key a copy: refused by name)
 like err_of('my %h; my @r = \((%h = (k => 7, j => 8))); print scalar(@r), "\n";'),
     qr/GAP: a reference to a list assignment into a hash/, 'references to a hash list assignment: refused by name';

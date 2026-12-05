@@ -121,6 +121,7 @@ sub _extract_fields ($node, $id_remap) {
     if ($op eq 'Ref') {
         my %f = ( ($node->each ? (each => JSON::PP::true) : ()),
                   ($node->fresh_each_pass ? (fresh_each_pass => JSON::PP::true) : ()),
+                  ( defined $node->lvalue ? ( lvalue => $node->lvalue ) : () ),
                   # One that may die names its statement (Unwind's two fields).
                   ( defined $node->line ? ( file => $node->file, line => $node->line ) : () ) );
         return %f ? \%f : undef;

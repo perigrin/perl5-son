@@ -1,0 +1,50 @@
+# ABOUTME: `\substr(...)` and `\(substr(...) = ...)` are an LVALUE reference on the wire: a Ref marked
+# ABOUTME: `lvalue: substr` of a substr Call whose first input is the variable, kept in memory.
+use v5.42.0;
+use Test2::V0;
+use File::Temp qw(tempdir);
+use JSON::PP;
+use lib 'lib';
+use SoN::Verify;
+
+# Audit 8, R18 (trb812): docs/research/2026-12-05-an-lvalue-reference.md.
+my $dir = tempdir( CLEANUP => 1 );
+my $n   = 0;
+sub wire ($src) {
+    my $f = "$dir/p" . ++$n . '.pl';
+    open my $o, '>', $f or die $!;
+    print $o $src;
+    close $o;
+    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$f.err);
+    open my $e, '<', "$f.err" or die $!;
+    return ( join( '', <$e> ), $json );
+}
+for my $src (
+    'my $x = 1; my $rf = \((substr($x, 0, 1) = "z")); print ref($rf), "|$x\n";',
+    'my $s = "abc"; my $r = \substr($s, 1, 1); print ref($r), $$r, "\n";',
+    'our $g = "abc"; my $r = \substr($g, 1); print ref($r), $$r, "\n";',
+) {
+    my ( $err, $json ) = wire($src);
+    unlike $err, qr/GAP/, "lowered: $src";
+    my $w = decode_json($json);
+    my @n = $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
+    my %by = map { ( $_->{id} => $_ ) } @n;
+    my ($ref) = grep { $_->{op} eq 'Ref' && ( $_->{fields}{lvalue} // '' ) eq 'substr' } @n;
+    ok $ref, "an LVALUE reference: $src";
+    my $c = $ref ? $by{ $ref->{inputs}[0] } : {};
+    is [ $c->{op} // '', $c->{fields}{name} // '', scalar( ( $c->{inputs} // [] )->@* ) ], [ 'Call', 'substr', 3 ], "of a substr of three inputs: $src";
+    my $v = $by{ ( $c->{inputs} // [-1] )->[0] // -1 } // {};
+    $v = $by{ $v->{inputs}[0] } // {} while ( $v->{op} // '' ) eq 'Coerce';   # (a builtin's operand, typed)
+    like $v->{op} // '', qr/\A(?:PadAccess|EntryDef|CellRead)\z/, "its first input the variable: $src";
+    is [ map { "$_->{rule}: $_->{detail}" } SoN::Verify::verify($w)->{violations}->@* ], [], "verifies: $src";
+}
+# (V16 rejects one of another shape)
+{
+    my ( undef, $json ) = wire('my $s = "abc"; my $r = \substr($s, 1, 1); print ref($r), "\n";');
+    my $w = decode_json($json);
+    my ($ref) = grep { $_->{op} eq 'Ref' && $_->{fields}{lvalue} } $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
+    my ($k) = grep { $_->{op} eq 'Constant' } $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
+    $ref->{inputs} = [ $k->{id} ];
+    ok( ( grep { $_->{rule} eq 'lvalue-ref' } SoN::Verify::verify($w)->{violations}->@* ), 'V16: an LVALUE reference of other than a substr: rejected' );
+}
+done_testing;

@@ -8584,6 +8584,35 @@ class SoN::FromOptree 0.01 {
             my @k = $$k && $k->name eq 'null' && ( $k->flags & B::OPf_KIDS ) ? _operand_kids_of_list($k) : ($k);
             # (to a store into substr or vec, its LVALUE: audit 8, R18; a
             # list assignment is a reference to each target, read after it)
+            # AN LVALUE REFERENCE: `\substr($x, ...)`, `\(substr(...) = V)` --
+            # a Ref marked lvalue of a substr Call [variable now, offset,
+            # length]; after a store, its length is V's (audit 8, R18, trb812;
+            # docs/research/2026-12-05-an-lvalue-reference.md)
+            my @real = grep { $$_ && $_->name !~ /\A(?:pushmark|null)\z/ } @k;
+            if ( @real == 1 && $sim->stack_depth && ( $name eq 'srefgen' || !$sim->has_mark || $sim->stack_depth - $sim->mark_depth == 1 ) ) {
+                my $o = _strip_null( $real[0] );
+                my $sub = $o->name eq 'substr' && ( $o->flags & B::OPf_MOD ) ? 1
+                        : $o->name eq 'sassign' && _strip_null( $o->last )->name eq 'substr' ? 2 : 0;
+                my $top = $sim->node_at( $sim->stack_depth - 1 );
+                # (the store is the version it made: the 4-argument substr; the stack holds V)
+                $top = $sim->memory if $sub == 2;
+                if ( $sub && blessed($top) && $top->isa('SoN::IR::Node::Call') && ( $top->name // '' ) eq 'substr' ) {
+                    my @in = $top->inputs->@*;
+                    my ( $var, $off, $len, $repl ) = @in;
+                    $var = $var->inputs->[0] while blessed($var) && $var->operation eq 'Coerce';   # (`our $g`: read as a string)
+                    if ( blessed($var) && $var->operation =~ /\A(?:PadAccess|EntryDef|CellRead)\z/ && ( eval { $var->sigil } // '$' ) eq '$'
+                         && ( $sub == 1 ? @in == 2 || @in == 3 : @in == 4 ) ) {
+                        my $now = defined $sim->memory ? _at_memory( $factory, $var, $sim->memory ) // $var : $var;
+                        $len = $factory->make('Length', inputs => [$repl], stamp => SoN::IR::Stamp->new(type => 'Int')) if $sub == 2;
+                        $len //= $factory->make('Constant', value => undef, const_type => 'undef', stamp => SoN::IR::Stamp->new(type => 'Undef'));
+                        my $sc = $factory->make('Call', inputs => [ $now, $off, $len ], dispatch_kind => 'builtin', name => 'substr',
+                            stamp => SoN::IR::Stamp->new(type => 'Str'));
+                        if ( $name eq 'refgen' && $sim->has_mark ) { $sim->pop_to_mark } else { $sim->pop_node }
+                        $sim->push_node( $factory->make('Ref', inputs => [$sc], lvalue => 'substr', stamp => SoN::IR::Stamp->new(type => 'ScalarRef')) );
+                        return ( $op->next, 'handled' );
+                    }
+                }
+            }
             die "GAP: a reference to an assignment (`\\(\$v = ...)`) is to its target, which is not yet lowered\n"
                 if grep { $$_ && $_->name !~ /\A(?:pushmark|null)\z/ && _returns_its_target($_)
                           && _strip_null($_)->name ne 'aassign'

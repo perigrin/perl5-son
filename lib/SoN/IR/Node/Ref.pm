@@ -23,6 +23,10 @@ class SoN::IR::Node::Ref :isa(SoN::IR::Node::UnaryOp) {
     # names its statement's file and line, the two an Unwind and a warn Call
     # carry. Part of its content, as a Divide's: at another line it dies
     # differently.
+    # AN LVALUE REFERENCE (`\substr($x, 0, 1)`, `\(substr(...) = ...)`):
+    # 'substr', its input a substr Call [variable, offset, length] -- perl's
+    # PVLV, `ref` LVALUE (docs/research/2026-12-05-an-lvalue-reference.md).
+    field $lvalue :param :reader = undef;
     field $file :param :reader = undef;
     field $line :param :reader = undef;
 
@@ -30,7 +34,7 @@ class SoN::IR::Node::Ref :isa(SoN::IR::Node::UnaryOp) {
     method op_str()    { '\\' }
 
     method content_hash() {
-        return join('|', 'Ref', ($each ? 'each' : ()), ($fresh_each_pass ? 'fresh' : ()),
+        return join('|', 'Ref', ($each ? 'each' : ()), ($fresh_each_pass ? 'fresh' : ()), ( defined $lvalue ? ( 'lvalue', $lvalue ) : () ),
             ( defined $line ? ( 'site', $file // '', $line ) : () ),
             $self->_serialize_inputs());
     }

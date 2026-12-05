@@ -389,6 +389,9 @@ sub _describe ( $n, $by ) {
 #   want-caller          V15 (2026-12-05): a node made in its caller's context
 #                        (`want: caller`) in the program, or read by other than
 #                        the sub's Return through merges and choices.
+#   lvalue-ref           V16 (2026-12-05): a Ref marked lvalue that is not of a
+#                        builtin substr Call [scalar variable (through its
+#                        Coerce), offset, length].
 #   effect-floating      V2b: an effect on no control chain -- a Print, a
 #                        builtin the EffectTable pins, a division that may
 #                        fault, and (audit 3) a sub call, a store's target too.
@@ -765,6 +768,19 @@ sub _graph_v2 ( $name, $g, $res ) {
                     . join( ', ', map { "$_->[0]{op}#$_->[0]{id}" } grep { $_->[0]{op} !~ $CONTROL && !$memphi->( $_->[0] ) } ( $cons{ $n->{id} } // [] )->@* ) )
                 unless $to_return->( $n->{id}, {} );
         }
+    }
+
+    # (V16) AN LVALUE REFERENCE (docs/research/2026-12-05-an-lvalue-reference.md)
+    # is of a builtin substr Call of three inputs, the first a scalar variable.
+    for my $n ( grep { $_->{op} eq 'Ref' && defined _fields($_)->{lvalue} } @nodes ) {
+        my @in = grep { defined } ( $n->{inputs} // [] )->@*;
+        my $c = @in == 1 ? $by{ $in[0] } : undef;
+        my $v = $c ? $by{ ( $c->{inputs} // [] )->[0] // '' } : undef;
+        $v = $by{ ( $v->{inputs} // [] )->[0] // '' } while $v && $v->{op} eq 'Coerce';   # (a builtin's operand, typed)
+        $bad->( $n, 'lvalue-ref', 'an LVALUE reference of ' . ( $c ? "$c->{op}#$c->{id}" : scalar(@in) . ' inputs' ) )
+            unless ( _fields($n)->{lvalue} // '' ) eq 'substr' && $c && $c->{op} eq 'Call' && ( _fields($c)->{name} // '' ) eq 'substr'
+                && ( _fields($c)->{dispatch_kind} // '' ) eq 'builtin' && scalar( ( $c->{inputs} // [] )->@* ) == 3
+                && $v && $v->{op} =~ /\A(?:PadAccess|EntryDef|CellRead)\z/ && ( _fields($v)->{sigil} // '$' ) eq '$';
     }
 
     # (V8) PHIS PAIR WITH THEIR REGION; MEMORY AND VALUES DO NOT MIX.
