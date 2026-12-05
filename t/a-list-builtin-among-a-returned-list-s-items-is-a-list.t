@@ -1,5 +1,5 @@
 # ABOUTME: A list builtin (reverse, keys, values, localtime...) among the items of a returned list is
-# ABOUTME: called for a list there, and the last item's scalar face (a lone one's too) its scalar-context value.
+# ABOUTME: called for a list there, and the last item's scalar face its scalar-context value; a lone one is the caller's context's.
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
@@ -47,11 +47,11 @@ for my $c (
 }
 
 # R23 (trs364 trl099): a lone caller (localtime, gmtime) as the sub's value
-# had one face, the list: chalk's scalar reading of it was its count.
-# localtime and gmtime get both faces; caller, an effect on the chain, is refused.
-like( ( wire('package P; sub w { caller() } package main; print scalar(P::w()), "\n";') )[0],
-    qr/GAP: a sub whose value is caller's/, 'a lone caller: refused by name (one node on the chain)' );
+# had one face, the list: chalk's scalar reading of it was its count. It is
+# made once, in the caller's context threaded in: one value, `want: caller`
+# (docs/research/2026-12-05-list-assign-targets-and-the-caller-s-context.md).
 for my $src (
+    'package P; sub w { caller() } package main; print scalar(P::w()), "\n";',
     'sub w { localtime(0) } print scalar(w()) =~ /1970/ ? "y" : "n", "\n";',
     'sub w { return gmtime(0) } print scalar(w()) =~ /1970/ ? "y" : "n", "\n";',
 ) {
@@ -61,7 +61,7 @@ for my $src (
     my ($name) = grep { /::w\z/ } keys $w->{methods}->%*;
     my %by = map { ( $_->{id} => $_ ) } $w->{methods}{$name}{nodes}->@*;
     my ($ret) = grep { $_->{op} eq 'Return' } values %by;
-    is [ map { $by{$_}{fields}{want} // 'none' } $ret->{inputs}->@* ], [ 'list', 'scalar' ], "a list face and a scalar face: $src";
+    is [ map { $by{$_}{fields}{want} // 'none' } $ret->{inputs}->@* ], ['caller'], "one value, in its caller's context: $src";
 }
 
 done_testing;

@@ -1507,7 +1507,10 @@ class SoN::Deparse 0.01 {
             # INFERRED result, and a bare `return` infers Undef -- which bound
             # `my @e = bare()` through `$eff`, one undef where perl has the
             # empty list. The context perl compiled the call in is the fact.
+            # (`caller`: the context its own caller hands on -- none the
+            # walk knows, as no `want` was before it was said)
             my $want = ($n->{fields} // {})->{want} // '';
+            $want = '' if $want eq 'caller';
             # A CALL'S RECORDED CONTEXT OUTRANKS ITS STAMP. A sub returning
             # `$r->@*` is stamped List, and `my $n = items(...)` in scalar
             # context bound it to an ARRAY temporary -- which ran the call in
@@ -1519,7 +1522,7 @@ class SoN::Deparse 0.01 {
             # a list caller the last element (chalk's Context::leaves). Read
             # only by the Return that follows it, it is spelled in that
             # `return`, where perl ran it.
-            if ($is_call && !defined(($n->{fields} // {})->{want})) {
+            if ($is_call && $want eq '') {
                 # A Region or Loop names it as a predecessor, not a value.
                 my @readers = grep {
                     ($_->{op} // '') !~ /\A(?:Region|Loop|Proj|If)\z/
@@ -6419,7 +6422,7 @@ class SoN::Deparse 0.01 {
                 die "GAP: a function exit merges a returned list with a scalar;"
                   . " a call returned in the caller's context is bound to one\n"
                     if $exit && $c && ($c->{op} // '') eq 'Call'
-                    && !defined(($c->{fields} // {})->{want})
+                    && ( ($c->{fields} // {})->{want} // 'caller' ) eq 'caller'
                     && $self->_callee_returns_list($c);
                 $assign{$_} .= sprintf("%s = %s;\n", $var, $e) for @arms;
             }

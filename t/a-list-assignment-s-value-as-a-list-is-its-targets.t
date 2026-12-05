@@ -1,5 +1,5 @@
 # ABOUTME: A list assignment whose value is read as a list -- in map's or foreach's list, beside
-# ABOUTME: another argument, under a reference, counted with an undef target -- is refused by name.
+# ABOUTME: another argument, under a reference, counted with an undef target -- is its targets.
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
@@ -22,7 +22,10 @@ sub err_of ($src) {
     open my $e, '<', "$f.err" or die $!;
     return join '', <$e>;
 }
-my $GAP = qr/GAP: a list assignment whose value is read as a list|GAP: a reference to an assignment/;
+# (docs/research/2026-12-05-list-assign-targets-and-the-caller-s-context.md:
+# no new shape -- the targets are demoted, read after the store, handed as
+# places; chalk's t/bootstrap/ir/llvm-a-list-assignment-read-as-a-list-is-
+# its-targets.t runs them against perl)
 for my $src (
     'my $x = 1; my $y = 5; my @m = map { $_ . "m" } (($y, $x) = split(/,/, "7,8")); print "@m\n";',
     'my $x = 1; my $y = 5; for my $e (($y, $x) = split(/,/, "7,8")) { print "$e," } print "\n";',
@@ -31,16 +34,23 @@ for my $src (
     'my $x = 1; my $y = 5; sub f { join(",", @_) } print f((($y, $x) = split(/,/, "7,8"))), "\n";',
     'my $x = 1; my $y = 5; my $n = () = (($x, undef, $y) = (7, 8, 9)); print "$n\n";',
     'my @a = (1, 2); my $rf = \(@a = (7, 8)); print ref($rf), "\n";',
-    'my $x = "ab"; my $rf = \((substr($x, 0, 1) = "z")); print ref($rf), "\n";',
-) {
-    like err_of($src), $GAP, "refused by name: $src";
-}
-for my $src (
+    'my %h = (k => 1); my $rf = \((%h = (k => 7))); print ref($rf), "\n";',
     'my $x = 1; my $y = 5; my $n = () = (($x, $y) = (7, 8, 9)); print "$n\n";',
-    'my ($x, $y) = (1, 5); my $n = (($x, $y) = (7, 8, 9)); print "$n\n";',
     'my $x = 1; my $y = 5; sub f { join(",", @_) } print f(($x, $y) = ($y, $x)), "\n";',
 ) {
     unlike err_of($src), qr/GAP/, "lowered: $src";
 }
-
+# (perl's LVALUE: a reference to a substring of $x, no place on the wire)
+like err_of('my $x = "ab"; my $rf = \((substr($x, 0, 1) = "z")); print ref($rf), "\n";'),
+    qr/GAP: a reference to an assignment/, 'a reference to a substr assignment: refused by name';
+# (a hash's list of references, each key a copy: refused by name)
+like err_of('my %h; my @r = \((%h = (k => 7, j => 8))); print scalar(@r), "\n";'),
+    qr/GAP: a reference to a list assignment into a hash/, 'references to a hash list assignment: refused by name';
+# (the pre-pass: a `my` target of a list assignment handed to a call lives in memory)
+{
+    my $src = 'my ($x, $y) = (1, 5); sub f { join(",", @_) } print f((($y, $x) = split(/,/, "7,8"))), "\n";';
+    my $f = "$dir/w.pl"; open my $o, '>', $f or die; print $o $src; close $o;
+    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
+    unlike $json, qr/"record" : true/, 'its first assignment is a store, not a record: the targets live in memory';
+}
 done_testing;

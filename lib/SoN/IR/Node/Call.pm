@@ -52,6 +52,10 @@ class SoN::IR::Node::Call :isa(SoN::IR::Value) {
     # 10,20,30 in list context, and the two entersubs differ only in this flag
     # (sKS vs lKS). Absent for a call whose context was not recorded.
     field $want :param :reader = undef;
+    # (`caller`: the sub's own caller's context, threaded in -- a way into
+    # the sub's value made in it; docs/research/2026-12-05-list-assign-
+    # targets-and-the-caller-s-context.md, part 2)
+    method set_want($w) { $want = $w }
 
     # THE BLOCK EVAL (or try) whose body this call is in, in its graph, or
     # undef: the callee's own die names no eval, so the call says which

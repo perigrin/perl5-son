@@ -71,7 +71,8 @@ check( $_, 'either' ) for
     'my ($x, $y); my @l = ((($x, $y) = (7,8)), $x = 9); print "@l\n";',
     'my ($x, $y); sub z { 0 } my @l = ((($x, $y) = (7,8)), z()); print "@l\n";',
     'my @a = (1,2,3); my @l = ((@a[0,1] = (7,8)), $a[0] = 9); print "@l\n";';
-check( 'my ($x, $y); my @m = map { $x = 0; $_ } (($x, $y) = (7, 8)); print "@m\n";', 'refused' );
+# (audit 8 R8: lowered, each item the place of its target -- docs/research/2026-12-05-list-assign-targets-and-the-caller-s-context.md)
+check( 'my ($x, $y); my @m = map { $x = 0; $_ } (($x, $y) = (7, 8)); print "@m\n";', 'either' );
 # Q18, Q14, Q15, Q12
 check( $_, 'refused' ) for
     'my $r = \(my $v = 1); sub c { $v = 9; 0 } my @l = ($$r, c()); print "@l\n";',
