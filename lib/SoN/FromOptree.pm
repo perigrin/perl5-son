@@ -379,7 +379,7 @@ class SoN::FromOptree 0.01 {
     sub _in_call_arg_ternary_arm ($op) {
         my $p = eval { $op->parent };
         $p = eval { $p->parent } while $p && $$p && $p->name =~ /\A(?:null|list)\z/;
-        return $p && $$p && $p->name eq 'cond_expr' && _ternary_is_call_arg($p);
+        return $p && $$p && $p->name eq 'cond_expr' && ( _ternary_is_call_arg($p) || _ternary_list_feeds_an_alias($p) );
     }
 
     # Is this ternary one of a sub call's arguments, under its nulled wrappers?
@@ -787,6 +787,10 @@ class SoN::FromOptree 0.01 {
     # store in an arm was an SSA rebind nothing outside the arm could see.
     # The renames below read it too.
     our $ADDR_TAKEN;
+    # $STALE_ALIAS_SCAN: set by _address_taken -- the stale-alias rule of
+    # _refuse_aliased_call_list then dies "stale alias" with the `my` items
+    # it found pushed here
+    our $STALE_ALIAS_SCAN;
     # A DEMOTED FOREACH ITERATOR'S ELEMENT, targ => [list, index], while its
     # body is walked: SoN::IR::NodeFactory builds the iterator's PadAccess as
     # that element (aliases-as-places). Local to each CV's walk.
@@ -2206,6 +2210,22 @@ class SoN::FromOptree 0.01 {
             }
         };
         $visit->($root);
+
+        # A FOREACH ITEM THE BODY STORES BY NAME, under a `my` iterator: perl's
+        # alias reads the item as it then is. The iterator and each such `my`
+        # item live in memory, so the iterator is its element, read where it
+        # is read (_translate_foreach_array's $iter_is_element) -- eighth
+        # final audit, R5: `for my $e ($x) { $x .= "a"; print $e }` was `1`.
+        for my $e ( $STALE_ALIAS_SCAN ? () : grep { $_->name eq 'enteriter' && !( $_->flags & 64 ) || $_->name =~ /\A(?:map|grep)start\z/ } _subtree_ops($root) ) {
+            local $ADDR_TAKEN = \%taken;
+            local $STALE_ALIAS_SCAN = [];
+            eval { _refuse_aliased_call_list( $cv, $e ); 1 } and next;
+            next unless $@ eq "stale alias\n";
+            $taken{$_} = 1 for ( $e->name eq 'enteriter' && $e->targ || () ), grep { /\A\d+\z/ } $STALE_ALIAS_SCAN->@*;
+            # (a hash's values: the iterator is its element though the list
+            # is a call's -- chalk's alias list of them is the hash's own)
+            $taken{"values-alias:$$e"} = 1 if grep { $_ eq 'values' } $STALE_ALIAS_SCAN->@*;
+        }
 
         # A CLASS FIELD IS NOT A PAD SLOT. Its storage is the instance's, read
         # and written as a FieldAccess, and a demoted slot is a PadAccess --
@@ -6518,11 +6538,34 @@ class SoN::FromOptree 0.01 {
                 return scalar grep { my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $_ );
                     !$pl ? @reached : SoN::FromOptree::ModSets::conflict( $pl, $pl->{levels}[0]{loc} =~ /\AL:/ ? \@by_name : \@reached ) } @agg;
             };
+            my @stale = !@stores ? () : grep { $stale->($_) } map { _handed_on_leaves($_) }
+                # (a map's or grep's $_ is read where read but over a ?:'s arm)
+                $op->name eq 'enteriter' ? @it : grep { _strip_null($_)->name eq 'cond_expr' } @it;
+            # READ THROUGH ITS ALIAS where each item is its place on the wire,
+            # the `my` iterator and each `my` item in memory (marked so by
+            # _address_taken, which runs this rule first): a variable or an
+            # element in the list or a ?:'s arm; under the topic or a package
+            # iterator an array or a list assignment's; under a `my` iterator
+            # `values %h` alone, where nothing may free a value. Not a map's
+            # or grep's $_ but over a ?: of variables; not a package iterator
+            # the body writes (its store is a rebinding, read again where the
+            # element is not). -- eighth final audit, R5.
+            my @pad = map { $_->targ } grep { $_->name eq 'padsv' } @stale;
+            my $my_iter = $op->name eq 'enteriter' ? $op->targ : 0;
+            my %direct = map { ${ _strip_null($_) } => 1 } @it;
+            if ( @stale && ( $op->name eq 'enteriter' || !grep { $_->name ne 'padsv' } @stale )
+                 && ( $my_iter || !grep { $_->{loc} eq ( $iter // '' ) } @eff )
+                 && !grep { !( ( $direct{$$_} || $_->name eq 'padsv' ) && $_->name =~ /\A(?:padsv|gvsv|rv2sv|helem|aelem|multideref|aelemfast(?:_lex)?)\z/
+                               || !$my_iter && $_->name =~ /\A(?:pad|rv2)av\z|\Aaassign\z/
+                               || $my_iter && $direct{$$_} && $_->name eq 'values' && @it == 1
+                                  && !grep { $_->name =~ /\A(?:delete|undef|aassign|entersub|entereval|leaveeval|dofile|require)\z/ } map { _subtree_ops($_) } @body ) } @stale ) {
+                if ($STALE_ALIAS_SCAN) { push $STALE_ALIAS_SCAN->@*, @pad, ( grep { $_->name eq 'values' } @stale ) ? 'values' : (); die "stale alias\n" }
+                @stale = () if $ADDR_TAKEN && !grep { !$ADDR_TAKEN->{$_} } ( $my_iter || () ), @pad,
+                    ( grep { $_->name eq 'values' } @stale ) ? "values-alias:$$op" : ();
+            }
             die "GAP: a foreach, map or grep over a variable, a hash element or an array beside other items, which its"
               . " body may store by name, is not yet lowered -- perl's alias reads it as it then is, the walk binds its value\n"
-                if @stores && grep { $stale->($_) } map { _handed_on_leaves($_) }
-                    # (a map's or grep's $_ is read where read but over a ?:'s arm)
-                    $op->name eq 'enteriter' ? @it : grep { _strip_null($_)->name eq 'cond_expr' } @it;
+                if @stale;
         }
         for my $k ( _alias_list_item_ops($op) ) {
             my $p = _strip_null($k);
@@ -6607,6 +6650,13 @@ class SoN::FromOptree 0.01 {
             # eighth final audit, R4: `$_++ for $a[$#a]; print "@a"` was `1 2 3`)
             _note_literal_mutation($n) if $p && $n->operation eq 'Subscript';
             $ALIAS_STATS{ 'list-' . ( $p ? 'place' : 'value' ) }++ if $n isa SoN::IR::Node::Access;
+            # (A ?: OF SCALARS is its arm's: each arm its place, as an item --
+            # eighth final audit, R5: `for my $e ($k ? $x : "d")`)
+            if ( !$p && $n isa SoN::IR::Node::TernaryExpr ) {
+                my ( $c, $t, $f ) = $n->v1_inputs->@*;
+                my ( $tp, $fp ) = _alias_list_items( [ $t, $f ], $factory )->@*;
+                $p = _make_ternary( $factory, $c, $tp, $fp ) if refaddr($tp) != refaddr($t) || refaddr($fp) != refaddr($f);
+            }
             push @out, $p // $n;
         }
         return \@out;
@@ -17087,7 +17137,8 @@ class SoN::FromOptree 0.01 {
         return $array->can('operation') && $array->operation eq 'ArrayLiteral'
             && !defined( eval { $array->symbol } )
             && ( $array->stamp ? $array->stamp->type : '' ) ne 'ArrayRef'    # (a [...] is a container)
-            && !grep( { $_ isa SoN::IR::Node::Access && $_->place } $array->inputs->@* ) ? 1 : 0;
+            && !grep( { $_ isa SoN::IR::Node::Access && $_->place
+                        || $_ isa SoN::IR::Node::TernaryExpr && grep { $_ isa SoN::IR::Node::Access && $_->place } $_->v1_inputs->@[ 1, 2 ] } $array->inputs->@* ) ? 1 : 0;
     }
 
     # _demoted_rebinds($op) -> whether a write _op_writes_key found rebinds a
@@ -19301,7 +19352,7 @@ class SoN::FromOptree 0.01 {
         # it happens, so nothing is written back at the pass's end and a die
         # leaving the pass leaves the element written (final audit class G).
         # Over a list of temporaries (no one's variable) the slot is a copy.
-        my $iter_is_element = $demoted_iter && !_list_of_temporaries($array);
+        my $iter_is_element = $demoted_iter && ( !_list_of_temporaries($array) || $ADDR_TAKEN->{"values-alias:$$enteriter"} );
         # (A LIST A CALL RETURNS -- `values %h`, a grep's -- may be perl's
         # aliases of what the call read: its element is no place on the wire.)
         die "GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's"
