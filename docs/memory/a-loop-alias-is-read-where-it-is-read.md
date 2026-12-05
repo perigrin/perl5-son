@@ -26,6 +26,10 @@ Strategy "fail closed, then lower".
   `values %h` or an array beside other items the body's OWN ops store
   (a call's store into an element is read through the alias and stays
   lowered -- t/an-iterator-read-after-a-call-that-stores-its-list.t).
+  Only a foreach, or a map/grep over a `?:`: a map's `$_` and a foreach's
+  topic over an element or `values` are read where read (design B); the
+  first cut refused 39 SAME probes for it (trf120...) -- sweep a new
+  refusal before believing its scope.
 - R6 printf/die lists ask the operand rule; R7 push/unshift and a
   multi-item foreach ask `_refuse_moved_handed_on`; R19 a post-op's value
   handed to an aliasing consumer is refused; R21 `local $h{k};` with no
