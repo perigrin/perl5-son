@@ -1,28 +1,28 @@
 #!/bin/bash
-# ABOUTME: Cloud-session setup for perl5-son: perl 5.42.0, SoN's XS, chalk at the pinned commit, perl's t/.
+# ABOUTME: Cloud-session setup for perl5-son: perl 5.44.0, SoN's XS, chalk at the pinned commit, perl's t/.
 # ABOUTME: Runs as root from the perl5-son checkout; every path the tools and tests expect is created here.
 set -euo pipefail
 
-PREFIX=/home/runner/.local/share/pvm/versions/5.42.0   # the prebuilt perl's RUNPATH and @INC are fixed to this
+PREFIX=/home/runner/.local/share/pvm/versions/5.44.0   # where the tests name it
 DEV=/home/perigrin/dev                                  # 4 tests name /home/perigrin/dev/perl5 directly
 CHALK_PIN=5948f648                                      # tools/chalk-lib-roundtrip.pl's pinned commit
 PERL5_PIN=94e5086608bcf1d01cd2d836f11ca8378a3320b6                              # full SHA: GitHub will not fetch an abbreviated one; the blead commit perl t/ was measured at
 REPO=$(pwd)
 
-# perl 5.42.0, prebuilt by pvm. It is not relocatable, so it goes at its own prefix.
+# perl 5.44.0, prebuilt by pvm (relocatable), at the pvm prefix the tests name.
 mkdir -p "$PREFIX"
-curl -fsSL https://github.com/perigrin/pvm/releases/download/perl-5.42.0/perl-5.42.0-linux-amd64.tar.gz \
+curl -fsSL https://github.com/perigrin/pvm/releases/download/perl-5.44.0/perl-5.44.0-linux-amd64.tar.gz \
   | tar -xz -C "$PREFIX"
 ln -sf "$PREFIX/bin/perl" /usr/local/bin/perl
 ln -sf "$PREFIX/bin/prove" /usr/local/bin/prove
 export PATH="$PREFIX/bin:$PATH"
-perl -e 'die "wrong perl $^V\n" unless $^V eq v5.42.0'
+perl -e 'die "wrong perl $^V\n" unless $^V eq v5.44.0'
 
 # cpanfile deps: only YAML::PP is not core; chalk needs nothing beyond core.
 # cpanm from CPAN itself. The cloud proxy allows www.cpan.org but not cpanmin.us,
 # cpan.metacpan.org or cpanmetadb, so both cpanm and its package index come from there, and
 # Debian's cpanm is a wrapper that needs the system perl's libraries. The dist's bin/cpanm
-# is fatpacked, so running it with 5.42.0 installs into 5.42.0.
+# is fatpacked, so running it with 5.44.0 installs into 5.44.0.
 curl -fsSL -o /tmp/cpanm.tgz https://www.cpan.org/authors/id/M/MI/MIYAGAWA/App-cpanminus-1.7047.tar.gz
 echo "963e63c6e1a8725ff2f624e9086396ae150db51dd0a337c3781d09a994af05a5  /tmp/cpanm.tgz" | sha256sum -c -
 tar -xzOf /tmp/cpanm.tgz App-cpanminus-1.7047/bin/cpanm > /usr/local/bin/cpanm

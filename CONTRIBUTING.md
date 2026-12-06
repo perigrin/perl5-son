@@ -7,7 +7,7 @@ for differential comparison, not a production consumer.
 
 ## Tech stack
 
-Perl 5.42.0, managed with plenv. `perl` on PATH is 5.42.0.
+Perl 5.44.0 (owner, 2026-12-06). Call it by path or put it first on PATH.
 
 ## Commands that check it
 

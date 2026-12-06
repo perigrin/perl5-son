@@ -10,7 +10,7 @@ WriteMakefile(
     ABSTRACT         => 'Sea of Nodes IR for Perl 5',
     AUTHOR           => 'Chris Prather <chris@prather.org>',
     LICENSE          => 'perl_5',
-    MIN_PERL_VERSION => '5.042000',
+    MIN_PERL_VERSION => '5.044000',
     PREREQ_PM        => {
         'B' => '0',
     },

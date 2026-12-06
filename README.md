@@ -130,7 +130,7 @@ or code generation targets benefit both.
 
 ## Requirements
 
-Perl 5.42.0 or later. A C compiler for the FieldInfo XS component.
+Perl 5.44.0 or later. A C compiler for the FieldInfo XS component.
 
 ## Installation
 

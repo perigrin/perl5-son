@@ -18,5 +18,5 @@ Two traps met while lowering audit 8 R3 and R7:
    array `grows` it (push, unshift): a grow reallocates, the SVs survive.
 
 **How to apply:** for a hook on "every op", grep the op's own handler
-call sites too; for an aliasing fix, check perl 5.42 on shrinking shapes
+call sites too; for an aliasing fix, check perl (5.44 since 2026-12-06; this said 5.42) on shrinking shapes
 before calling them the same as growing ones.
