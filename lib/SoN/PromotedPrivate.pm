@@ -71,7 +71,7 @@ sub private_checker ($wire) {
         my $f = _fields($n);
         my ( $op, $sig, $sym ) = ( $n->{op}, $f->{sigil} // '', $f->{symbol} );
         if ( $op eq 'Subscript' ) {
-            my $c = $name_of->( $g, $by{$g}{ $n->{inputs}[0] // '' } ) // return undef;
+            my $c = __SUB__->( $g, $by{$g}{ $n->{inputs}[0] // '' } ) // return undef;
             return undef unless $c =~ /\A(?:my)?[\@%]/;
             my $ix = $by{$g}{ $n->{inputs}[1] // '' };
             # (V14's own rule, Q10: an array index names an element only as
@@ -108,7 +108,9 @@ sub private_checker ($wire) {
     # assignment binds a new scalar to a name, a push or unshift leaves the
     # elements there are -- through every call it makes.
     my ( %quiet_sub, $quiet, $quiet_sub );
-    $quiet_sub = sub ( $h, $s, $seen ) {
+    # ($quiet hands itself to $quiet_sub, and each calls itself as __SUB__: a
+    # closure that names itself holds itself and the graphs, never freed)
+    $quiet_sub = sub ( $h, $s, $seen, $quiet ) {
         my $k = $h . "\0" . ( $s // '' );
         return $quiet_sub{$k} if exists $quiet_sub{$k};
         return 1 if $seen->{$k}++;
@@ -119,7 +121,7 @@ sub private_checker ($wire) {
     $quiet = sub ( $g, $n, $s = undef, $seen = {}, $read_at = undef ) {
         if ( $sub_call->($n) ) {
             my $t = $callees->($n) or return 0;
-            return !grep { !$quiet_sub->( $_, $s, $seen ) } @$t;
+            return !grep { !$quiet_sub->( $_, $s, $seen, __SUB__ ) } @$t;
         }
         return 1 unless $n->{mem_out} || $n->{op} =~ $STORE_OP;
         return 1 if $n->{op} eq 'Call' && $QUIET_BUILTIN{ _fields($n)->{name} // '' };
@@ -300,7 +302,7 @@ sub private_checker ($wire) {
             next if $n->{op} eq 'Assign' && _fields($n)->{record};
             if ( $sub_call->($n) ) {
                 my $t = $callees->($n);
-                $q = 0, last unless $t && @$t && !grep { !$m->{$_} || !$quiet_body->( $_, $seen ) } @$t;
+                $q = 0, last unless $t && @$t && !grep { !$m->{$_} || !__SUB__->( $_, $seen ) } @$t;
                 next;
             }
             $q = 0, last

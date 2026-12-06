@@ -73,7 +73,7 @@ sub _alias_private ( $wire, $res ) {
         return 'agg:' . ( $f->{sigil} // '' ) . ( $f->{package} ? "$f->{package}::" : '' ) . $f->{symbol} if $op eq 'EntryDef';
         return 'my:' . ( $f->{sigil} // '' ) . $f->{symbol} if $op eq 'PadAccess' && $f->{shared};
         return 'agg:' . ( $f->{sigil} // '' ) . $f->{symbol} if $op =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && defined $f->{symbol};
-        if ( $op eq 'Subscript' ) { my $c = $src->( $g, $by{$g}{ $n->{inputs}[0] // '' } ); return defined $c ? "elem:$c" : undef }
+        if ( $op eq 'Subscript' ) { my $c = __SUB__->( $g, $by{$g}{ $n->{inputs}[0] // '' } ); return defined $c ? "elem:$c" : undef }
         return undef;
     };
     # what each graph's own stores name, and the subs it calls (undef: one not known here)
@@ -120,7 +120,7 @@ sub _alias_private ( $wire, $res ) {
         my %w = ( $own{$g} // {} )->%*;
         for my $c ( grep { $_->{op} eq 'Call' && ( _fields($_)->{dispatch_kind} // '' ) ne 'builtin' } values $by{$g}->%* ) {
             my $t = $callees->( $g, $c ) or return $writes{$g} = { any => 1 };
-            for my $h ( $t->@* ) { my $hw = $writes->( $h, $seen ); return $writes{$g} = { any => 1 } if $hw->{any}; %w = ( %w, $hw->%* ) }
+            for my $h ( $t->@* ) { my $hw = __SUB__->( $h, $seen ); return $writes{$g} = { any => 1 } if $hw->{any}; %w = ( %w, $hw->%* ) }
         }
         return $writes{$g} = \%w;
     };
@@ -482,7 +482,7 @@ sub _graph_v2 ( $name, $g, $res ) {
     my $in_arm;
     $in_arm = sub ( $n, $d = 0 ) {
         $d < 8 && grep { $_->[0]{op} eq 'Phi' || $_->[0]{op} =~ /^(?:TernaryExpr|And|Or|DefinedOr)$/ && $_->[1] > 0
-                         || $_->[0]{op} eq 'Coerce' && $in_arm->( $_->[0], $d + 1 ) } ( $cons{ $n->{id} } // [] )->@*;
+                         || $_->[0]{op} eq 'Coerce' && __SUB__->( $_->[0], $d + 1 ) } ( $cons{ $n->{id} } // [] )->@*;
     };
     # (V13) A STORE IS INTO A PLACE. An Assign's target is a variable, an
     # element, a field, a cell (a MakeCell, or a closure's CellParam), a slice, an aggregate, a dereference, a ?: of
@@ -607,7 +607,7 @@ sub _graph_v2 ( $name, $g, $res ) {
             return $alias_list{ $c->{id} } if exists $alias_list{ $c->{id} };
             $alias_list{ $c->{id} } = 0;
             my @u = grep { $live{ $_->[0]{id} } } ( $cons{ $c->{id} } // [] )->@*;
-            return $alias_list{ $c->{id} } = ( @u && !grep { !$is_place_use->(@$_) } @u ) ? 1 : 0;
+            return $alias_list{ $c->{id} } = ( @u && !grep { !__SUB__->(@$_) } @u ) ? 1 : 0;
         }
         return $i < ( $f->{targets} // 1 ) if $op eq 'Assign';
         # (a control node's control predecessor -- an alias list made where it
@@ -677,7 +677,7 @@ sub _graph_v2 ( $name, $g, $res ) {
             my $c = $container->($n) or return undef;
             return 'through-ref' if $c->{op} =~ /^(?:Subscript|Slice)$/;
             return 'through-ref' if $c->{op} eq 'PadAccess' && ( _fields($c)->{sigil} // '$' ) eq '$';
-            return $place_class->($c);
+            return __SUB__->($c);
         }
         return ( $n->{stamp} // '' ) =~ /^(?:Array|List|Hash)$/ ? undef : 'through-ref';
     };
@@ -762,7 +762,7 @@ sub _graph_v2 ( $name, $g, $res ) {
                 my ( $c, $i ) = @$_;
                 !( $c->{op} eq 'Return' && $i == 0
                    || ( $c->{op} eq 'Phi' && !_fields($c)->{memory} || $c->{op} =~ /\A(?:And|Or|DefinedOr|TernaryExpr)\z/ )
-                      && $to_return->( $c->{id}, $seen ) )
+                      && __SUB__->( $c->{id}, $seen ) )
             } @c;
         };
         for my $n ( grep { ( _fields($_)->{want} // '' ) eq 'caller' } @nodes ) {
