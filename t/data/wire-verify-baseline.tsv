@@ -60,7 +60,7 @@
 # inputs other than itself are all one node) is new, and 0: such a Phi is forwarded to its init
 # at sealing and not written (the 9a producer wrote 25 over the corpus and the probes).
 corpus	#cases	431
-corpus	#graphs	1067
+corpus	#graphs	1066
 corpus	#wires	431
 probes	#cases	542
 probes	#graphs	799
