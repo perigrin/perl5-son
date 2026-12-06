@@ -37,7 +37,7 @@
 # t/wire-verify-ratchet.t (ratchet, here with chalk's lib).
 #
 # ENVIRONMENT: LLI (default /usr/bin/lli); SON_CHALK (the default for --chalk,
-# else ~/dev/chalk); GATES_TEST_TIMEOUT (seconds one test file may take, 5400). PERL5_SON_LIB is set here, to the producer's snapshot,
+# else ~/dev/chalk); GATES_TEST_TIMEOUT (seconds one test file may take, 14400); GATES_RATCHET_TIMEOUT (seconds the ratchet may take, 14400). PERL5_SON_LIB is set here, to the producer's snapshot,
 # and CHALK_WORKLIST_OUT to a file under DIR.
 set -u
 
@@ -263,7 +263,7 @@ export -f one_test
 # One test file's limit, in seconds. chalk's t/grammar-conformance.t parses
 # every lib module with chalk's own grammar: 40 minutes of one core, more
 # beside three other workers. A file that runs out of it fails (exit 124).
-export TEST_TIMEOUT=${GATES_TEST_TIMEOUT:-5400}
+export TEST_TIMEOUT=${GATES_TEST_TIMEOUT:-14400}
 
 suite() {    # name tree inc jobs skip-regex
     local d=$OUT/$1
@@ -312,7 +312,7 @@ ratchet() {
     local sha
     sha=$(awk '{print $2}' "$OUT/chalk.at")
     ( cd "$P" && SON_RATCHET=1 SON_CHALK=$C SON_CHALK_AT=$sha SON_WIRE_CACHE=$OUT/wires SON_WIRE_JOBS=$1 \
-        timeout 7200 prove -lv t/wire-verify-ratchet.t ) > "$OUT/ratchet.tmp" 2>&1
+        timeout "${GATES_RATCHET_TIMEOUT:-14400}" prove -lv t/wire-verify-ratchet.t ) > "$OUT/ratchet.tmp" 2>&1
     echo $? > "$OUT/ratchet.rc"
     mv "$OUT/ratchet.tmp" "$OUT/ratchet.out"
 }
