@@ -851,6 +851,9 @@ class SoN::FromOptree 0.01 {
     # its stamp says perl does not take as that kind (_deref_kind_dies).
     our $KIND_DIES;
     my %KIND_DIES_OP;
+    # %CODE_ITSELF: the srefgen of a `\&$n` whose $n is a code reference
+    # (by op address): it hands on the code itself, no reference to it.
+    my %CODE_ITSELF;
     # %PINNED_MAY_DIE: the reads pinned only because they may die (by
     # refaddr) -- memory versions that change nothing, unlike a tied FETCH.
     our %PINNED_MAY_DIE;
@@ -9061,6 +9064,8 @@ class SoN::FromOptree 0.01 {
         # A REFERENCE TO AN ASSIGNMENT is to its target, perl's lvalue:
         # `\(my $v = 1)` is `\$v` (fifth final audit, Q18). The value on the
         # stack is not that place: refused by name.
+        # (`\&$n` of a code reference: the code, left as it is -- %CODE_ITSELF)
+        return ($op->next, 'handled') if $name eq 'srefgen' && delete $CODE_ITSELF{$$op};
         if ( ( $name eq 'srefgen' || $name eq 'refgen' ) && ( $op->flags & B::OPf_KIDS ) ) {
             my $k = $op->first;
             $k = $k->first while $$k && $k->name eq 'null' && ( $k->flags & B::OPf_KIDS ) && ${ $k->first } && !${ $k->first->sibling };
@@ -9370,6 +9375,20 @@ class SoN::FromOptree 0.01 {
                 # OF A REFERENCE OF ANOTHER KIND perl dies: a die, and a dead
                 # value handed on. (Of a string or undef perl makes a stub.)
                 my $t = _ref_kind_type($top);
+                # OF A CODE REFERENCE, the code itself (ttri0678).
+                if ( $t eq 'CodeRef' ) {
+                    $CODE_ITSELF{$$nx} = 1;
+                    return ($op->next, 'handled');
+                }
+                # OF A KNOWN UNDEF OR INTEGER, perl's stub of that name, which
+                # a numeric or empty name puts in main (`main::5`, `main::`):
+                # never defined, so a call of it dies (ttri0854 ttri1206).
+                if ( $top && $top->isa('SoN::IR::Node::Constant') && ( $top->const_type // '' ) =~ /\A(?:undef|integer)\z/ ) {
+                    $sim->pop_node;
+                    $sim->push_node($factory->make('Constant', value => 'main::' . ( $top->value // '' ), const_type => 'code',
+                        stamp => SoN::IR::Stamp->new(type => 'Code')));
+                    return ($op->next, 'handled');
+                }
                 die "GAP: `\\&\$x` of a value not known to be a code reference is not yet lowered\n"
                     unless $t =~ /\A(?:ArrayRef|HashRef|ScalarRef|GlobRef|Regex)\z/;
                 _die_here($sim, $factory, $op, _symref_dies_message($top, $t, 1, 'a subroutine', 'subroutine'));

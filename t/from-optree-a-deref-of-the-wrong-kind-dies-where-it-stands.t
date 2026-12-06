@@ -97,4 +97,27 @@ for my $src (
     unlike producer_stderr($src), qr/GAP: a dereference of a value/, "not refused: $src";
 }
 
+# `\&$n` LIVES (strict refs does not cover it) of a code reference -- the code
+# itself -- and of a known undef or integer, where perl makes a stub of that
+# name in main (`main::`, `main::5`): the sub's Constant, no die (ttri0678
+# ttri0854 ttri1206; f8-c had refused them).
+sub code_of ($src) {
+    my $f = "$dir/c." . int(rand 1e9) . ".pl";
+    open my $fh, '>', $f or die $!; print $fh $src; close $fh;
+    my $w = eval { JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null) ) } or return 'no wire';
+    my @n = ( $w->{methods}{'main::__PROGRAM__'}{nodes} // [] )->@*;
+    return 'a die' if grep { $_->{op} eq 'Unwind' } @n;
+    my ($c) = grep { $_->{op} eq 'Constant' && ( $_->{fields}{const_type} // '' ) eq 'code' } @n;
+    return $c ? $c->{fields}{value} : ( grep { $_->{op} eq 'Ref' } @n ) ? 'a Ref' : 'the value';
+}
+for my $c (
+    [ q{use strict; my $n = sub { 7 }; my $c = \&$n; print $c->(), ref($n), "\n";}, 'the value' ],
+    [ q{use strict; my $n = undef; my $c = \&$n; print ref($c), "\n";}, 'main::' ],
+    [ q{use strict; my $n = 5; my $c = \&$n; print ref($c), "\n";}, 'main::5' ],
+) {
+    my ( $src, $want ) = @$c;
+    unlike producer_stderr($src), qr/GAP/, "not refused: $src";
+    is code_of($src), $want, "perl's code value: $src";
+}
+
 done_testing;
