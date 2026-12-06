@@ -17,3 +17,8 @@ call each other: one hands itself to the other as an argument (PromotedPrivate's
 t/bootstrap/ir/wire-reads-frees-what-it-checks.t hold it with a weak
 reference to every node. To find a leak: decode one wire, run one step 1000
 times, read VmRSS from /proc/$$/status before and after.
+
+**Scope:** this is perl's reference counting (perl frees no cycle before
+global destruction), and these tools run under perl. Chalk does not copy
+perl's memory management, on purpose (the owner, 2026-12-06): self-hosted,
+an unreachable cycle that no DESTROY observes is chalk's runtime's to free.
