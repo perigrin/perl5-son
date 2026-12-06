@@ -73,6 +73,7 @@ use SoN::IR::Node::CellWrite;
 use SoN::IR::Node::CellParam;
 use SoN::IR::Node::Parameter;
 use SoN::IR::Node::Subscript;
+use SoN::IR::Node::Lvalue;
 use SoN::IR::Node::Call;
 use SoN::IR::Node::HashLiteral;
 use SoN::IR::Node::ListAppend;
@@ -123,7 +124,7 @@ my %DATA_CLASSES = map { $_ => "SoN::IR::Node::$_" } qw(
     And Or BitAnd BitOr BitXor LeftShift RightShift
     Assign Repeat Match NotMatch DefinedOr Xor Range Yada IsaOp
     Not Negate Complement Defined UnaryPlus Increment Ref RefType Length Count
-    PadAccess FieldAccess EntryDef EntryWrite ArgsSource Wantarray Exists Delete ElemRestore LocalAlias CellRead CellParam Parameter Subscript Slice
+    PadAccess FieldAccess EntryDef EntryWrite ArgsSource Wantarray Exists Delete ElemRestore LocalAlias CellRead CellParam Parameter Subscript Slice Lvalue
     Call HashLiteral ArrayLiteral ListAppend MakeCell CellWrite
     Interpolate AnonSub
     RegexMatch RegexSubst RegexSubstCount RegexCapture

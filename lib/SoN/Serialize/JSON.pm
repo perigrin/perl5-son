@@ -444,6 +444,9 @@ sub _extract_fields ($node, $id_remap) {
         my %f = ( ( defined $node->kind ? ( kind => $node->kind ) : () ), _stash_has($node) );
         return %f ? \%f : undef;
     }
+    if ($op eq 'Lvalue') {
+        return { kind => $node->kind };
+    }
     if ($op eq 'LocalAlias') {
         return { name => $node->name };
     }

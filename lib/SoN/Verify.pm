@@ -392,6 +392,9 @@ sub _describe ( $n, $by ) {
 #   lvalue-ref           V16 (2026-12-05): a Ref marked lvalue that is not of a
 #                        builtin substr Call [scalar variable (through its
 #                        Coerce; a captured one's MakeCell), offset, length].
+#   lvalue-place         V17 (2026-12-06): an Lvalue (a magic lvalue place) that
+#                        is not a substr [scalar variable, offset, length] or an
+#                        arylen [array] place.
 #   effect-floating      V2b: an effect on no control chain -- a Print, a
 #                        builtin the EffectTable pins, a division that may
 #                        fault, and (audit 3) a sub call, a store's target too.
@@ -616,7 +619,7 @@ sub _graph_v2 ( $name, $g, $res ) {
         return 1 if $op eq 'Call' && ( B::SoN::EffectTable::reads_state( $f->{name} ) // '' ) eq 'variable';
         return 1 if $op =~ /^(?:AnonSub|RegexSubst|Transliterate|Chomp)$/;
         return $i == 0
-            if $op =~ /^(?:Subscript|Exists|Delete|Count|PostfixDeref|ElemRestore|Ref|LocalAlias|VarDecl|MakeCell|CellRead|EntryWrite|CellWrite)$/;
+            if $op =~ /^(?:Subscript|Exists|Delete|Count|PostfixDeref|ElemRestore|Ref|LocalAlias|VarDecl|MakeCell|CellRead|EntryWrite|CellWrite|Lvalue)$/;
         return 0;
     };
     my %mutated;
@@ -781,6 +784,21 @@ sub _graph_v2 ( $name, $g, $res ) {
             unless ( _fields($n)->{lvalue} // '' ) eq 'substr' && $c && $c->{op} eq 'Call' && ( _fields($c)->{name} // '' ) eq 'substr'
                 && ( _fields($c)->{dispatch_kind} // '' ) eq 'builtin' && scalar( ( $c->{inputs} // [] )->@* ) == 3
                 && $v && $v->{op} =~ /\A(?:PadAccess|EntryDef|CellRead|MakeCell)\z/ && ( _fields($v)->{sigil} // '$' ) eq '$';
+    }
+
+    # (V17) A MAGIC LVALUE PLACE (docs/research/2026-12-06-a-magic-lvalue-place.md)
+    # is a place: a substr of a scalar variable [variable, offset, length], or
+    # $#a of an array [array].
+    for my $n ( grep { $_->{op} eq 'Lvalue' } @nodes ) {
+        my ( $f, @in ) = ( _fields($n), ( $n->{inputs} // [] )->@* );
+        my $v = $by{ $in[0] // '' };
+        $v = $by{ ( $v->{inputs} // [] )->[0] // '' } while $v && $v->{op} eq 'Coerce';
+        my $k = $f->{kind} // '';
+        my $ok = $f->{place} && !defined $n->{mem_in} && $v && (
+            $k eq 'substr' ? @in == 3 && $v->{op} =~ /\A(?:PadAccess|EntryDef|CellRead|MakeCell)\z/ && ( _fields($v)->{sigil} // '$' ) eq '$'
+          : $k eq 'arylen' ? @in == 1 && ( $v->{op} =~ /\A(?:ArrayLiteral|PostfixDeref)\z/ || $v->{op} =~ /\A(?:PadAccess|EntryDef)\z/ && ( _fields($v)->{sigil} // '' ) eq '@' )
+          : 0 );
+        $bad->( $n, 'lvalue-place', "an Lvalue of kind '$k' of " . ( $v ? "$v->{op}#$v->{id}" : scalar(@in) . ' inputs' ) ) unless $ok;
     }
 
     # (V8) PHIS PAIR WITH THEIR REGION; MEMORY AND VALUES DO NOT MIX.
