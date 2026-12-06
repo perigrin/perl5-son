@@ -22481,6 +22481,26 @@ class SoN::FromOptree 0.01 {
         return 0;
     }
 
+    # _aassign_copies_a_container($op) -> true when $op is `my @e = SRC` (one
+    # `my` aggregate target) and SRC names a container the aassign handler
+    # copies where it stands ($copies_container: a pad aggregate, or @_ in a
+    # sub that changes it): that literal is pinned, so an arm holding it
+    # needs an If -- `my @e = @_ if $c` hung the copy off the control beside
+    # the merge (probe u/uo16). Over-approximated where a pad aggregate's
+    # literal flattens: an If whose arm pins nothing.
+    sub _aassign_copies_a_container ($op) {
+        return 0 unless $op->name eq 'aassign';
+        my @t = grep { $_->name ne 'pushmark' } _list_kids( $op->last );
+        return 0 unless @t == 1 && $t[0]->name =~ /\Apad[ah]v\z/;
+        for my $k ( map { _strip_null($_) } _list_kids( $op->first ) ) {
+            return 1 if $k->name =~ /\Apad[ah]v\z/;
+            return 1 if $OPS_CV && $k->name eq 'rv2av' && ( $k->flags & B::OPf_KIDS ) && _strip_null( $k->first )->name eq 'gv'
+                && ( eval { _op_gv( $OPS_CV, _strip_null( $k->first ) )->NAME } // '' ) eq '_'
+                && ( _args_may_change($OPS_CV) || _args_change_whole($OPS_CV) );
+        }
+        return 0;
+    }
+
     # A CALL OR sprintf ARGUMENT is OPf_MOD too, with OPpLVAL_DEFER: a deferred
     # lvalue only the callee can write, and the call already pins its arm. It
     # is not a store -- except an element of a LEXICAL ARRAY, whose write
@@ -22859,7 +22879,7 @@ class SoN::FromOptree 0.01 {
             return 1 if $ADVANCES_CONTROL_OP{$name};
             # A builtin the effect table pins advances control as a call does.
             return 1 if B::SoN::EffectTable::on_chain($name);
-            return 1 if _op_places_a_store($op);
+            return 1 if _op_places_a_store($op) || _aassign_copies_a_container($op);
             # AND ANY OP _step HOLDS TO PLACING A STORE (a /g match's pos()):
             # it is on the chain wherever it is walked (U9), so its arm needs
             # an If -- `while ($d && $t =~ /\G.../gc)` hung the match off the
