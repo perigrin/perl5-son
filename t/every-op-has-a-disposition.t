@@ -28,7 +28,9 @@ use SoN::FromOptree::OpMap;
 # op list, so a new op in a new perl release shows up here rather than as an
 # unexplained GAP months later. (Measured: 5.38->5.44 added 8 ops and removed
 # none -- classname, allstart, anystart, anywhile, substr_left, multiparam,
-# paramstore, paramtest. The last three are 5.44's and are unknown here today.)
+# paramstore, paramtest. The last three are 5.44's signature ops: multiparam
+# and paramtest have handlers, paramstore is paramtest's. The project runs on
+# perl 5.44 since 2026-12-06; this test runs there.)
 
 # Ops CONSUMED BY ANOTHER OP'S HANDLER. Each is the tail of a construct whose
 # opener is handled and which skips forward past this op, so it is never
@@ -54,7 +56,11 @@ use SoN::FromOptree::OpMap;
 # left it too, and have a handler now, which qualifies the name with A.
 my %CONSUMED_BY_OPENER = map { $_ => 1 } qw(
     leaveeval leavetry leavegiven leavewhen
+    paramstore
 );
+# paramstore is the tail of a 5.44 signature default, null[paramtest[paramstore]]:
+# paramtest's handler walks the default up to it and binds the parameter there.
+# Checked by translating the construct (t/a-multiparam-signature-binds-its-parameters.t).
 
 # Ops with no disposition and no construct that reaches them yet. Listing them
 # is the point: each is a KNOWN hole, not an oversight, and the list should

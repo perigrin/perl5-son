@@ -4145,6 +4145,45 @@ class SoN::FromOptree 0.01 {
                 next;
             }
 
+            # A 5.44 SIGNATURE DEFAULT: null[paramtest(other)[paramstore[EXPR]]]
+            # after multiparam. paramtest is argdefelem and argelem in one: it
+            # tests the argument (absent, undef or false by its private flags,
+            # as argdefelem's), runs EXPR on its ->other arm, and paramstore
+            # stores the value in the parameter's slot. Lowered as argdefelem's
+            # default and bound as argelem's parameter. A placeholder's `$=`
+            # has a stub for EXPR: no default, nothing to bind.
+            if ($name eq 'paramtest') {
+                my $store = $op->first;                     # paramstore
+                if ($store->first->name eq 'stub') {
+                    $op = $store->next;
+                    next;
+                }
+                my (undef, $index, $targ) = _default_site($cv, $op);
+                my $node;
+                if (_signature_default_is_branch($cv, $op)) {
+                    _signature_default_as_branch($cv, $op, $sim, $factory,
+                        $opmap, \%visited);
+                    delete $SoN::FromOptree::BRANCHED_DEFAULT{$$store};
+                    $node = $sim->pop_node;
+                }
+                else {
+                    my $arm = $sim->snapshot;
+                    my $base_depth = $arm->stack_depth;
+                    _walk_branch($cv, $op->other, $arm, $factory, $opmap,
+                        \%visited, undef, 0, $$store);
+                    die "GAP: a signature default with an effect\n"
+                        unless $arm->control == $sim->control
+                            && $arm->stack_depth == $base_depth + 1;
+                    $node = _make_parameter($factory, $index,
+                        _padname($cv, $targ), '$',
+                        default_when => _default_when($op),
+                        inputs       => [$arm->pop_node]);
+                }
+                _bind_parameter($cv, $sim, $factory, $ctx, $targ, $node);
+                $op = $store->next;
+                next;
+            }
+
             # `||=`, `&&=`, `//=`: see _handle_logassign.
             if ($name eq 'orassign' || $name eq 'andassign' || $name eq 'dorassign') {
                 $op = _handle_logassign($cv, $op, $sim, $factory, $opmap,
@@ -12256,8 +12295,6 @@ class SoN::FromOptree 0.01 {
             # whole sub from the wire with no diagnostic. Those evals now
             # report (B/SoN.pm), which is what makes stamping here safe to try
             # -- a mistake announces itself instead of deleting a sub.
-            my %SIGIL_STAMP = ('@' => 'Array', '%' => 'Hash');
-            my $stamp_type  = $SIGIL_STAMP{$sigil};
 
             # A DEFAULT, when the argdefelem kid ran: its value is on the
             # stack (OPf_STACKED, 64), and the kid's private field says when
@@ -12277,39 +12314,30 @@ class SoN::FromOptree 0.01 {
                 %default = (default_when => $when, inputs => [$sim->pop_node]);
             }
 
-            my $node = $branched // $factory->make('Parameter',
-                %default,
-                index => 0 + $index,
-                name  => $varname,
-                sigil => $sigil,
-                ($stamp_type
-                    ? (stamp => SoN::IR::Stamp->new(type => $stamp_type))
-                    : ()),
-            );
-            # A DEMOTED PARAMETER IS READ FROM ITS SLOT, so the argument must
-            # be stored there. Passing `$v` on to a call demotes it (the
-            # callee's @_ aliases it), and with no store every read found the
-            # slot empty: `sub g ($v) { defined($v) ? f($v) : 'u' }` answered
-            # 'u' for every argument.
-            if ($ctx->{addr_taken}{$targ}) {
-                my $loc = $factory->make('PadAccess',
-                    targ => $targ,
-                    do { my ($sg, $sy) = _padparts($cv, $targ);
-                         (sigil => $sg, symbol => $sy) },
-                    ($ctx->{shared_lexicals}{$targ} ? (shared => 1) : ()),
-                    mem => $sim->memory);
-                my $store = $factory->make('Assign', inputs => [$loc, $node]);
-                _place($sim, $store);
-            }
-            # AND IT IS STORED, NOT BOUND -- sassign's rule. A lookup of a
-            # demoted slot is empty by design; bound, an s/// on the
-            # parameter took the Parameter as its subject and the rewrite
-            # reached no read: `sub f ($x) { $x =~ s/b/B/; $x }` gave abc.
-            $sim->define($targ, $node) unless $ctx->{addr_taken}{$targ};
+            my $node = $branched // _make_parameter($factory, $index,
+                $varname, $sigil, %default);
+            _bind_parameter($cv, $sim, $factory, $ctx, $targ, $node);
             # A VOID argelem LEAVES NOTHING: pushed, the last parameter sat
             # under the body, and a last statement that yields nothing (an
             # if/else storing an element) returned it -- `XY` for `12`.
             $sim->push_node($node) unless ($op->flags & 3) == 1;   # OPf_WANT_VOID
+            return ($op->next, 'handled');
+        }
+
+        # multiparam -- perl 5.44's SIGNATURE: one op binds every positional
+        # parameter and the slurpy one, where 5.42 had argcheck + an argelem
+        # each (see _multiparam). A parameter with a default is bound at its
+        # paramtest instead, where its default is lowered. It leaves nothing.
+        if ($name eq 'multiparam') {
+            my $sig = _multiparam($cv);
+            die "GAP: a named signature parameter is not yet lowered\n"
+                if $sig->{named};
+            for my $p ($sig->{params}->@*) {
+                next if $sig->{defaulted}{ $p->{targ} };
+                _bind_parameter($cv, $sim, $factory, $ctx, $p->{targ},
+                    _make_parameter($factory, $p->{index}, $p->{name},
+                        $p->{sigil}));
+            }
             return ($op->next, 'handled');
         }
 
@@ -25056,16 +25084,38 @@ class SoN::FromOptree 0.01 {
         # parameters before it.
         my %branched;
         for (my $o = $cv->START; ref($o) && $$o; $o = $o->next) {
-            next unless $o->name eq 'argdefelem';
+            next unless $o->name eq 'argdefelem' || $o->name eq 'paramtest';
             my $is = _default_arm_is_branch($o, \%branched);
             return $is if $$o == $$op;
-            $branched{ $o->next->targ } = 1 if $is;
+            $branched{ (_default_site($cv, $o))[2] } = 1 if $is;
         }
         return 0;
     }
 
+    # _default_site($cv, $op) -> ($stop, $index, $targ) for a signature
+    # default's op: the op its arm converges on, the argument's index and the
+    # parameter's pad slot. 5.42's argdefelem serves the argelem after it;
+    # 5.44's paramtest holds the slot itself and its arm ends at paramstore.
+    sub _default_site ($cv, $op) {
+        if ($op->name eq 'paramtest') {
+            my ($p) = grep { $_->{targ} == $op->targ }
+                _multiparam($cv)->{params}->@*;
+            return ($op->first, $p->{index}, $op->targ);
+        }
+        my ($index) = eval { $op->next->aux_list($cv) };
+        return ($op->next, $index // 0, $op->next->targ);
+    }
+
+    # When a default applies, from argdefelem's or paramtest's private flags
+    # (asked of B: OPpARG_IF_UNDEF / OPpPARAM_IF_UNDEF 128, *_IF_FALSE 64).
+    sub _default_when ($op) {
+        return ($op->private & 128) ? 'undef'
+             : ($op->private & 64)  ? 'false'
+             :                        'absent';
+    }
+
     sub _default_arm_is_branch ($op, $branched) {
-        my $stop = ${ $op->next };
+        my $stop = ${ $op->name eq 'paramtest' ? $op->first : $op->next };
         return 0 if _arm_has_element_store($op->other, $stop);
         return 1 if _arm_advances_control($op->other, $stop)
                  || _arm_has_die($op->other, $stop);
@@ -25108,17 +25158,15 @@ class SoN::FromOptree 0.01 {
     our %BRANCHED_DEFAULT;
     sub _signature_default_as_branch ($cv, $op, $sim, $factory, $opmap,
                                       $visited) {
-        my $elem = $op->next;
-        my ($index) = eval { $elem->aux_list($cv) };
-        $index = 0 unless defined $index;
-        my $pname = _padname($cv, $elem->targ);
+        my ($elem, $index, $targ) = _default_site($cv, $op);
+        my $pname = _padname($cv, $targ);
         # A CLOSURE OVER THE PARAMETER reads it from a slot the branch's value
         # never reaches; the anon sub's body saw the raw argument or nothing.
         my $written;
         my @q = (eval { $cv->ROOT } // ());
         while (my $o = shift @q) {
             next unless ref($o) && $$o;
-            $written = 1 if _writes_pad_slot($o, $elem->targ);
+            $written = 1 if _writes_pad_slot($o, $targ);
             die "GAP: a signature default with an effect, on a parameter a"
               . " closure captures, is not yet lowered\n"
                 if $o->name eq 'anoncode'
@@ -25143,14 +25191,12 @@ class SoN::FromOptree 0.01 {
         # "$$r" }` printed 591 for perl's 001.
         die "GAP: a signature default with an effect, on a parameter a"
           . " reference is taken to and the body writes, is not yet lowered\n"
-            if $written && _address_taken($cv, undef, 1)->{ $elem->targ };
+            if $written && _address_taken($cv, undef, 1)->{ $targ };
         my $raw = $factory->make('Parameter',
             index => 0 + $index,
             name  => $pname,
             sigil => '$');
-        my $when = ($op->private & 128) ? 'undef'
-                 : ($op->private & 64)  ? 'false'
-                 :                        'absent';
+        my $when = _default_when($op);
         my $bool = SoN::IR::Stamp->new(type => 'Boolean');
         my $test = $when eq 'undef'
             ? $factory->make('Defined', inputs => [$raw], stamp => $bool)
@@ -29679,6 +29725,102 @@ class SoN::FromOptree 0.01 {
             push @todo, grep { defined } $n->v1_inputs->@*;
         }
         return 1;
+    }
+
+    # _make_parameter($factory, $index, $name, $sigil, %default) -- a
+    # declared parameter, STAMPED FROM ITS SIGIL (see argelem in _step): `@a`
+    # is an Array, `%h` a Hash; a scalar's type comes from the callsite.
+    sub _make_parameter ($factory, $index, $name, $sigil, %default) {
+        my $stamp_type = { '@' => 'Array', '%' => 'Hash' }->{$sigil};
+        return $factory->make('Parameter',
+            %default,
+            index => 0 + $index,
+            name  => $name,
+            sigil => $sigil,
+            ($stamp_type
+                ? (stamp => SoN::IR::Stamp->new(type => $stamp_type))
+                : ()),
+        );
+    }
+
+    # _bind_parameter($cv, $sim, $factory, $ctx, $targ, $node) -- the
+    # parameter $node is what its pad slot $targ holds from here on.
+    sub _bind_parameter ($cv, $sim, $factory, $ctx, $targ, $node) {
+        # A DEMOTED PARAMETER IS READ FROM ITS SLOT, so the argument must
+        # be stored there. Passing `$v` on to a call demotes it (the
+        # callee's @_ aliases it), and with no store every read found the
+        # slot empty: `sub g ($v) { defined($v) ? f($v) : 'u' }` answered
+        # 'u' for every argument.
+        if ($ctx->{addr_taken}{$targ}) {
+            my $loc = $factory->make('PadAccess',
+                targ => $targ,
+                do { my ($sg, $sy) = _padparts($cv, $targ);
+                     (sigil => $sg, symbol => $sy) },
+                ($ctx->{shared_lexicals}{$targ} ? (shared => 1) : ()),
+                mem => $sim->memory);
+            my $store = $factory->make('Assign', inputs => [$loc, $node]);
+            _place($sim, $store);
+        }
+        # AND IT IS STORED, NOT BOUND -- sassign's rule. A lookup of a
+        # demoted slot is empty by design; bound, an s/// on the
+        # parameter took the Parameter as its subject and the rewrite
+        # reached no read: `sub f ($x) { $x =~ s/b/B/; $x }` gave abc.
+        $sim->define($targ, $node) unless $ctx->{addr_taken}{$targ};
+    }
+
+    # _multiparam($cv) -> perl 5.44's signature, or undef for a sub without
+    # one (or a perl that has no multiparam). Measured on 5.44:
+    #
+    #   sub f ($x, $y = 5, @rest)  multiparam(1..2 $x,$y,@rest)
+    #                                null[paramtest(other)[$y][paramstore[$y][const 5]]]
+    #   method m ($v)              multiparam(2 $self,$v)  methstart/SELF_IN_PAD
+    #
+    # aux_list is (min, max, slurpy sigil or '', a pad slot per positional,
+    # the slurpy's slot): 0 is an unnamed placeholder. The invocant is the
+    # first positional when methstart follows with OPpSELF_IN_PAD (64); it is
+    # no parameter, as under 5.42's argcheck, which counted only the declared
+    # ones -- so indices count from the first declared parameter. `mandatory`
+    # is argcheck's first aux field, the positional count (see _cv_signature
+    # in B::SoN). Named parameters (`:$alpha`) are not in aux_list: only
+    # string() shows them, so they are flagged from there and refused.
+    sub _multiparam ($cv) {
+        my $o = eval { $cv->START };
+        for (1 .. 8) {
+            last unless ref($o) && $$o && $o->name ne 'multiparam';
+            $o = $o->next;
+        }
+        return undef unless ref($o) && $$o && $o->name eq 'multiparam';
+        my ($min, $max, $slurpy, @rest) = $o->aux_list($cv);
+        my @padix = splice @rest, 0, $max;
+        my ($slurpy_ix) = @rest;
+        my $m = $o->next;
+        my $inv = (ref($m) && $$m && $m->name eq 'methstart'
+                   && ($m->private & 64)) ? 1 : 0;    # OPpSELF_IN_PAD
+        my (@params, %defaulted);
+        for my $i ($inv .. $#padix) {
+            next unless $padix[$i];
+            push @params, { index => $i - $inv, targ => $padix[$i],
+                name => _padname($cv, $padix[$i]), sigil => '$' };
+        }
+        push @params, { index => $max - $inv, targ => $slurpy_ix,
+            name => _padname($cv, $slurpy_ix), sigil => $slurpy }
+            if $slurpy && $slurpy_ix;
+        # A DEFAULTED PARAMETER: null[paramtest[paramstore]] after multiparam.
+        for (my $k = $o->sibling; ref($k) && $$k; $k = $k->sibling) {
+            next unless $k->name eq 'null' && ($k->flags & B::OPf_KIDS())
+                && $k->first->name eq 'paramtest';
+            $defaulted{ $k->first->targ } = 1;
+        }
+        return {
+            op        => $o,
+            mandatory => $max - $inv,
+            optional  => $max - $min,
+            slurpy    => $slurpy // '',
+            invocant  => $inv,
+            named     => ($o->string($cv) =~ /:/ ? 1 : 0),
+            params    => \@params,
+            defaulted => \%defaulted,
+        };
     }
 
     sub _padname ($cv, $targ) {

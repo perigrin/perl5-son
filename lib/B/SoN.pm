@@ -3516,6 +3516,23 @@ sub _cv_line {
 sub _cv_signature {
     my ($cv) = @_;
 
+    # PERL 5.44 HAS NO argcheck: one multiparam op carries the signature
+    # (SoN::FromOptree::_multiparam reads it). The record is the one argcheck
+    # gave: the invocant left out, a placeholder (named `$` or unnamed) absent.
+    if ( my $mp = SoN::FromOptree::_multiparam($cv) ) {
+        return {
+            kind      => 'declared',
+            mandatory => $mp->{mandatory},
+            optional  => $mp->{optional},
+            ( length $mp->{slurpy} ? ( slurpy => $mp->{slurpy} ) : () ),
+            params    => [
+                map { { index => $_->{index}, name => $_->{name},
+                        sigil => $_->{sigil} } }
+                grep { length $_->{name} > 1 } $mp->{params}->@*
+            ],
+        };
+    }
+
     my ( $argcheck, @argelem );
     my $root = eval { $cv->ROOT };
     if ( defined $root && ref $root && $$root ) {
