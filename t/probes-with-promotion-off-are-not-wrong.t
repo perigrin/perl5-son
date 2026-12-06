@@ -1,5 +1,5 @@
 # ABOUTME: The promotion differential: chalk's audit probes with SON_NO_PROMOTE=1 print nothing perl
-# ABOUTME: does not (WRONG 0, TIMEOUT 0), as they must with promotion on. Opt-in; tools/gates.sh runs it.
+# ABOUTME: does not (WRONG 0, TIMEOUT 0), as they must with promotion on. Opt-in; a diagnostic, not a gate.
 use v5.42.0;
 use Test2::V0;
 use Cwd qw(abs_path);
@@ -14,7 +14,7 @@ use Cwd qw(abs_path);
 #
 # OPT-IN: SON_PROMOTE_DIFF=1, with SON_CHALK (else ~/dev/chalk). About as long
 # as the probes gate. SON_PROBE_JOBS=N (2). tools/gates.sh's probes phase
-# runs it on its snapshots.
+# no longer runs it (2026-12-06): it is run when SoN::Promote or V14 changes.
 skip_all 'SON_PROMOTE_DIFF=1 runs the probe sweep with promotion off' unless $ENV{SON_PROMOTE_DIFF};
 my $chalk = $ENV{SON_CHALK} // "$ENV{HOME}/dev/chalk";
 skip_all "no chalk at $chalk (SON_CHALK)" unless -f "$chalk/tools/audit-probes.pl";
