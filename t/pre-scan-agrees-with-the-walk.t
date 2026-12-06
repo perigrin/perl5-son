@@ -31,12 +31,21 @@ use PvmCorpus qw(read_cases);
 # walk found and the scan did not, z/ps12 (an
 # s/// in a postfix `if` on the iterator), is refused by name where it is
 # found (_check_writes) -- the audit's own probe of it.
+# Since audit 8 (f8-a made a list assign a place to alias): a foreach, map or
+# grep over `(($x, $y) = (7, 8))` whose body writes $x, the scan reading the
+# list assign as a rebinding (t/trk0626, v/vo75-77); and `tr/a//` on $_ in a
+# map, a count the scan reads as a write of the iterator (t/trm30). Both safe.
 my %known = (
     'a/aun38.pl' => ['SLOTS ? missed=- extra=1,2'],
     'l/lw22.pl'  => ['SLOTS ? missed=- extra=1'],
     'l/lw31.pl'  => ['SLOTS ? missed=- extra=1'],
     'l/lw35.pl'  => ['SLOTS ? missed=- extra=1'],
     'r/l13.pl'   => ['SLOTS ? missed=- extra=1'],
+    't/trk0626.pl' => ['SLOTS ? missed=- extra=1'],
+    't/trm30.pl'   => ['ITER ? $main::_ scan=1 walk=0'],
+    'v/vo75.pl'   => ['SLOTS ? missed=- extra=1'],
+    'v/vo76.pl'   => ['SLOTS ? missed=- extra=1'],
+    'v/vo77.pl'   => ['SLOTS ? missed=- extra=1'],
     'z/pa65.pl'  => ['SLOTS ? missed=- extra=3'],
     'z/ps12.pl'  => ['ITER ? 3 scan=0 walk=1'],
     'z/ps32.pl'  => ['SLOTS ? missed=- extra=1'],
