@@ -1988,7 +1988,8 @@ class SoN::FromOptree 0.01 {
     # _in_eval_body($op) -> $op is under a block eval's entertry.
     sub _in_eval_body ($op) {
         for ( my $p = eval { $op->parent }; $p && $$p; $p = eval { $p->parent } ) {
-            return 1 if $p->name eq 'leavetry';
+            # leavetry stays CONSUMED_BY_OPENER: ask for its opener, entertry.
+            return 1 if $p->can('first') && ${ $p->first } && $p->first->name eq 'entertry';
         }
         return 0;
     }
