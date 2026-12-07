@@ -7927,7 +7927,11 @@ class SoN::Deparse 0.01 {
             }
             my $tf = $tr->{fields} // {};
             ( my $tflags = $tf->{flags} // '' ) =~ s/r//g;
-            $text = sprintf('(%s =~ tr[%s][%s]%s)',
+            # AN UNPINNED tr/// OVER A PAD READ writes no slot: it is a copy's
+            # (`(my $t = $s) =~ tr///`, $s in memory), counted on a copy.
+            my $subj = $nodes->{ ($tr->{inputs} // [])->[0] // -1 } // {};
+            $text = sprintf( !defined $tr->{control_in} && ($subj->{op} // '') eq 'PadAccess'
+                    ? 'do { my $c = %s; $c =~ tr[%s][%s]%s }' : '(%s =~ tr[%s][%s]%s)',
                 $self->_expr(($tr->{inputs} // [])->[0]),
                 $tf->{from} // '', $tf->{to} // '', $tflags);
         }

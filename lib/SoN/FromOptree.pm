@@ -8424,10 +8424,11 @@ class SoN::FromOptree 0.01 {
             # constant -- so there is no subject to store back, and storing
             # into $_ instead would clobber it.
             my $counts_only = $op->private & 4;   # OPpTRANS_IDENTICAL
-            my $store;
+            my ($store, $copy);
             if ($stacked && $name ne 'transr' && !$counts_only) {
                 my $lv = $op->parent->first;
                 if ($lv->name eq 'sassign') {
+                    $copy = 1;
                     my $slot = $lv->last;
                     die "GAP: tr/// on a copy into anything but a lexical"
                       . " not yet lowered -- the stack holds only the copied"
@@ -8517,7 +8518,13 @@ class SoN::FromOptree 0.01 {
             #
             # `/r` mutates nothing, so it needs no ordering and stays a pure
             # value.
-            if ($name ne 'transr') {
+            # A COPY'S tr/// IS NOT PINNED OVER A PAD READ (s///'s rule):
+            # `(my $t = $s) =~ tr///` with $s in memory has the read of $s on
+            # the stack, and pinned over a PadAccess the node means "write
+            # that slot" -- it wrote $s and $t got the count (audit 9, S2).
+            # Its effect is the rebind or store of $t below.
+            if ($name ne 'transr'
+                    && !($copy && $target->isa('SoN::IR::Node::PadAccess'))) {
                 _place($sim, $node);
             }
 
