@@ -3547,7 +3547,8 @@ class SoN::FromOptree 0.01 {
                 # ONLY WHAT THE ARM PUSHED: a `die` pushes nothing, and below
                 # it is an earlier statement's residue, not the fallback.
                 my $rhs;
-                if ($rhs_sim->stack_depth > $dor_base) {
+                my $rhs_pushed = $rhs_sim->stack_depth > $dor_base;
+                if ($rhs_pushed) {
                     $rhs = $rhs_sim->pop_node;
                 } else {
                     $rhs = $factory->make('Constant',
@@ -3562,7 +3563,9 @@ class SoN::FromOptree 0.01 {
                 $sim->merge($rhs_sim, $factory, $dor_if) if $dor_if;
                 _merge_rhs_rebinds($factory, $sim, $rhs_sim, $lhs, 'dor')
                     unless $dor_if;
-                my $node = $value_phi ? $sim->pop_node : $factory->make('DefinedOr', inputs => [$lhs, $rhs]);
+                # AN ARM THAT IS `()` is the empty list outside scalar context.
+                my $empty = !$rhs_pushed && !$dor_if && _empty_arm_choice($factory, $op, $lhs);
+                my $node = $empty || ($value_phi ? $sim->pop_node : $factory->make('DefinedOr', inputs => [$lhs, $rhs]));
                 $sim->push_node($node);
                 $op = $rhs_end // $op->next;
                 next;
@@ -3983,7 +3986,8 @@ class SoN::FromOptree 0.01 {
                 die "GAP: a short-circuit whose right side is a list of several values "
                   . "is not lowered\n"
                     if $rhs_sim->stack_depth > $base_depth + 1;
-                my $rhs = $rhs_sim->stack_depth > $base_depth
+                my $rhs_pushed = $rhs_sim->stack_depth > $base_depth;
+                my $rhs = $rhs_pushed
                     ? $rhs_sim->pop_node
                     : $factory->make('Constant',
                         value      => undef,
@@ -4038,6 +4042,10 @@ class SoN::FromOptree 0.01 {
                     unless $effect_value_branch && $if_node;
 
                 my $node_op = $name eq 'and' ? 'And' : 'Or';
+                # AN ARM THAT IS `()` is the empty list outside scalar context
+                # (see _empty_arm_choice), not the undef floor above.
+                my $empty = !$rhs_pushed && !$value_phi && _empty_arm_choice($factory, $op, $lhs);
+                if ($empty) { $sim->push_node($empty); $op = $rhs_end // $op->next; next }
                 my $node = $value_phi ? $sim->pop_node
                     : $factory->make($node_op, inputs => [$lhs, $rhs]);
                 # A DEFINED GUARD NARROWS ITS ARM: `defined X && X` reads X only
@@ -23079,6 +23087,26 @@ class SoN::FromOptree 0.01 {
             value      => undef,
             const_type => 'undef',
             stamp      => SoN::IR::Stamp->new(type => 'Undef'));
+    }
+
+    # _empty_arm_choice($factory, $op, $lhs): `E // ()`, `E || ()`, `E && ()`
+    # outside scalar context. The arm is the empty list, not undef (audit 9,
+    # S1: `join('|', 'BitAnd', ($flavor // ()), ...)` in chalk's lib). The
+    # wire has no list-valued DefinedOr/Or/And, so the choice is the ternary
+    # a `?:` with a `()` arm builds (_handle_cond_expr): in list context each
+    # way a fresh array, E alone or none; in the caller's context E or `()`.
+    # undef in scalar context, where `()` is undef.
+    sub _empty_arm_choice ($factory, $op, $lhs) {
+        my $want = $op->flags & 3;
+        return undef unless ($want == 3 || $want == 0) && $op->other->name eq 'stub';   # list or the caller's
+        my $kind = $op->name;
+        my $cond = $kind eq 'dor' ? $factory->make('Defined', inputs => [$lhs]) : $lhs;
+        my ($e, $none) = $want == 3
+            ? ( $factory->make('ArrayLiteral', inputs => [$lhs], stamp => SoN::IR::Stamp->new(type => 'Array')),
+                $factory->make('ArrayLiteral', inputs => [],     stamp => SoN::IR::Stamp->new(type => 'Array')) )
+            : ( $lhs, $factory->make('ArrayLiteral', inputs => [], stamp => SoN::IR::Stamp->new(type => 'List')) );
+        return $kind eq 'and' ? _make_ternary($factory, $cond, $none, $e)
+                              : _make_ternary($factory, $cond, $e, $none);
     }
 
     # A merge's type is the join of its two ARM stamps -- the condition never
