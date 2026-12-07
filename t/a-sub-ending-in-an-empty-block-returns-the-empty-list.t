@@ -39,8 +39,9 @@ for my $src (
     is [ ret_value( $json, 'main::c1' ) ], [ 'ArrayLiteral', 1 ], "the empty list: $src";
 }
 for my $case (
-    [ 'sub c1 { my $x = shift; if ($x) { } } my @a = c1(0); print scalar(@a), "\n";', 'And' ],
-    [ 'sub c1 { my $x = shift; unless ($x) { } } my @a = c1(0); print scalar(@a), "\n";', 'Or' ],
+    # (an and/or whose arm is `()` is the ternary with a `()` arm: audit 9, S1)
+    [ 'sub c1 { my $x = shift; if ($x) { } } my @a = c1(0); print scalar(@a), "\n";', 'TernaryExpr' ],
+    [ 'sub c1 { my $x = shift; unless ($x) { } } my @a = c1(0); print scalar(@a), "\n";', 'TernaryExpr' ],
     [ 'sub c1 { my $x = shift; if ($x) { } else { 3 } } my @a = c1(0); print scalar(@a), "\n";', 'TernaryExpr' ],
 ) {
     my ( $src, $op ) = @$case;
