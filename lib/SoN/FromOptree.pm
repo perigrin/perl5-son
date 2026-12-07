@@ -13469,6 +13469,11 @@ class SoN::FromOptree 0.01 {
         # yet). Non-constant bounds are refused: the synthesized
         # continuation condition needs high+1 at translation time.
         if ($name eq 'enteriter') {
+            # `for \my @r (LIST)`: perl 5.44 puts @r on enteriter and marks its
+            # iter OPpITER_REFALIAS (8). Walked as a plain foreach, @r would be
+            # each item, not the aggregate each item refers to.
+            die "GAP: a foreach aliasing its iterator by reference (`for \\my \@r`) is not yet lowered\n"
+                if ${ $op->next } && $op->next->name eq 'iter' && ( $op->next->private & 8 );
             die "GAP: a foreach over a scalar variable its body may write is not yet lowered -- the"
               . " iterator is perl's alias of the variable, and the walk binds it to the value\n"
                 if _foreach_body_writes_its_scalar($cv, $op, $ctx);
