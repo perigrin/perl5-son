@@ -35,6 +35,8 @@ of 5.42 unless they say otherwise.
   no such history and prints 1e+15: chalk's t2-numeric-forms test fails its
   case 1. Both prints are the exact value, so it may be a `correct:` deviation
   or a defect to model -- the owner's call, not taken here. No probe hits it.
+  DECIDED 2026-12-07: a declared same-value `correct:` deviation; chalk prints
+  1e+15 every time ([[an-nv-prints-its-exact-whole-value]]).
 - **`for \my @r (LIST)`** carries @r on enteriter and marks its iter
   OPpITER_REFALIAS (8); 5.42 had no slot there and refused it elsewhere. On
   5.44 the walk took it as a plain foreach (T2 happened to refuse, uug16).
