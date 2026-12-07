@@ -85,6 +85,12 @@
   `tools/tr/` has the eight generators (`gen_tr?.pl`), the filter that drops
   what perl does not answer one way (`prefilter.pl`) and `classify.pl`.
   Not in chalk's `t/data/audit-probes` yet.
+  `probes/ka/`: the 13 of the 165 probes of the 2026-12-07 ninth final audit
+  (../2026-12-07-memory-model-final-audit-9.md) that are not in chalk's
+  `t/data/audit-probes`: the 12 WRONG (S1, S2) and, in `unverified/`, ka145
+  (a verifier rule broken in List::Util's own subs). `_run1.log` is the sweep
+  of all 165 at producer 64c4445b, chalk ab3a0807f. The other 152 are chalk's
+  `ka*` rows.
 - `tools/`: the audit's scripts -- `ch.sh`/`runp.sh` (run a probe: B::SoN,
   then chalk T2, then lli, against perl), `d.pl`/`dump.pl` (compact wire
   dump), `census.pl` (which effects are on the memory chain),
