@@ -1,7 +1,7 @@
 # ABOUTME: Loads B::SoN once, then compiles each file it is given in a forked child and writes
 # ABOUTME: the wire `perl -MO=-q,SoN,OPTS FILE` would write, byte for byte, without the load cost.
 #
-# usage: perl tools/son-fork-server.pl [--jobs N] [-I DIR]... OPTS
+# usage: perl tools/son-fork-server.pl [--jobs N] [--timeout S] [--stderr] [-I DIR]... OPTS
 #   OPTS is what follows `-MO=-q,SoN,` (e.g. json,not_package=SoN,partial);
 #   not_package=SoN is assumed: this script's own subs are not the program's.
 #   -I DIR as perl's own -I (give them HERE, not to perl: a fallback re-runs
@@ -11,6 +11,11 @@
 #   after ours (chalk: `lib`), and write the wire to OUT.
 #   stdout: OUT<TAB>STATUS per job as it finishes; STATUS is perl's exit status
 #   (`$?`) of the compile, 0 when the wire was written.
+#   --timeout S   a compile (the unit's, or -MO's) still running after S seconds
+#                 is killed by SIGALRM: its status is 14, and it is not retried.
+#   --stderr      each job's stderr goes to OUT.err (the -MO fallback's, when
+#                 there is one), not to /dev/null.
+#   A fallback runs beside the other jobs, in one of the --jobs slots.
 #
 # HOW (the child): `do NAME` in void context compiles the file as its own unit
 # (no outer lexicals, its own BEGIN/UNITCHECK lists, __DATA__). An @INC hook
@@ -24,12 +29,14 @@
 # compile errors, exit in a BEGIN, a die, `#!perl -w` switches) is compiled
 # again by the real -MO command.
 
-my ( @INC_DIRS, $JOBS, @OPTS );
+my ( @INC_DIRS, $JOBS, @OPTS, $TIMEOUT, $STDERR );
 BEGIN {
     $JOBS = 1;
     while (@ARGV) {
         my $a = shift @ARGV;
         if    ( $a eq '--jobs' ) { $JOBS = shift @ARGV }
+        elsif ( $a eq '--timeout' ) { $TIMEOUT = shift @ARGV }
+        elsif ( $a eq '--stderr' )  { $STDERR = 1 }
         elsif ( $a eq '-I' )     { push @INC_DIRS, shift @ARGV }
         elsif ( $a =~ /\A-I(.+)/ ) { push @INC_DIRS, $1 }
         else                       { @OPTS = split /,/, $a }
@@ -111,8 +118,15 @@ sub unit_ready () {
     exit_now( $ok ? 0 : 3 );
 }
 
+# The job's stderr: OUT.err under --stderr, else /dev/null (as the oracle runs it).
+sub job_stderr () {
+    if    ($STDERR)                         { open STDERR, '>', "$OUT.err" }
+    elsif ( !$ENV{SON_FORK_SERVER_STDERR} ) { open STDERR, '>', '/dev/null' }
+}
+
 sub child () {
-    open STDERR, ">", "/dev/null" unless $ENV{SON_FORK_SERVER_STDERR};    # (as the oracle runs it)
+    alarm $TIMEOUT if $TIMEOUT;
+    job_stderr();
     chdir $CWD or exit_now(4) if defined $CWD;
     splice @INC, scalar(@INC_DIRS), 0, @EXTRA;
     $0    = $FILE;
@@ -133,26 +147,34 @@ sub child () {
 # (named here: a sub in main would be a key of %main:: the program did not make)
 package main { sub SoN::ForkServer::run_unit () { do $UNIT } }
 
-my %running;    # pid => [out, file, cwd, extra...]
+my %running;    # pid => [fallback?, out, file, cwd, extra...]
+my $ADOPTS = defined &SoN::ForkServer::adopt_unit;    # (an XS without it: every job is -MO's)
+
+# The fallback: perl's own -MO, whose wire is the answer by definition. It
+# runs as a job of its own; the alarm outlives the exec.
+sub fallback ($job) {
+    ( $FILE, $OUT, $CWD, @EXTRA ) = $job->@*;
+    my $kid = fork // die "fork: $!";
+    if ( !$kid ) {
+        alarm $TIMEOUT if $TIMEOUT;
+        open STDOUT, '>', $OUT or exit_now(2);
+        job_stderr();
+        chdir $CWD or exit_now(4) if defined $CWD;
+        exec { $^X } mo_command() or exit_now(6);
+    }
+    $running{$kid} = [ 1, $job->@* ];
+}
+
 sub reap () {
     my $pid = waitpid -1, 0;
-    my $job = delete $running{$pid} or return;
+    my ( $was_fallback, @job ) = ( delete $running{$pid} // return )->@*;
     my $status = $?;
-    ( $FILE, $OUT, $CWD, @EXTRA ) = $job->@*;
-    if ( $status != 0 || !-e $OUT ) {
-        warn "son-fork-server: $FILE: the unit gave status $status; -MO compiles it\n" if $ENV{SON_FORK_SERVER_STDERR};
-        # The fallback: perl's own -MO, whose wire is the answer by definition.
-        my $kid = fork // die "fork: $!";
-        if ( !$kid ) {
-            open STDOUT, '>', $OUT or exit_now(2);
-            open STDERR, '>', '/dev/null';
-            chdir $CWD or exit_now(4) if defined $CWD;
-            exec { $^X } mo_command() or exit_now(6);
-        }
-        waitpid $kid, 0;
-        $status = $?;
+    my $out    = $job[1];
+    if ( !$was_fallback && ( $status != 0 || !-e $out ) && ( $status & 127 ) != 14 ) {
+        warn "son-fork-server: $job[0]: the unit gave status $status; -MO compiles it\n" if $ENV{SON_FORK_SERVER_STDERR};
+        return fallback( \@job );
     }
-    syswrite STDOUT, "$OUT\t$status\n";
+    syswrite STDOUT, "$out\t$status\n";
 }
 
 # Jobs are read by sysread: a child must not inherit buffered STDIN, which an
@@ -173,11 +195,12 @@ while ( defined( my $line = next_line() ) ) {
     my @job = split /\t/, $line;
     $job[2] = undef if defined $job[2] && !length $job[2];
     reap() while keys %running >= $JOBS;
+    if ( !$ADOPTS ) { fallback( \@job ); next }
     my $pid = fork // die "fork: $!";
     if ( !$pid ) {
         ( $FILE, $OUT, $CWD, @EXTRA ) = @job;
         child();
     }
-    $running{$pid} = \@job;
+    $running{$pid} = [ 0, @job ];
 }
 reap() while %running;
