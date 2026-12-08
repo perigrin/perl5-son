@@ -239,12 +239,15 @@ export CHALK_WORKLIST_OUT=$OUT/worklist.json
 # eager lli compiles all of it (448 ms a probe; 219 lazily, the same verdicts).
 # $OUT/lli holds what is beside the real lli (llvm-as: chalk's Harness::LLI
 # looks there) and an lli that runs it with --jit-kind=orc-lazy; it is LLI
-# for the tests and first on PATH for the census.
+# for the tests and first on PATH for the census. NOT FOR A BIG MODULE: orc-lazy
+# compiles each function apart, and a program with a huge main (`use POSIX`,
+# 1 MB of IR) took 15 s lazily, 1.8 s eagerly; chalk's tests time out at 20 s
+# (t2-the-stash-is-its-class.t) and 60 s (t2-census-cases.t). A probe is ~350 KB.
 REAL_LLI=$(readlink -f "${LLI:-/usr/bin/lli}")
 if [ ! -x "$OUT/lli/lli" ]; then
     rm -rf "$OUT/lli.tmp" && mkdir -p "$OUT/lli.tmp" &&
     ln -s "$(dirname "$REAL_LLI")"/* "$OUT/lli.tmp/" && rm -f "$OUT/lli.tmp/lli" &&
-    printf '#!/bin/sh\nexec %s --jit-kind=orc-lazy "$@"\n' "$REAL_LLI" > "$OUT/lli.tmp/lli" &&
+    printf '#!/bin/sh\n# shortcut: lazy below 600 KB of IR, eager above; measure per function if a mid-size module is slow\nfor a in "$@"; do case $a in *.ll) [ "$(wc -c < "$a")" -gt 600000 ] && exec %s "$@" ;; esac; done\nexec %s --jit-kind=orc-lazy "$@"\n' "$REAL_LLI" "$REAL_LLI" > "$OUT/lli.tmp/lli" &&
     chmod +x "$OUT/lli.tmp/lli" && rm -rf "$OUT/lli" && mv "$OUT/lli.tmp" "$OUT/lli" || exit 2
 fi
 export LLI=$OUT/lli/lli
