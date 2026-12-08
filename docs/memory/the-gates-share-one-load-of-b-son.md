@@ -1,6 +1,6 @@
 ---
 name: the-gates-share-one-load-of-b-son
-description: "Task #39 (fast-gates, 2026-12-08): the ratchet and the probes gate compile through the fork server (SoN::WireBatch), every gate's lli is lazy. What it took: the XS built apart from the snapshot (SON_XS), a per-job alarm, stderr per job, fallbacks as jobs; one wire cache across gates is NOT possible (paths and options differ)"
+description: "Task #39 (fast-gates, 2026-12-08): every batch of -MO compiles in the gates goes through the fork server (SoN::WireBatch), lli is lazy below 600 KB of IR, slow files start first; gates 4h50 -> 3h22, verdicts identical. orc-lazy is 8x SLOWER on a 1 MB module; one wire cache across gates is NOT possible"
 metadata:
   type: project
 ---
@@ -25,6 +25,35 @@ from 0c4ca7760).
   with `--jit-kind=orc-lazy`, as LLI and first on PATH (the census finds lli
   on PATH; Harness::LLI->tool finds llvm-as beside LLI).
 
+- Also through it: the producer suite's two probe sweeps
+  (t/pre-scan-agrees-with-the-walk.t `-M ScanAgree`,
+  t/loop-body-is-walked-once.t `-M WalkCount`) and chalk's
+  t/bootstrap/ir/wire-verify.t (lib + every probe). They were each suite's
+  longest files.
+- gates.sh starts the files measured at 40-70 min first (SLOW).
+
+**Result (fastg2, machine otherwise idle) vs s12c:** producer-suite 92m23 ->
+54m28; chalk-suite 86m13 -> 98m46 (chalk's wire-verify.t cache is keyed by
+the producer's content, so it was cold: 24k compiles; and grammar-
+conformance.t started 1001st -- fixed after by SLOW); census 1m50 -> 1m43;
+corpus-gate 5m29 -> 5m39; probes 110m39 -> 46m30; ratchet 162m06 -> 109m07
+(beside the suites); deparse 2m37 -> 3m27. Wall about 4h50 -> 3h22. Every
+count the same; probes differ only in three LOUD texts (lli's path, orc's
+renamed symbols).
+
+**orc-lazy is not always faster.** Probes (~350 KB of IR): 2x faster. A
+program with `use POSIX` (1 MB, a 5300-line main and BEGIN): 1.8 s eager,
+15 s lazy; t2-the-stash-is-its-class.t (20 s limit) and t2-census-cases.t
+adjacency-12_packages:1 (60 s) timed out -- empty output, exit 124. Both
+compile by plain -MO, not the server. The wrapper runs eager above 600 KB.
+`-O0` gains nothing over eager on probes.
+
+**A gate run beside another agent's suite is not a timing.** fastg1 ran at
+load 20 for hours (the other agent ran the same probe sweeps): the
+producer suite took 260 min and the ratchet hit its 4 h limit -- chalk
+modules ran past the 900 s per-compile alarm, and its batch renamed wires
+only at the end, so the kill lost them (now each wire is kept as it ends).
+
 **Server additions.** `--timeout S` (alarm in the child; it outlives exec,
 so the -MO fallback is limited too; status 14 is not retried), `--stderr`
 (OUT.err), a fallback is a job in a slot, not a wait in the loop.
@@ -42,6 +71,8 @@ what one gate checks.
   rest of that XS is the same code (FieldInfo.xs unchanged since 066b0d0e).
 - A perl that is not 5.44 on PATH loads blib/arch and dies at once ("Perl API
   version v5.44.0 of FieldInfo.c does not match"): export the PATH.
+- An instrument's CHECK block runs once in the server, at its start:
+  WalkCount reports through @SoN::ForkServer::AFTER_COMPILE there.
 - Compare wires against a gate's cache with its paths: the ratchet's are
   `.../snap/producer/tools/../docs/...`.
 
