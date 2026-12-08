@@ -36,7 +36,7 @@
 # t/bootstrap/ir/audit-probes.t (probes), the producer's
 # t/wire-verify-ratchet.t (ratchet, here with chalk's lib).
 #
-# ENVIRONMENT: LLI (default /usr/bin/lli); SON_CHALK (the default for --chalk,
+# ENVIRONMENT: LLI (default /usr/bin/lli; the gates run it lazily, through $OUT/lli/lli); SON_CHALK (the default for --chalk,
 # else ~/dev/chalk); GATES_TEST_TIMEOUT (seconds one test file may take, 14400); GATES_RATCHET_TIMEOUT (seconds the ratchet may take, 14400). PERL5_SON_LIB is set here, to the producer's snapshot,
 # and CHALK_WORKLIST_OUT to a file under DIR.
 set -u
@@ -235,8 +235,28 @@ export PERL5_SON_LIB=$P/lib
 # chalk's corpus gate, and the suite tests that run it, write a worklist:
 # here, never into a tree's paad/worklist.json.
 export CHALK_WORKLIST_OUT=$OUT/worklist.json
-export LLI=${LLI:-/usr/bin/lli}
-case ":$PATH:" in *":$(dirname "$LLI"):"*) ;; *) PATH=$(dirname "$LLI"):$PATH ;; esac
+# THE LLI IS LAZY: chalk emits its whole runtime with every program, and an
+# eager lli compiles all of it (448 ms a probe; 219 lazily, the same verdicts).
+# $OUT/lli holds what is beside the real lli (llvm-as: chalk's Harness::LLI
+# looks there) and an lli that runs it with --jit-kind=orc-lazy; it is LLI
+# for the tests and first on PATH for the census.
+REAL_LLI=$(readlink -f "${LLI:-/usr/bin/lli}")
+if [ ! -x "$OUT/lli/lli" ]; then
+    rm -rf "$OUT/lli.tmp" && mkdir -p "$OUT/lli.tmp" &&
+    ln -s "$(dirname "$REAL_LLI")"/* "$OUT/lli.tmp/" && rm -f "$OUT/lli.tmp/lli" &&
+    printf '#!/bin/sh\nexec %s --jit-kind=orc-lazy "$@"\n' "$REAL_LLI" > "$OUT/lli.tmp/lli" &&
+    chmod +x "$OUT/lli.tmp/lli" && rm -rf "$OUT/lli" && mv "$OUT/lli.tmp" "$OUT/lli" || exit 2
+fi
+export LLI=$OUT/lli/lli
+PATH=$OUT/lli:$PATH
+# THE SNAPSHOT'S XS, BUILT: the fork server (SoN::WireBatch) needs
+# SoN::ForkServer, which only the built FieldInfo.xs has. Built apart from the
+# snapshot, which stays as it was copied. Without it every wire is -MO's.
+if [ ! -e "$OUT/xs/blib/arch/auto/SoN/SoN.so" ]; then
+    rm -rf "$OUT/xs" && mkdir -p "$OUT/xs/lib" && cp "$P/Makefile.PL" "$P/FieldInfo.xs" "$OUT/xs/" && cp "$P/lib/SoN.pm" "$OUT/xs/lib/" &&
+    ( cd "$OUT/xs" && perl Makefile.PL && make ) > "$OUT/xs.log" 2>&1 || echo "$0: the XS did not build ($OUT/xs.log): every wire is -MO's" >&2
+fi
+[ -e "$OUT/xs/blib/arch/auto/SoN/SoN.so" ] && export SON_XS=$OUT/xs/blib/arch
 ulimit -v 4000000
 
 # ----------------------------------------------------------------- the gates
