@@ -1,0 +1,183 @@
+# ABOUTME: Loads B::SoN once, then compiles each file it is given in a forked child and writes
+# ABOUTME: the wire `perl -MO=-q,SoN,OPTS FILE` would write, byte for byte, without the load cost.
+#
+# usage: perl tools/son-fork-server.pl [--jobs N] [-I DIR]... OPTS
+#   OPTS is what follows `-MO=-q,SoN,` (e.g. json,not_package=SoN,partial);
+#   not_package=SoN is assumed: this script's own subs are not the program's.
+#   -I DIR as perl's own -I (give them HERE, not to perl: a fallback re-runs
+#   them). The XS must be the built one: -I blib/arch.
+#   stdin: one job per line, FILE<TAB>OUT[<TAB>CWD[<TAB>DIR...]] -- compile FILE
+#   (as named: it is $0 and the first COP's file) in CWD with the extra -I DIRs
+#   after ours (chalk: `lib`), and write the wire to OUT.
+#   stdout: OUT<TAB>STATUS per job as it finishes; STATUS is perl's exit status
+#   (`$?`) of the compile, 0 when the wire was written.
+#
+# HOW (the child): `do NAME` in void context compiles the file as its own unit
+# (no outer lexicals, its own BEGIN/UNITCHECK lists, __DATA__). An @INC hook
+# supplies NAME as a UNITCHECK + `#line 1 "FILE"` + the file + a sentinel
+# statement. The UNITCHECK runs after the program's own and before any of it
+# runs; SoN::ForkServer::adopt_unit (FieldInfo.xs) cuts the sentinel out and
+# rebuilds the unit's leaveeval tree as -MO's leave(enter, ...) main program in
+# PL_main_root/start/cv; then the program's CHECK blocks run and B::SoN's
+# compile callback is called as O's CHECK calls it. Peep is off: B::SoN turned
+# it off at load, in the parent. Anything that does not get that far (perl's
+# compile errors, exit in a BEGIN, a die, `#!perl -w` switches) is compiled
+# again by the real -MO command.
+
+my ( @INC_DIRS, $JOBS, @OPTS );
+BEGIN {
+    $JOBS = 1;
+    while (@ARGV) {
+        my $a = shift @ARGV;
+        if    ( $a eq '--jobs' ) { $JOBS = shift @ARGV }
+        elsif ( $a eq '-I' )     { push @INC_DIRS, shift @ARGV }
+        elsif ( $a =~ /\A-I(.+)/ ) { push @INC_DIRS, $1 }
+        else                       { @OPTS = split /,/, $a }
+    }
+    unshift @INC, @INC_DIRS;
+    # As O loads it: O.pm in %INC (B::SoN keys its XS-load hook on it), and
+    # B::SoN's own BEGIN blocks saved as the program's would be.
+    require O;
+    require B;
+    B::save_BEGINs();
+}
+use B::SoN ();
+use v5.42.0;
+
+package SoN::ForkServer;
+
+my $UNIT = 'son-fork-server-unit';    # (no .pl/.pm: B::SoN follows those in %INC)
+my ( $FILE, $OUT, $CWD, @EXTRA );
+
+sub mo_command () {
+    my @inc = map {"-I$_"} @INC_DIRS, @EXTRA;
+    return ( $^X, @inc, '-MO=-q,' . join( ',', 'SoN', @OPTS ), $FILE );
+}
+
+# The unit's source: our UNITCHECK, then the file under its own name from line
+# 1, then the sentinel statement (adopt_unit). The sentinel goes before a line
+# that is __END__ or __DATA__, past which perl reads no code, and that line's
+# marker is remembered: under -MO an __END__ opens main::DATA, in a unit not.
+my $SENTINEL = 'son-fork-server-sentinel';
+my ( $MARKER, $READ, $LINES, $SWITCHES );    # (bytes and lines of the file the lexer had)
+sub inc_hook ( $self, $name ) {
+    return unless $name eq $UNIT;
+    open my $fh, "<", $FILE or return;
+    my $head = "sub SoN::ForkServer::UNITCHECK { SoN::ForkServer::unit_ready() }\n#line 1 \"$FILE\"\n";
+    # (the `;` before the #line: perl names the file's last statement, and a
+    # sub ending it, at its one token of lookahead -- which must still be in
+    # FILE, or a trailing for/while/sub is reported as the sentinel's)
+    my $tail = "\n;\n#line 1 \"$SENTINEL\"\n();\n";
+    my $done;
+    my $filter = sub {
+        return 0 if $done;
+        if ( !length $_ ) { $_ = $tail; return $done = 1 }
+        $READ += length $_;
+        # (perl takes switches from a `#!...perl -w` first line of the main
+        # program, not of a unit: such a file goes to -MO)
+        $SWITCHES = 1 if !$LINES++ && /\A#!.*perl.*\s-/;
+        if (/\A__(END|DATA)__\b/) { $MARKER = $1; $_ = $tail . $_; $done = 1 }
+        return 1;
+    };
+    return ( \$head, $fh, $filter );
+}
+
+sub unit_ready () {
+    @INC = grep { !( ref && $_ == \&inc_hook ) } @INC;
+    delete $INC{$UNIT};
+    exit_now(9) if $SWITCHES;
+    my $hints = adopt_unit( $SENTINEL, $FILE, $LINES // 0 ) // exit_now(7);
+    if ( ( $MARKER // '' ) eq 'END' && !( $main::{DATA} && defined fileno $main::{DATA} ) ) {
+        # (toke.c yyl_data_handle: the rest of the file, :utf8 under `use utf8`
+        # and not `use bytes`. The lexer closed its handle at the marker, as an
+        # eval's does: this one is opened where that one stood. By name: a
+        # *main::DATA here would make the key in every program.)
+        no strict 'refs';
+        my $data = \*{'main::DATA'};
+        open $data, '<', $FILE and seek $data, $READ, 0 or exit_now(8);
+        binmode $data, ':utf8' if ( $hints & 0x00800000 ) && !( $hints & 0x8 );
+    }
+    run_check_blocks();
+    close STDOUT;
+    open STDOUT, '>', $OUT or exit_now(2);
+    my $ok = eval {
+        my $compile = B::SoN::compile(@OPTS);
+        local ( $\, $", $, ) = ( undef, ' ', '' );
+        $compile->();
+        1;
+    };
+    print STDERR $@ unless $ok;
+    close STDOUT or $ok = 0;
+    exit_now( $ok ? 0 : 3 );
+}
+
+sub child () {
+    open STDERR, ">", "/dev/null" unless $ENV{SON_FORK_SERVER_STDERR};    # (as the oracle runs it)
+    chdir $CWD or exit_now(4) if defined $CWD;
+    splice @INC, scalar(@INC_DIRS), 0, @EXTRA;
+    $0    = $FILE;
+    @ARGV = ();
+    $?    = 0;
+    B::minus_c();
+    close STDOUT;
+    open STDOUT, '>', \$O::BEGIN_output;    # (-q: what BEGIN prints is not the wire)
+    unshift @INC, \&inc_hook;
+    forget_main_start();
+    run_unit();
+    exit_now(5);    # (not compiled: the fallback compiles it)
+}
+
+# The unit compiles in package main, in VOID context as -MO's program does: a
+# `do` statement is scalar (perl's scalarvoid makes every require so), a sub's
+# last statement takes its caller's context.
+# (named here: a sub in main would be a key of %main:: the program did not make)
+package main { sub SoN::ForkServer::run_unit () { do $UNIT } }
+
+my %running;    # pid => [out, file, cwd, extra...]
+sub reap () {
+    my $pid = waitpid -1, 0;
+    my $job = delete $running{$pid} or return;
+    my $status = $?;
+    ( $FILE, $OUT, $CWD, @EXTRA ) = $job->@*;
+    if ( $status != 0 || !-e $OUT ) {
+        warn "son-fork-server: $FILE: the unit gave status $status; -MO compiles it\n" if $ENV{SON_FORK_SERVER_STDERR};
+        # The fallback: perl's own -MO, whose wire is the answer by definition.
+        my $kid = fork // die "fork: $!";
+        if ( !$kid ) {
+            open STDOUT, '>', $OUT or exit_now(2);
+            open STDERR, '>', '/dev/null';
+            chdir $CWD or exit_now(4) if defined $CWD;
+            exec { $^X } mo_command() or exit_now(6);
+        }
+        waitpid $kid, 0;
+        $status = $?;
+    }
+    syswrite STDOUT, "$OUT\t$status\n";
+}
+
+# Jobs are read by sysread: a child must not inherit buffered STDIN, which an
+# exit in a BEGIN would flush (and seek) under the parent.
+my $buf = '';
+sub next_line () {
+    while ( ( my $nl = index $buf, "\n" ) < 0 ) {
+        my $n = sysread STDIN, $buf, 65536, length $buf;
+        die "stdin: $!" unless defined $n;
+        if ( !$n ) { my $last = $buf; $buf = ''; return length $last ? $last : undef }
+    }
+    return substr $buf, 0, 1 + index( $buf, "\n" ), '';
+}
+
+while ( defined( my $line = next_line() ) ) {
+    chomp $line;
+    next unless length $line;
+    my @job = split /\t/, $line;
+    $job[2] = undef if defined $job[2] && !length $job[2];
+    reap() while keys %running >= $JOBS;
+    my $pid = fork // die "fork: $!";
+    if ( !$pid ) {
+        ( $FILE, $OUT, $CWD, @EXTRA ) = @job;
+        child();
+    }
+    $running{$pid} = \@job;
+}
+reap() while %running;
