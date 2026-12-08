@@ -92,6 +92,12 @@
   of all 165 at producer 64c4445b, chalk ab3a0807f. The other 152 are chalk's
   `ka*` rows. The 12 WRONG are rows too, SAME, under their own names since
   branch perl544 fixed S1 and S2 (`ka145` stays out).
+  `probes/kb/`: the 11 of the 245 probes of the 2026-12-08 tenth final audit
+  (../2026-12-08-memory-model-final-audit-10.md) that are not in chalk's
+  `t/data/audit-probes`: the 10 WRONG (T1: an in-place op on `($x = $y)` with
+  $y in memory writes $y) and, in `unverified/`, kb140 (a read of a file-scope
+  `my @a` at no version in a named sub). `_run1.log` is the sweep of all 245
+  at producer 6d622be3, chalk 0c4ca7760. The other 234 are chalk's `kb*` rows.
 - `tools/`: the audit's scripts -- `ch.sh`/`runp.sh` (run a probe: B::SoN,
   then chalk T2, then lli, against perl), `d.pl`/`dump.pl` (compact wire
   dump), `census.pl` (which effects are on the memory chain),
