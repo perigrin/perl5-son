@@ -2275,12 +2275,11 @@ class SoN::FromOptree 0.01 {
             # pushmark.
             if ($op->name eq 'substr' && $op->can('first') && ${$op->first}
                     && (($op->flags & 32) || ($op->private & 7) == 4)) {
-                my $str = $op->first;
-                $str = $str->sibling
-                    if $$str && $str->name eq 'null'
-                    && $str->targ == B::opnumber('pushmark');
+                my $str = _substr_string($op);
                 $taken{ $str->targ } = 1
                     if $$str && $str->name eq 'padsv' && $str->targ;
+                # (`substr(my $t = $s, 0, 1, 'J')` writes $t: audit 10 T1)
+                $taken{$_} = 1 for grep { defined } $$str ? _assigned_my_targ($str) : ();
             }
 
             # A DESTRUCTIVE s/// OR tr/// MUTATES ITS SLOT'S STORAGE, which is
@@ -8429,12 +8428,11 @@ class SoN::FromOptree 0.01 {
                 my $lv = $op->parent->first;
                 if ($lv->name eq 'sassign') {
                     $copy = 1;
-                    my $slot = $lv->last;
-                    die "GAP: tr/// on a copy into anything but a lexical"
+                    # (the copy's slot: _assigned_my_targ, as op=, ++ and substr)
+                    my $t = _assigned_my_targ($lv)
+                        // die "GAP: tr/// on a copy into anything but a lexical"
                       . " not yet lowered -- the stack holds only the copied"
-                      . " value\n"
-                        unless $slot->name eq 'padsv' && $slot->targ;
-                    my $t = $slot->targ;
+                      . " value\n";
                     $store = $ctx->{addr_taken}{$t}
                         ? $factory->make('PadAccess', targ => $t,
                             do { my ($sg, $sy) = _padparts($cv, $t);
@@ -12813,14 +12811,22 @@ class SoN::FromOptree 0.01 {
             my $dir      = $3;          # inc | dec
             my $is_post  = ($2 eq 'post');
             my $old      = $sim->pop_node;
+            # (`($x = $y)++`: the slot is $x, not the read of $y the assignment
+            # left -- _assigned_my_targ, audit 10 T1)
+            $old = _pad_slot($cv, $ctx, $sim, $factory, _copy_slot_targ( $op->first, 'an increment' ))
+                if ( $op->flags & 4 ) && defined _assign_target( $op->first );
 
             # Resolve an lvalue PadAccess to the variable's current bound value
             # so the arithmetic carries a real (stamped) input.
-            my $targ;
+            # (A BOUND READ IS A VALUE, NOT A PLACE: `my $t = $Y; $t++` binds
+            # $t to the read of $Y, and the arms below took a read of a package
+            # scalar or a field as the name to store into -- they wrote $Y)
+            my ($targ, $bound_read);
             if ($old->isa('SoN::IR::Node::PadAccess')) {
                 $targ  = $old->targ;
                 my $bound = $sim->lookup($targ);
                 $old = $bound if defined $bound;
+                $bound_read = defined $bound && $bound->mem_operand;
             }
             # (A FOREACH ITERATOR KEPT IN MEMORY is its element: its slot read
             # was built as the element's, and its targ is the op's)
@@ -12954,7 +12960,7 @@ class SoN::FromOptree 0.01 {
             # loop bound the key, in this graph, and the binding is what the
             # iteration carries.
             my $entry_lvalue;
-            if ($old->isa('SoN::IR::Node::EntryDef')) {
+            if ($old->isa('SoN::IR::Node::EntryDef') && !$bound_read) {
                 $entry_lvalue = $old;
                 $targ = undef;   # the storage is the stash entry, not a pad
                 my $skey = _stash_key($entry_lvalue);
@@ -12985,7 +12991,7 @@ class SoN::FromOptree 0.01 {
             # memory version, so an unpinned one spelled after the store would
             # read the new value.
             my $field_lvalue;
-            if ($old->isa('SoN::IR::Node::FieldAccess')) {
+            if ($old->isa('SoN::IR::Node::FieldAccess') && !$bound_read) {
                 $field_lvalue = $old;
                 $targ = undef;
                 $old = $factory->make_unique('FieldAccess',
@@ -13050,7 +13056,7 @@ class SoN::FromOptree 0.01 {
             # location. Rebinding instead dropped the increment: `my $r=\$x;
             # $x++; print $$r` printed the old value.
             elsif (defined $targ && $ctx->{addr_taken}{$targ}
-                   && ( $old->isa('SoN::IR::Node::PadAccess')
+                   && ( $old->isa('SoN::IR::Node::PadAccess') && $old->targ == $targ
                         # (a foreach iterator kept in memory is its element)
                         || $old->isa('SoN::IR::Node::Subscript') && $ITER_ELEMENT{$targ} )) {
                 my $store = $factory->make('Assign', inputs => [$old, $new]);
@@ -15287,6 +15293,13 @@ class SoN::FromOptree 0.01 {
                 }
             }
 
+            # A MUTATING substr OF AN ASSIGNMENT writes the assignment's target,
+            # not the read of its source the stack holds (audit 10 T1).
+            if ($name eq 'substr' && @inputs && ( ( $op->flags & 32 ) || ( $op->private & 7 ) == 4 )
+                    && defined _assign_target( _substr_string($op) )) {
+                $inputs[0] = _pad_slot($cv, $ctx, $sim, $factory, _copy_slot_targ( _substr_string($op), 'a mutating substr' ));
+            }
+
             if (defined $node_type) {
                 my %extra;
                 # Call nodes require dispatch_kind and name from the op
@@ -15643,7 +15656,10 @@ class SoN::FromOptree 0.01 {
                     # The targ comes from the OPTREE when the PadAccess did not
                     # survive: $inputs[0]->targ is unavailable precisely in the
                     # branch-RHS case this fix exists for.
-                    $lvalue_targ = $inputs[0]->isa('SoN::IR::Node::PadAccess')
+                    # (AN ASSIGNMENT AS THE TARGET names it: on the stack is what
+                    # the assignment left, with its source in memory the read of
+                    # the source -- `($x = $y) += 5` wrote $y; audit 10 T1)
+                    $lvalue_targ = !$inner_target && $inputs[0]->isa('SoN::IR::Node::PadAccess')
                         ? $inputs[0]->targ
                         : $first->targ;
                     # A CAPTURED SLOT IS ITS CELL: the lvalue padsv pushed the
@@ -15676,7 +15692,7 @@ class SoN::FromOptree 0.01 {
                 # 1` TARGMY path emits. Without it the temp result (the add targets
                 # a temp, not the field) is dropped and the mutation is lost.
                 my $field_compound =
-                       @inputs >= 1
+                       @inputs >= 1 && !$is_compound   # (a `my` bound to a field read is a value)
                     && $inputs[0]->isa('SoN::IR::Node::FieldAccess')
                     && ($op->flags & 64)          # OPf_STACKED (the op= form)
                     && $op->can('first')
@@ -16356,7 +16372,7 @@ class SoN::FromOptree 0.01 {
                     _place($sim, $write);
                 }
                 elsif ($is_compound && $ctx->{addr_taken}{$lvalue_targ}
-                    && $inputs[0]->isa('SoN::IR::Node::PadAccess')) {
+                    && $inputs[0]->isa('SoN::IR::Node::PadAccess') && $inputs[0]->targ == $lvalue_targ) {
                     my $store = $factory->make('Assign',
                         inputs => [$inputs[0], $node]);
                     _place($sim, $store);
@@ -19370,6 +19386,41 @@ class SoN::FromOptree 0.01 {
         return _assign_target( $o->first ) // _strip_null( $o->first )
             if B::class($o) eq 'BINOP' && ( $o->flags & 64 ) && $n !~ /\A(?:sassign|sort)\z/;
         return undef;
+    }
+    # _assigned_my_targ($op) -> the pad targ of the `my` scalar an assignment
+    # operand stores into (`($x = $y)`, `(my $t = $s)`, `($x += 2)`), or undef.
+    # AN IN-PLACE OP ON AN ASSIGNMENT WRITES THE ASSIGNMENT'S TARGET, not what
+    # the assignment left on the stack: with the source in memory that is the
+    # read of the source, and taken as the slot the op wrote the source (audit
+    # 9 S2 for tr///, audit 10 T1 for op=, ++/-- and substr).
+    sub _assigned_my_targ ($o) {
+        my $t = _assign_target($o) // return undef;
+        return ( $t->name =~ /\Apadsv(?:_store)?\z/ || _stores_its_targ($t) ) && $t->targ ? $t->targ : undef;
+    }
+    # _copy_slot_targ($op, $what) -> _assigned_my_targ of an assignment operand,
+    # refused by name where its target is no `my` scalar: the stack holds what
+    # the assignment copied, not its target (audit 10 T1: `($X = $y)++` and
+    # `($a[0] = $y)++` wrote $y).
+    sub _copy_slot_targ ($o, $what) {
+        return _assigned_my_targ($o) // die "GAP: $what of an assignment into "
+            . _assign_target($o)->name . " is not yet lowered -- the stack holds the copied value, not the target\n";
+    }
+    # _substr_string($op) -> a substr's string operand, the kid after the
+    # folded pushmark.
+    sub _substr_string ($op) {
+        my $str = $op->first;
+        $str = $str->sibling
+            if $$str && $str->name eq 'null'
+            && $str->targ == B::opnumber('pushmark');
+        return $str;
+    }
+    # _pad_slot($cv, $ctx, $sim, $factory, $targ) -> what an lvalue padsv of
+    # $targ pushes: its cell, its read in memory (also its location), or its name.
+    sub _pad_slot ($cv, $ctx, $sim, $factory, $targ) {
+        return $ctx->{cell_params}{$targ} // $ctx->{cells}{$targ} // ( $ctx->{addr_taken}{$targ}
+            ? $factory->make('PadAccess', targ => $targ, do { my ($sg, $sy) = _padparts($cv, $targ); (sigil => $sg, symbol => $sy) },
+                ( $ctx->{shared_lexicals}{$targ} ? ( shared => 1 ) : () ), mem => $sim->memory)
+            : _make_pad_or_field($cv, $targ, $factory) );
     }
     # _returns_its_target($op) -> true for a store whose VALUE IS ITS TARGET,
     # perl's lvalue and not a copy: an assignment (`$x = $y`, a list one), an

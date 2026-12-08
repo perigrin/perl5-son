@@ -17,4 +17,6 @@ Branch perl544 (producer 1d1f5234 S1, 0b91abe8 S2; chalk 1286b429f the 12 rows).
 - `$x // @e` (ka165, LOUD): the arm is a `PadAccess @e` stamped Unknown; a TernaryExpr of E and it gave one element in chalk (silent WRONG), worse than LOUD, so it was not lowered. A list-valued arm needs its own design.
 - The deparser has the same defect for `my $n = ((my $t = $s) =~ s///)` with $s in memory (renders `$s =~ s///`); chalk is right there. Not fixed.
 
+- Generalised by audit 10 T1: the copy's slot is `_assigned_my_targ`, shared by tr, op=, ++/-- and substr ([[an-in-place-op-on-an-assignment-writes-its-target]]).
+
 Related: [[a-sub-s-value-is-its-caller-s-context-read-the-tail]], [[census-cause-tr]], [[the-ninth-final-audit-s-wrong-answers]].
