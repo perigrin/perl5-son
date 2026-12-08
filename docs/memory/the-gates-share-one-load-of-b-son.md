@@ -63,7 +63,8 @@ docs/research/.../probes/X/NAME.pl (23423) with `partial` under
 PERL_HASH_SEED=0; the probes gate compiles chalk's t/data/audit-probes/NAME.pl
 (23594) without `partial`. A wire carries its file's path (every sub's
 `file`), so the same probe at two paths is two wires. Sharing would change
-what one gate checks.
+what one gate checks. (For the ratchet's probes. The probes gate, chalk's wire-verify.t
+and the ratchet's chalk lib do share now: [[one-wire-cache-keyed-on-every-input]].)
 
 **Lessons.**
 - The installed site_perl SoN.so is the XS every -MO of the gates loads (the
