@@ -36,6 +36,14 @@
 # t/bootstrap/ir/audit-probes.t (probes), the producer's
 # t/wire-verify-ratchet.t (ratchet, here with chalk's lib).
 #
+# ONE COMPILE PER WIRE: the probes gate, the ratchet and chalk's wire-verify.t
+# compile through one wire cache, $OUT/share (SON_WIRE_SHARE; SoN::WireBatch
+# share), keyed on every input that can change a wire's bytes: a wire asked
+# for twice is compiled once (docs/memory/one-wire-cache-keyed-on-every-input.md).
+# The probes gate runs before the chalk suite, so that wire-verify.t takes its
+# wires; tools/wire-share-check.pl then compiles a sample of what the cache
+# handed out again, and a wire not byte-identical is a MISS (the `share` line).
+#
 # ENVIRONMENT: LLI (default /usr/bin/lli; the gates run it lazily, through $OUT/lli/lli); SON_CHALK (the default for --chalk,
 # else ~/dev/chalk); GATES_TEST_TIMEOUT (seconds one test file may take, 14400); GATES_RATCHET_TIMEOUT (seconds the ratchet may take, 14400). PERL5_SON_LIB is set here, to the producer's snapshot,
 # and CHALK_WORKLIST_OUT to a file under DIR.
@@ -175,6 +183,17 @@ ratchet_line() {
     [ $v = PASS ]
 }
 
+share_line() {
+    local f=$OUT/share-check.out
+    [ -f "$f" ] || { printf '%-15s PEND\n' share; return 1; }
+    local line v=PASS
+    line=$(grep '^SHARE-CHECK' "$f" | tail -1)
+    echo "$line" | grep -q ' differ 0 ' || v=MISS
+    printf '%-15s %s  (shared wires compiled again) %s%s\n' '' $v "${line#SHARE-CHECK }" "$(secs share-check)"
+    [ $v = PASS ] || grep '^DIFFER' "$f" | head -12 | sed 's/^/                  /'
+    [ $v = PASS ]
+}
+
 deparse_line() {
     local f=$OUT/deparse.out
     [ -f "$f" ] || { printf '%-15s PEND\n' deparse; return 1; }
@@ -202,6 +221,7 @@ summary() {
     wanted probes         && { probes_line      || miss=1; }
     wanted ratchet        && { ratchet_line     || miss=1; }
     wanted ratchet        && { deparse_line     || miss=1; }
+    [ -d "$OUT/share" ]   && { share_line       || miss=1; }
     return $miss
 }
 
@@ -260,6 +280,7 @@ if [ ! -e "$OUT/xs/blib/arch/auto/SoN/SoN.so" ]; then
     ( cd "$OUT/xs" && perl Makefile.PL && make ) > "$OUT/xs.log" 2>&1 || echo "$0: the XS did not build ($OUT/xs.log): every wire is -MO's" >&2
 fi
 [ -e "$OUT/xs/blib/arch/auto/SoN/SoN.so" ] && export SON_XS=$OUT/xs/blib/arch
+export SON_WIRE_SHARE=$OUT/share
 ulimit -v 4000000
 
 # ----------------------------------------------------------------- the gates
@@ -330,6 +351,13 @@ ratchet() {
     mv "$OUT/ratchet.tmp" "$OUT/ratchet.out"
 }
 
+# A sample of the wires the shared cache handed out, compiled again without it.
+share_check() {
+    [ -f "$OUT/share-check.out" ] && return 0
+    ( cd "$P" && perl tools/wire-share-check.pl "$OUT/share" 200 --jobs "$1" ) > "$OUT/share-check.tmp" 2>&1
+    grep -q '^SHARE-CHECK' "$OUT/share-check.tmp" && mv "$OUT/share-check.tmp" "$OUT/share-check.out"
+}
+
 deparse() {
     [ -f "$OUT/deparse.out" ] && return 0
     ( cd "$P" && timeout 3600 perl tools/corpus-roundtrip.pl ) > "$OUT/deparse.tmp" 2>&1
@@ -354,9 +382,11 @@ if wanted corpus-gate; then timed corpus-gate corpus_gate & bg="$bg $!"; fi
 if wanted ratchet;     then { timed ratchet ratchet 2; timed deparse deparse; } & bg="$bg $!"; fi
 sj=$JOBS
 wanted producer-suite && timed producer-suite suite producer-suite "$P" -l "$sj" '^t/(wire-verify-ratchet|probes-with-promotion-off-are-not-wrong)\.t$'
+# (the probes gate before the chalk suite: its wires are wire-verify.t's)
+wanted probes         && timed probes probes "$sj"
 wanted chalk-suite    && timed chalk-suite suite chalk-suite "$C" '-Ilib -It/lib' "$sj" '^t/bootstrap/(corpus/son-corpus-wide|ir/audit-probes)\.t$'
 wanted census         && timed census census "$sj"
-wanted probes         && timed probes probes "$sj"
 [ -z "$bg" ] || wait $bg
+[ -d "$OUT/share" ] && timed share-check share_check "$sj"
 
 summary

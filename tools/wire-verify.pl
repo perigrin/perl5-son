@@ -3,7 +3,9 @@
 # ABOUTME: probes and, optionally, chalk's lib; prints counts per rule per source.
 use v5.42.0;
 use FindBin;
-use lib "$FindBin::Bin/../lib", "$FindBin::Bin/lib";
+# (B::SoN's lib named without tools/..: its path is in a GAP's text, so in the
+# wire, and chalk's wire-verify.t names it so -- the gates share the wires)
+use lib( ( $FindBin::Bin =~ s{/tools\z}{}r ) . '/lib', "$FindBin::Bin/lib" );
 use JSON::PP;
 use File::Temp qw(tempdir);
 use File::Path qw(make_path);
@@ -35,6 +37,8 @@ use SoN::WireBatch;
 #                 process either way; the compiles are where the time goes.
 #                 SON_XS (the built XS's blib/arch) lets the fork server
 #                 skip loading B::SoN per wire; without it each is -MO's.
+#   SON_WIRE_SHARE=DIR  the gates' shared wire cache (SoN::WireBatch share):
+#                 a wire another gate compiled with the same inputs is taken.
 my ( $corpus, $probes, $chalk, $list, $tsv, $wires, $jobs );
 GetOptions( 'corpus' => \$corpus, 'probes' => \$probes, 'chalk=s' => \$chalk,
     'list' => \$list, 'tsv' => \$tsv, 'wires=s' => \$wires, 'jobs=i' => \$jobs )
@@ -71,7 +75,7 @@ sub compile_ahead ( $source, @cases ) {
         else { unlink $tmp }
     };
     SoN::WireBatch->new( opts => 'json,not_package=SoN,partial', jobs => $jobs,
-        timeout => $ENV{SON_WIRE_TIMEOUT} // 900, done => $keep )->compile(
+        timeout => $ENV{SON_WIRE_TIMEOUT} // 900, share => $ENV{SON_WIRE_SHARE}, done => $keep )->compile(
         map { my ( $name, $file, $cwd ) = @$_; [ $file, cache_of( $source, $name ) . '.tmp', ( defined $cwd ? ( $cwd, 'lib' ) : () ) ] } @todo );
 }
 
@@ -107,6 +111,18 @@ sub run ( $source, @cases ) {    # each case: [name, file, cwd]
     }
 }
 
+# chalk's lib is compiled FIRST (verified last, as always): the gates' chalk
+# wire-verify.t asks for the same wires (SON_WIRE_SHARE), and its big modules
+# take minutes each.
+my @chalk_cases;
+if ($chalk) {
+    -d "$chalk/lib" or die "no lib/ under $chalk\n";
+    chomp( my $at = $ENV{SON_CHALK_AT} // `git -C '$chalk' rev-parse --short=8 HEAD 2>/dev/null` );
+    say "# chalk at $at" unless $tsv;
+    chomp( my @mods = `cd '$chalk' && find lib -name '*.pm' | sort` );
+    @chalk_cases = map { [ $_ =~ s{^lib/|\.pm$}{}gr, $_, $chalk ] } @mods;
+    compile_ahead( "chalk" => @chalk_cases );
+}
 if ($corpus) {
     my $i = 0;
     my @cases;
@@ -123,13 +139,7 @@ if ($probes) {
     my $dir = "$root/docs/research/son-ir-audit-2026-11-19/probes";
     run( "probes" => map { [ $_ =~ s{^\Q$dir\E/|\.pl$}{}gr, $_ ] } sort glob "$dir/*/*.pl" );
 }
-if ($chalk) {
-    -d "$chalk/lib" or die "no lib/ under $chalk\n";
-    chomp( my $at = $ENV{SON_CHALK_AT} // `git -C '$chalk' rev-parse --short=8 HEAD 2>/dev/null` );
-    say "# chalk at $at" unless $tsv;
-    chomp( my @mods = `cd '$chalk' && find lib -name '*.pm' | sort` );
-    run( "chalk" => map { [ $_ =~ s{^lib/|\.pm$}{}gr, $_, $chalk ] } @mods );
-}
+run( "chalk" => @chalk_cases ) if $chalk;
 
 my %rules = map { $_ => 1 } map { keys %$_ } values %count;
 my @rules = sort keys %rules;
