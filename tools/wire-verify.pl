@@ -11,6 +11,7 @@ use File::Basename qw(basename);
 use Getopt::Long;
 use PvmCorpus qw(read_cases);
 use SoN::Verify;
+use SoN::WireBatch;
 
 # usage: wire-verify.pl [--corpus] [--probes] [--chalk DIR] [--list] [--tsv]
 #                       [--wires DIR] [--jobs N]
@@ -32,6 +33,8 @@ use SoN::Verify;
 #                 change to the producer.
 #   --jobs N      compile N wires at a time (default 1). The verifying is one
 #                 process either way; the compiles are where the time goes.
+#                 SON_XS (the built XS's blib/arch) lets the fork server
+#                 skip loading B::SoN per wire; without it each is -MO's.
 my ( $corpus, $probes, $chalk, $list, $tsv, $wires, $jobs );
 GetOptions( 'corpus' => \$corpus, 'probes' => \$probes, 'chalk=s' => \$chalk,
     'list' => \$list, 'tsv' => \$tsv, 'wires=s' => \$wires, 'jobs=i' => \$jobs )
@@ -44,48 +47,40 @@ my $tmp  = tempdir( CLEANUP => 1 );
 $wires //= "$tmp/wires";
 my $json = JSON::PP->new->utf8;
 
-# wire($source, $name, $file, $cwd) -> the decoded wire of $file, or undef.
-sub wire ( $source, $name, $file, $cwd = undef ) {
-    my $cache = "$wires/$source/" . ( $name =~ s{[/:]}{__}gr ) . '.json';
-    unless ( -e $cache ) {
-        make_path("$wires/$source");
-        my $cd = defined $cwd ? "cd '$cwd' && " : '';
-        my $inc = defined $cwd ? '-Ilib' : '';
-        # 900 s and 4 GB: a producer that spins or balloons is a missing wire
-        # (counted below), not a hung census. (300 s was too few for chalk's
-        # Target/LLVM and Lower -- four minutes alone -- beside other jobs.)
-        my $limit = $ENV{SON_WIRE_TIMEOUT} // 900;
-        my $rc = system( "ulimit -v 4000000; $cd/usr/bin/timeout $limit $^X -I$root/lib $inc "
-                . "-MO=-q,SoN,json,not_package=SoN,partial '$file' > '$cache.tmp' 2>/dev/null" );
-        # Dropped: timed out (124), killed (the shell says 128 + signal), or no
-        # JSON. A program perl rejects (exit 255) keeps the wire B::SoN wrote of
-        # what compiled, as it always did.
-        my $exit   = $rc >> 8;
-        my $killed = $exit == 124 || ( $exit > 128 && $exit < 160 ) || ( $rc & 127 );
+sub cache_of ( $source, $name ) { return "$wires/$source/" . ( $name =~ s{[/:]}{__}gr ) . '.json' }
+
+# compile_ahead($source, @cases): put a wire in the cache for each case not
+# there yet, $jobs compiles at a time, through the fork server (SoN::WireBatch:
+# B::SoN loaded once, each wire -MO's). A chalk module is compiled in its
+# checkout with -Ilib.
+sub compile_ahead ( $source, @cases ) {
+    my @todo = grep { !-e cache_of( $source, $_->[0] ) } @cases or return;
+    make_path("$wires/$source");
+    # 900 s and 4 GB: a producer that spins or balloons is a missing wire
+    # (counted below), not a hung census. (300 s was too few for chalk's
+    # Target/LLVM and Lower -- four minutes alone -- beside other jobs.)
+    my $st = SoN::WireBatch->new( opts => 'json,not_package=SoN,partial', jobs => $jobs,
+        timeout => $ENV{SON_WIRE_TIMEOUT} // 900 )->compile(
+        map { my ( $name, $file, $cwd ) = @$_; [ $file, cache_of( $source, $name ) . '.tmp', ( defined $cwd ? ( $cwd, 'lib' ) : () ) ] } @todo );
+    for my $c (@todo) {
+        my $cache = cache_of( $source, $c->[0] );
+        my $rc    = $st->{"$cache.tmp"} // -1;
+        # Dropped: timed out (the alarm), killed, or no JSON. A program perl
+        # rejects (exit 255) keeps the wire B::SoN wrote of what compiled, as
+        # it always did.
+        my $killed = $rc < 0 || ( $rc & 127 );
         if ( !$killed && -s "$cache.tmp" && eval { $json->decode( do { local ( @ARGV, $/ ) = "$cache.tmp"; <> } ); 1 } ) {
             rename "$cache.tmp", $cache or die "$cache: $!";
         }
-        else {
-            unlink "$cache.tmp";
-            return undef;
-        }
+        else { unlink "$cache.tmp" }
     }
-    open my $fh, '<', $cache or die "$cache: $!";
-    local $/;
-    return eval { $json->decode(<$fh>) };
 }
 
-# compile_ahead($source, @cases): fill the cache for these cases, $jobs
-# compiles at a time. wire() then finds each file there.
-sub compile_ahead ( $source, @cases ) {
-    my %kids;
-    for my $c (@cases) {
-        if ( keys %kids >= $jobs ) { delete $kids{ waitpid -1, 0 } }
-        my $pid = fork // die "fork: $!";
-        if ( !$pid ) { wire( $source, @$c ); exec '/bin/true' }
-        $kids{$pid} = 1;
-    }
-    waitpid $_, 0 for keys %kids;
+# wire($source, $name) -> the decoded wire of that case from the cache, or undef.
+sub wire ( $source, $name, @ ) {
+    open my $fh, '<', cache_of( $source, $name ) or return undef;
+    local $/;
+    return eval { $json->decode(<$fh>) };
 }
 
 my ( %count, @violations, @sources );
@@ -93,7 +88,7 @@ my ( %count, @violations, @sources );
 sub run ( $source, @cases ) {    # each case: [name, file, cwd]
     push @sources, $source;
     $count{$source}{$_} = 0 for '#cases', '#wires', '#graphs', '#dropped';
-    compile_ahead( $source, @cases ) if $jobs > 1;
+    compile_ahead( $source, @cases );
     for my $c (@cases) {
         $count{$source}{'#cases'}++;
         my $w = wire( $source, @$c );
