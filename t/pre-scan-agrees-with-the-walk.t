@@ -5,6 +5,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'tools/lib';
 use PvmCorpus qw(read_cases);
+use SoN::WireBatch;
 
 # WHY. A loop's header decides from the ops, before the body is walked, which
 # slots the body rebinds and whether it writes the foreach iterator (Braun,
@@ -65,31 +66,26 @@ SKIP: {
         push @files, $f;
     }
     push @files, sort glob 'docs/research/son-ir-audit-2026-11-19/probes/*/*.pl';
-    my $jobs = $ENV{SON_SCAN_AGREE_JOBS} // 4;
-    my ( %kids, @differ, $loops, $ran );
-    my $reap = sub {
-        my $pid = waitpid -1, 0;
-        my $f = delete $kids{$pid} // return;
-        open my $fh, '<', "$dir/out.$pid" or return;
-        $ran++;
+    # (through the fork server: B::SoN and ScanAgree loaded once, a forked
+    # child per file, each -MO's compile; ScanAgree's report is OUT.err)
+    my %out = map { $files[$_] => "$dir/w$_.json" } 0 .. $#files;
+    my $st  = SoN::WireBatch->new( opts => 'json,not_package=SoN', jobs => $ENV{SON_SCAN_AGREE_JOBS} // 4,
+        timeout => 900, stderr => 1, inc => ['t/lib'], modules => ['ScanAgree'] )->compile( map { [ $_, $out{$_} ] } @files );
+    my ( @differ, $loops );
+    my $ran = grep { defined $st->{ $out{$_} } } @files;
+    for my $f (@files) {
+        open my $fh, '<', "$out{$f}.err" or next;
         my $name = $f =~ s{\A\Q$dir\E/|\Adocs/research/son-ir-audit-2026-11-19/probes/}{}r;
         while (<$fh>) {
             chomp;
+            next unless /^(ITER|SLOTS) /;
             $loops++;
             push @differ, "$name: $_" if /^ITER \S+ \S+ scan=(\d) walk=(\d)/ && $1 != $2
                 || /^SLOTS \S+ missed=(\S+) extra=(\S+)/ && ( $1 ne '-' || $2 ne '-' );
         }
-    };
-    for my $f (@files) {
-        $reap->() while keys %kids >= $jobs;
-        my $pid = fork // die "fork: $!";
-        if ( !$pid ) {
-            exec "ulimit -v 4000000; /usr/bin/timeout 900 $^X -Ilib -It/lib -MScanAgree -MO=-q,SoN,json,not_package=SoN '$f' 2>&1 >/dev/null"
-               . " | grep -E '^(ITER|SLOTS) ' > '$dir/out.$$'";
-        }
-        $kids{$pid} = $f;
+        close $fh;
+        unlink $out{$f}, "$out{$f}.err";
     }
-    $reap->() while %kids;
     is $ran, scalar @files, 'every corpus case and probe was compiled';
     cmp_ok $loops // 0, '>=', 1000, 'and their loops were compared (the instrument ran)';
     is [ sort @differ ], [ sort map { my $f = $_; map { "$f: $_" } $known{$f}->@* } keys %known ], 'the pre-scan said what the walk found';

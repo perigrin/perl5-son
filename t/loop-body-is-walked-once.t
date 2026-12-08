@@ -197,6 +197,7 @@ EOS
 # t/package-scalar-of-an-unscanned-package-is-written.t.)
 use lib 'tools/lib';
 use PvmCorpus qw(read_cases);
+use SoN::WireBatch;
 SKIP: {
     skip 'SON_WALK_ONCE_QUICK set', 3 if $ENV{SON_WALK_ONCE_QUICK};
     my $dir = tempdir( CLEANUP => 1 );
@@ -210,29 +211,23 @@ SKIP: {
         push @files, $f;
     }
     push @files, sort glob 'docs/research/son-ir-audit-2026-11-19/probes/*/*.pl';
-    my $jobs = $ENV{SON_WALK_ONCE_JOBS} // 4;
-    my ( %kids, @rewalk, $loops, $ran );
-    my $reap = sub {
-        my $pid = waitpid -1, 0;
-        my $f = delete $kids{$pid} // return;
-        open my $fh, '<', "$dir/out.$pid" or return;
-        $ran++;
+    # (through the fork server: B::SoN and WalkCount loaded once, a forked
+    # child per file, each -MO's compile; WalkCount's report is OUT.err)
+    my %out = map { $files[$_] => "$dir/w$_.json" } 0 .. $#files;
+    my $st  = SoN::WireBatch->new( opts => 'json,not_package=SoN', jobs => $ENV{SON_WALK_ONCE_JOBS} // 4,
+        timeout => 900, stderr => 1, inc => ['t/lib'], modules => ['WalkCount'] )->compile( map { [ $_, $out{$_} ] } @files );
+    my ( @rewalk, $loops );
+    my $ran = grep { defined $st->{ $out{$_} } } @files;
+    for my $f (@files) {
+        open my $fh, '<', "$out{$f}.err" or next;
         while (<$fh>) {
             $loops += $1 if /^LOOPS (\d+)/;
             my $name = $f =~ s{\A\Q$dir\E/|\Adocs/research/son-ir-audit-2026-11-19/}{}r;
             push @rewalk, "$name: $1" if /^(REWALK .*)/;
         }
-    };
-    for my $f (@files) {
-        $reap->() while keys %kids >= $jobs;
-        my $pid = fork // die "fork: $!";
-        if ( !$pid ) {
-            exec "ulimit -v 4000000; /usr/bin/timeout 900 $^X -Ilib -It/lib -MWalkCount -MO=-q,SoN,json,not_package=SoN '$f' 2>&1 >/dev/null"
-               . " | grep -E '^(REWALK|LOOPS)' > '$dir/out.$$'";
-        }
-        $kids{$pid} = $f;
+        close $fh;
+        unlink $out{$f}, "$out{$f}.err";
     }
-    $reap->() while %kids;
     is $ran, scalar @files, 'every corpus case and probe was compiled';
     cmp_ok $loops // 0, '>=', 1000, 'and their loops were counted (the instrument ran)';
     is \@rewalk, [], 'no loop body was walked twice';
