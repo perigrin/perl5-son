@@ -41,6 +41,14 @@ stderr capture change no probe's wire; the seed does, for POSIX. chalk lib:
 ratchet vs wire-verify.t, 213 identical, 13 only the `tools/../lib` path in
 a GAP text, 1 (Bootstrap::Runtime) dl_librefs addresses, as ever.
 
+**Result (fastg3, 0036331b / 97445164, machine otherwise idle) vs fastg2:**
+producer-suite 54m28 -> 45m37; chalk-suite 98m46 -> 37m38 (wire-verify.t
+~67m -> ~12m, all its wires taken: 23538 hits; grammar-conformance.t first
+by f533939a); probes 46m30 -> 63m37 (now beside the ratchet, not after it);
+ratchet 109m07 -> 101m11; corpus 5m39 -> 8m22; census 1m43 -> 1m39; deparse
+3m27 -> 3m25; share check 15 s (200 of 200 the same). Wall 3h22 -> 2h29.
+Every probe verdict and its text the same as fastg2's; every count held.
+
 **Not shared: the ratchet's probes.** Another path (the wire carries it),
 another set (23423 vs 23594). Sharing would change what it checks.
 
