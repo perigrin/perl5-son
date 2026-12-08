@@ -62,6 +62,23 @@ sub serve ( $args, @files ) {
     is $got[-1][0], "$fb.json", 'the fallback came back last: the five others did not wait for it';
 }
 
+# -M MODULE is loaded before B::SoN, as `perl -MMODULE -MO=...` loads it: an
+# instrument that wraps B::SoN's walk reports per job (in OUT.err) what it
+# reports under -MO -- as it goes (ScanAgree), or after the compile
+# (WalkCount: a CHECK under -MO, @SoN::ForkServer::AFTER_COMPILE here).
+for my $m ( [ ScanAgree => qr/^(ITER|SLOTS) / ], [ WalkCount => qr/^(LOOPS|REWALK) / ] ) {
+    my ( $mod, $line ) = @$m;
+    my @loops = map {"$root/docs/research/son-ir-audit-2026-11-19/probes/$_.pl"} qw(l/lw1 l/lw10 l/lw12);
+    my $jobs = write_file( "$mod.jobs", join '', map {"$loops[$_]\t$dir/$mod$_.json\n"} 0 .. $#loops );
+    system("$^X $root/tools/son-fork-server.pl --stderr @inc -I $root/t/lib -M $mod json,not_package=SoN < $jobs > /dev/null") == 0 or die;
+    for my $i ( 0 .. $#loops ) {
+        my $mo  = join '', grep {/$line/} qx($^X -I$root/lib -I$root/t/lib -M$mod -MO=-q,SoN,json,not_package=SoN $loops[$i] 2>&1 >/dev/null);
+        my $got = join '', grep {/$line/} split /^/m, slurp("$dir/$mod$i.json.err");
+        ok length $mo, "-M$mod reports loops for $loops[$i]";
+        is $got, $mo, "and -M $mod in the server reports the same";
+    }
+}
+
 sub slurp ($f) { open my $i, '<', $f or return ''; local $/; <$i> }
 
 done_testing;

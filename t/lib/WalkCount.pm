@@ -22,9 +22,14 @@ no warnings 'redefine';
     goto &$orig;
 };
 
-CHECK {    # (after O.pm's: CHECK blocks run last-defined first; -c skips END)
+my $report = sub {
     printf STDERR "REWALK %d %s\n", $walks{$_}, $where{$_} for sort { $where{$a} cmp $where{$b} || $a <=> $b } grep { $walks{$_} > 1 } keys %walks;
     printf STDERR "LOOPS %d\n", scalar keys %walks;
-}
+};
+# (after O.pm's: CHECK blocks run last-defined first; -c skips END. In the
+# fork server this CHECK is the server's own, before any job: there the report
+# follows each job's compile instead)
+CHECK { $report->() unless $SoN::ForkServer::SERVING }
+push @SoN::ForkServer::AFTER_COMPILE, $report;
 
 1;

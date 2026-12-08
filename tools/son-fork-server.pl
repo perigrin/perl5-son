@@ -1,7 +1,7 @@
 # ABOUTME: Loads B::SoN once, then compiles each file it is given in a forked child and writes
 # ABOUTME: the wire `perl -MO=-q,SoN,OPTS FILE` would write, byte for byte, without the load cost.
 #
-# usage: perl tools/son-fork-server.pl [--jobs N] [--timeout S] [--stderr] [-I DIR]... OPTS
+# usage: perl tools/son-fork-server.pl [--jobs N] [--timeout S] [--stderr] [-I DIR]... [-M MODULE]... OPTS
 #   OPTS is what follows `-MO=-q,SoN,` (e.g. json,not_package=SoN,partial);
 #   not_package=SoN is assumed: this script's own subs are not the program's.
 #   -I DIR as perl's own -I (give them HERE, not to perl: a fallback re-runs
@@ -13,6 +13,12 @@
 #   (`$?`) of the compile, 0 when the wire was written.
 #   --timeout S   a compile (the unit's, or -MO's) still running after S seconds
 #                 is killed by SIGALRM: its status is 14, and it is not retried.
+#   -M MODULE     loaded before B::SoN, as `perl -MMODULE -MO=...` loads it
+#                 (an instrument, t/lib/ScanAgree.pm); the fallback gets it too.
+#                 Its CHECK block runs here once, at the server's own start:
+#                 what it would do after -MO's compile it pushes onto
+#                 @SoN::ForkServer::AFTER_COMPILE (run after each job's), and
+#                 $SoN::ForkServer::SERVING says it is here (t/lib/WalkCount.pm).
 #   --stderr      each job's stderr goes to OUT.err (the -MO fallback's, when
 #                 there is one), not to /dev/null.
 #   A fallback runs beside the other jobs, in one of the --jobs slots.
@@ -29,7 +35,7 @@
 # compile errors, exit in a BEGIN, a die, `#!perl -w` switches) is compiled
 # again by the real -MO command.
 
-my ( @INC_DIRS, $JOBS, @OPTS, $TIMEOUT, $STDERR );
+my ( @INC_DIRS, @MODULES, $JOBS, @OPTS, $TIMEOUT, $STDERR );
 BEGIN {
     $JOBS = 1;
     while (@ARGV) {
@@ -39,9 +45,13 @@ BEGIN {
         elsif ( $a eq '--stderr' )  { $STDERR = 1 }
         elsif ( $a eq '-I' )     { push @INC_DIRS, shift @ARGV }
         elsif ( $a =~ /\A-I(.+)/ ) { push @INC_DIRS, $1 }
+        elsif ( $a eq '-M' )     { push @MODULES, shift @ARGV }
+        elsif ( $a =~ /\A-M(.+)/ ) { push @MODULES, $1 }
         else                       { @OPTS = split /,/, $a }
     }
     unshift @INC, @INC_DIRS;
+    $SoN::ForkServer::SERVING = 1;
+    require( s{::}{/}gr . '.pm' ) for @MODULES;
     # As O loads it: O.pm in %INC (B::SoN keys its XS-load hook on it), and
     # B::SoN's own BEGIN blocks saved as the program's would be.
     require O;
@@ -52,13 +62,14 @@ use B::SoN ();
 use v5.42.0;
 
 package SoN::ForkServer;
+our @AFTER_COMPILE;    # (an instrument's report, run after each job's compile: -M above)
 
 my $UNIT = 'son-fork-server-unit';    # (no .pl/.pm: B::SoN follows those in %INC)
 my ( $FILE, $OUT, $CWD, @EXTRA );
 
 sub mo_command () {
     my @inc = map {"-I$_"} @INC_DIRS, @EXTRA;
-    return ( $^X, @inc, '-MO=-q,' . join( ',', 'SoN', @OPTS ), $FILE );
+    return ( $^X, @inc, ( map {"-M$_"} @MODULES ), '-MO=-q,' . join( ',', 'SoN', @OPTS ), $FILE );
 }
 
 # The unit's source: our UNITCHECK, then the file under its own name from line
@@ -111,6 +122,7 @@ sub unit_ready () {
         my $compile = B::SoN::compile(@OPTS);
         local ( $\, $", $, ) = ( undef, ' ', '' );
         $compile->();
+        $_->() for @SoN::ForkServer::AFTER_COMPILE;
         1;
     };
     print STDERR $@ unless $ok;

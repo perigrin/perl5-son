@@ -59,21 +59,20 @@ sub compile_ahead ( $source, @cases ) {
     # 900 s and 4 GB: a producer that spins or balloons is a missing wire
     # (counted below), not a hung census. (300 s was too few for chalk's
     # Target/LLVM and Lower -- four minutes alone -- beside other jobs.)
-    my $st = SoN::WireBatch->new( opts => 'json,not_package=SoN,partial', jobs => $jobs,
-        timeout => $ENV{SON_WIRE_TIMEOUT} // 900 )->compile(
-        map { my ( $name, $file, $cwd ) = @$_; [ $file, cache_of( $source, $name ) . '.tmp', ( defined $cwd ? ( $cwd, 'lib' ) : () ) ] } @todo );
-    for my $c (@todo) {
-        my $cache = cache_of( $source, $c->[0] );
-        my $rc    = $st->{"$cache.tmp"} // -1;
+    # Each wire goes into the cache as it is written: a run that is killed
+    # keeps what it finished.
+    my $keep = sub ( $tmp, $rc ) {
         # Dropped: timed out (the alarm), killed, or no JSON. A program perl
         # rejects (exit 255) keeps the wire B::SoN wrote of what compiled, as
         # it always did.
-        my $killed = $rc < 0 || ( $rc & 127 );
-        if ( !$killed && -s "$cache.tmp" && eval { $json->decode( do { local ( @ARGV, $/ ) = "$cache.tmp"; <> } ); 1 } ) {
-            rename "$cache.tmp", $cache or die "$cache: $!";
+        if ( !( $rc & 127 ) && -s $tmp && eval { $json->decode( do { local ( @ARGV, $/ ) = $tmp; <> } ); 1 } ) {
+            rename $tmp, $tmp =~ s/\.tmp\z//r or die "$tmp: $!";
         }
-        else { unlink "$cache.tmp" }
-    }
+        else { unlink $tmp }
+    };
+    SoN::WireBatch->new( opts => 'json,not_package=SoN,partial', jobs => $jobs,
+        timeout => $ENV{SON_WIRE_TIMEOUT} // 900, done => $keep )->compile(
+        map { my ( $name, $file, $cwd ) = @$_; [ $file, cache_of( $source, $name ) . '.tmp', ( defined $cwd ? ( $cwd, 'lib' ) : () ) ] } @todo );
 }
 
 # wire($source, $name) -> the decoded wire of that case from the cache, or undef.

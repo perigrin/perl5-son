@@ -48,4 +48,22 @@ for my $xs ( -e "$root/blib/arch/auto/SoN/SoN.so" ? ("$root/blib/arch") : (), un
 
 is SoN::WireBatch->new( opts => $opts )->compile(), {}, 'no jobs: nothing to do';
 
+# done => CODE is called with (OUT, status) as each job ends, not when all
+# have: a batch that is killed keeps what it finished (wire-verify.pl's cache).
+{
+    my @seen;
+    my $st = SoN::WireBatch->new( opts => $opts, jobs => 2, done => sub ($out, $status) { push @seen, [ $out, $status, -s $out ] } )
+        ->compile( map { [ $_, "$_.done.json" ] } @files );
+    is [ sort map { $_->[0] } @seen ], [ sort keys %$st ], 'done: called once per job';
+    ok !( grep { $_->[1] != 0 || !$_->[2] } @seen ), 'with its status, its wire already written';
+}
+
+# An instrument loaded first (-M), from a directory of its own (-I): its report is OUT.err.
+{
+    my $lw = "$root/docs/research/son-ir-audit-2026-11-19/probes/l/lw1.pl";
+    my $st = SoN::WireBatch->new( opts => $opts, stderr => 1, inc => ["$root/t/lib"], modules => ['ScanAgree'] )->compile( [ $lw, "$dir/lw1.json" ] );
+    is $st->{"$dir/lw1.json"}, 0, 'compiled with -M ScanAgree';
+    like slurp("$dir/lw1.json.err"), qr/^ITER /m, "and ScanAgree's report is in OUT.err";
+}
+
 done_testing;

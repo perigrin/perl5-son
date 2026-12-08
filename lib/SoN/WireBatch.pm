@@ -15,7 +15,9 @@ use experimental 'class';
 #   $st->{OUT} is the compile's status (`$?`): 0 when the wire was written; a
 #   compile killed at the timeout is signal 14. CWD and the DIRs (extra -I,
 #   after B::SoN's lib) are optional. With stderr, the compile's stderr is
-#   OUT.err.
+#   OUT.err. inc => [DIR...] and modules => [MODULE...] are perl's -I and
+#   -M, an instrument's (t/lib/ScanAgree.pm), loaded before B::SoN.
+#   done => sub ($out, $status) {...} is called as each job ends.
 class SoN::WireBatch {
     use File::Temp ();
 
@@ -26,6 +28,9 @@ class SoN::WireBatch {
     field $jobs    :param = 1;
     field $timeout :param = undef;
     field $stderr  :param = 0;
+    field $inc     :param = [];    # -I dirs after B::SoN's lib (an instrument's)
+    field $modules :param = [];    # -M modules, loaded before B::SoN
+    field $done    :param = undef; # called (OUT, status) as each job ends
 
     method compile (@todo) {
         return {} unless @todo;
@@ -35,7 +40,7 @@ class SoN::WireBatch {
         print $list join( "\t", map { $_ // '' } @$_ ), "\n" for @todo;
         close $list;
         my @cmd = ( $^X, $SERVER, '--jobs', $jobs, ( $timeout ? ( '--timeout', $timeout ) : () ),
-            ( $stderr ? '--stderr' : () ), map( { ( '-I', $_ ) } $ENV{SON_XS} // (), $LIB ), $opts );
+            ( $stderr ? '--stderr' : () ), map( { ( '-I', $_ ) } $ENV{SON_XS} // (), $LIB, @$inc ), map( { ( '-M', $_ ) } @$modules ), $opts );
         # 4 GB a compile, as every -MO compile of the gates had: a producer
         # that balloons is a missing wire, not a stalled machine.
         open my $from, '-|', 'sh', '-c', 'ulimit -v 4000000; exec "$@" < "$0"', $list->filename, @cmd
@@ -45,6 +50,7 @@ class SoN::WireBatch {
             chomp $line;
             my ( $out, $st ) = split /\t/, $line;
             $status{$out} = $st;
+            $done->( $out, $st ) if $done;
         }
         close $from or die "son-fork-server failed: $? $!\n";
         return \%status;
