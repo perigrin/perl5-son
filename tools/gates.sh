@@ -282,11 +282,17 @@ export -f one_test
 # beside three other workers. A file that runs out of it fails (exit 124).
 export TEST_TIMEOUT=${GATES_TEST_TIMEOUT:-14400}
 
+# THE SLOWEST FILES START FIRST (40 to 70 minutes each, measured in the gates
+# of 2026-12-08): in name order chalk's grammar-conformance.t came 1001st of
+# 1002 and the suite waited on it alone. Both suites' files are named here.
+SLOW='^t/(grammar-conformance|bootstrap/ir/wire-verify|bootstrap/son-compare|loop-body-is-walked-once|pre-scan-agrees-with-the-walk)\.t$'
+
 suite() {    # name tree inc jobs skip-regex
     local d=$OUT/$1
     mkdir -p "$d/rc" "$d/log" "$d/tests"
     rm -f "$d"/run.*
-    [ -f "$d/all.txt" ] || ( cd "$2" && find t -name '*.t' | sort | grep -Ev "$5" > "$d/all.txt.tmp" && mv "$d/all.txt.tmp" "$d/all.txt" )
+    [ -f "$d/all.txt" ] || ( cd "$2" && find t -name '*.t' | sort | grep -Ev "$5" > "$d/all.txt.tmp" &&
+        { grep -E "$SLOW" "$d/all.txt.tmp"; grep -vE "$SLOW" "$d/all.txt.tmp"; } > "$d/all.txt" && rm "$d/all.txt.tmp" )
     ( cd "$2" && xargs -a "$d/all.txt" -P "$4" -I{} bash -c 'one_test "$@"' _ "$d" "$3" {} )
 }
 
