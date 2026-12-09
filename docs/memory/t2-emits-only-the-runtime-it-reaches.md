@@ -58,4 +58,27 @@ dropped, 0 violations.
   volume at 0 MB free (ENOSPC in WireBatch's share dir broke the ratchet). A
   gates run needs ~2 GB of free disk under its --out; check `df` first.
 
+**rtg1 (fast-p 16311977, lli eager, chalk e0b4d527): 1h50 wall against
+fastg3's 2h29; probes 41m54, ratchet 70m, verdicts WRONG 0 changed 0.** Its
+five failures, and what each taught:
+- **Vacuous .ll greps.** llvm-lowering.t (`add i64`), llvm-bool-truthiness-
+  guard.t (`icmp ne i64`, and every `phi`/`fcmp` there) and llvm-coerce-bool-
+  str.t (`xor i1`) matched the RUNTIME printed ahead of @main. A top-level
+  `Return($v)` drops $v (`ret i32 0`): the graph never lowered the op at all.
+  Now each prints the value and greps @main. Two claims were never true of
+  the program: Not is `icmp eq i1 %v, false`, not `xor i1`; And/Or of Int
+  with Num or Str merges a boxed `phi %Slot`, not the join (`phi double` /
+  `phi %Str`) -- kept as TODO, reported. Int/Num truth is
+  `call i1 @t2_truth_i64` / `@t2_truth_num` (the icmp/fcmp live there).
+  **Grep the program's part (@main) of a .ll, never the whole module.**
+- **chalk's grammar parses `class X { ... }` only**, not the statement form
+  `class X;` (grammar-conformance.t PARSE_OK). Every lib class is a block.
+- **SHARE-CHECK `hits` is how often the cache answered, not its health.**
+  rtg1's 24 (fastg3: 23538) is chalk's wire-verify.t asking for almost
+  nothing: its own cache, /tmp/chalk-wire-verify-$UID/<sha of the producer's
+  lib>, outside --out, was warm from fastg3 (same producer lib, so same hash).
+  A cold one asks the share for every probe. All 24 compiled the same again.
+- A test that `plan skip_all`s after tests ran is a Bad plan: skip in a SKIP
+  block.
+
 Related: [[the-gates-share-one-load-of-b-son]], [[one-wire-cache-keyed-on-every-input]].
