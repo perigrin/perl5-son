@@ -44,7 +44,7 @@
 # wires; tools/wire-share-check.pl then compiles a sample of what the cache
 # handed out again, and a wire not byte-identical is a MISS (the `share` line).
 #
-# ENVIRONMENT: LLI (default /usr/bin/lli; the gates run it lazily, through $OUT/lli/lli); SON_CHALK (the default for --chalk,
+# ENVIRONMENT: LLI (default /usr/bin/lli); SON_CHALK (the default for --chalk,
 # else ~/dev/chalk); GATES_TEST_TIMEOUT (seconds one test file may take, 14400); GATES_RATCHET_TIMEOUT (seconds the ratchet may take, 14400). PERL5_SON_LIB is set here, to the producer's snapshot,
 # and CHALK_WORKLIST_OUT to a file under DIR.
 set -u
@@ -255,23 +255,8 @@ export PERL5_SON_LIB=$P/lib
 # chalk's corpus gate, and the suite tests that run it, write a worklist:
 # here, never into a tree's paad/worklist.json.
 export CHALK_WORKLIST_OUT=$OUT/worklist.json
-# THE LLI IS LAZY: chalk emits its whole runtime with every program, and an
-# eager lli compiles all of it (448 ms a probe; 219 lazily, the same verdicts).
-# $OUT/lli holds what is beside the real lli (llvm-as: chalk's Harness::LLI
-# looks there) and an lli that runs it with --jit-kind=orc-lazy; it is LLI
-# for the tests and first on PATH for the census. NOT FOR A BIG MODULE: orc-lazy
-# compiles each function apart, and a program with a huge main (`use POSIX`,
-# 1 MB of IR) took 15 s lazily, 1.8 s eagerly; chalk's tests time out at 20 s
-# (t2-the-stash-is-its-class.t) and 60 s (t2-census-cases.t). A probe is ~350 KB.
-REAL_LLI=$(readlink -f "${LLI:-/usr/bin/lli}")
-if [ ! -x "$OUT/lli/lli" ]; then
-    rm -rf "$OUT/lli.tmp" && mkdir -p "$OUT/lli.tmp" &&
-    ln -s "$(dirname "$REAL_LLI")"/* "$OUT/lli.tmp/" && rm -f "$OUT/lli.tmp/lli" &&
-    printf '#!/bin/sh\n# shortcut: lazy below 600 KB of IR, eager above; measure per function if a mid-size module is slow\nfor a in "$@"; do case $a in *.ll) [ "$(wc -c < "$a")" -gt 600000 ] && exec %s "$@" ;; esac; done\nexec %s --jit-kind=orc-lazy "$@"\n' "$REAL_LLI" "$REAL_LLI" > "$OUT/lli.tmp/lli" &&
-    chmod +x "$OUT/lli.tmp/lli" && rm -rf "$OUT/lli" && mv "$OUT/lli.tmp" "$OUT/lli" || exit 2
-fi
-export LLI=$OUT/lli/lli
-PATH=$OUT/lli:$PATH
+# lli runs eager: chalk emits only the runtime a program reaches (chalk e0b4d5275),
+# and eager beat orc-lazy at every size measured (docs/memory/t2-emits-only-the-runtime-it-reaches.md).
 # THE SNAPSHOT'S XS, BUILT: the fork server (SoN::WireBatch) needs
 # SoN::ForkServer, which only the built FieldInfo.xs has. Built apart from the
 # snapshot, which stays as it was copied. Without it every wire is -MO's.
