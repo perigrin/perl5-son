@@ -188,49 +188,12 @@ EOS
     program_walked_once( 'a writer in a class B::SoN does not follow (w1lib4)', do { local $/; <$fh> }, 1 );
 }
 
-# THE CORPUS AND THE PROBES: each compiled under t/lib/WalkCount.pm, which
-# reports a loop body walked twice in one process (a sub walked twice walks
-# its loops twice). SON_WALK_ONCE_QUICK=1 leaves this out.
+# THE CORPUS AND THE PROBES are swept by t/pre-scan-agrees-with-the-walk.t, in
+# the same compile as its own instrument (t/lib/WalkCount.pm with ScanAgree.pm):
+# one pass over about 24k files, not two of half an hour each.
 #
 # (B::SoN's settle pass walked the whole program again when a walk met a
 # writer of a package scalar the first scan had not read -- p/w1lib4. Gone:
 # t/package-scalar-of-an-unscanned-package-is-written.t.)
-use lib 'tools/lib';
-use PvmCorpus qw(read_cases);
-use SoN::WireBatch;
-SKIP: {
-    skip 'SON_WALK_ONCE_QUICK set', 3 if $ENV{SON_WALK_ONCE_QUICK};
-    my $dir = tempdir( CLEANUP => 1 );
-    my @files;
-    my $i = 0;
-    for my $c ( read_cases('t/corpus/mdtest/pvm') ) {
-        my $f = sprintf '%s/%03d.pl', $dir, ++$i;
-        open my $o, '>', $f or die $!;
-        print $o $c->{src};
-        close $o;
-        push @files, $f;
-    }
-    push @files, sort glob 'docs/research/son-ir-audit-2026-11-19/probes/*/*.pl';
-    # (through the fork server: B::SoN and WalkCount loaded once, a forked
-    # child per file, each -MO's compile; WalkCount's report is OUT.err)
-    my %out = map { $files[$_] => "$dir/w$_.json" } 0 .. $#files;
-    my $st  = SoN::WireBatch->new( opts => 'json,not_package=SoN', jobs => $ENV{SON_WALK_ONCE_JOBS} // 4,
-        timeout => 900, stderr => 1, inc => ['t/lib'], modules => ['WalkCount'] )->compile( map { [ $_, $out{$_} ] } @files );
-    my ( @rewalk, $loops );
-    my $ran = grep { defined $st->{ $out{$_} } } @files;
-    for my $f (@files) {
-        open my $fh, '<', "$out{$f}.err" or next;
-        while (<$fh>) {
-            $loops += $1 if /^LOOPS (\d+)/;
-            my $name = $f =~ s{\A\Q$dir\E/|\Adocs/research/son-ir-audit-2026-11-19/}{}r;
-            push @rewalk, "$name: $1" if /^(REWALK .*)/;
-        }
-        close $fh;
-        unlink $out{$f}, "$out{$f}.err";
-    }
-    is $ran, scalar @files, 'every corpus case and probe was compiled';
-    cmp_ok $loops // 0, '>=', 1000, 'and their loops were counted (the instrument ran)';
-    is \@rewalk, [], 'no loop body was walked twice';
-}
 
 done_testing;

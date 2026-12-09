@@ -54,7 +54,7 @@ my %known = (
 );
 
 SKIP: {
-    skip 'SON_SCAN_AGREE_QUICK set', 3 if $ENV{SON_SCAN_AGREE_QUICK};
+    skip 'SON_SCAN_AGREE_QUICK set', 5 if $ENV{SON_SCAN_AGREE_QUICK};
     my $dir = tempdir( CLEANUP => 1 );
     my @files;
     my $i = 0;
@@ -66,18 +66,20 @@ SKIP: {
         push @files, $f;
     }
     push @files, sort glob 'docs/research/son-ir-audit-2026-11-19/probes/*/*.pl';
-    # (through the fork server: B::SoN and ScanAgree loaded once, a forked
-    # child per file, each -MO's compile; ScanAgree's report is OUT.err)
+    # (through the fork server: B::SoN, WalkCount and ScanAgree loaded once, a
+    # forked child per file, each -MO's compile; their reports are OUT.err)
     my %out = map { $files[$_] => "$dir/w$_.json" } 0 .. $#files;
     my $st  = SoN::WireBatch->new( opts => 'json,not_package=SoN', jobs => $ENV{SON_SCAN_AGREE_JOBS} // 4,
-        timeout => 900, stderr => 1, inc => ['t/lib'], modules => ['ScanAgree'] )->compile( map { [ $_, $out{$_} ] } @files );
-    my ( @differ, $loops );
+        timeout => 900, stderr => 1, inc => ['t/lib'], modules => [qw(WalkCount ScanAgree)] )->compile( map { [ $_, $out{$_} ] } @files );
+    my ( @differ, $loops, @rewalk, $walked );
     my $ran = grep { defined $st->{ $out{$_} } } @files;
     for my $f (@files) {
         open my $fh, '<', "$out{$f}.err" or next;
         my $name = $f =~ s{\A\Q$dir\E/|\Adocs/research/son-ir-audit-2026-11-19/probes/}{}r;
         while (<$fh>) {
             chomp;
+            $walked += $1 if /^LOOPS (\d+)/;
+            push @rewalk, "$name: $_" if /^REWALK /;
             next unless /^(ITER|SLOTS) /;
             $loops++;
             push @differ, "$name: $_" if /^ITER \S+ \S+ scan=(\d) walk=(\d)/ && $1 != $2
@@ -89,6 +91,10 @@ SKIP: {
     is $ran, scalar @files, 'every corpus case and probe was compiled';
     cmp_ok $loops // 0, '>=', 1000, 'and their loops were compared (the instrument ran)';
     is [ sort @differ ], [ sort map { my $f = $_; map { "$f: $_" } $known{$f}->@* } keys %known ], 'the pre-scan said what the walk found';
+    # (t/loop-body-is-walked-once.t's sweep, in this same compile: WalkCount
+    # reports a loop body walked twice in one process -- a sub walked twice)
+    cmp_ok $walked // 0, '>=', 1000, 'loop bodies were counted (WalkCount ran)';
+    is \@rewalk, [], 'no loop body was walked twice';
 }
 
 done_testing;
