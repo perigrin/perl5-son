@@ -271,14 +271,17 @@ ulimit -v 4000000
 # ----------------------------------------------------------------- the gates
 # one_test(dir, inc, file): prove one file in the current directory; its exit
 # status goes to DIR/rc/<file>, its output to DIR/log/<file> when it failed,
-# and how many tests it ran to DIR/tests/<file> (0 when it skipped).
+# and how many tests it ran to DIR/tests/<file> (0 when it skipped), and
+# its wall seconds to DIR/secs/<file>.
 one_test() {
     local d=$1 inc=$2 f=$3 key
     key=$(echo "$f" | sed 's/\//__/g')
     [ -f "$d/rc/$key" ] && return 0
+    local t0=$SECONDS
     timeout "$TEST_TIMEOUT" prove $inc "$f" > "$d/run.$$.$key" 2>&1
     local rc=$?
     grep -o 'Tests=[0-9]*' "$d/run.$$.$key" | tail -1 | cut -d= -f2 > "$d/tests/$key"
+    echo $(( SECONDS - t0 )) > "$d/secs/$key"
     if [ $rc -ne 0 ]; then mv "$d/run.$$.$key" "$d/log/$key"; else rm -f "$d/run.$$.$key"; fi
     echo $rc > "$d/rc/$key.tmp" && mv "$d/rc/$key.tmp" "$d/rc/$key"
 }
@@ -295,7 +298,7 @@ SLOW='^t/(grammar-conformance|bootstrap/ir/wire-verify|bootstrap/son-compare|loo
 
 suite() {    # name tree inc jobs skip-regex
     local d=$OUT/$1
-    mkdir -p "$d/rc" "$d/log" "$d/tests"
+    mkdir -p "$d/rc" "$d/log" "$d/tests" "$d/secs"
     rm -f "$d"/run.*
     [ -f "$d/all.txt" ] || ( cd "$2" && find t -name '*.t' | sort | grep -Ev "$5" > "$d/all.txt.tmp" &&
         { grep -E "$SLOW" "$d/all.txt.tmp"; grep -vE "$SLOW" "$d/all.txt.tmp"; } > "$d/all.txt" && rm "$d/all.txt.tmp" )
