@@ -65,7 +65,10 @@ while (<$fh>) {
 }
 close $fh;
 
-my @args  = ( '--corpus', '--probes' );
+# SON_RATCHET_NO_PROBES=1 (tools/gates.sh): chalk's wire-verify.t verifies the
+# probes' wires there, which are chalk's copies of these (all but ya57, yp13).
+my @want_sources = ( 'corpus', $ENV{SON_RATCHET_NO_PROBES} ? () : 'probes' );
+my @args = map { "--$_" } @want_sources;
 my $chalk = $ENV{SON_CHALK} // "$ENV{HOME}/dev/chalk";
 if ( $ENV{SON_RATCHET} && -d "$chalk/lib" ) {
     # SON_CHALK_AT names the commit of a copy that is not a checkout
@@ -102,7 +105,7 @@ for my $source ( sort keys %got ) {
         cmp_ok $g->{'#graphs'}, '>=', $want{$source}{'#graphs'}, 'no fewer graphs than the baseline';
     };
 }
-ok scalar( grep { $got{$_} } qw(corpus probes) ) == 2, 'corpus and probes were measured';
+ok scalar( grep { $got{$_} } @want_sources ) == @want_sources, "measured: @want_sources";
 is \@hard, [], 'no violation of any rule (but those %HELD names)';
 diag "held by name: $_" for sort keys %held;
 diag "held, and no longer seen (take it out of %HELD): $_" for grep { !$held{$_} && ( /\Achalk / ? $got{chalk} : 1 ) } sort keys %HELD;

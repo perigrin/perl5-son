@@ -326,11 +326,14 @@ probes() {
 
 # The wires are kept under $OUT/wires, so a second run verifies without
 # compiling again. They are this snapshot's, so the cache cannot go stale.
+# No probes (SON_RATCHET_NO_PROBES): chalk's wire-verify.t holds every probe's
+# wire, the probes gate's own compile, to SoN::Verify; compiling them here too
+# was some 50 minutes of two cores (t/gates-ratchet-leaves-the-probes-to-chalk.t).
 ratchet() {
     [ -f "$OUT/ratchet.out" ] && return 0
     local sha
     sha=$(awk '{print $2}' "$OUT/chalk.at")
-    ( cd "$P" && SON_RATCHET=1 SON_CHALK=$C SON_CHALK_AT=$sha SON_WIRE_CACHE=$OUT/wires SON_WIRE_JOBS=$1 \
+    ( cd "$P" && SON_RATCHET=1 SON_RATCHET_NO_PROBES=1 SON_CHALK=$C SON_CHALK_AT=$sha SON_WIRE_CACHE=$OUT/wires SON_WIRE_JOBS=$1 \
         timeout "${GATES_RATCHET_TIMEOUT:-14400}" prove -lv t/wire-verify-ratchet.t ) > "$OUT/ratchet.tmp" 2>&1
     echo $? > "$OUT/ratchet.rc"
     mv "$OUT/ratchet.tmp" "$OUT/ratchet.out"
