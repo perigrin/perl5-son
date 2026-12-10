@@ -33,5 +33,10 @@ in-place node.
   stored, not bound. Fixing the value (W1) uncovered the second one; probe
   "the op, then another write" not only "the op".
 - A probe over `values %h` with two keys depends on hash order: one key.
+- Over a place (`@a`, `($x = $h{k})`) the iterator is its element: the tr
+  subject is a Subscript (ITER_ELEMENT), not a slot, and that node is the new
+  string. `_slot_now` of it died ("targ" via Subscript), masked as "no program
+  graph": 13 SAME lost in the first sweep. A rule over "the subject" asks what
+  kind it is.
 
 Related: [[the-thirteenth-final-audit-s-wrong-answers]], [[a-field-is-its-own-storage-and-a-foreach-over-an-assignment-is-its-alias]].

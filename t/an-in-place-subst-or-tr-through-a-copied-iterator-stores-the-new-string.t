@@ -53,6 +53,9 @@ my @cases = (
     [ 'ke324, lc',                    q{my $x = 'ab'; for my $e (lc $x) { $e =~ tr/a/A/; print "$e $x\n" }} ],
     [ 'ke318, in an if',              q{sub f { return ('ab') } for my $e (f()) { if (1) { $e =~ s/a/A/ } print "$e\n" }} ],
     [ 'ke176, the count too',         q{sub f { return ('ab', 'cd') } for my $e (f()) { my $c = $e =~ s/./X/; print "$c$e " } print "\n";} ],
+    # (over a place the iterator is its element, a Subscript: no slot to read)
+    [ 'ke085, @a, tr',                q{my @a = ('ab', 'cd'); for my $e (@a) { $e =~ tr/a-z/A-Z/; print "@a " } print "@a\n";} ],
+    [ 'kd306, ($x = $h{k}), tr',      q{my %h = (k => 'ab'); my $x; for my $e ($x = $h{k}) { $e =~ tr/a/A/; } print "$x $h{k}\n";} ],
     [ 'a plain my, s/// and tr',      q{my $s = 'ab'; $s =~ s/a/A/; $s =~ tr/b/B/; my $n = ($s =~ tr/A//); print "$s $n\n";} ],
 );
 for my $c (@cases) {

@@ -8626,7 +8626,9 @@ class SoN::FromOptree 0.01 {
             # into the read-only item, and died -- audit 8, trm30)
             elsif ($name ne 'transr' && !$counts_only && !$field) {
                 if (my $targ = $op->targ) {
-                    $sim->define($targ, _slot_now($sim, $factory, $target));   # (in place: _slot_now)
+                    # (in place: _slot_now; a foreach element -- a Subscript,
+                    # ITER_ELEMENT -- is no slot, and its node is the new string)
+                    $sim->define($targ, $target isa SoN::IR::Node::PadAccess ? _slot_now($sim, $factory, $target) : $node);
                 }
                 else {
                     my $key  = _stash_name_key('$', 'main', '_');
