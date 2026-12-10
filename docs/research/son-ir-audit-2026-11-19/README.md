@@ -98,6 +98,13 @@
   $y in memory writes $y) and, in `unverified/`, kb140 (a read of a file-scope
   `my @a` at no version in a named sub). `_run1.log` is the sweep of all 245
   at producer 6d622be3, chalk 0c4ca7760. The other 234 are chalk's `kb*` rows.
+  `probes/kc/`: the 30 of the 202 probes of the 2026-12-10 eleventh final audit
+  (../2026-12-10-memory-model-final-audit-11.md) that are not in chalk's
+  `t/data/audit-probes`: the 29 WRONG (U1: a `.=` on an assignment from an
+  element or a package scalar appends to the source; U2: `\($t = $s)` is a
+  reference to $s) and, in `unverified/`, kc183 (a foreach alias read after a
+  store, `alias-not-private`). `_run1.log` is the sweep of all 202 at producer
+  5e26ee08, chalk cc03a87b5. The other 172 are chalk's `kc*` rows.
 - `tools/`: the audit's scripts -- `ch.sh`/`runp.sh` (run a probe: B::SoN,
   then chalk T2, then lli, against perl), `d.pl`/`dump.pl` (compact wire
   dump), `census.pl` (which effects are on the memory chain),
