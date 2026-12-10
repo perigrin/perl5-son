@@ -121,6 +121,15 @@
   hash slice, a class field -- stores the count, not the new string).
   `_run1.log` is the sweep of all 330 at producer 32a3c632, chalk e05d33b4a.
   The other 289 are chalk's `ke*` rows.
+  `probes/kf/`: the 63 of the 317 probes of the 2026-12-10 fourteenth final audit
+  (../2026-12-10-memory-model-final-audit-14.md) that are WRONG, all through a
+  `my` foreach or map alias over a list that is not a place: X1, a 4-argument or
+  lvalue `substr` never reaches the item (23); X2, a sub writing `$_[N]` of the
+  alias misses it (26); X3, an `s///` in a conditional arm never reaches the item
+  (14). `probes/kf/unverified/`: kf105 kf106 kf115 kf204 kf205 kf285 kf286 kf287
+  kf288, whose wires break a verifier rule (read-unversioned `$_`/`@_`; refused by
+  the loader, L13). `_run1.log` is the sweep of all 317 at producer 0c04d3fe,
+  chalk d579b178b. The other 245 are chalk's `kf*` rows.
 - `tools/`: the audit's scripts -- `ch.sh`/`runp.sh` (run a probe: B::SoN,
   then chalk T2, then lli, against perl), `d.pl`/`dump.pl` (compact wire
   dump), `census.pl` (which effects are on the memory chain),

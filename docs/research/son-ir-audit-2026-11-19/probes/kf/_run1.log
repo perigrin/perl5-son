@@ -1,0 +1,319 @@
+# audit 14 sweep: producer a14-p 0c04d3fe, chalk a14-c d579b178b, perl 5.44.0, lli --jit-kind=orc-lazy, 3 jobs; kf001-kf102 round 1 (W1's neighbours: in-place ops x lists that are not places), kf103-kf188 round 2 (round 1's finds: substr, a sub writing $_[0], mixed lists), kf189-kf256 round 3 (map, grep, sort blocks, keys/values/each, while shift; slices, ?:, do, returns), kf257-kf317 round 4 (shapes no audit covered; X1-X3 edges)
+kf001    SAME     
+kf002    SAME     
+kf003    SAME     
+kf004    SAME     
+kf005    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf006    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf007    SAME     
+kf008    REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scope), whose body may store, is not yet lowered
+kf009    SAME     
+kf010    SAME     
+kf011    SAME     
+kf012    SAME     
+kf013    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf014    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf015    SAME     
+kf016    SAME     
+kf017    SAME     
+kf018    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf019    SAME     
+kf020    SAME     
+kf021    SAME     
+kf022    SAME     
+kf023    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf024    SAME     
+kf025    SAME     
+kf026    SAME     
+kf027    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf028    REFUSED  GAP: T2: out of its slices (EntryDef)
+kf029    REFUSED  B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf030    WRONG    got=[[Qb][Qd][abcd] ] want=[[Qb][Qd][QbQd] ]
+kf031    WRONG    got=[[Qb ab]ab ] want=[[Qb Qb]Qb ]
+kf032    REFUSED  B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf033    REFUSED  B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf034    WRONG    got=[[aQ][cQ][abcd] ] want=[[aQ][cQ][aQcQ] ]
+kf035    WRONG    got=[[Qb ab]ab ] want=[[Qb Qb]Qb ]
+kf036    REFUSED  B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf037    REFUSED  B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kf038    REFUSED  B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kf039    REFUSED  B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kf040    REFUSED  load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kf041    REFUSED  B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kf042    REFUSED  B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf043    REFUSED  B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf044    REFUSED  B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf045    REFUSED  B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf046    REFUSED  B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf047    REFUSED  GAP: T2: out of its slices (a reference to an element at an index not a constant (perl takes it where its statement runs; B::SoN gives it no place))
+kf048    REFUSED  B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+kf049    REFUSED  load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: a foreach, map or grep over a variable, a hash element or an array beside o
+kf050    REFUSED  B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+kf051    REFUSED  B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kf052    REFUSED  B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kf053    WRONG    got=[[ab][cd] ] want=[[ab!][cd!] ]
+kf054    SAME     
+kf055    SAME     
+kf056    REFUSED  load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: s/// on a target that is not a named scalar (an element, a dereference o
+kf057    REFUSED  load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: s/// on a target that is not a named scalar (an element, a dereference o
+kf058    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf059    WRONG    got=[[ab ab!]ab! ] want=[[ab! ab!]ab! ]
+kf060    WRONG    got=[[ab] ] want=[[ab!] ]
+kf061    SAME     
+kf062    SAME     
+kf063    SAME     
+kf064    SAME     
+kf065    SAME     
+kf066    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf067    REFUSED  GAP: T2: out of its slices (a bitwise op on what may be strings, in a loop or an arm)
+kf068    REFUSED  B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kf069    REFUSED  B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kf070    REFUSED  B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kf071    SAME     
+kf072    SAME     
+kf073    SAME     
+kf074    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf075    SAME     
+kf076    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf077    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf078    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf079    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf080    SAME     
+kf081    SAME     
+kf082    REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scope), whose body may store, is not yet lowered
+kf083    REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scope), whose body may store, is not yet lowered
+kf084    REFUSED  GAP: T2: out of its slices (PadAccess)
+kf085    REFUSED  GAP: T2: out of its slices (PadAccess)
+kf086    REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (lslice), whose body may store, is not yet lowered
+kf087    REFUSED  GAP: T2: out of its slices (a slice of an array B::SoN reads at no version, aliased where it may be written)
+kf088    REFUSED  GAP: T2: out of its slices (a slice of an array B::SoN reads at no version, aliased where it may be written)
+kf089    SAME     
+kf090    SAME     
+kf091    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf092    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf093    REFUSED  GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
+kf094    REFUSED  GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
+kf095    REFUSED  GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
+kf096    SAME     
+kf097    SAME     
+kf098    SAME     
+kf099    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf100    WRONG    got=[[Xb][Xd][ef][ab cd] ] want=[[Xb][Xd][ef][Xb Xd] ]
+kf101    SAME     
+kf102    SAME     
+kf103    WRONG    got=[[abcd] ] want=[[QbQd] ]
+kf104    WRONG    got=[[abcd][abcd] ] want=[[Qbcd][QbQd] ]
+kf105    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#8 reads changeable state (package: EntryDef $_) at no memory version: when it is read is
+kf106    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#8 reads changeable state (package: EntryDef $_) at no memory version: when it is read is
+kf107    WRONG    got=[[aQb][cQd][abcd] ] want=[[aQb][cQd][QbQd] ]
+kf108    WRONG    got=[[aQ][ab] ] want=[[aQ][aQ] ]
+kf109    WRONG    got=[[Qb][Qd][abcd] ] want=[[Qb][Qd][QbQd] ]
+kf110    WRONG    got=[[Qb][Qd][abcd] ] want=[[Qb][Qd][QbQd] ]
+kf111    WRONG    got=[[Qb!][Qd!][abcd] ] want=[[Qb!][Qd!][Qb!Qd!] ]
+kf112    WRONG    got=[[Qb!][Qd!][abcd] ] want=[[Qb!][Qd!][Qb!Qd!] ]
+kf113    SAME     
+kf114    WRONG    got=[[abcd] ] want=[[QbQd] ]
+kf115    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $_) at no memory version: when it is read is
+kf116    REFUSED  GAP: T2: out of its slices (PadAccess)
+kf117    WRONG    got=[[Qb][ab] ] want=[[Qb][Qb] ]
+kf118    REFUSED  B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf119    SAME     
+kf120    WRONG    got=[ab ] want=[Qb ]
+kf121    WRONG    got=[[ab]ab ] want=[[aQQ]aQQ ]
+kf122    WRONG    got=[abcd ] want=[QbQd ]
+kf123    REFUSED  GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
+kf124    REFUSED  load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: a written foreach iterator over a list a call returns is not yet lowered --
+kf125    REFUSED  load: from_json failed: GAP: P::m, which the program calls, is refused in its module: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach,
+kf126    REFUSED  GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
+kf127    REFUSED  GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
+kf128    REFUSED  B::SoN: GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet lowered -- perl aliases each element, the wire holds their val
+kf129    SAME     
+kf130    WRONG    got=[[bc][de][abccde] ] want=[[bc][de][bcde] ]
+kf131    WRONG    got=[[aQ][cQ][abcd] ] want=[[aQ][cQ][aQcQ] ]
+kf132    WRONG    got=[[ab][cd][abcd] ] want=[[Qab][Qcd][QabQcd] ]
+kf133    SAME     
+kf134    WRONG    got=[[abcd] ] want=[[ab!cd!] ]
+kf135    WRONG    got=[[ab][cd] ] want=[[z][z] ]
+kf136    REFUSED  load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Subscript` has no slot t
+kf137    WRONG    got=[[ab][cd] ] want=[[ac][ce] ]
+kf138    WRONG    got=[[ab][cd] ] want=[[ab!][cd!] ]
+kf139    WRONG    got=[[ab ab] ] want=[[ab! ab] ]
+kf140    WRONG    got=[[ab ab] ] want=[[ab! ab] ]
+kf141    WRONG    got=[[ab ab] ] want=[[ab! ab] ]
+kf142    SAME     
+kf143    REFUSED  B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
+kf144    SAME     
+kf145    WRONG    got=[[ab][cd] ] want=[[ab!!][cd!!] ]
+kf146    WRONG    got=[[1ab][1cd] ] want=[[1ab!][1cd!] ]
+kf147    WRONG    got=[[ab][cd] ] want=[[ab!][cd!] ]
+kf148    REFUSED  load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ aliases t
+kf149    REFUSED  B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kf150    REFUSED  B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kf151    WRONG    got=[[ab][cd] ] want=[[ab!][cd] ]
+kf152    WRONG    got=[2 ] want=[3 ]
+kf153    WRONG    got=[[ab] ] want=[[ab?] ]
+kf154    WRONG    got=[[ab][cd] ] want=[[ab!][cd!] ]
+kf155    WRONG    got=[[ab][cd] ] want=[[ab!][cd!] ]
+kf156    WRONG    got=[[ab][cd] ] want=[[ab!][cd!] ]
+kf157    SAME     
+kf158    WRONG    got=[[ab] ] want=[[ab!] ]
+kf159    WRONG    got=[[ab z] ] want=[[z z] ]
+kf160    REFUSED  GAP: T2: out of its slices (method P::g reads @_)
+kf161    SAME     
+kf162    SAME     
+kf163    SAME     
+kf164    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf165    REFUSED  GAP: T2: out of its slices (PadAccess)
+kf166    WRONG    got=[[ab][cd] ] want=[[ab!][cd!] ]
+kf167    SAME     
+kf168    SAME     
+kf169    WRONG    got=[[ab] ] want=[[z] ]
+kf170    REFUSED  GAP: T2: out of its slices (a reference to what is not an array)
+kf171    WRONG    got=[[ab cd] ] want=[[Xb Xd] ]
+kf172    LOUD     Modification of a read-only value attempted.
+kf173    REFUSED  B::SoN: GAP: a demoted foreach iterator (3) its ops show rebound, and the walk did not, not yet lowered -- its write-back is the pass's end, made only for one they do n
+kf174    WRONG    got=[[Xb][Xd][ef][ab cd] ] want=[[Xb][Xd][ef][Xb Xd] ]
+kf175    WRONG    got=[[ef][Xb][Xd][ab cd] ] want=[[ef][Xb][Xd][Xb Xd] ]
+kf176    REFUSED  B::SoN: GAP: a loop body writes its iterator (3) where its ops do not show it, not yet lowered
+kf177    REFUSED  GAP: T2: out of its slices (PadAccess)
+kf178    SAME     
+kf179    REFUSED  GAP: T2: out of its slices (PadAccess)
+kf180    SAME     
+kf181    WRONG    got=[[ab cd] ] want=[[Xb Xd] ]
+kf182    WRONG    got=[[ab cd] ] want=[[Xb Xd] ]
+kf183    LOUD     Modification of a read-only value attempted.
+kf184    LOUD     Modification of a read-only value attempted.
+kf185    WRONG    got=[[ab] ] want=[[Xb] ]
+kf186    WRONG    got=[[ab cd] ] want=[[Xb Xd] ]
+kf187    WRONG    got=[[Xb ab][Xd ab][ef ab] ] want=[[Xb Xb][Xd Xb][ef Xb] ]
+kf188    REFUSED  GAP: T2: out of its slices (PadAccess)
+kf189    REFUSED  GAP: T2: out of its slices (a store into a slice's element (perl aliases the array's element))
+kf190    REFUSED  GAP: T2: out of its slices (a store into a slice's element (perl aliases the array's element))
+kf191    REFUSED  GAP: T2: out of its slices (a store into a slice's element (perl aliases the array's element))
+kf192    REFUSED  B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+kf193    REFUSED  B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+kf194    SAME     
+kf195    SAME     
+kf196    REFUSED  B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+kf197    LOUD     Modification of a read-only value attempted.
+kf198    LOUD     Modification of a read-only value attempted.
+kf199    LOUD     Modification of a read-only value attempted.
+kf200    REFUSED  GAP: T2: out of its slices (a store into a slice's element (perl aliases the array's element))
+kf201    REFUSED  B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+kf202    REFUSED  GAP: T2: out of its slices (a store into a slice's element (perl aliases the array's element))
+kf203    SAME     
+kf204    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $_) at no memory version: when it is read is
+kf205    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#8 reads changeable state (package: EntryDef $_) at no memory version: when it is read is
+kf206    WRONG    got=[[ab! cd!][abcd] ] want=[[ab! cd!][ab!cd!] ]
+kf207    WRONG    got=[[ab cd] ] want=[[ab! cd!] ]
+kf208    SAME     
+kf209    REFUSED  GAP: T2: out of its slices (a sort comparator with no body)
+kf210    SAME     
+kf211    SAME     
+kf212    SAME     
+kf213    REFUSED  B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+kf214    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf215    SAME     
+kf216    SAME     
+kf217    REFUSED  GAP: T2: out of its slices (a value stamped List (Assign))
+kf218    REFUSED  B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+kf219    REFUSED  GAP: T2: out of its slices (an each in scalar context)
+kf220    SAME     
+kf221    SAME     
+kf222    SAME     
+kf223    SAME     
+kf224    REFUSED  load: from_json failed: GAP: main::g, which the program calls, is refused in its module: GAP: s/// on a target that is not a named scalar (an element, a dereference o
+kf225    SAME     
+kf226    REFUSED  B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+kf227    SAME     
+kf228    SAME     
+kf229    SAME     
+kf230    SAME     
+kf231    REFUSED  GAP: T2: out of its slices (an array B::SoN reads at no version, aliased where it may be written)
+kf232    REFUSED  GAP: T2: out of its slices (an array B::SoN reads at no version, aliased where it may be written)
+kf233    SAME     
+kf234    REFUSED  B::SoN: GAP: a foreach whose body writes its alias, over a slice, is not yet lowered -- the alias is each element of the slice
+kf235    SAME     
+kf236    SAME     
+kf237    REFUSED  B::SoN: GAP: a key/value slice (kvhslice) is not yet lowered
+kf238    REFUSED  B::SoN: GAP: a key/value slice (kvaslice) is not yet lowered
+kf239    REFUSED  GAP: T2: out of its slices (Call builtin avalues)
+kf240    SAME     
+kf241    REFUSED  GAP: T2: out of its slices (PadAccess)
+kf242    SAME     
+kf243    WRONG    got=[[ab] ] want=[[Xb] ]
+kf244    REFUSED  GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
+kf245    REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scope), whose body may store, is not yet lowered
+kf246    REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (leave), whose body may store, is not yet lowered
+kf247    REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (leave), whose body may store, is not yet lowered
+kf248    REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scope), whose body may store, is not yet lowered
+kf249    REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (scalar), whose body may store, is not yet lowered
+kf250    REFUSED  GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+kf251    SAME     
+kf252    REFUSED  GAP: T2: out of its slices (sub main::f returns a list as one value)
+kf253    SAME     
+kf254    SAME     
+kf255    REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (entersub), whose body may store, is not yet lowered
+kf256    REFUSED  B::SoN: GAP: a string op= whose target is entersub (a Call) is not yet lowered -- its store would be lost
+kf257    REFUSED  B::SoN: GAP: a foreach over a range of strings (perl's magic increment) is not yet lowered
+kf258    REFUSED  B::SoN: GAP: a foreach over a range of strings (perl's magic increment) is not yet lowered
+kf259    SAME     
+kf260    REFUSED  B::SoN: GAP: a foreach over a range of strings (perl's magic increment) is not yet lowered
+kf261    REFUSED  GAP: T2: out of its slices (an unpack template other than a constant C, Cn or C*)
+kf262    REFUSED  GAP: T2: out of its slices (an unpack template other than a constant C, Cn or C*)
+kf263    SAME     
+kf264    REFUSED  B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+kf265    SAME     
+kf266    REFUSED  B::SoN: GAP: a foreach whose body reassigns the array it iterates not yet lowered
+kf267    REFUSED  B::SoN: GAP: a foreach whose body reassigns the array it iterates not yet lowered
+kf268    REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (repeat), whose body may store, is not yet lowered
+kf269    REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (repeat), whose body may store, is not yet lowered
+kf270    REFUSED  B::SoN: GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (repeat), whose body may store, is not yet lowered
+kf271    SAME     
+kf272    REFUSED  B::SoN: GAP: a capture variable read after a s///, whose match sets it, is not yet lowered
+kf273    REFUSED  GAP: T2: out of its slices (a capture read where its match may have failed (perl reads the last match that succeeded))
+kf274    REFUSED  B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf275    REFUSED  B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kf276    REFUSED  B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+kf277    REFUSED  B::SoN: GAP: an anonymous sub closing over $e is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+kf278    REFUSED  B::SoN: GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's alias may be the value the call read (values, grep, sort), and that is n
+kf279    SAME     
+kf280    REFUSED  GAP: T2: out of its slices (utf8::upgrade is XS: there is no Perl source to compile)
+kf281    REFUSED  GAP: T2: out of its slices (utf8::upgrade is XS: there is no Perl source to compile)
+kf282    SAME     
+kf283    SAME     
+kf284    SAME     
+kf285    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $_) at no memory version: when it is read is
+kf286    REFUSED  load: from_json failed: GAP: wire invariant L13: main::g: Subscript#3 reads changeable state (args: Subscript of ArgsSource) at no memory version: when it is read is
+kf287    REFUSED  load: from_json failed: GAP: wire invariant L13: main::g: Subscript#3 reads changeable state (args: Subscript of ArgsSource) at no memory version: when it is read is
+kf288    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#8 reads changeable state (package: EntryDef $_) at no memory version: when it is read is
+kf289    REFUSED  B::SoN: GAP: loop control (last) inside a loop body not yet lowered
+kf290    WRONG    got=[[ab] ] want=[[Qb] ]
+kf291    REFUSED  B::SoN: GAP: a slice perl's alias may make elements of is not yet lowered -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire
+kf292    REFUSED  GAP: T2: out of its slices (PadAccess)
+kf293    REFUSED  GAP: T2: out of its slices (PadAccess)
+kf294    REFUSED  GAP: T2: out of its slices (PadAccess)
+kf295    REFUSED  GAP: T2: out of its slices (PadAccess)
+kf296    REFUSED  GAP: T2: out of its slices (PadAccess)
+kf297    LOUD     Modification of a read-only value attempted.
+kf298    SAME     
+kf299    SAME     
+kf300    REFUSED  B::SoN: GAP: a demoted foreach iterator (3) its ops show rebound, and the walk did not, not yet lowered -- its write-back is the pass's end, made only for one they do n
+kf301    SAME     
+kf302    WRONG    got=[[ab cd] ] want=[[Xb Xd] ]
+kf303    WRONG    got=[[ab cd] ] want=[[Qb Qd] ]
+kf304    SAME     
+kf305    SAME     
+kf306    REFUSED  B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kf307    REFUSED  B::SoN: GAP: a grep whose block writes $_, read as a list, is not yet lowered -- what grep returns are the elements, written after the walk read them
+kf308    SAME     
+kf309    REFUSED  B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+kf310    WRONG    got=[[ab][ab] ] want=[[ab!][ab] ]
+kf311    REFUSED  GAP: T2: out of its slices (a list perl may alias (Subscript) passed where a sub writes @_)
+kf312    REFUSED  GAP: T2: out of its slices (a slice of an array B::SoN reads at no version, aliased where it may be written)
+kf313    SAME     
+kf314    WRONG    got=[[ab cd ef] ] want=[[Qb Qd Qf] ]
+kf315    WRONG    got=[[ab cd ef] ] want=[[Xb Xd ef] ]
+kf316    WRONG    got=[[abcd] ] want=[[Xbcd] ]
+kf317    WRONG    got=[ab ] want=[Ab ]
+LOUD=7 REFUSED=153 SAME=94 WRONG=63
