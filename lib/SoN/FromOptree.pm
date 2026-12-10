@@ -2064,6 +2064,10 @@ class SoN::FromOptree 0.01 {
                 $kid = $kid->first
                     while $$kid && $kid->name eq 'null'
                         && $kid->can('first') && ${$kid->first};
+                # (`\($t = $s)` is `\$t`, `\($G = 1)` is `\$G`: the referent is
+                # the assignment's target, audit 11, U2)
+                if ( $$kid && defined( my $t = _assigned_my_targ($kid) ) ) { $taken{$t} = 1 }
+                $kid = _its_target($kid) // $kid if $$kid;
 
                 if ($$kid && $kid->name eq 'padsv') {
                     $taken{ $kid->targ } = 1 if $kid->targ;
@@ -2099,6 +2103,7 @@ class SoN::FromOptree 0.01 {
                     $taken{ $k->targ } = 1
                         if $k->name eq 'padsv' && $k->targ;
                     $taken{$_} = 1 for _list_assign_scalar_targs($k);
+                    $taken{$_} = 1 for grep { defined } _assigned_my_targ($k);   # (`\($t = $s)`: audit 11, U2)
                     # SO DOES `\($c ? $v : 0)`, to the variable an arm yields.
                     my $t = $k;
                     $t = $t->first while $$t && $t->name eq 'null'
@@ -9260,6 +9265,49 @@ class SoN::FromOptree 0.01 {
                           && _strip_null($_)->name ne 'aassign'
                           && ( _strip_null($_)->name eq 'sassign' && _strip_null( _strip_null($_)->last )->name =~ /\A(?:substr|vec|pos)\z/
                                || grep { $_->name =~ /\A(?:padsv|padsv_store)\z/ && ( $_->private & B::OPpLVAL_INTRO() ) } _subtree_ops($_) ) } @k;
+            # A REFERENCE TO AN ASSIGNMENT INTO A DECLARED SCALAR is to its
+            # target, as every in-place op's operand is (_assigned_my_targ,
+            # audit 10 T1): the stack holds what the assignment left, with its
+            # source in memory the read of the source -- `\($t = $s)` was `\$s`
+            # and $t never stored (audit 11, U2); so is one to a pre-increment
+            # or a `.=` (_its_target: `\(++$x)` was to a temporary). A `my` target lives in memory
+            # (_address_taken) and the reference is to its place; any other
+            # target, or such an item among others, refuses by name.
+            if ( my @asg = grep { $$_ && defined _its_target($_) } @real ) {
+                die "GAP: a reference to an assignment among other items is not yet lowered -- each is to its target\n"
+                    if @real > 1 || ( $name eq 'refgen' && $sim->has_mark && $sim->stack_depth - $sim->mark_depth != 1 );
+                # (an element or package target: the place its store, the
+                # version this memory is, wrote -- `\($a[0] = 7)` is `\$a[0]`)
+                my $t    = _its_target( $asg[0] );
+                my $m    = $sim->memory;
+                my $slot = defined _assigned_my_targ( $asg[0] ) ? _pad_slot( $cv, $ctx, $sim, $factory, _assigned_my_targ( $asg[0] ) )
+                    # (the store this assignment made, not an older one: it stored what the stack holds)
+                    : $sim->stack_depth && blessed($m) && refaddr( $m->inputs->[1] // $m ) == refaddr( $sim->node_at( $sim->stack_depth - 1 ) ) && (
+                        $t->name =~ /\A(?:gvsv|rv2sv)\z/ && $m->isa('SoN::IR::Node::EntryWrite')
+                        || $t->name =~ /\A(?:aelem|helem|multideref|aelemfast(?:_lex)?)\z/ && $m->isa('SoN::IR::Node::Assign')
+                           && $m->inputs->[0]->isa('SoN::IR::Node::Subscript') ) ? $m->inputs->[0]
+                    : _copy_slot_targ( $asg[0], 'a reference' );
+                # (a package scalar some `local` binds -- this one, `\(local $_ = $x)`,
+                # or another -- is the scalar bound now: a read of the name at
+                # this version, as `\$g`'s below)
+                if ( $slot->isa('SoN::IR::Node::EntryDef') && ( ( $t->private & B::OPpLVAL_INTRO() )
+                        || _localized_anywhere( 'N:$' . $slot->package . '::' . $slot->symbol ) ) ) {
+                    $sim->pop_node;
+                    my $now = $factory->make('EntryDef', package => $slot->package, sigil => $slot->sigil, symbol => $slot->symbol, mem => $m);
+                    $sim->push_node( $factory->make('Ref', inputs => [$now], mem => $m) );
+                    return ( $op->next, 'handled' );
+                }
+                # (an element's reference is made where it runs, as `\$h{k}`'s)
+                if ( $slot->isa('SoN::IR::Node::Subscript') ) {
+                    if ( $name eq 'refgen' && $sim->has_mark ) { $sim->pop_to_mark } else { $sim->pop_node }
+                    my $ref = $factory->make('Ref', inputs => [$slot], mem => $sim->memory);
+                    _place($sim, $ref) unless defined $ref->control_in;
+                    $sim->push_node($ref);
+                    return ( $op->next, 'handled' );
+                }
+                $sim->pop_node;
+                $sim->push_node($slot);
+            }
         }
         if ($name eq 'refgen' && $sim->has_mark) {
             my @kids;
@@ -13905,8 +13953,21 @@ class SoN::FromOptree 0.01 {
             # when the first operand is the destination itself (`$g = $g .
             # "x"`), and `$g = $x . "ab"` stored $g . "ab". It is popped
             # first now ($stacked_dest).
+            # AN APPEND ONTO AN ASSIGNMENT writes the assignment's target, as
+            # every in-place op does (_assigned_my_targ, audit 10 T1): the node
+            # under the operands is what the assignment left, with its source
+            # in memory the read of the source -- `(my $x = $h{k}) .= 'z'`
+            # appended to $h{k} (audit 11, U1). The target is the `my` scalar
+            # the rest of this handler appends to as a TARGMY `.=`; any other
+            # target refuses by name.
+            my ( $dtarg, $stacked ) = ( $op->targ, $op->flags & 64 );
+            if ( $stacked && ( $op->private & 0x40 ) && defined _its_target( $op->first ) ) {
+                $dtarg = _copy_slot_targ( $op->first, 'an append' );
+                $sim->pop_node;
+                $stacked = 0;
+            }
             my ($pkg_target, $elem_dest);
-            if ($op->flags & 64) {   # OPf_STACKED
+            if ($stacked) {   # OPf_STACKED
                 if ($op->private & 0x40) {       # APPEND: still on the stack
                     $pkg_target = $sim->pop_node if $sim->stack_depth;
                 }
@@ -13981,8 +14042,8 @@ class SoN::FromOptree 0.01 {
             # the append read an unbound slot. The append reads a fresh field
             # value pinned before the store, as `++` does.
             my $field_lvalue;
-            if (!$pkg_target && !($op->flags & 64)) {
-                my $lv = _make_pad_or_field($cv, $op->targ, $factory);
+            if (!$pkg_target && !$stacked) {
+                my $lv = _make_pad_or_field($cv, $dtarg, $factory);
                 $field_lvalue = $lv if $lv->isa('SoN::IR::Node::FieldAccess');
             }
 
@@ -13995,13 +14056,13 @@ class SoN::FromOptree 0.01 {
                 $acc = $concat->($acc, $mkstr->($seg[0])) if defined $seg[0];
             }
             elsif (($op->private & 0x40) && !$pkg_target
-                   && $ctx->{addr_taken}{ $op->targ }) {
+                   && $ctx->{addr_taken}{$dtarg}) {
                 # A DEMOTED OR CAPTURED SLOT IS READ FROM MEMORY, as padsv
                 # reads it: the scope holds no binding for it to append to.
                 # A destructive s/// on it, or a reference to it, puts it
                 # there; a scope binding alone is a value nothing reads --
                 # `my $s = "a$y"; $s =~ s/a/X/` printed an undef $s.
-                my $targ  = $op->targ;
+                my $targ  = $dtarg;
                 my $param = $ctx->{cell_params}{$targ};
                 $acc = $param
                     ? $factory->make('CellRead',
@@ -14023,7 +14084,7 @@ class SoN::FromOptree 0.01 {
                 # (a package target's old value is read where it stands: its
                 # binding is what this graph last stored, not what a callee did)
                 $acc = $pkg_target ? _entry_live_value($factory, $sim, $pkg_target)
-                     :               $sim->lookup($op->targ);
+                     :               $sim->lookup($dtarg);
                 $acc = $concat->($acc, $mkstr->($seg[0])) if defined $seg[0];
             }
             elsif (defined $seg[0]) { $acc = $mkstr->($seg[0]) }
@@ -14039,7 +14100,7 @@ class SoN::FromOptree 0.01 {
             }
             $acc //= $mkstr->('');   # degenerate: no args and no non-empty segment
 
-            my $targ = $op->targ;
+            my $targ = $dtarg;
             # A STACKED multiconcat WRITES TO A PACKAGE SCALAR. perl fuses
             # `$g = $g . "x"` into the multiconcat itself -- there is no sassign
             # to catch -- and puts the destination SV on the stack:
@@ -14103,7 +14164,7 @@ class SoN::FromOptree 0.01 {
                 $sim->push_node($val) unless ($op->flags & 3) == 1;   # void
                 return ($op->next, 'handled');
             }
-            if ($op->flags & 64) {   # OPf_STACKED
+            if ($stacked) {   # OPf_STACKED
                 die "GAP: multiconcat storing into a stacked destination that is"
                   . " not a package scalar not yet lowered -- storing to the"
                   . " op's targ drops the assignment\n";
@@ -14151,7 +14212,7 @@ class SoN::FromOptree 0.01 {
             # OPpLVAL_INTRO (0x80): a new lexical (`my $c = qq{...}`). The main
             # walker wraps the pad slot in a VarDecl so the declaration is
             # reachable; the value stays the scope binding.
-            if ($mode eq 'main' && ($op->private & 0x80)) {
+            if ($mode eq 'main' && ($op->private & 0x80) && $dtarg == $op->targ) {
                 my $pad = _make_pad_or_field($cv, $targ, $factory);
                 _declare($factory, $pad, $acc);
             }
@@ -19394,7 +19455,7 @@ class SoN::FromOptree 0.01 {
     # read of the source, and taken as the slot the op wrote the source (audit
     # 9 S2 for tr///, audit 10 T1 for op=, ++/-- and substr).
     sub _assigned_my_targ ($o) {
-        my $t = _assign_target($o) // return undef;
+        my $t = _its_target($o) // return undef;
         return ( $t->name =~ /\Apadsv(?:_store)?\z/ || _stores_its_targ($t) ) && $t->targ ? $t->targ : undef;
     }
     # _copy_slot_targ($op, $what) -> _assigned_my_targ of an assignment operand,
@@ -19403,7 +19464,20 @@ class SoN::FromOptree 0.01 {
     # `($a[0] = $y)++` wrote $y).
     sub _copy_slot_targ ($o, $what) {
         return _assigned_my_targ($o) // die "GAP: $what of an assignment into "
-            . _assign_target($o)->name . " is not yet lowered -- the stack holds the copied value, not the target\n";
+            . _its_target($o)->name . " is not yet lowered -- the stack holds the copied value, not the target\n";
+    }
+    # _its_target($op) -> the op a store whose value is its target
+    # (_returns_its_target) stores into: an assignment's (_assign_target), a
+    # pre-increment's operand, a package `.=`'s destination; undef for any
+    # other op (and for a list assignment, whose targets are many).
+    sub _its_target ($o) {
+        return undef if _strip_null($o)->name eq 'aassign';
+        my $t = _assign_target($o);
+        return $t if defined $t;
+        $o = _strip_null($o);
+        return _strip_null( $o->first ) if ( $o->flags & B::OPf_KIDS )
+            && ( $o->name =~ /\A(?:i_)?pre(?:inc|dec)\z/ || $o->name eq 'multiconcat' && ( $o->flags & B::OPf_STACKED ) );
+        return undef;
     }
     # _substr_string($op) -> a substr's string operand, the kid after the
     # folded pushmark.

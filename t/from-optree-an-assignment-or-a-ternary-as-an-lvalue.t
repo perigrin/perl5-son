@@ -1,5 +1,5 @@
 # ABOUTME: An assignment or a ?: of two `my` scalars as the target of another store is lowered
-# ABOUTME: (design 3); a ?: of anything else, or a string op= of an assignment, a GAP by name.
+# ABOUTME: (design 3); a ?: of anything else a GAP by name.
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
@@ -36,11 +36,11 @@ for my $src (
     unlike translate($src), qr/GAP:/, "not refused: $src";
 }
 # Refused by name: a ?: whose arm is a package scalar or another ?: (the store
-# in each arm would need an If), and a string op= of an assignment.
+# in each arm would need an If). (A string op= of an assignment into a `my` is
+# lowered since audit 11, U1: t/an-append-or-a-reference-to-an-assignment-is-to-its-target.t.)
 for my $src (
     'our ($a1,$b1)=(1,2); my $c=1; ($c ? $a1 : $b1) = 9; print "$a1$b1\n";',
     'my ($p,$q,$r)=(1,2,3); my $c=0; ($c ? $p : $c ? $q : $r) = 9; print "$p$q$r\n";',
-    'my $x; ($x = 1) .= "z"; print "$x\n";',
 ) {
     like translate($src), $NAME, "refused by name: $src";
 }
@@ -49,6 +49,7 @@ for my $src (
 for my $src (
     'my ($x,$y)=("","ab"); ($x = $y) =~ s/a/b/; print "$x$y\n";',
     'my $x=1; $x += 2; $x *= 3; print "$x\n";',
+    'my $x; ($x = 1) .= "z"; print "$x\n";',
     'my $x; my $y = ($x = 5); print "$x$y\n";',
     'my ($a,$b)=(1,2); my $c=1; my $v = $c ? $a : $b; print "$v\n";',
 ) {

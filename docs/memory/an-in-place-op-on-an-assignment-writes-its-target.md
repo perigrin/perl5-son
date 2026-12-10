@@ -21,4 +21,6 @@ Branch audit-10 (producer), audit-10-c (chalk: the 10 kb rows).
 - Fix the in-place rule once, at "which slot does this op write", and route every in-place handler through it -- S2 fixed one op and left four.
 - Not fixed: `my $t; ($t = $n) += 3` on a class field in a method emits `my $$?0` (deparser) and chalk refuses it (PadAccess `$$?0`) -- the same before this change.
 
+- Audit 11 found two more consumers of the shape (U1 multiconcat APPEND, U2 srefgen): the rule is now `_its_target` (an assignment, a pre-inc/dec, a package `.=`) under `_assigned_my_targ`, and every handler that takes an assignment operand as a place asks it -- see [[an-append-or-a-reference-to-an-assignment-is-its-target]].
+
 Related: [[an-empty-arm-is-the-empty-list-and-a-copys-tr-is-not-pinned]], [[the-tenth-final-audit-s-wrong-answers]].
