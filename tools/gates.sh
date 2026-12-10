@@ -294,7 +294,7 @@ export TEST_TIMEOUT=${GATES_TEST_TIMEOUT:-14400}
 # THE SLOWEST FILES START FIRST (40 to 70 minutes each, measured in the gates
 # of 2026-12-08): in name order chalk's grammar-conformance.t came 1001st of
 # 1002 and the suite waited on it alone. Both suites' files are named here.
-SLOW='^t/(grammar-conformance|bootstrap/ir/wire-verify|bootstrap/son-compare|pre-scan-agrees-with-the-walk)\.t$'
+SLOW='^t/(grammar-conformance(/part-[0-9]+)?|bootstrap/ir/wire-verify|bootstrap/son-compare|pre-scan-agrees-with-the-walk)\.t$'
 
 suite() {    # name tree inc jobs skip-regex
     local d=$OUT/$1

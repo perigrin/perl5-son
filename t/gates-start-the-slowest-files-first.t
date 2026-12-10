@@ -10,8 +10,8 @@ use File::Path qw(make_path);
 # the suite waited on it alone for half an hour (gates fastg2, 2026-12-08).
 my $chalk = tempdir( CLEANUP => 1 );
 my $out   = tempdir( CLEANUP => 1 );
-make_path( "$chalk/lib/Chalk", "$chalk/t/bootstrap/ir" );
-for my $f (qw(t/a.t t/grammar-conformance.t t/bootstrap/ir/wire-verify.t t/z.t)) {
+make_path( "$chalk/lib/Chalk", "$chalk/t/bootstrap/ir", "$chalk/t/grammar-conformance" );
+for my $f (qw(t/a.t t/grammar-conformance/part-1.t t/grammar-conformance/part-2.t t/bootstrap/ir/wire-verify.t t/z.t)) {
     open my $o, '>', "$chalk/$f" or die $!;
     print $o "use Test::More;\nok 1;\ndone_testing;\n";
 }
@@ -19,7 +19,7 @@ system("git -C '$chalk' init -q") == 0 or die 'git init';
 my $summary = qx(tools/gates.sh --chalk '$chalk' --out '$out/g' --only chalk-suite --jobs 1 2>&1);
 is $? >> 8, 0, 'the gate passes' or diag $summary;
 chomp( my @order = do { open my $i, '<', "$out/g/chalk-suite/all.txt" or die $!; <$i> } );
-is [ @order[ 0, 1 ] ], [ sort qw(t/grammar-conformance.t t/bootstrap/ir/wire-verify.t) ], 'the slow files first';
-is [ @order[ 2, 3 ] ], [qw(t/a.t t/z.t)], 'then the rest, in name order';
+is [ @order[ 0 .. 2 ] ], [ sort qw(t/grammar-conformance/part-1.t t/grammar-conformance/part-2.t t/bootstrap/ir/wire-verify.t) ], "the slow files first (chalk's grammar-conformance in parts)";
+is [ @order[ 3, 4 ] ], [qw(t/a.t t/z.t)], 'then the rest, in name order';
 
 done_testing;
