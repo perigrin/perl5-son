@@ -114,6 +114,13 @@
   kd010 kd012 kd320 (a `return` in such a foreach) and kd380 kd396 kd442 (a
   field read at no memory version). `_run1.log` is the sweep of all 476 at
   producer a24f2724, chalk 4d84c82ee. The other 393 are chalk's `kd*` rows.
+  `probes/ke/`: the 41 of the 330 probes of the 2026-12-10 thirteenth final audit
+  (../2026-12-10-memory-model-final-audit-13.md) that are not in chalk's
+  `t/data/audit-probes`: the 41 WRONG (W1: an `s///` or `tr///` through a `my`
+  foreach iterator over a list that is not a place -- a call's list, `values`, a
+  hash slice, a class field -- stores the count, not the new string).
+  `_run1.log` is the sweep of all 330 at producer 32a3c632, chalk e05d33b4a.
+  The other 289 are chalk's `ke*` rows.
 - `tools/`: the audit's scripts -- `ch.sh`/`runp.sh` (run a probe: B::SoN,
   then chalk T2, then lli, against perl), `d.pl`/`dump.pl` (compact wire
   dump), `census.pl` (which effects are on the memory chain),
