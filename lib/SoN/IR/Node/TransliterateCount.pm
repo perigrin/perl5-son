@@ -1,5 +1,5 @@
 # ABOUTME: The character count returned by tr/// in non-void context.
-# ABOUTME: Distinct from the transliterated subject, which is the Transliterate itself.
+# ABOUTME: Distinct from the new string: an in-place Transliterate is no value; its variable read after it is.
 
 use 5.42.0;
 use utf8;
@@ -20,6 +20,10 @@ use SoN::IR::Node::UnaryOp;
 # where the s/// count gives the EMPTY STRING for no matches. So the two
 # counts are not the same type and cannot share a node: stamping this Str
 # would be true of s/// and false here, and stamping that Int the reverse.
+#
+# AN IN-PLACE Transliterate (pinned, not /r, over its variable's slot) is
+# handed on as a value by no producer site, as for RegexSubst: chalk reads it
+# as its count; the new string is the variable read after it (audit 13).
 class SoN::IR::Node::TransliterateCount :isa(SoN::IR::Node::UnaryOp) {
     method operation() { 'TransliterateCount' }
 }

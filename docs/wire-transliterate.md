@@ -37,6 +37,12 @@ supersedes. The `r` form stores nothing and carries no memory.
 `tr/x//d` deletes it. Both leave `to` empty, so `d` must be read from
 `flags`.
 
+**As a value.** One of a value (`r`, or a copy's, unpinned) is the new
+string. One in place (pinned, not `r`, over its variable's `PadAccess`
+slot) is handed on as a value by no producer site: chalk reads it as its
+count. The count is `TransliterateCount`; the new string is the variable
+read after the node (the same for `RegexSubst`, audit 13).
+
 ## `TransliterateCount`
 
     inputs  [the Transliterate]

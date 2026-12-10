@@ -31,4 +31,6 @@ are in probes/ke.
   the write), check what each consumer takes that node's value to be; the
   verifier checks threading, not which result a value is.
 
+Fixed (W1, ke325): [[an-in-place-op-is-no-value-its-variable-read-after-it-is]].
+
 Related: [[the-twelfth-final-audit-s-wrong-answers]], [[a-field-is-its-own-storage-and-a-foreach-over-an-assignment-is-its-alias]], [[an-empty-arm-is-the-empty-list-and-a-copys-tr-is-not-pinned]].

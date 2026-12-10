@@ -1,5 +1,5 @@
 # ABOUTME: The match count returned by a destructive s/// in scalar context.
-# ABOUTME: Distinct from the substituted subject, which is what the RegexSubst itself is.
+# ABOUTME: Distinct from the new string: an in-place RegexSubst is no value; its variable read after it is.
 
 use 5.42.0;
 use utf8;
@@ -28,6 +28,13 @@ use SoN::IR::Node::UnaryOp;
 # NOT Count. That node is "the number of ELEMENTS in an aggregate", takes a
 # memory input because an aggregate read must observe mutations, and is Int.
 # A substitution count is none of those things.
+#
+# WHICH RESULT A RegexSubst IS, AS A VALUE. One of a value (/r, or a copy's:
+# `(my $t = $s) =~ s///`, unpinned) is the new string. One IN PLACE -- pinned,
+# not /r, over its variable's slot (a PadAccess) -- is handed on by no
+# producer site: chalk reads it as its count, so the count is this node and
+# the new string is the variable read after it (FromOptree's _slot_now).
+# Stored as a value through a foreach copy it printed `1` for `Xb` (audit 13).
 class SoN::IR::Node::RegexSubstCount :isa(SoN::IR::Node::UnaryOp) {
     method operation() { 'RegexSubstCount' }
 }

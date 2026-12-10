@@ -795,6 +795,13 @@ class SoN::FromOptree 0.01 {
     # body is walked: SoN::IR::NodeFactory builds the iterator's PadAccess as
     # that element (aliases-as-places). Local to each CV's walk.
     our %ITER_ELEMENT;
+    # A DEMOTED FOREACH ITERATOR'S COPY (over a list that is not a place),
+    # targ => sub ($sim, $value), while its body is walked: _place calls it on a
+    # store into its slot, to store its item too. A handler stores a demoted
+    # slot and binds nothing, so the write-back at the bind (ON_DEFINE) missed
+    # it: `$e =~ s///; $e .= '!'` left the item without the `!` (audit 13, W1).
+    # Local to each CV's walk.
+    our %ON_SLOT_STORE;
     # A LOOP HEADER Phi's KEY: refaddr => [ key, Phi ], for the scope key it
     # carries (audit 2, K8: a foreach alias set to another variable's Phi was
     # taken for its own and not stored). Local to each CV's walk.
@@ -954,6 +961,10 @@ class SoN::FromOptree 0.01 {
         _pin($sim, $node, 1);
         $node->set_mem_out(1);
         $sim->set_memory($node) if defined $sim->memory;
+        if ( %ON_SLOT_STORE && $node->operation eq 'Assign' && $node->inputs->[0] isa SoN::IR::Node::PadAccess
+                && ( my $then = $ON_SLOT_STORE{ $node->inputs->[0]->targ // q{} } ) ) {
+            $then->( $sim, $node->inputs->[1] );
+        }
         return $node;
     }
     # A node that touches memory, or is about to be a version ($version), names
@@ -3213,7 +3224,7 @@ class SoN::FromOptree 0.01 {
         local $ADDR_TAKEN   = $ctx->{addr_taken};
         local $CELLS        = { map { $_ => $ctx->{$_} } qw(cells cell_params cells_written) };
         local %PAD_SYMBOL   = _pad_aggregate_renames($cv)->%*;
-        local %ITER_ELEMENT = (); local %LOOP_PHI_KEY = ();
+        local %ITER_ELEMENT = (); local %LOOP_PHI_KEY = (); local %ON_SLOT_STORE = ();
         local %ASSIGN_LVALUE = ();
         local %SUBSTR_STORED = ();
         local %SHARED_SYMBOL = _shared_scalar_renames($cv, $ctx->{is_program})->%*;
@@ -8111,7 +8122,10 @@ class SoN::FromOptree 0.01 {
             && !do { my $sv = SoN::FromOptree::ModSets::_sv_of( $cv, $op ); $sv && ( $sv->FLAGS & B::SVs_PADTMP() ) };
         return unless B::SoN::EffectTable::pushes_new_value($op);
         my $n = $sim->stack_depth ? $sim->peek_node : undef;
-        return unless blessed($n) && $n isa SoN::IR::Node::Constant && !( blessed($before) && refaddr($before) == refaddr($n) );
+        # (`"$x"` of a Str Constant is that Constant, which is its operand: new
+        # all the same -- folded, chalk took it read-only, audit 13, ke325)
+        return unless blessed($n) && $n isa SoN::IR::Node::Constant
+            && !( blessed($before) && refaddr($before) == refaddr($n) && $op->name ne 'stringify' );
         $sim->pop_node;
         $sim->push_node( $factory->make('Copy', inputs => [$n], ( $n->can('stamp') && $n->stamp ? ( stamp => $n->stamp ) : () )) );
         return;
@@ -8612,7 +8626,7 @@ class SoN::FromOptree 0.01 {
             # into the read-only item, and died -- audit 8, trm30)
             elsif ($name ne 'transr' && !$counts_only && !$field) {
                 if (my $targ = $op->targ) {
-                    $sim->define($targ, $node);
+                    $sim->define($targ, _slot_now($sim, $factory, $target));   # (in place: _slot_now)
                 }
                 else {
                     my $key  = _stash_name_key('$', 'main', '_');
@@ -20381,6 +20395,11 @@ class SoN::FromOptree 0.01 {
         # was lost on a pass left early (`$e .= "x"; last if ...`: `1 2` for
         # perl's `1x 2`; a return, a `next OUTER`) and unseen by a callee
         # reading the array mid-pass.
+        my $store_item = sub ( $s, $new ) {
+            _place($s, $factory->make('Assign', inputs => [ $factory->make('Subscript', kind => 'array',
+                inputs => [$array, $i_phi]), $new ]));
+            _mark_list_mutated($array);
+        };
         my $store_at_write = $at_write
             ? sub ( $s, $new, $old ) {
                 return if defined $old && $old->resolved == $new->resolved;
@@ -20392,23 +20411,33 @@ class SoN::FromOptree 0.01 {
                 return if $new->isa('SoN::IR::Node::Phi')
                     && $new->region->isa('SoN::IR::Node::Loop')
                     && do { my $k = $LOOP_PHI_KEY{ refaddr $new }; !$k || $k->[1] != $new || $k->[0] eq $x_targ };
-                my $lvalue = $factory->make('Subscript', kind => 'array',
-                    inputs => [$array, $i_phi]);
-                _place($s, $factory->make('Assign', inputs => [$lvalue, $new]));
-                _mark_list_mutated($array);
                 # A DEMOTED ITERATOR'S COPY (over temporaries) is read through
-                # its slot, so the slot is stored too (probes/f/n20).
-                if ($demoted_iter && !$iter_is_element) {
+                # its slot, so the slot is stored too (probes/f/n20) -- unless
+                # $new is in it: the slot's read at this version (an in-place
+                # s///-tr's value, _slot_now), or the store a handler just made,
+                # whose item ON_SLOT_STORE stored.
+                my $m = $s->memory;
+                return if defined $m && $m->operation eq 'Assign' && $m->inputs->[0] isa SoN::IR::Node::PadAccess
+                    && ( $m->inputs->[0]->targ // q{} ) eq $x_targ && $m->inputs->[1]->resolved == $new->resolved
+                    && $ON_SLOT_STORE{$x_targ};
+                my $own_read = defined $m && $new->isa('SoN::IR::Node::PadAccess') && ( $new->targ // q{} ) eq $x_targ
+                    && defined $new->mem_in && $new->mem_in->resolved == $m->resolved;
+                $store_item->($s, $new);
+                if ($demoted_iter && !$iter_is_element && !$own_read) {
                     my $slot = $factory->make('PadAccess', targ => $x_targ,
                         do { my ($sg, $sy) = _padparts($cv, $x_targ); (sigil => $sg, symbol => $sy) },
                         ($SHARED_SLOTS && $SHARED_SLOTS->{$x_targ} ? (shared => 1) : ()),
                         mem => $s->memory);
+                    delete local $ON_SLOT_STORE{$x_targ};
                     _place($s, $factory->make('Assign', inputs => [$slot, $new]));
                 }
             }
             : undef;
         {
             local $SoN::FromOptree::StackSim::ON_DEFINE{$x_targ} = $store_at_write;
+            # (a store into the copy's slot is the item's too: %ON_SLOT_STORE)
+            local $ON_SLOT_STORE{$x_targ} = $store_item
+                if $at_write && $demoted_iter && !$iter_is_element;
             local @ITER_ELEMENT{ $iter_is_element ? ($x_targ) : () } = ( [ $array, $i_phi ] );
             $MUTATED_LITERALS{ Scalar::Util::refaddr($array) } = $array
                 if $iter_is_element && $array->can('id');
@@ -22070,7 +22099,9 @@ class SoN::FromOptree 0.01 {
                 unless ($op->pmflags & PMf_NONDESTRUCT) {
                     # (a field: stored into the field, no binding -- _field_slot)
                     _field_store($sim, $factory, $store_target, $node) or do {
-                        $sim->define($scope_key, $node);
+                        # (in place: the slot read after it -- _slot_now)
+                        $sim->define($scope_key, $target->isa('SoN::IR::Node::PadAccess')
+                            && ($target->targ // q{}) eq $scope_key ? _slot_now($sim, $factory, $target) : $node);
                         _entry_store($factory, $sim, $store_target, $node);
                     };
                 }
@@ -26950,6 +26981,15 @@ class SoN::FromOptree 0.01 {
         return 0 unless blessed($lv) && $lv isa SoN::IR::Node::FieldAccess && !defined $lv->mem_in;
         _place( $sim, $factory->make( 'Assign', inputs => [ $lv, $value ] ) );
         return 1;
+    }
+    # _slot_now($sim, $factory, $slot) -> $slot's variable read at the current
+    # memory. AN IN-PLACE s///-tr (pinned over its slot) IS NO VALUE TO HAND ON:
+    # chalk reads it as its count. What the variable holds after it is this read,
+    # as in the main walker's s///; bound to the node, a foreach over a list that
+    # is not a place stored `1` into its iterator and item for `Xb` (audit 13, W1).
+    sub _slot_now ($sim, $factory, $slot) {
+        return $factory->make('PadAccess', targ => $slot->targ, sigil => $slot->sigil, symbol => $slot->symbol,
+            ( $slot->shared ? ( shared => 1 ) : () ), mem => $sim->memory);
     }
 
     sub _make_pad_or_field ($cv, $targ, $factory) {

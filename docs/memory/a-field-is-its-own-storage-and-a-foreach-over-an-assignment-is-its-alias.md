@@ -34,5 +34,9 @@ for a field"; `chomp($n = "$v\n")` (a multiconcat target, as for a `my`).
   field reaches.
 - A foreach alias read inside the pass, not only after it: the write-back at
   the pass's end is invisible to a probe that prints after the loop.
+- (audit 13) The value a write-back at the write stores is what the variable
+  holds, never an in-place s///-tr node (chalk: its count): bind `_slot_now`.
+  And a demoted copy's slot is stored, not bound, so the write-back listens to
+  slot stores too (`%ON_SLOT_STORE`) -- [[an-in-place-op-is-no-value-its-variable-read-after-it-is]].
 
 Related: [[the-twelfth-final-audit-s-wrong-answers]], [[an-append-or-a-reference-to-an-assignment-is-its-target]], [[a-foreach-item-in-memory-is-read-through-its-alias]].
