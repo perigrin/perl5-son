@@ -21,4 +21,6 @@ Refused by name: `($X = $h{k}) .= ...`, `($o{x} = ...) .= ...` ("an append of an
 - Grep for "pop the destination, then `isa`" finds the handlers T1 missed. Two were left (multiconcat APPEND, srefgen); `\(++$x)`, `\($G .= ...)` and `\($a[0] = 7)` were the same fault through `_returns_its_target`'s other members, hidden from the sweep only because chalk refused the deref or the probe only asked `ref()`.
 - The element/package place is the assignment's store, found as the memory version it made -- checked to have stored the stack's top, so an older store is never taken for it.
 
+- Audit 12 found the rule's storage kind missing: `_assigned_my_targ` answers a class field's targ too, and `_pad_slot` / a rebind of it is no field. Every handler asks `_field_slot` first (s///, tr///, chop/chomp, op=, undef, an argument), and a foreach item that is an assignment is its `my` to the stale-alias rule -- see [[a-field-is-its-own-storage-and-a-foreach-over-an-assignment-is-its-alias]].
+
 Related: [[an-in-place-op-on-an-assignment-writes-its-target]], [[the-eleventh-final-audit-s-wrong-answers]].

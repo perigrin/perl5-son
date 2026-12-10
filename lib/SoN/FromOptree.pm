@@ -6723,6 +6723,8 @@ class SoN::FromOptree 0.01 {
         if ( defined $d->{targ} ) {
             my $t = $d->{targ};
             if ( my $cell = $ctx->{cell_params}{$t} // $ctx->{cells}{$t} ) { return $factory->make('CellRead', inputs => [$cell], place => 1) }
+            die "GAP: an assignment to a class field, as a foreach, map or grep item, is not yet lowered -- the wire has no place for a field\n"
+                if _field_slot( $cv, $t, $factory );
             die "GAP: an assignment to a `my` scalar kept in no memory, as a foreach, map or grep item, is not yet lowered\n"
                 unless $ctx->{addr_taken}{$t};
             my ( $sg, $sy ) = _padparts( $cv, $t );
@@ -6912,7 +6914,11 @@ class SoN::FromOptree 0.01 {
                 return scalar grep { my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $_ );
                     !$pl ? @reached : SoN::FromOptree::ModSets::conflict( $pl, $pl->{levels}[0]{loc} =~ /\AL:/ ? \@by_name : \@reached ) } @agg;
             };
-            my @stale = !@stores ? () : grep { $stale->($_) } map { _handed_on_leaves($_) }
+            # (an assignment into a `my` hands on that `my`, its target -- audit
+            # 12, V1: `for my $e (my $x = SRC) { $x .= 'y'; print $e }`)
+            my @stale = !@stores ? () : grep { $stale->($_) }
+                map { my $t = defined _assigned_my_targ($_) ? _strip_null( _its_target($_) ) : undef;
+                      $t && $t->name eq 'padsv' ? $t : $_ } map { _handed_on_leaves($_) }
                 # (a map's or grep's $_ is read where read but over a ?:'s arm)
                 $op->name eq 'enteriter' ? @it : grep { _strip_null($_)->name eq 'cond_expr' } @it;
             # READ THROUGH ITS ALIAS where each item is its place on the wire,
@@ -7166,6 +7172,12 @@ class SoN::FromOptree 0.01 {
                         && refaddr( $d->{node} ) == refaddr( $args->[$i] ) ) {
                         if ( my $pl = _alias_place( $d->{lv}, $factory, vivify => 1 ) ) { $args->[$i] = $pl; next }
                     }
+                }
+                # (AN ASSIGNMENT INTO A CLASS FIELD passes the field, as `f($n)`
+                # does: read now, not a pad slot of its targ -- _field_slot; audit 12, V2)
+                if ( $t && $t->name =~ /\Apadsv/ && $t->targ && ( my $lv = _field_slot( $cv, $t->targ, $factory ) ) ) {
+                    $args->[$i] = _field_now( $sim, $factory, $lv, 'an argument' );
+                    next;
                 }
                 my $read_at = blessed( $args->[$i] ) && $args->[$i]->can('mem_in') ? $args->[$i]->mem_in : undef;
                 my $was = $args->[$i];
@@ -8395,8 +8407,14 @@ class SoN::FromOptree 0.01 {
               . " is not yet lowered -- the new string must be stored through its cell\n"
                 if $name eq 'trans' && $op->targ && $ctx->{cell_params}{ $op->targ };
             my $target;
+            # (a class field's targ: the field read now, stored by an Assign
+            # into the field below -- _field_slot; audit 12, V2)
+            my $field = !$stacked && $op->targ && _field_slot( $cv, $op->targ, $factory );
             if ($stacked) {
                 $target = $sim->pop_node;
+            }
+            elsif ($field) {
+                $target = _field_now( $sim, $factory, $field, 'a tr///' );
             }
             elsif (my $targ = $op->targ) {
                 # (A DEMOTED SLOT is read at the current memory version: the
@@ -8429,6 +8447,7 @@ class SoN::FromOptree 0.01 {
             # into $_ instead would clobber it.
             my $counts_only = $op->private & 4;   # OPpTRANS_IDENTICAL
             my ($store, $copy);
+            $store = $field if $field && $name ne 'transr' && !$counts_only;
             if ($stacked && $name ne 'transr' && !$counts_only) {
                 my $lv = $op->parent->first;
                 if ($lv->name eq 'sassign') {
@@ -8438,12 +8457,12 @@ class SoN::FromOptree 0.01 {
                         // die "GAP: tr/// on a copy into anything but a lexical"
                       . " not yet lowered -- the stack holds only the copied"
                       . " value\n";
-                    $store = $ctx->{addr_taken}{$t}
+                    $store = _field_slot( $cv, $t, $factory ) // ( $ctx->{addr_taken}{$t}
                         ? $factory->make('PadAccess', targ => $t,
                             do { my ($sg, $sy) = _padparts($cv, $t);
                                  (sigil => $sg, symbol => $sy) },
                             mem => $sim->memory)
-                        : $t;
+                        : $t );
                 }
                 elsif ($target->isa('SoN::IR::Node::EntryDef')) {
                     $store = $target;
@@ -8485,7 +8504,7 @@ class SoN::FromOptree 0.01 {
             #
             # `transr` is excluded: `/r` yields a new string and mutates
             # nothing, so a value subject is correct there.
-            if ($name ne 'transr' && $op->targ) {
+            if ($name ne 'transr' && $op->targ && !$field) {
                 $target = $factory->make('PadAccess',
                     targ => $op->targ,
                     do { my ($sg, $sy) = _padparts($cv, $op->targ);
@@ -8591,7 +8610,7 @@ class SoN::FromOptree 0.01 {
             }
             # (nor a count-only tr/// of $_: `map { tr/a// } qw(...)` stored
             # into the read-only item, and died -- audit 8, trm30)
-            elsif ($name ne 'transr' && !$counts_only) {
+            elsif ($name ne 'transr' && !$counts_only && !$field) {
                 if (my $targ = $op->targ) {
                     $sim->define($targ, $node);
                 }
@@ -12286,6 +12305,11 @@ class SoN::FromOptree 0.01 {
                     $sim->push_node($node);
                     return ($op->next, 'handled');
                 }
+                # (A CLASS FIELD is stored, not rebound -- _field_slot; audit 12)
+                if ( _field_store( $sim, $factory, _field_slot( $cv, $undef_targ, $factory ), $node ) ) {
+                    $sim->push_node($node);
+                    return ($op->next, 'handled');
+                }
                 # A DEMOTED SLOT IS STORED, as `$h = undef` stores it. `f($h);
                 # undef $h` reads $h from memory afterwards; a rebind alone left
                 # that read at the call's memory version, still the reference.
@@ -15694,8 +15718,13 @@ class SoN::FromOptree 0.01 {
                 my $inner_target = ( $op->flags & 64 ) && B::class($op) eq 'BINOP' && $name ne 'sort'
                     && $op->can('first') && $op->first->$* ? _assign_target( $op->first ) : undef;
                 my $first = $inner_target // ( $op->can('first') ? $op->first : undef );
-                my $is_compound =
-                       @inputs >= 2
+                # (AN ASSIGNMENT INTO A CLASS FIELD as the target, `($n = $v)
+                # += 2`, is the field's op= -- _field_slot; as a pad rebind of
+                # its targ the field kept $v: audit 12, V2)
+                my $field_target = $inner_target && $first->name =~ /\Apadsv/ && $first->targ
+                    && _field_slot( $cv, $first->targ, $factory );
+                my $is_compound = !$field_target
+                    && @inputs >= 2
                     && !_is_comparison_optree_op($op->name)
                     && $first
                     && $first->name =~ /^padsv|^padav|^padhv/
@@ -15752,7 +15781,7 @@ class SoN::FromOptree 0.01 {
                 # Assign(FieldAccess-lvalue) store -- the same store the `$n = $n +
                 # 1` TARGMY path emits. Without it the temp result (the add targets
                 # a temp, not the field) is dropped and the mutation is lost.
-                my $field_compound =
+                my $field_compound = $field_target ||
                        @inputs >= 1 && !$is_compound   # (a `my` bound to a field read is a value)
                     && $inputs[0]->isa('SoN::IR::Node::FieldAccess')
                     && ($op->flags & 64)          # OPf_STACKED (the op= form)
@@ -15767,7 +15796,8 @@ class SoN::FromOptree 0.01 {
                     field_index => $inputs[0]->field_index,
                     field_stash => $inputs[0]->field_stash,
                     mem         => $sim->memory)
-                    if $field_compound && defined $sim->memory && !$inputs[0]->mem_operand;
+                    if $field_compound && !$field_target && defined $sim->memory && !$inputs[0]->mem_operand;
+                $inputs[0] = _field_now( $sim, $factory, $field_target, 'an op=' ) if $field_target;
 
                 # Package-scalar compound assignment (`$n += 3`, `$n *= 2`):
                 # the FIRST operand is an EntryDef read of a stash entry and
@@ -16465,7 +16495,7 @@ class SoN::FromOptree 0.01 {
                     # Store the += result back to the field slot (memory), like
                     # the TARGMY `=` field-write path. The lvalue is a fresh
                     # FieldAccess for the same field (the first operand's padsv).
-                    my $lv = _make_pad_or_field($cv, $op->first->targ, $factory);
+                    my $lv = _make_pad_or_field($cv, $first->targ, $factory);
                     my $store = $factory->make('Assign', inputs => [$lv, $node]);
                     # And it is a memory version, as the `=` store is: left
                     # at the old one, `$n += 1; my $old = $n` read before it.
@@ -20114,12 +20144,15 @@ class SoN::FromOptree 0.01 {
         # element as the pass found it is read where the pass begins: left
         # floating, a value made from it was spelled after the store.
         # Not a scalar's one-element wrapper (`foreach ($l)`): its write
-        # rebinds the scalar.
+        # rebinds the scalar. But a place's (`for my $e (my $x = SRC)`, $x in
+        # memory) is $x's store where it runs: at the pass's end, a read of
+        # $x in the pass was stale and `last` lost it (audit 12, V1).
         my $at_write = $writes_iter
             && !( $array->can('operation') && $array->operation eq 'ArrayLiteral'
                   && scalar( $array->v1_inputs->@* ) == 1
                   && $array->v1_inputs->[0]->can('operation')
-                  && $array->v1_inputs->[0]->operation eq 'PadAccess' );
+                  && $array->v1_inputs->[0]->operation eq 'PadAccess'
+                  && !$array->v1_inputs->[0]->place );
         _pin($sim, $elem) if $at_write;
         $sim->define($x_targ, $elem);
         # ALIASED BY REFERENCE: taken where the pass begins, so a shift later
@@ -22035,8 +22068,11 @@ class SoN::FromOptree 0.01 {
                 # main walker applies, which is why the resolver returns the
                 # key and not only the value.
                 unless ($op->pmflags & PMf_NONDESTRUCT) {
-                    $sim->define($scope_key, $node);
-                    _entry_store($factory, $sim, $store_target, $node);
+                    # (a field: stored into the field, no binding -- _field_slot)
+                    _field_store($sim, $factory, $store_target, $node) or do {
+                        $sim->define($scope_key, $node);
+                        _entry_store($factory, $sim, $store_target, $node);
+                    };
                 }
                 # Same split as the main walker: the BINDING is the substituted
                 # subject, but the VALUE of a destructive s/// is the match
@@ -26893,6 +26929,29 @@ class SoN::FromOptree 0.01 {
             inputs => [$pad_node, $value], scope => 'my');
     }
 
+    # THE STORAGE A FIELD LIVES IN. _field_slot($cv, $targ, $factory) -> the
+    # FieldAccess place of a class field's targ, undef for a pad slot; an
+    # in-place op (s///, tr///, chop, chomp, op=, a match, an alias) whose
+    # subject or target is a targ asks it first: a field is read at its
+    # version (_field_now) and stored by an Assign into this place
+    # (_field_store), never a PadAccess of the targ (audit 12, V2).
+    sub _field_slot ($cv, $targ, $factory) {
+        my $lv = _make_pad_or_field( $cv, $targ, $factory );
+        return $lv isa SoN::IR::Node::FieldAccess ? $lv : undef;
+    }
+    sub _field_now ($sim, $factory, $lv, $what) {
+        die "GAP: $what of a class field where no memory version is known is not yet lowered\n"
+            unless defined $sim->memory;
+        return $factory->make('FieldAccess', field_index => $lv->field_index, field_stash => $lv->field_stash, mem => $sim->memory);
+    }
+    # _field_store($sim, $factory, $lv, $value) -> true where $lv is a field's
+    # place (no version: _field_slot's) and the store of $value into it is placed.
+    sub _field_store ($sim, $factory, $lv, $value) {
+        return 0 unless blessed($lv) && $lv isa SoN::IR::Node::FieldAccess && !defined $lv->mem_in;
+        _place( $sim, $factory->make( 'Assign', inputs => [ $lv, $value ] ) );
+        return 1;
+    }
+
     sub _make_pad_or_field ($cv, $targ, $factory) {
         my $padlist = $cv->PADLIST;
         if ($$padlist) {
@@ -27056,6 +27115,8 @@ class SoN::FromOptree 0.01 {
     sub _chomp_target_node ( $cv, $t, $sim, $factory, $ctx ) {
         if ( $t->name =~ /\Apad(?:sv|sv_store)\z/ ) {
             my $targ = $t->targ;
+            # (a class field: its place -- _field_slot)
+            if ( my $lv = _field_slot( $cv, $targ, $factory ) ) { return $lv }
             unless ( $ITER_ELEMENT{$targ} || $ITER_ALIAS_REF{$targ} || $ctx->{cells}{$targ} || $ctx->{cell_params}{$targ} ) {
                 # (a demoted one is read where it stands: the read the trim takes)
                 return _pad_scalar_now( $cv, $targ, $sim, $factory, $ctx ) // die "GAP: a chomp/chop of an assignment to a"
@@ -27081,6 +27142,15 @@ class SoN::FromOptree 0.01 {
                 kind   => $kind,
                 stamp  => SoN::IR::Stamp->new(type => 'Str'));
         };
+
+        # A CLASS FIELD is trimmed as read now and stored into the field
+        # (_field_slot): as a pad rebind it was never written (audit 12, V2).
+        if ( $subject isa SoN::IR::Node::FieldAccess ) {
+            my $lv = $factory->make( 'FieldAccess', field_index => $subject->field_index, field_stash => $subject->field_stash );
+            my $node = $make->( _field_now( $sim, $factory, $lv, 'a chomp/chop' ) );
+            _field_store( $sim, $factory, $lv, $node );
+            return $node;
+        }
 
         if ($subject->isa('SoN::IR::Node::PadAccess')
                 && $ADDR_TAKEN && $ADDR_TAKEN->{ $subject->targ }) {
@@ -27477,6 +27547,15 @@ class SoN::FromOptree 0.01 {
         # THE GV IS THE STACKED SUBJECT'S, the first kid. A lone package
         # scalar REPLACEMENT is a kid too (`s/(\d)/$x/` stacks rv2sv over a
         # gv), and searching every kid substituted into $x instead of $_.
+        # A CLASS FIELD IS THE INSTANCE'S STORAGE, not a pad slot: its subject
+        # is the field read now and the new string is stored into the field
+        # (_field_slot). As a PadAccess of its targ the field was never written
+        # (audit 12, V2: `$n =~ s/a/A/; $n` was `ab`).
+        my $field_targ = $targ
+            || ( $op->flags & B::OPf_STACKED() ) && _assigned_my_targ( $op->first );
+        if ( my $lv = $field_targ && _field_slot( $cv, $field_targ, $factory ) ) {
+            return ( '', _field_now( $sim, $factory, $lv, 'an s///' ), $lv );
+        }
         if (!$targ) {
             # A STACKED TARGET THAT IS NOT A NAMED SCALAR -- `$a[0] =~ s///`,
             # `$h->{k} =~ s///`, `(my $b = $raw) =~ s///` -- is neither of the
@@ -27904,6 +27983,7 @@ class SoN::FromOptree 0.01 {
                     stamp         => SoN::IR::Stamp->new(type => 'Str'));
                 _place($sim, $write);
             }
+            elsif (!$nondestruct && _field_store($sim, $factory, $store_target, $node)) { }   # (a field: _field_slot)
             elsif (!$nondestruct) {
                 $sim->define($scope_key, $node)
                     unless $in_place;
@@ -28110,7 +28190,10 @@ class SoN::FromOptree 0.01 {
         if ( $n =~ /\A(?:i_)?pre(?:inc|dec)\z/ && ( $op->flags & B::OPf_KIDS ) ) {
             return $pad->( $op->first ) // $node_at->( $sim->stack_depth - 1 );
         }
-        if ( $op->isa('B::BINOP') && ( $op->flags & B::OPf_STACKED ) && $n !~ /\A(?:sassign|sort|aassign)\z/ ) {
+        # (an op= is a BINOP: a LISTOP is one to B too, and a stacked match's
+        # subject is no target -- `my @m = ($n = $v) =~ /(.)(.)/` read $n
+        # again for the captures: audit 12, V2)
+        if ( B::class($op) eq 'BINOP' && ( $op->flags & B::OPf_STACKED ) && $n !~ /\A(?:sassign|sort|aassign)\z/ ) {
             return $pad->( $op->first ) // $node_at->( $sim->stack_depth - 2 );
         }
         # (a string op= or `= "..$x.."` perl folded into a multiconcat: its
