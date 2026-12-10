@@ -105,6 +105,15 @@
   reference to $s) and, in `unverified/`, kc183 (a foreach alias read after a
   store, `alias-not-private`). `_run1.log` is the sweep of all 202 at producer
   5e26ee08, chalk cc03a87b5. The other 172 are chalk's `kc*` rows.
+  `probes/kd/`: the 83 of the 476 probes of the 2026-12-10 twelfth final audit
+  (../2026-12-10-memory-model-final-audit-12.md) that are not in chalk's
+  `t/data/audit-probes`: the 77 WRONG (V1: a foreach over an assignment into a
+  `my` is a copy written back at the pass's end, so the body reads the old
+  value; V2: `s///`/`tr///` on a class field, and in-place ops on
+  `($field = SRC)`, are not stored into the field) and, in `unverified/`,
+  kd010 kd012 kd320 (a `return` in such a foreach) and kd380 kd396 kd442 (a
+  field read at no memory version). `_run1.log` is the sweep of all 476 at
+  producer a24f2724, chalk 4d84c82ee. The other 393 are chalk's `kd*` rows.
 - `tools/`: the audit's scripts -- `ch.sh`/`runp.sh` (run a probe: B::SoN,
   then chalk T2, then lli, against perl), `d.pl`/`dump.pl` (compact wire
   dump), `census.pl` (which effects are on the memory chain),
