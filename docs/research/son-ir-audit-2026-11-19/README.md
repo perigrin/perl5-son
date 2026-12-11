@@ -130,6 +130,16 @@
   kf288, whose wires break a verifier rule (read-unversioned `$_`/`@_`; refused by
   the loader, L13). `_run1.log` is the sweep of all 317 at producer 0c04d3fe,
   chalk d579b178b. The other 245 are chalk's `kf*` rows.
+  `probes/kg/`: the 46 of the 359 probes of the 2026-12-11 fifteenth final audit
+  (../2026-12-11-memory-model-final-audit-15.md) that are WRONG: Y1, a `sprintf`
+  with `%n` whose value is dead is dropped with its store (21); Y2, an `s///` in a
+  loop body on a stacked subject (a package scalar, `$@`, an `our` iterator,
+  `(my $t = $s)`) leaves the subject in a list beside the result (16); Y3, a sort
+  comparator writing `$a` or `$b` never writes the element (9).
+  `probes/kg/unverified/`: kg119 kg212, whose wires break a verifier rule
+  (read-unversioned `$_`/`$g`; refused by the loader, L13). `_run1.log` is the
+  sweep of all 359 at producer 05e500a4, chalk 17e70ce5a. The other 311 are
+  chalk's `kg*` rows.
 - `tools/`: the audit's scripts -- `ch.sh`/`runp.sh` (run a probe: B::SoN,
   then chalk T2, then lli, against perl), `d.pl`/`dump.pl` (compact wire
   dump), `census.pl` (which effects are on the memory chain),
