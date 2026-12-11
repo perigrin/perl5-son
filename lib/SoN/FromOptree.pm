@@ -16116,6 +16116,19 @@ class SoN::FromOptree 0.01 {
                 die "GAP: the builtin `$name` has no row in B::SoN::EffectTable --"
                   . " what it does to memory is not recorded\n"
                     if $node_type eq 'Call' && !B::SoN::EffectTable::known($name);
+                # A FORMAT WITH %n STORES INTO ITS ARGUMENT, which no node
+                # here says: refused by name. A format that is no constant may
+                # hold one, so its sprintf is pinned below, never dropped as
+                # pure (audit 15, Y1: a dead `sprintf("abc%n", $x)` lost its store).
+                my $format_unread;
+                if ( $node_type eq 'Call' && $name =~ /\A(?:sprintf|prtf)\z/ ) {
+                    my ($f) = grep { !( $_ isa SoN::IR::Node::Constant && $_->const_type eq 'glob' ) } @inputs;
+                    if ( $f isa SoN::IR::Node::Constant && defined $f->value ) {
+                        die "GAP: a sprintf or printf format with %n stores into its argument -- not yet lowered\n"
+                            if B::SoN::EffectTable::format_stores( $f->value );
+                    }
+                    else { $format_unread = 1 }
+                }
                 if ($node_type eq 'Call' && defined $sim->control) {
                     my $void      = ($op->flags & 3) == 1;    # OPf_WANT_VOID
                     my $lvalue    = ($op->flags & 64);         # OPf_STACKED (store form)
@@ -16187,6 +16200,8 @@ class SoN::FromOptree 0.01 {
                     # was left floating, so the write had no place in order.
                     $pin_on_control = 1
                         if B::SoN::EffectTable::replaces_first($op);
+                    $pin_on_control = 1 if $format_unread && !$void;
+                    $void_effect_call = 1 if $format_unread && $void;
                 }
 
                 # Perl `/` is always floating-point division, so an Int operand
@@ -18183,6 +18198,11 @@ class SoN::FromOptree 0.01 {
             $place = $up;
             $up = eval { $up->parent };
         }
+        # (`$g =~ tr///`: tr's target is its elder sibling under a stacked
+        # null, not its kid -- EffectTable::bound_target; audit 15, `$a =~ tr`)
+        my $sib = $place->sibling;
+        return 1 if $$sib && $sib->name eq 'trans'
+            && ${ B::SoN::EffectTable::bound_target($sib) // \0 } == $$place;
         $up = eval { $up->parent } while $up && $$up && $up->name eq 'null';
         # (a block deref, `@{$_}[1 .. 2]`, is its block's value: what derefs it)
         $up = eval { $up->parent } while $up && $$up && $up->name eq 'scope' && $up->parent->name =~ /\Arv2[ash]v\z/;
@@ -22054,114 +22074,16 @@ class SoN::FromOptree 0.01 {
             #
             # The two forms differ only in where the replacement comes from: a
             # walked subtree for /e, a stack Constant for a literal.
+            # ONE s/// HANDLER, the main walk's, as an arm's is. This walk's
+            # own copy popped no stacked subject and read no `/r` subject that
+            # is a value: in a list both rode along (audit 15, Y2: in a loop,
+            # `print $@ =~ s/\n//r` printed $@ before its result).
             if ($name eq 'subst' && $op->isa('B::PMOP')) {
-                # BEFORE ANYTHING POPS, and before the target is resolved --
-                # a package target reads its GV off the stack, which would
-                # take a pattern piece. Same call, same reason, as the main
-                # walker: two declaration sites for one operator.
-                my ($rt_pat, $pat_node) =
-                    _subst_runtime_pattern($op, $sim, $factory);
-                my $pattern = $rt_pat // ($op->precomp // '');
-
-                # A /ge BODY IS EXTRACTED BEFORE THE TARGET IS RESOLVED: a lone
-                # variable replacement is stacked on top of the subject, and the
-                # body re-reads it, so it is not an operand here.
-                my ($repl_body, $stacked) = ( $op->pmflags & PMf_EVAL )
-                    && ( $op->pmflags & B::PMf_GLOBAL() )
-                    ? _subst_ge_body($cv, $op, $pattern,
-                        _pmflags_to_str($op->pmflags), $pat_node)
-                    : ();
-                $sim->pop_node if $stacked && $sim->stack_depth;
-
-                # THE TARGET IS RESOLVED, NOT POPPED, and resolved BEFORE the
-                # replacement walk because the walk builds the match half that
-                # the replacement's captures read -- and that match takes the
-                # target as its operand. `foreach ($l) { s/... }` substitutes
-                # into the ALIASED ITERATOR: measured, that subst has targ=0,
-                # so its target is $_ and there is nothing on the stack.
-                # $store_target is the NAME to store through when the
-                # binding resolved to a bare value -- see _subst_target.
-                my ($scope_key, $target, $store_target) =
-                    _subst_target($cv, $op, $sim, $factory);
-                $store_target //= $target;
-
-                # ALL THREE ARGUMENTS, or the capture in the replacement has no
-                # match to read and refuses. Extending the helper without
-                # updating every caller is how `$1` kept refusing inside a loop
-                # while it lowered at the top level.
-                # /ge IS A BODY THE SUBSTITUTION CALLS, as in the main walker.
-                my $repl = defined $repl_body ? undef : _walk_subst_replacement(
-                    $cv, $op, $sim, $factory, $opmap, $loop_visited,
-                    $target, $pattern, _pmflags_to_str($op->pmflags));
-
-                # A LITERAL REPLACEMENT IS A STACK CONSTANT, pushed by the
-                # const op before the subst. Popped ONLY when no subtree was
-                # walked: under /e there is no such push, and popping would
-                # take an unrelated value and stamp it on the node as a string
-                # replacement contradicting the operand.
-                # AND ANY OTHER LONE VALUE is the replacement too, as in the
-                # main walker -- see _subst_lone_replacement.
-                my $replacement = '';
-                if (!defined $repl && !defined $repl_body && $sim->stack_depth) {
-                    ($replacement, $repl) = _subst_lone_replacement($op, $sim->pop_node,
-                        $factory, $target, $pattern, _pmflags_to_str($op->pmflags));
-                }
-
-                # Same input order and flag as the main walker: one operator,
-                # two declaration sites.
-                # Memory last, as the main walker does: one operator, two
-                # declaration sites.
-                my $node = $factory->make('RegexSubst',
-                    inputs      => [$target, ($pat_node // ()),
-                                    (defined $repl ? ($repl) : ())], mem => $sim->memory,
-                    pattern_is_input => (defined $pat_node ? 1 : 0),
-                    pattern     => $pattern,
-                    replacement => $replacement,
-                    (defined $repl_body ? (replacement_body => $repl_body) : ()),
-                    flags       => _pmflags_to_str($op->pmflags),
-                    stamp       => SoN::IR::Stamp->new(type => 'Str'));
-                $sim->set_last_match($SUBST_MATCH);
-                # A PAD READ THAT IS NOT THE SLOT is the subject's value, as
-                # in the main walker: `(my $t = $s) =~ s///` pinned here was
-                # spelled `$s =~ s///`, writing $s.
-                # (AND A `my` SCALAR'S VALUE, whatever node it is bound to: a
-                # parameter copied from @_ is a read of `$_[0]`, and pinned
-                # the substitution was spelled into `$_[0]` -- design B, N1)
-                unless ($target->isa('SoN::IR::Node::PadAccess')
-                        && ($target->targ // q{}) ne $scope_key
-                        || $scope_key =~ /\A\d+\z/ && !( $target->isa('SoN::IR::Node::PadAccess') && ( $target->targ // q{} ) eq $scope_key )) {
-                    _place($sim, $node);
-                }
-
-                # A DESTRUCTIVE s/// REBINDS THE TARGET so a later read of the
-                # same lexical resolves to the substituted value; /r yields a
-                # new string and must leave the source alone. Same rule the
-                # main walker applies, which is why the resolver returns the
-                # key and not only the value.
-                unless ($op->pmflags & PMf_NONDESTRUCT) {
-                    # (a field: stored into the field, no binding -- _field_slot)
-                    _field_store($sim, $factory, $store_target, $node) or do {
-                        # (in place: the slot read after it -- _slot_now)
-                        $sim->define($scope_key, $target->isa('SoN::IR::Node::PadAccess')
-                            && ($target->targ // q{}) eq $scope_key ? _slot_now($sim, $factory, $target) : $node);
-                        _entry_store($factory, $sim, $store_target, $node);
-                    };
-                }
-                # Same split as the main walker: the BINDING is the substituted
-                # subject, but the VALUE of a destructive s/// is the match
-                # count. This site already skips the push in void context, so a
-                # push here on the destructive form is always count context.
-                # Str, not Int -- zero matches is "" and not 0. See
-                # SoN::IR::Node::RegexSubstCount.
-                unless (($op->flags & 3) == 1) {   # void
-                    $sim->push_node(($op->pmflags & PMf_NONDESTRUCT)
-                        ? $node
-                        : $factory->make('RegexSubstCount',
-                            inputs => [$node],
-                            stamp  => SoN::IR::Stamp->new(type => 'Str')));
-                }
-
-                # Skip past the replacement subtree: its ops are consumed.
+                my $before = $sim->stack_depth ? $sim->peek_node : undef;
+                _translate_subst($cv, $op, $sim, $factory, $opmap, $loop_visited, 1);
+                _mark_readonly( $cv, $op, $sim, $factory, $before );   # (its yes or no, aliased: R3)
+                # (void: this walk keeps no statement's residue)
+                $sim->pop_node if ( $op->flags & 3 ) == 1;   # OPf_WANT_VOID
                 $op = $op->next;
                 next;
             }
@@ -26645,6 +26567,30 @@ class SoN::FromOptree 0.01 {
         return $inner->name eq 'const' || $inner->name eq 'padsv' ? 1 : 0;
     }
 
+    # A COMPARATOR THAT WRITES $a OR $b writes the element: perl aliases them
+    # to it. The comparator's graph stores a package scalar that is not the
+    # element, and chalk sorts copies -- the sorted list and the array never
+    # changed (audit 15, Y3). Any write of the slot (_op_writes_key, audit
+    # 14's notion), or a call handed one that may write an argument.
+    our $COMPARATOR_WRITES_AB = "GAP: a sort comparator that may write \$a or \$b is not yet lowered"
+                              . " -- perl aliases them to the elements it sorts\n";
+    sub _comparator_writes_ab ($cv, $root) {
+        local $OPS_CV = $cv;
+        for my $o ( _subtree_ops($root) ) {
+            my $gv = $o->name eq 'gvsv' ? $o
+                   : $o->name eq 'rv2sv' && ( $o->flags & B::OPf_KIDS() ) && $o->first->name eq 'gv' ? $o->first
+                   : next;
+            my $key = _gvsv_key($gv) // next;
+            next unless $key =~ /::[ab]\z/;
+            return 1 if _op_writes_key( $o, $key );
+            next unless _is_call_argument_op($o);
+            my $call = $o;
+            $call = $call->parent until $call->name eq 'entersub';
+            return 1 if _call_may_write_an_argument( $cv, $call );
+        }
+        return 0;
+    }
+
     sub _sort_comparator_name ($cv, $op) {
         my $slot = $op->first->sibling;      # kid[1], the comparator slot
         die "GAP: a sort marked STACKED with no comparator slot is not yet"
@@ -26681,7 +26627,10 @@ class SoN::FromOptree 0.01 {
               . " from the pad is not yet lowered\n"
                 unless defined $name && length $name;
 
-            return $name =~ /::/ ? $name : "${CURRENT_PACKAGE}::$name";
+            $name = "${CURRENT_PACKAGE}::$name" unless $name =~ /::/;
+            my $code = do { no strict 'refs'; defined &{$name} ? B::svref_2object( \&{$name} ) : undef };
+            die $COMPARATOR_WRITES_AB if $code && ${ $code->ROOT } && _comparator_writes_ab( $code, $code->ROOT );
+            return $name;
         }
 
         # AN INLINE BLOCK IS A SUBTREE, NOT A CV, so it cannot go through
@@ -26708,6 +26657,7 @@ class SoN::FromOptree 0.01 {
               . " yet lowered -- perl unwinds it after each comparison, and the"
               . " block has no scope exit to restore it at\n"
                 if _subtree_localises($inner);
+            die $COMPARATOR_WRITES_AB if _comparator_writes_ab( $cv, $inner );
 
             my $name = _sort_body_name($cv, $op);
             $SORT_BODIES{$name} //= [ $cv, $start ];
@@ -27820,9 +27770,11 @@ class SoN::FromOptree 0.01 {
     }
 
     # _translate_subst(...) -- an s/// at $op: its RegexSubst, the rebind of
-    # its target, and the value it leaves on the stack. The main walk and an
-    # arm walk both take an s/// this way.
-    sub _translate_subst ($cv, $op, $sim, $factory, $opmap, $visited) {
+    # its target, and the value it leaves on the stack. The main walk, an arm
+    # walk and a loop body's walk all take an s/// this way.
+    # ($rebind: a loop body's statement rebinds an in-place subject to its
+    # slot read after it, as _demoted_rebinds says a pass's s/// does)
+    sub _translate_subst ($cv, $op, $sim, $factory, $opmap, $visited, $rebind = 0) {
             my $flags   = _pmflags_to_str($op->pmflags);
             # BEFORE ANYTHING POPS. The pattern parts sit ABOVE the
             # replacement on the stack, so any pop that runs first takes a
@@ -28089,8 +28041,9 @@ class SoN::FromOptree 0.01 {
             }
             elsif (!$nondestruct && _field_store($sim, $factory, $store_target, $node)) { }   # (a field: _field_slot)
             elsif (!$nondestruct) {
-                $sim->define($scope_key, $node)
-                    unless $in_place;
+                # (in place: the slot read after it -- _slot_now)
+                $sim->define($scope_key, $in_place ? _slot_now($sim, $factory, $target) : $node)
+                    if !$in_place || $rebind;
                 _entry_store($factory, $sim, $store_target, $node);
             }
             # The binding above is the substituted subject. In count

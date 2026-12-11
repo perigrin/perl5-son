@@ -142,7 +142,8 @@ _rows { faults => 1 }, qw(log sqrt);
 # --- pure: the value is of the operands alone, and nothing is changed --------
 # A ROW, NOT A DEFAULT: a builtin with no row at all is taken to write
 # (writes) and refused by the walk (known), so a new one cannot float by
-# omission (audit 2026-11-22: the table was an allow-list).
+# omission (audit 2026-11-22: the table was an allow-list). sprintf is pure
+# for a constant format without `%n` only (format_stores).
 my %PURE = map { $_ => 1 } qw(
     substr index rindex uc ucfirst lc lcfirst fc quotemeta sprintf join pack unpack
     reverse refaddr is_weak is_bool is_tainted abs int sin cos atan2 exp ceil floor
@@ -230,13 +231,20 @@ sub stores_operands ($name) { return $STORES_OPERANDS{ $name // '' } }
 # (`padsv sM`) though it only reads them: sprintf, printf, and the builtin::
 # functions that are ops (measured, `builtin::blessed($o)` is `padsv sM`).
 # weaken/unweaken are absent: they change the reference they are given.
-# (shortcut: printf's and sprintf's `%n` stores into its argument in perl;
-# taken as a read here, as the walk always has -- upgrade when one is probed)
+# (printf's and sprintf's `%n` stores into its argument: the walk refuses a
+# format holding it, and pins a format it cannot read -- format_stores)
 my %READS_ITS_OPERANDS = map { $_ => 1 } qw(
     sprintf prtf
     is_bool blessed refaddr reftype is_weak ceil floor stringify is_tainted
 );
 sub reads_its_operands ($name) { return $READS_ITS_OPERANDS{ $name // '' } ? 1 : 0 }
+
+# format_stores($format) -> true when a sprintf/printf format holds `%n`,
+# which stores the count of characters written so far into its argument:
+# sprintf is pure (%PURE) only for a format that does not. `%%` is a percent
+# sign; a conversion runs to its letter, `%ln` and `%2$n` included.
+# Missed, a dead `sprintf("abc%n", $x)` was dropped with its store (audit 15, Y1).
+sub format_stores ($format) { return ( $format =~ s/%%//gr ) =~ /%[^a-zA-Z%]*(?:hh|ll|[hlqLVzjt])?n/ ? 1 : 0 }
 
 # replaces_first($op) -> true for a substr op that stores into its string
 # (its first operand): the 4-argument form (`substr($s, 0, 1, 'Q')`), or the

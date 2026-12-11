@@ -38,9 +38,12 @@ use SoN::WireBatch;
 # map, a count the scan reads as a write of the iterator (t/trm30). Both safe.
 # Since audit 14's probes: kf132, an inner `for 1` over a 4-arg substr of the
 # outer iterator, its slot read as rebound by the inner loop (safe, as lw22).
+# Since audit 15's probes: kg146, `sprintf("ab" x $i . "%n", $x)` in a loop,
+# a slot the scan says written and the walk does not (safe; the same at 4269aae8).
 my %known = (
     'a/aun38.pl' => ['SLOTS ? missed=- extra=1,2'],
     'kf/kf132.pl' => ['SLOTS ? missed=- extra=3'],
+    'kg/kg146.pl' => ['SLOTS ? missed=- extra=1'],
     'l/lw22.pl'  => ['SLOTS ? missed=- extra=1'],
     'l/lw31.pl'  => ['SLOTS ? missed=- extra=1'],
     'l/lw35.pl'  => ['SLOTS ? missed=- extra=1'],
