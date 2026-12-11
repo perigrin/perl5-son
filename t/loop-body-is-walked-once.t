@@ -92,7 +92,8 @@ sub program_walked_once ( $name, $src, $loops, %o ) {
     subtest $name => sub {
         is $got, $loops, "$loops loop bodies were walked";
         is [ $err =~ /^(REWALK .*)$/mg ], [], 'none of them twice';
-        is [ $err =~ /^(B::SoN: .*)$/mg ], [], 'every sub translated';
+        if ( $o{gap} ) { like [ $err =~ /^(B::SoN: .*)$/mg ], [ $o{gap} ], 'refused by name' }
+        else { is [ $err =~ /^(B::SoN: .*)$/mg ], [], 'every sub translated' }
         return if $o{refused};
         my $d = SoN::Deparse->new;
         my $out = eval { $d->render( JSON::PP->new->utf8->decode($json) ) };
@@ -163,7 +164,10 @@ EOS
 # of an inner loop goes on round the outer one (Earley::_run_parse). Not
 # through the deparser: it prints `a b` for `z b`, ` 2 3` for `1 2 3`, and
 # refuses the third, at the base as here (the same wires).
-program_walked_once( 'an s/// in an arm, on the iterator', <<'EOS', 1, refused => 1 );
+# (THE FIRST IS REFUSED BY NAME since audit 14: the s/// stores the demoted
+# copy's slot, which the walk now sees -- chalk printed `a b` for `z b` too)
+my $arm_gap = qr/a loop body writes its iterator \(\d+\) where its ops do not show it/;
+program_walked_once( 'an s/// in an arm, on the iterator', <<'EOS', 1, refused => 1, gap => $arm_gap );
 sub g { 1 }
 sub f { my ($xs) = @_; my @fixed; my $fired = 0;
   for my $line ($xs->@*) { if ($line =~ /a/) { g() unless $fired++; $line =~ s/a/z/ } push @fixed, $line }

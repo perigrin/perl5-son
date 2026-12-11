@@ -264,7 +264,13 @@ sub _target_effects ( $cv, $op, $how = 'whole' ) {
         return _effect( $loc // 'U' );
     }
     return map { $_->{reshape} = 1; $_ } _target_effects( $cv, ( _kids($op) )[0], 'whole' ) if $n eq 'av2arylen';
-    return _target_effects( $cv, ( _kids($op) )[0], 'whole' ) if $n =~ /\A(?:substr|vec|pos)\z/;
+    # (substr's string is its first kid past the pushmark: taken as the
+    # pushmark, an lvalue or 4-argument substr stored nothing -- audit 14)
+    # (REPL_FIRST: the peephole's lvalue substr hands the replacement first)
+    if ( $n =~ /\A(?:substr|vec|pos)\z/ ) {
+        my @k = grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && !( $_->flags & B::OPf_KIDS ) ) } _kids($op);
+        return _target_effects( $cv, $k[ $n eq 'substr' && ( $op->private & B::OPpSUBSTR_REPL_FIRST() ) ? 1 : 0 ], 'whole' );
+    }
     # (an `s///r` that matches nothing is its target -- `$_` unbound: unknown)
     if ( my $t = B::SoN::EffectTable::subst_r_target($op) ) { return $$t == $$op ? _effect('U') : _target_effects( $cv, $t, $how ) }
     return _effect('U') if $n =~ /\Aentersub\z/;   # an lvalue sub
@@ -308,6 +314,8 @@ sub _stores ( $cv, $o ) {
             push @e, map { _target_effects( $cv, $_, $which eq 'all' ? 'elems' : 'whole' ) } grep { defined } @t;
         }
     }
+    # (a 4-argument substr stores its string, as its lvalue form does)
+    push @e, _target_effects( $cv, $o ) if B::SoN::EffectTable::replaces_first($o);
     # The container's elements are moved, removed or replaced.
     if ( $n =~ /\A(?:push|unshift|pop|shift|splice)\z/ ) {
         my ($agg) = $real->(@kids);

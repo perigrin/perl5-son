@@ -45,3 +45,5 @@ probes/kf/unverified.
   probe (kf314-kf317 were added for that).
 
 Related: [[the-thirteenth-final-audit-s-wrong-answers]], [[an-in-place-op-is-no-value-its-variable-read-after-it-is]].
+
+Fixed (X1-X3, the LOUD seven): [[a-write-back-hears-every-version-of-its-slot]].

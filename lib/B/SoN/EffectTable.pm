@@ -226,6 +226,17 @@ my %STORES_OPERANDS = (
 );
 sub stores_operands ($name) { return $STORES_OPERANDS{ $name // '' } }
 
+# replaces_first($op) -> true for a substr op that stores into its string
+# (its first operand): the 4-argument form (`substr($s, 0, 1, 'Q')`), or the
+# lvalue form the peephole folds into its assignment (`substr($s, 0, 1) =
+# 'Q'` is a 3-argument substr flagged REPL_FIRST). Unfolded, the lvalue
+# substr is the assignment's target. Any other substr is a pure read.
+# Missed, a foreach over `do { $x }` lowered the write as a copy's (audit 14, kf117).
+sub replaces_first ($op) {
+    require B;
+    return $op->name eq 'substr' && ( ( $op->private & 7 ) == 4 || $op->private & B::OPpSUBSTR_REPL_FIRST() ) ? 1 : 0;
+}
+
 # bound_target($op) -> the op a binding builtin (s///, tr///) STORES INTO when
 # `=~` names its target, or undef: none named (it stores `$_`, or a lexical
 # by its targ), or it stores nothing (s///r, tr///r, a counting tr///).

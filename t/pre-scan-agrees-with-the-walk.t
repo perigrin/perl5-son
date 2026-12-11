@@ -36,8 +36,11 @@ use SoN::WireBatch;
 # grep over `(($x, $y) = (7, 8))` whose body writes $x, the scan reading the
 # list assign as a rebinding (t/trk0626, v/vo75-77); and `tr/a//` on $_ in a
 # map, a count the scan reads as a write of the iterator (t/trm30). Both safe.
+# Since audit 14's probes: kf132, an inner `for 1` over a 4-arg substr of the
+# outer iterator, its slot read as rebound by the inner loop (safe, as lw22).
 my %known = (
     'a/aun38.pl' => ['SLOTS ? missed=- extra=1,2'],
+    'kf/kf132.pl' => ['SLOTS ? missed=- extra=3'],
     'l/lw22.pl'  => ['SLOTS ? missed=- extra=1'],
     'l/lw31.pl'  => ['SLOTS ? missed=- extra=1'],
     'l/lw35.pl'  => ['SLOTS ? missed=- extra=1'],

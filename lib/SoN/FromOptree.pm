@@ -961,9 +961,15 @@ class SoN::FromOptree 0.01 {
         _pin($sim, $node, 1);
         $node->set_mem_out(1);
         $sim->set_memory($node) if defined $sim->memory;
-        if ( %ON_SLOT_STORE && $node->operation eq 'Assign' && $node->inputs->[0] isa SoN::IR::Node::PadAccess
-                && ( my $then = $ON_SLOT_STORE{ $node->inputs->[0]->targ // q{} } ) ) {
-            $then->( $sim, $node->inputs->[1] );
+        # EVERY VERSION OF A HOOKED SLOT IS A WRITE OF IT: an Assign stores its
+        # value; any other version whose subject (first operand) is the slot --
+        # a 4-arg or lvalue substr, an in-place s/// or tr/// in either walker
+        # -- leaves the slot as read after it. Hooked on Assign alone, the
+        # others never reached the item (audit 14, X1, X3).
+        if ( %ON_SLOT_STORE && blessed( my $in0 = $node->inputs->[0] ) ) {
+            if ( $in0 isa SoN::IR::Node::PadAccess && ( my $then = $ON_SLOT_STORE{ $in0->targ // q{} } ) ) {
+                $then->( $sim, $node->operation eq 'Assign' ? $node->inputs->[1] : undef );
+            }
         }
         return $node;
     }
@@ -2290,7 +2296,7 @@ class SoN::FromOptree 0.01 {
             # op_private & 7). The string is the first kid after the folded
             # pushmark.
             if ($op->name eq 'substr' && $op->can('first') && ${$op->first}
-                    && (($op->flags & 32) || ($op->private & 7) == 4)) {
+                    && (($op->flags & 32) || B::SoN::EffectTable::replaces_first($op))) {
                 my $str = _substr_string($op);
                 $taken{ $str->targ } = 1
                     if $$str && $str->name eq 'padsv' && $str->targ;
@@ -7029,6 +7035,18 @@ class SoN::FromOptree 0.01 {
                 next;
             }
             if ( @ops == @$items && ( my $pl = _assignment_item_place( $cv, $ops[$i], $n, $factory, $ctx ) ) ) { push @out, $pl; next }
+            # A CLASS FIELD IN THE LIST is its own storage, aliased as a `my`
+            # in memory is: its place. As a value, a sub writing `$_[0]` of the
+            # iterator wrote the field and the body read the list's copy (audit
+            # 14, X2: `[ab ab!]` for perl's `[ab! ab!]`).
+            if ( @ops == @$items && $cv && $n isa SoN::IR::Node::FieldAccess && !$n->place
+                    && ( my $po = _strip_null( $ops[$i] ) )->name eq 'padsv' ) {
+                if ( my $lv = _field_slot( $cv, $po->targ, $factory ) ) {
+                    $ALIAS_STATS{'list-place'}++;
+                    push @out, $factory->make('FieldAccess', field_index => $lv->field_index, field_stash => $lv->field_stash, place => 1);
+                    next;
+                }
+            }
             # AN ARRAY IN THE LIST is its elements, each aliased (audit 3, N3):
             # a copy made at the loop's entry missed an earlier pass's store
             # into a later element. Its place: the consumer aliases each.
@@ -8561,6 +8579,9 @@ class SoN::FromOptree 0.01 {
             # Its effect is the rebind or store of $t below.
             if ($name ne 'transr'
                     && !($copy && $target->isa('SoN::IR::Node::PadAccess'))) {
+                # (a counting tr/// stores nothing -- EffectTable::bound_target --
+                # so it is no write of a copied iterator's slot: _place)
+                delete local $ON_SLOT_STORE{ $target->targ // q{} } if $counts_only && $target isa SoN::IR::Node::PadAccess;
                 _place($sim, $node);
             }
 
@@ -10181,24 +10202,8 @@ class SoN::FromOptree 0.01 {
             # NOT IN A SCOUT: its own factory must not reach the real nodes
             # the reference is built from -- a probe's push, hung on them,
             # leaked into the graph as a second successor of Start.
-            if (!$is_lvalue && (my $al = $ITER_ALIAS_REF{$targ})) {
-                my $through = $factory->make_unique('PostfixDeref', sigil => '$',
-                    inputs => [$al->{ref}], mem => $sim->memory,
-                    stamp  => SoN::IR::Stamp->new(type => 'Scalar'));
-                my $by_index = $factory->make_unique('Subscript', kind => 'array',
-                    inputs => [$al->{array}, $al->{index}], mem => $sim->memory,
-                    stamp  => SoN::IR::Stamp->new(type => 'Scalar'));
-                my $read = $al->{exists}
-                    ? _make_ternary($factory, $al->{exists}, $through, $by_index)
-                    : $through;
-                # ONLY AT THE BODY'S STATEMENT LEVEL: a branch may be lowered
-                # as a value merge, whose arms share one control node, and two
-                # pins there gave it two successors. A floating read is held
-                # in order by the deparser's stale-read rules, or refused.
-                if (!_is_call_argument($op) && !_under_a_branch($op)) {
-                    _pin($sim, $read);
-                }
-                $sim->push_node($read);
+            if ( !$is_lvalue && $ITER_ALIAS_REF{$targ} ) {
+                $sim->push_node( _iter_alias_read( $sim, $factory, $targ, $op ) );
                 return ($op->next, 'handled');
             }
 
@@ -11308,6 +11313,10 @@ class SoN::FromOptree 0.01 {
             my $target;
             if ($op->flags & 64) {   # OPf_STACKED: subject pushed by a kid op
                 $target = $sim->pop_node;
+            }
+            # (an iterator aliased by reference: through it, as padsv reads it)
+            elsif ($targ && $ITER_ALIAS_REF{$targ}) {
+                $target = _iter_alias_read($sim, $factory, $targ, $op);
             }
             elsif ($targ && $ctx->{addr_taken}{$targ}
                     && !($ctx->{cell_params}{$targ} // $ctx->{cells}{$targ})) {
@@ -16176,7 +16185,7 @@ class SoN::FromOptree 0.01 {
                     # -- `my $old = substr($b, 0, 1, "J")` is want=SCALAR and
                     # was left floating, so the write had no place in order.
                     $pin_on_control = 1
-                        if $name eq 'substr' && ($op->private & 7) == 4;
+                        if B::SoN::EffectTable::replaces_first($op);
                 }
 
                 # Perl `/` is always floating-point division, so an Int operand
@@ -16384,7 +16393,7 @@ class SoN::FromOptree 0.01 {
                 # observes this.
                 my $version = defined $sim->memory
                     && ( $tied || B::SoN::EffectTable::is_version($name)
-                         || $name eq 'substr' && ($op->private & 7) == 4 );
+                         || B::SoN::EffectTable::replaces_first($op) );
                 if ($void_effect_call || $pin_on_control || $tied) {
                     $version ? _place($sim, $node) : _pin($sim, $node);
                 }
@@ -18054,8 +18063,10 @@ class SoN::FromOptree 0.01 {
     # ($all: the whole body; else the ops on its way round, as the header's
     # Phis ask)
     # ($values: the iterator runs over a list of temporaries, _list_of_temporaries)
-    sub _body_writes ( $start, $key, $all = 1, $values = 0 ) {
-        my $demoted = $key =~ /\A\d+\z/ && $ADDR_TAKEN && $ADDR_TAKEN->{$key};
+    # ($stores: every write, a demoted slot's stores too -- whether the body
+    # writes it at all)
+    sub _body_writes ( $start, $key, $all = 1, $values = 0, $stores = 0 ) {
+        my $demoted = !$stores && $key =~ /\A\d+\z/ && $ADDR_TAKEN && $ADDR_TAKEN->{$key};
         my @ops = _loop_cycle_ops( $start, $all );
         my %inner;
         for my $o (@ops) {
@@ -18077,7 +18088,10 @@ class SoN::FromOptree 0.01 {
         return $array->can('operation') && $array->operation eq 'ArrayLiteral'
             && !defined( eval { $array->symbol } )
             && ( $array->stamp ? $array->stamp->type : '' ) ne 'ArrayRef'    # (a [...] is a container)
-            && !grep( { $_ isa SoN::IR::Node::Access && $_->place
+            # (a class field's place is a copy's item all the same: its write-back
+            # stores the field through its alias -- audit 14; as its element, a
+            # substr or an s/// in an arm was refused)
+            && !grep( { $_ isa SoN::IR::Node::Access && $_->place && !( $_ isa SoN::IR::Node::FieldAccess )
                         || $_ isa SoN::IR::Node::TernaryExpr && grep { $_ isa SoN::IR::Node::Access && $_->place } $_->v1_inputs->@[ 1, 2 ] } $array->inputs->@* ) ? 1 : 0;
     }
 
@@ -19875,6 +19889,10 @@ class SoN::FromOptree 0.01 {
         # (a demoted iterator over a list of temporaries holds a value: `++`
         # rebinds it -- _demoted_rebinds; eighth final audit, trs015)
         my $writes_iter = _body_writes($body_start, $x_targ, 1, _list_of_temporaries($array));
+        # (and a demoted slot's stores, which rebind nothing: a substr, an s///
+        # in an arm -- audit 14, kf132: read through a reference to its item,
+        # the write went to the slot no one read)
+        my $writes_slot = !$writes_iter && _body_writes($body_start, $x_targ, 1, 0, 1);
 
         # AN UNPROVEN LIST lowers only a body that reaches it through the
         # iterator alone -- see _unproven_list_reach. Read once: a nested loop
@@ -19886,7 +19904,7 @@ class SoN::FromOptree 0.01 {
         # iterator (a callee writes those by name), not a literal list (no
         # container, and nothing can change a constant).
         my $alias_ok = sub ($why) {
-            return 0 if $collect || $writes_iter || $x_targ !~ /\A\d+\z/;
+            return 0 if $collect || $writes_iter || $writes_slot || $x_targ !~ /\A\d+\z/;
             # (An anonymous ARRAY -- `[...]`, stamped ArrayRef -- is one, and
             # so is a list of values a call made.)
             return 0 if $array->can('operation') && $array->operation eq 'ArrayLiteral'
@@ -20398,10 +20416,17 @@ class SoN::FromOptree 0.01 {
         # perl's `1x 2`; a return, a `next OUTER`) and unseen by a callee
         # reading the array mid-pass.
         my $store_item = sub ( $s, $new ) {
+            # (undef: a version of the slot, _place -- its new string is the slot read after it)
+            $new //= $factory->make('PadAccess', targ => $x_targ,
+                do { my ($sg, $sy) = _padparts($cv, $x_targ); (sigil => $sg, symbol => $sy) },
+                ($SHARED_SLOTS && $SHARED_SLOTS->{$x_targ} ? (shared => 1) : ()),
+                mem => $s->memory);
             _place($s, $factory->make('Assign', inputs => [ $factory->make('Subscript', kind => 'array',
                 inputs => [$array, $i_phi]), $new ]));
             _mark_list_mutated($array);
         };
+        # (a copy whose every write of its slot stores its item: _place)
+        my $hooked = $demoted_iter && !$iter_is_element;
         my $store_at_write = $at_write
             ? sub ( $s, $new, $old ) {
                 return if defined $old && $old->resolved == $new->resolved;
@@ -20413,19 +20438,26 @@ class SoN::FromOptree 0.01 {
                 return if $new->isa('SoN::IR::Node::Phi')
                     && $new->region->isa('SoN::IR::Node::Loop')
                     && do { my $k = $LOOP_PHI_KEY{ refaddr $new }; !$k || $k->[1] != $new || $k->[0] eq $x_targ };
+                # (A MERGE'S Phi -- an arm's, an inner loop's exit: each way in
+                # stored its own write where it was made. Stored again at the
+                # merge, every pass wrote its item, a literal's too, which perl
+                # never writes: "Modification of a read-only value" -- audit 14)
+                return if $new->isa('SoN::IR::Node::Phi') && !$new->region->isa('SoN::IR::Node::Loop');
                 # A DEMOTED ITERATOR'S COPY (over temporaries) is read through
                 # its slot, so the slot is stored too (probes/f/n20) -- unless
-                # $new is in it: the slot's read at this version (an in-place
-                # s///-tr's value, _slot_now), or the store a handler just made,
-                # whose item ON_SLOT_STORE stored.
+                # $new is in it already: the slot's read at this version (an
+                # in-place op's value, _slot_now), or the value of the store
+                # just made. Every version of the slot stored its item (_place).
                 my $m = $s->memory;
-                return if defined $m && $m->operation eq 'Assign' && $m->inputs->[0] isa SoN::IR::Node::PadAccess
-                    && ( $m->inputs->[0]->targ // q{} ) eq $x_targ && $m->inputs->[1]->resolved == $new->resolved
-                    && $ON_SLOT_STORE{$x_targ};
-                my $own_read = defined $m && $new->isa('SoN::IR::Node::PadAccess') && ( $new->targ // q{} ) eq $x_targ
-                    && defined $new->mem_in && $new->mem_in->resolved == $m->resolved;
+                return if $hooked && defined $m && (
+                    $new->isa('SoN::IR::Node::PadAccess') && ( $new->targ // q{} ) eq $x_targ
+                        && defined $new->mem_in && $new->mem_in->resolved == $m->resolved
+                    || $m->operation eq 'Assign' && $m->inputs->[1]->resolved == $new->resolved
+                        && do { my $lv = $m->inputs->[0];
+                            $lv isa SoN::IR::Node::PadAccess ? ( $lv->targ // q{} ) eq $x_targ
+                            : $lv isa SoN::IR::Node::Subscript && $lv->v1_inputs->[0] == $array && $lv->v1_inputs->[1] == $i_phi } );
                 $store_item->($s, $new);
-                if ($demoted_iter && !$iter_is_element && !$own_read) {
+                if ($hooked) {
                     my $slot = $factory->make('PadAccess', targ => $x_targ,
                         do { my ($sg, $sy) = _padparts($cv, $x_targ); (sigil => $sg, symbol => $sy) },
                         ($SHARED_SLOTS && $SHARED_SLOTS->{$x_targ} ? (shared => 1) : ()),
@@ -20437,9 +20469,10 @@ class SoN::FromOptree 0.01 {
             : undef;
         {
             local $SoN::FromOptree::StackSim::ON_DEFINE{$x_targ} = $store_at_write;
-            # (a store into the copy's slot is the item's too: %ON_SLOT_STORE)
-            local $ON_SLOT_STORE{$x_targ} = $store_item
-                if $at_write && $demoted_iter && !$iter_is_element;
+            # (every write of the copy's slot is its item's too: %ON_SLOT_STORE,
+            # whether or not the body rebinds it -- a substr, an s/// in an arm
+            # stores and binds nothing, audit 14)
+            local $ON_SLOT_STORE{$x_targ} = $store_item if $hooked;
             local @ITER_ELEMENT{ $iter_is_element ? ($x_targ) : () } = ( [ $array, $i_phi ] );
             $MUTATED_LITERALS{ Scalar::Util::refaddr($array) } = $array
                 if $iter_is_element && $array->can('id');
@@ -26983,6 +27016,28 @@ class SoN::FromOptree 0.01 {
         return 0 unless blessed($lv) && $lv isa SoN::IR::Node::FieldAccess && !defined $lv->mem_in;
         _place( $sim, $factory->make( 'Assign', inputs => [ $lv, $value ] ) );
         return 1;
+    }
+    # _iter_alias_read($sim, $factory, $targ, $op) -> a read of the foreach
+    # iterator $targ aliased by reference (%ITER_ALIAS_REF): through it, at the
+    # current memory -- by every op that reads the iterator, a padsv or an op
+    # naming it by its targ (a match). Read as its slot, a match after a call
+    # writing `$_[0]` read a slot nothing stores (audit 14, kf151).
+    # PINNED WHERE IT STANDS: floating, a read before a store was spelled at the
+    # back edge after it (`72` for perl's `12`). A CALL ARGUMENT STAYS INLINE:
+    # it is read by the call, as the alias perl passes. ONLY AT THE BODY'S
+    # STATEMENT LEVEL: a branch may be lowered as a value merge, whose arms
+    # share one control node, and two pins there gave it two successors.
+    sub _iter_alias_read ($sim, $factory, $targ, $op) {
+        my $al = $ITER_ALIAS_REF{$targ};
+        my $through = $factory->make_unique('PostfixDeref', sigil => '$',
+            inputs => [$al->{ref}], mem => $sim->memory,
+            stamp  => SoN::IR::Stamp->new(type => 'Scalar'));
+        my $by_index = $factory->make_unique('Subscript', kind => 'array',
+            inputs => [$al->{array}, $al->{index}], mem => $sim->memory,
+            stamp  => SoN::IR::Stamp->new(type => 'Scalar'));
+        my $read = $al->{exists} ? _make_ternary($factory, $al->{exists}, $through, $by_index) : $through;
+        _pin($sim, $read) if !_is_call_argument($op) && !_under_a_branch($op);
+        return $read;
     }
     # _slot_now($sim, $factory, $slot) -> $slot's variable read at the current
     # memory. AN IN-PLACE s///-tr (pinned over its slot) IS NO VALUE TO HAND ON:
