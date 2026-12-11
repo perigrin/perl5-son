@@ -10060,12 +10060,8 @@ class SoN::FromOptree 0.01 {
 
     # THE builtin:: FUNCTIONS THAT ARE OPS mark their operand the same way --
     # measured, `builtin::blessed($o)` is `padsv sM` -- and read it: the value
-    # vanished and the arg became an unbound PadAccess. weaken/unweaken are
-    # absent because they change the reference they are given.
-    my %READS_ITS_OPERANDS = map { $_ => 1 } qw(
-        sprintf prtf
-        is_bool blessed refaddr reftype is_weak ceil floor stringify is_tainted
-    );
+    # vanished and the arg became an unbound PadAccess. The fact is
+    # EffectTable::reads_its_operands.
 
     # _operand_consumer($op) -> the name of the op that consumes $op's value,
     # past the operators that yield an operand (as in _is_call_argument).
@@ -10154,7 +10150,7 @@ class SoN::FromOptree 0.01 {
                     # A "%s"-only sprintf compiles to a multiconcat that
                     # keeps sprintf's `sM` operands; OPpMULTICONCAT_FAKE says so.
                     $mod_but_read = _is_comparison_optree_op($m)
-                                 || $READS_ITS_OPERANDS{$m}
+                                 || B::SoN::EffectTable::reads_its_operands($m)
                                  || ($m eq 'multiconcat'
                                      && ($o->private & B::OPpMULTICONCAT_FAKE()));
                     last;
@@ -10165,6 +10161,11 @@ class SoN::FromOptree 0.01 {
             # graph, and the name token emitted `twice($n)` over an $n
             # nothing assigned.
             $mod_but_read ||= _is_call_argument($op);
+            # (AND ITS CONSUMER BY THE TREE: the forward scan stops at the next
+            # operand's own op -- `printf "%s", $s, $h{$s}` met the helem -- and
+            # took the read for a store: the iterator's bare slot was read
+            # under a by-reference alias, `=1` for `A=1`. audit 14, kf319)
+            $mod_but_read ||= B::SoN::EffectTable::reads_its_operands( _operand_consumer($op) );
             my $is_lvalue = ($op->flags & 32) && !$is_deref
                                               && !$mod_but_read;    # OPf_MOD
             my $existing = $sim->lookup($targ);
@@ -11098,9 +11099,9 @@ class SoN::FromOptree 0.01 {
                 $is_lvalue = 0 if $is_lvalue && $aliased && $existing
                     && _is_call_argument($op);
                 # SO IS A builtin THAT ONLY READS IT -- `blessed($_)` in a
-                # grep read the global `$main::_` (see %READS_ITS_OPERANDS).
+                # grep read the global `$main::_` (see EffectTable::reads_its_operands).
                 $is_lvalue = 0 if $is_lvalue
-                    && $READS_ITS_OPERANDS{ _operand_consumer($op) };
+                    && B::SoN::EffectTable::reads_its_operands(_operand_consumer($op));
                 if ($existing && !$is_lvalue && $forwardable) {
                     # (THE TOPIC ALIASED TO AN ELEMENT is the element as it is
                     # now: read again after a store since the pass bound it --
@@ -12798,7 +12799,7 @@ class SoN::FromOptree 0.01 {
             my $consumer  = ($op->private & B::OPpLVAL_DEFER())
                 ? _operand_consumer($op) : q{};
             my $is_lvalue = ($op->flags & 32)  # OPf_MOD
-                         && !($READS_ITS_OPERANDS{$consumer}
+                         && !(B::SoN::EffectTable::reads_its_operands($consumer)
                               || $consumer eq 'multiconcat');
 
             # $ENV{KEY}: a helem whose container is the %ENV stash (gv[*ENV] with
@@ -18231,7 +18232,11 @@ class SoN::FromOptree 0.01 {
         }
         # (perl flags these operands modified, and none of them is a store
         # of the scalar: a reference read, a lock, pos, weakness)
-        return 0 if $u =~ /\A(?:entersub|refgen|srefgen|enteriter|grepstart|mapstart|aelem|helem|multideref|aslice|hslice|kvaslice|kvhslice|rv2av|rv2hv|rv2sv|rv2cv|sprintf|join|exists|delete|blessed|reftype|refaddr|lock|tied|weaken|unweaken|is_weak|pos|sort|reverse)\z/;
+        return 0 if $u =~ /\A(?:entersub|refgen|srefgen|enteriter|grepstart|mapstart|aelem|helem|multideref|aslice|hslice|kvaslice|kvhslice|rv2av|rv2hv|rv2sv|rv2cv|join|exists|delete|lock|tied|weaken|unweaken|pos|sort|reverse)\z/
+            # (and an op that only reads what it flags: printf's operands as
+            # sprintf's -- read as a write, a foreach over `sort keys` with a
+            # printf of its iterator lost its alias, audit 14 kf319)
+            || B::SoN::EffectTable::reads_its_operands($u);
         return 0 if _is_call_argument_op($place);
         return 1;
     }
@@ -19304,6 +19309,8 @@ class SoN::FromOptree 0.01 {
             next if !$deref && $$up && $up->name eq q{srefgen};
             # `@$l`, `$l->[0]`: the iterator is dereferenced, not assigned.
             next if $$up && $up->name =~ /\Arv2[ahs]v\z/;
+            # (printf, sprintf: flagged, only read -- EffectTable::reads_its_operands)
+            next if $$up && B::SoN::EffectTable::reads_its_operands($up->name);
             return 1 unless $$up && $up->name eq q{entersub}
                 && _callee_writes_no_argument($cv, $up);
         }

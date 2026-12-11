@@ -114,4 +114,33 @@ for my $w ( q{substr($e, 0, 1, 'Q')}, q{substr($e, 0, 1) = 'Q'} ) {
         "kf117, do { \$x } with $w: refused by name";
 }
 
+# NOT A WRITE: a printf operand. perl flags it OPf_MOD, as sprintf's, and the
+# op only reads it (%READS_ITS_OPERANDS); read as a store of the iterator, the
+# by-reference alias was refused and the demoted iterator over `sort keys`
+# hit the call-list refusal (chalk's corpus curly/dijkstra.pl lost: kf318, kf319).
+for my $call ( q{printf "%s %s\n", $v, f($v)}, q{printf STDOUT "%s %s\n", $v, f($v)}, q{my $s = sprintf "%s %s\n", $v, f($v); print $s} ) {
+    graph_of(qq{use v5.42; sub f (\$t) { \$t } my %g = (A => 1, B => 2); for my \$v (sort keys %g) { $call }});
+    is producer_stderr(), '', "a foreach over sort keys with `$call`: translated";
+}
+
+# AND A READ: a printf operand followed by an operand op (`$far{$s}`) was taken
+# for an lvalue -- the forward scan met the helem, not the printf -- so it read
+# the iterator's bare slot, never stored, under a by-reference alias: `=1` for
+# perl's `A=1` (kf319; at the base too, for printf without a handle). The
+# deparsed wire prints what perl prints.
+{
+    require SoN::Deparse;
+    # (`printf STDOUT ...` too, chalk's row kf319: the deparser spells its
+    # handle as an argument, `printf(*STDOUT, ...)`, and is no witness of it)
+    for my $p ( 'printf' ) {
+        my $src = qq{sub d { 1 } my %g = (A => 1, B => 2); my %far; for my \$s (sort keys %g) { \$far{\$s} = d(\$s); $p "%s=%d\\n", \$s, \$far{\$s} }};
+        my $d   = SoN::Deparse->new;
+        my $out = $d->render( graph_of($src) // {} ) // '';
+        my $f = "$dir/dp.pl";
+        open my $fh, '>', $f or die $!; print $fh $out; close $fh;
+        open $fh, '>', "$dir/src.pl" or die $!; print $fh $src; close $fh;
+        is scalar qx{$^X $f 2>/dev/null}, scalar qx{$^X $dir/src.pl}, "$p of the iterator beside an element read: read through its alias";
+    }
+}
+
 done_testing;

@@ -17,6 +17,7 @@ Branch audit-14 (producer), audit-14-c (chalk: the 63 kf rows).
 | X2 a field | the list held the field's value; the argument its cell | a scalar field item is a place (`_alias_list_items`); the iterator stays a copy (`_list_of_temporaries` ignores a field place) whose item store writes the field through its alias |
 | X2 follow-on (sweep: kf058, kf164, kf312, vvt16-18 went REFUSED -> WRONG) | taking the argument's element from `list_read_array` dropped `alias_list`'s refusals: that path turns strictness off, so `reverse @a`, `@a[0,1]` and `(@a, @b)` of arrays read at no version were copied | `list_read_array($c, 1)` from `arg_alias` keeps them: a folded array, or a list a builtin made (not a scalar call such as `lc`, not `values`, not a plain sub's), is refused by name as before |
 | an s/// in an arm on an iterator demoted beside a call, over `$xs->@*` (chalk lib's `EmitHelpers::_repair_stale_merge` shape; t/loop-body-is-walked-once.t) | translated; perl's `z b` came out `a b` (deparser and chalk both) | REFUSED by name ("a loop body writes its iterator ... where its ops do not show it"): `$writes_slot` takes the reference alias away, and the walk then sees the write the rebinding scan missed. Not lowered: a sub of chalk's own lib with this shape is refused now, where it was silently wrong |
+| gate: chalk corpus curly/dijkstra.pl SAME -> REFUSED (kf318, kf319) | `$writes_slot` read `printf "%s", $v` as a write of `$v`: `_op_writes_key` kept its own list of "flagged OPf_MOD, only read" ops, with sprintf and without prtf. The alias was refused and the demoted iterator over `sort keys` met the call-list refusal. Under the alias, the padsv handler's forward scan took a printf operand followed by `$far{$s}` for a store and read the bare slot (`=1` for `A=1`, a silent WRONG already at base without a handle) | one fact, `EffectTable::reads_its_operands`, read by `_op_writes_key`, `_iterator_may_be_written`, and the padsv handler by the op's consumer in the tree (`_operand_consumer`), not only the next op |
 | LOUD 7 | `$store_at_write` stored an arm's merge Phi into the item every pass, a literal's too | a merge Phi (not a Loop's) is no store: each way in stored its write |
 
 **Lessons.**
@@ -30,6 +31,12 @@ Branch audit-14 (producer), audit-14-c (chalk: the 63 kf rows).
 - Re-routing a value through a shared helper also re-routes its refusals:
   the helper that reads (non-strict) is not the one that may be written
   through. Diff the sweep's REFUSED -> WRONG rows, not only WRONG -> SAME.
+- A new consumer of an old scan inherits its false positives: `_op_writes_key`
+  was only ever asked "rebound?" of a demoted slot, where a printf operand
+  never counted. Before adding a caller, grep for the facts the scan copies
+  (`OPf_MOD but only read`) and make it read the one table.
+- Ask "who consumes this operand" by the tree (the parent), not by the next
+  op in exec order: the next op may be another operand's own.
 - Verify a chalk root from the IR, not the code path: the X2 report's reading
   was right for calls and wrong for the field (the list was a copy of the
   field, not the field), and missed kf151 (producer) entirely.

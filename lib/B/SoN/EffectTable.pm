@@ -226,6 +226,18 @@ my %STORES_OPERANDS = (
 );
 sub stores_operands ($name) { return $STORES_OPERANDS{ $name // '' } }
 
+# reads_its_operands($name) -> true for an op perl flags its operands OPf_MOD
+# (`padsv sM`) though it only reads them: sprintf, printf, and the builtin::
+# functions that are ops (measured, `builtin::blessed($o)` is `padsv sM`).
+# weaken/unweaken are absent: they change the reference they are given.
+# (shortcut: printf's and sprintf's `%n` stores into its argument in perl;
+# taken as a read here, as the walk always has -- upgrade when one is probed)
+my %READS_ITS_OPERANDS = map { $_ => 1 } qw(
+    sprintf prtf
+    is_bool blessed refaddr reftype is_weak ceil floor stringify is_tainted
+);
+sub reads_its_operands ($name) { return $READS_ITS_OPERANDS{ $name // '' } ? 1 : 0 }
+
 # replaces_first($op) -> true for a substr op that stores into its string
 # (its first operand): the 4-argument form (`substr($s, 0, 1, 'Q')`), or the
 # lvalue form the peephole folds into its assignment (`substr($s, 0, 1) =
