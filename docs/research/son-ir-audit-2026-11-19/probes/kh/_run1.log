@@ -1,0 +1,402 @@
+# audit 16 sweep: producer a16-p d7071645, chalk a16-c 4756d644e, perl 5.44.0, lli, 3 jobs (chalk tools/audit-probes.pl); kh001-kh154 round 1 (the ops a walker handles or may handle itself -- match, tr, substr, splice, push, local, list assign, op=, chop, chomp, sprintf, join, s/// -- on an our scalar, $@ or a my, in the main walk, an arm, a foreach, an arm in a foreach, a foreach in an arm, a while, a map), kh155-kh299 round 2 (builtins that store into an argument: read, sysread, chomp/chop of a list, open to a scalar ref, pos, lvalue vec, 4-arg substr, select, local $/ $, $\, each/keys, undef, study, utf8::*, reset, formline, getc, readline; then Z1's neighbours), kh300-kh363 round 3 (callbacks: (&@) subs, $::a, sort comparators that call subs, local *name, *name = \$x, @ISA, map/grep writing $_), kh364-kh400 round 4 (Z1-Z3's edges)
+kh001    REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh002    REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh003    REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh004    REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh005    REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh006    REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh007    REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh008    SAME     
+kh009    SAME     
+kh010    SAME     
+kh011    SAME     
+kh012    SAME     
+kh013    SAME     
+kh014    SAME     
+kh015    SAME     
+kh016    SAME     
+kh017    SAME     
+kh018    SAME     
+kh019    SAME     
+kh020    SAME     
+kh021    SAME     
+kh022    SAME     
+kh023    SAME     
+kh024    SAME     
+kh025    SAME     
+kh026    SAME     
+kh027    SAME     
+kh028    SAME     
+kh029    SAME     
+kh030    SAME     
+kh031    WRONG    got=[[3ABC][3ABC]| ] want=[[3ABC][0ABC]| ]
+kh032    WRONG    got=[[3ABC][3ABC]| ] want=[[3ABC][0ABC]| ]
+kh033    WRONG    got=[[3ABC][3ABC]| ] want=[[3ABC][0ABC]| ]
+kh034    WRONG    got=[[3ABC][3ABC]| ] want=[[3ABC][0ABC]| ]
+kh035    WRONG    got=[[3ABC][3ABC]| ] want=[[3ABC][0ABC]| ]
+kh036    SAME     
+kh037    SAME     
+kh038    SAME     
+kh039    SAME     
+kh040    SAME     
+kh041    SAME     
+kh042    SAME     
+kh043    SAME     
+kh044    SAME     
+kh045    SAME     
+kh046    SAME     
+kh047    SAME     
+kh048    SAME     
+kh049    SAME     
+kh050    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#4 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh051    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh052    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh053    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh054    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh055    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh056    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh057    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh058    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh059    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh060    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh061    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh062    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh063    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh064    REFUSED  B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh065    REFUSED  B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh066    REFUSED  B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh067    REFUSED  B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh068    REFUSED  B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh069    REFUSED  B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh070    REFUSED  B::SoN: GAP: multiconcat storing into a stacked destination that is not a package scalar not yet lowered -- storing to the op's targ drops the assignment
+kh071    REFUSED  GAP: T2: out of its slices (Call builtin splice)
+kh072    REFUSED  GAP: T2: out of its slices (Call builtin splice)
+kh073    REFUSED  GAP: T2: out of its slices (Call builtin splice)
+kh074    REFUSED  GAP: T2: out of its slices (Call builtin splice)
+kh075    REFUSED  GAP: T2: out of its slices (Call builtin splice)
+kh076    REFUSED  GAP: T2: out of its slices (Call builtin splice)
+kh077    REFUSED  GAP: T2: out of its slices (Call builtin splice)
+kh078    SAME     
+kh079    SAME     
+kh080    SAME     
+kh081    SAME     
+kh082    SAME     
+kh083    SAME     
+kh084    SAME     
+kh085    SAME     
+kh086    SAME     
+kh087    REFUSED  B::SoN: GAP: a `local` inside a block or loop nested in a loop body is not yet lowered -- it ends at the inner construct's exit, which this walk does not restore at
+kh088    SAME     
+kh089    REFUSED  B::SoN: GAP: a `local` inside a block or loop nested in a loop body is not yet lowered -- it ends at the inner construct's exit, which this walk does not restore at
+kh090    REFUSED  B::SoN: GAP: a `local` inside a block or loop nested in a loop body is not yet lowered -- it ends at the inner construct's exit, which this walk does not restore at
+kh091    REFUSED  B::SoN: GAP: a `local` inside a block or loop nested in a loop body is not yet lowered -- it ends at the inner construct's exit, which this walk does not restore at
+kh092    SAME     
+kh093    SAME     
+kh094    REFUSED  GAP: T2: out of its slices (a list assignment to an array or hash)
+kh095    REFUSED  GAP: T2: out of its slices (a list assignment to an array or hash)
+kh096    REFUSED  GAP: T2: out of its slices (a list assignment to an array or hash)
+kh097    REFUSED  GAP: T2: out of its slices (a list assignment to an array or hash)
+kh098    REFUSED  GAP: T2: out of its slices (a list assignment to an array or hash)
+kh099    SAME     
+kh100    SAME     
+kh101    SAME     
+kh102    SAME     
+kh103    SAME     
+kh104    SAME     
+kh105    SAME     
+kh106    SAME     
+kh107    SAME     
+kh108    SAME     
+kh109    SAME     
+kh110    SAME     
+kh111    SAME     
+kh112    SAME     
+kh113    SAME     
+kh114    SAME     
+kh115    SAME     
+kh116    SAME     
+kh117    SAME     
+kh118    SAME     
+kh119    SAME     
+kh120    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#4 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh121    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh122    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh123    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh124    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh125    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh126    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh127    SAME     
+kh128    SAME     
+kh129    SAME     
+kh130    SAME     
+kh131    SAME     
+kh132    SAME     
+kh133    SAME     
+kh134    SAME     
+kh135    REFUSED  GAP: T2: out of its slices (an array first made in an arm or a loop body)
+kh136    WRONG    got=[1[1][ba]1[1][ba]| ] want=[1[1][ba]1[1][bb]| ]
+kh137    WRONG    got=[1[1][ba]1[1][ba]| ] want=[1[1][ba]1[1][bb]| ]
+kh138    WRONG    got=[1[1][ba]1[1][ba]| ] want=[1[1][ba]1[1][bb]| ]
+kh139    WRONG    got=[1[1][ba]1[1][ba]| ] want=[1[1][ba]1[1][bb]| ]
+kh140    WRONG    got=[1[1][ba]1[1][ba]| ] want=[1[1][ba]1[1][bb]| ]
+kh141    SAME     
+kh142    SAME     
+kh143    SAME     
+kh144    SAME     
+kh145    SAME     
+kh146    SAME     
+kh147    SAME     
+kh148    SAME     
+kh149    SAME     
+kh150    SAME     
+kh151    SAME     
+kh152    SAME     
+kh153    SAME     
+kh154    SAME     
+kh155    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh156    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh157    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh158    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh159    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh160    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh161    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh162    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh163    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh164    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh165    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh166    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh167    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh168    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh169    REFUSED  GAP: T2: out of its slices (a `my $fh` shared with a sub)
+kh170    REFUSED  GAP: T2: out of its slices (a statement Call builtin pipe_op)
+kh171    REFUSED  GAP: T2: out of its slices (a statement Call builtin pipe_op)
+kh172    SAME     
+kh173    SAME     
+kh174    REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+kh175    REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+kh176    REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+kh177    REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::HashLiteral` has no slot to store back into
+kh178    SAME     
+kh179    REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Subscript` has no slot to store back into
+kh180    REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Subscript` has no slot to store back into
+kh181    REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+kh182    REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+kh183    REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Phi` has no slot to store back into
+kh184    REFUSED  GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+kh185    SAME     
+kh186    REFUSED  GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+kh187    REFUSED  B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kh188    REFUSED  B::SoN: GAP: a reference to a foreach iterator is not yet lowered -- the iterator is a copy written back each pass, and the reference can outlive the pass
+kh189    REFUSED  B::SoN: GAP: a reference to a package foreach iterator is not yet lowered -- the alias is a binding, and the reference names the global
+kh190    REFUSED  GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+kh191    REFUSED  GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+kh192    REFUSED  GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+kh193    REFUSED  GAP: T2: out of its slices (a variable a handle writes, read other than after a close)
+kh194    SAME     
+kh195    SAME     
+kh196    REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh197    REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh198    REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh199    REFUSED  GAP: T2: out of its slices (a pos() of what is not a `my` scalar kept here)
+kh200    SAME     
+kh201    SAME     
+kh202    REFUSED  B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh203    REFUSED  B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh204    REFUSED  B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh205    REFUSED  B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh206    REFUSED  B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh207    REFUSED  GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
+kh208    REFUSED  GAP: T2: out of its slices (a four-argument substr of what is not a `my` scalar kept here)
+kh209    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $_) at no memory version: when it is read is
+kh210    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#11 reads changeable state (package: EntryDef $_) at no memory version: when it is read is
+kh211    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $_) at no memory version: when it is read is
+kh212    REFUSED  B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh213    REFUSED  B::SoN: GAP: an lvalue vec (a store into bits of a string) not yet lowered
+kh214    REFUSED  GAP: T2: out of its slices (EntryDef)
+kh215    REFUSED  GAP: T2: out of its slices (EntryDef)
+kh216    REFUSED  GAP: T2: out of its slices (EntryDef)
+kh217    REFUSED  GAP: T2: out of its slices (EntryDef)
+kh218    REFUSED  GAP: T2: out of its slices (EntryDef)
+kh219    REFUSED  GAP: T2: out of its slices (EntryDef)
+kh220    REFUSED  GAP: T2: out of its slices (EntryDef)
+kh221    SAME     
+kh222    REFUSED  GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
+kh223    REFUSED  GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
+kh224    REFUSED  GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
+kh225    REFUSED  GAP: T2: out of its slices (Call builtin aeach)
+kh226    REFUSED  GAP: T2: out of its slices (Call builtin aeach)
+kh227    SAME     
+kh228    REFUSED  GAP: T2: out of its slices (an each in a program with a keys or values (which reset it, B::SoN places them nowhere))
+kh229    SAME     
+kh230    SAME     
+kh231    SAME     
+kh232    SAME     
+kh233    SAME     
+kh234    REFUSED  B::SoN: GAP: undef(EXPR) on this operand not yet lowered (helem) -- on an aggregate it EMPTIES the container rather than rebinding a name, which is not `@a = undef`
+kh235    SAME     
+kh236    SAME     
+kh237    REFUSED  GAP: T2: out of its slices (a statement Call builtin study)
+kh238    REFUSED  GAP: T2: out of its slices (a statement Call builtin study)
+kh239    REFUSED  GAP: T2: out of its slices (a length where a string goes past ASCII)
+kh240    REFUSED  GAP: T2: out of its slices (utf8::encode is XS: there is no Perl source to compile)
+kh241    REFUSED  GAP: T2: out of its slices (utf8::decode is XS: there is no Perl source to compile)
+kh242    REFUSED  GAP: T2: out of its slices (utf8::upgrade is XS: there is no Perl source to compile)
+kh243    REFUSED  GAP: T2: out of its slices (a statement Call builtin reset)
+kh244    REFUSED  GAP: T2: out of its slices (a statement Call builtin reset)
+kh245    REFUSED  GAP: T2: out of its slices (a formline outside a format of STDOUT)
+kh246    REFUSED  GAP: T2: out of its slices (EntryDef)
+kh247    REFUSED  GAP: T2: out of its slices (a statement Call builtin getc)
+kh248    SAME     
+kh249    REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::Call` has no slot to store back into
+kh250    REFUSED  B::SoN: GAP: a chomp/chop whose subject is a `SoN::IR::Node::ArrayLiteral` has no slot to store back into
+kh251    SAME     
+kh252    SAME     
+kh253    SAME     
+kh254    REFUSED  B::SoN: GAP: a store to an array's last index (`$#a = ...`) is not yet lowered
+kh255    WRONG    got=[[ba][ba]| ] want=[[ba][bb]| ]
+kh256    WRONG    got=[[3ABC][3ABC]| ] want=[[3ABC][0ABC]| ]
+kh257    WRONG    got=[[ba][ba]| ] want=[[ba][bb]| ]
+kh258    WRONG    got=[[ba][ba]| ] want=[[ba][bb]| ]
+kh259    WRONG    got=[[ba ba]| ] want=[[ba bb]| ]
+kh260    WRONG    got=[[ba][ba]| ] want=[[ba][bb]| ]
+kh261    SAME     
+kh262    SAME     
+kh263    WRONG    got=[[ba][ba]| ] want=[[ba][bb]| ]
+kh264    WRONG    got=[[ba][ba]| ] want=[[ba][bb]| ]
+kh265    WRONG    got=[[3ABC][3ABC]| ] want=[[3ABC][0ABC]| ]
+kh266    WRONG    got=[[aa]| ] want=[[yz]| ]
+kh267    WRONG    got=[[ba]| ] want=[[yz]| ]
+kh268    WRONG    got=[[0aa]| ] want=[[2yy]| ]
+kh269    WRONG    got=[[ba]| ] want=[[cb]| ]
+kh270    SAME     
+kh271    REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+kh272    REFUSED  GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+kh273    REFUSED  GAP: T2: out of its slices (a reference to what is not an array)
+kh274    WRONG    got=[[aa]| ] want=[[yz]| ]
+kh275    WRONG    got=[[aa]| ] want=[[yz]| ]
+kh276    SAME     
+kh277    SAME     
+kh278    WRONG    got=[[aa]| ] want=[[yz]| ]
+kh279    WRONG    got=[[ba]| ] want=[[bb]| ]
+kh280    WRONG    got=[[bb][bb]| ] want=[[bb][cc]| ]
+kh281    WRONG    got=[[Aa][Aa]| ] want=[[Aa][AA]| ]
+kh282    SAME     
+kh283    SAME     
+kh284    REFUSED  B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+kh285    REFUSED  B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+kh286    WRONG    got=[[ba][ba]| ] want=[[ba][bb]| ]
+kh287    SAME     
+kh288    WRONG    got=[[ba][ba]| ] want=[[ba][bb]| ]
+kh289    WRONG    got=[[ba][ba]| ] want=[[ba][bb]| ]
+kh290    WRONG    got=[[0ba][1ba]| ] want=[[0ba][1bb]| ]
+kh291    WRONG    got=[[1][1]| ] want=[[1][2]| ]
+kh292    SAME     
+kh293    SAME     
+kh294    WRONG    got=[[ba][ba]| ] want=[[ba][bb]| ]
+kh295    WRONG    got=[[ba][ba]| ] want=[[ba][bb]| ]
+kh296    REFUSED  B::SoN: GAP: void-context 'and' arm did not converge (statement-modifier loop or unhandled arm op)
+kh297    WRONG    got=[[ba][ba]| ] want=[[ba][bb]| ]
+kh298    WRONG    got=[3[ba]| ] want=[2[bb]| ]
+kh299    WRONG    got=[[ba][ba]| ] want=[[ba][bb]| ]
+kh300    WRONG    got=[[a b] ] want=[[a! b!] ]
+kh301    WRONG    got=[[a b] ] want=[[A b] ]
+kh302    WRONG    got=[[a b] ] want=[[a! b!] ]
+kh303    REFUSED  B::SoN: GAP: an anonymous sub closing over $i is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+kh304    WRONG    got=[[][a b] ] want=[[b][a b] ]
+kh305    WRONG    got=[[][xa b] ] want=[[a][a b] ]
+kh306    WRONG    got=[[][1 2 3] ] want=[[1 3][1 2 3] ]
+kh307    WRONG    got=[[2][1 2 3] ] want=[[2 4][2 3 4] ]
+kh308    WRONG    got=[[0 0][1 2] ] want=[[2 4][1 2] ]
+kh309    WRONG    got=[[0 0][1 2] ] want=[[2 4][2 4] ]
+kh310    REFUSED  load: from_json failed: GAP: main::each_arg, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ al
+kh311    REFUSED  B::SoN: GAP: an anonymous sub closing over $i is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+kh312    REFUSED  B::SoN: GAP: an anonymous sub closing over $a, $b has a capture that does not resolve to a slot in the enclosing pad (a nested closure's grandparent capture)
+kh313    REFUSED  GAP: T2: out of its slices (sub main::reduce reads @_ other than by shifts, $_[N] or a signature)
+kh314    REFUSED  load: from_json failed: GAP: main::reduce, which the program calls, is refused in its module: GAP: a reference to a package foreach iterator is not yet lowered -- the
+kh315    SAME     
+kh316    SAME     
+kh317    REFUSED  B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh318    REFUSED  B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh319    WRONG    got=[[b a][a b] ] want=[[b. a][a b.] ]
+kh320    WRONG    got=[[b a][a b] ] want=[[b a.][a. b] ]
+kh321    REFUSED  B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh322    REFUSED  GAP: T2: out of its slices (a reference to what is not an array)
+kh323    REFUSED  B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh324    REFUSED  B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh325    REFUSED  B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh326    REFUSED  B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh327    REFUSED  B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh328    REFUSED  B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh329    REFUSED  GAP: T2: out of its slices (a sort comparator with no body)
+kh330    REFUSED  B::SoN: GAP: a sort comparator block that localises a variable is not yet lowered -- perl unwinds it after each comparison, and the block has no scope exit to restore i
+kh331    SAME     
+kh332    REFUSED  B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh333    SAME     
+kh334    SAME     
+kh335    REFUSED  B::SoN: GAP: a sort comparator chosen at runtime (a subref, not a block or a named sub) is not yet lowered -- no static name addresses it
+kh336    SAME     
+kh337    SAME     
+kh338    SAME     
+kh339    REFUSED  B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh340    SAME     
+kh341    REFUSED  B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+kh342    REFUSED  GAP: T2: out of its slices (a glob given a sub where its package defines one by that name (main::f))
+kh343    REFUSED  GAP: T2: out of its slices (a statement EntryWrite)
+kh344    REFUSED  GAP: T2: out of its slices (a statement EntryWrite)
+kh345    REFUSED  GAP: T2: out of its slices (a statement EntryWrite)
+kh346    REFUSED  GAP: T2: out of its slices (a statement EntryWrite)
+kh347    REFUSED  GAP: T2: out of its slices (a glob bind of a package aggregate)
+kh348    REFUSED  GAP: T2: out of its slices (a glob given a sub where its package defines one by that name (main::f))
+kh349    SAME     
+kh350    SAME     
+kh351    SAME     
+kh352    REFUSED  GAP: T2: out of its slices (EntryDef)
+kh353    REFUSED  GAP: T2: out of its slices (a glob given a sub where its package defines one by that name (A::hi))
+kh354    SAME     
+kh355    SAME     
+kh356    SAME     
+kh357    SAME     
+kh358    SAME     
+kh359    SAME     
+kh360    SAME     
+kh361    SAME     
+kh362    SAME     
+kh363    SAME     
+kh364    SAME     
+kh365    SAME     
+kh366    SAME     
+kh367    WRONG    got=[[zz][aa] ] want=[[zz][yz] ]
+kh368    WRONG    got=[[zz][aa] ] want=[[zz][yz] ]
+kh369    SAME     
+kh370    REFUSED  GAP: T2: out of its slices (a statement Call builtin read)
+kh371    REFUSED  GAP: T2: out of its slices (an open for writing of a file (or of what is not a `my` scalar))
+kh372    SAME     
+kh373    SAME     
+kh374    REFUSED  load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#3 reads changeable state (package: EntryDef $g) at no memory version: when it is read is
+kh375    SAME     
+kh376    SAME     
+kh377    SAME     
+kh378    SAME     
+kh379    SAME     
+kh380    SAME     
+kh381    SAME     
+kh382    SAME     
+kh383    SAME     
+kh384    SAME     
+kh385    REFUSED  load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a `state` initialiser that can run more than once is not yet lowered --
+kh386    REFUSED  load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a `state` initialiser that can run more than once is not yet lowered --
+kh387    REFUSED  B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+kh388    REFUSED  B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+kh389    WRONG    got=[[][] ] want=[[1][2] ]
+kh390    WRONG    got=[[a b] ] want=[[a! b!] ]
+kh391    WRONG    got=[[0 0] ] want=[[3 6] ]
+kh392    WRONG    got=[[] ] want=[[1 3] ]
+kh393    WRONG    got=[[][] ] want=[[1][2] ]
+kh394    SAME     
+kh395    WRONG    got=[[][] ] want=[[1][2] ]
+kh396    WRONG    got=[[b a][a b] ] want=[[b. a][a b.] ]
+kh397    WRONG    got=[[b a][a b] ] want=[[b. a][a b.] ]
+kh398    SAME     
+kh399    WRONG    got=[[bb a][a bb] ] want=[[b a][a b] ]
+kh400    WRONG    got=[[b a][a b] ] want=[[b. a][a b.] ]
+REFUSED=175 SAME=163 WRONG=62

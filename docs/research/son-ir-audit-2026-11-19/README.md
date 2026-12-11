@@ -140,6 +140,17 @@
   (read-unversioned `$_`/`$g`; refused by the loader, L13). `_run1.log` is the
   sweep of all 359 at producer 05e500a4, chalk 17e70ce5a. The other 311 are
   chalk's `kg*` rows.
+  `probes/kh/`: the 62 of the 400 probes of the 2026-12-11 sixteenth final audit
+  (../2026-12-11-memory-model-final-audit-16.md) that are WRONG: Z1, a destructive
+  `s///` or a `tr///` on a package scalar takes as its subject the value the walk
+  last bound to the name, stale in a loop's later passes and after a write the
+  walk does not bind (a sub, `$_[0]`, an arm, `eval`) (41); Z2, a code value
+  called in a `$_` foreach, map or grep inside a sub: the anonymous callee sees no
+  `$_` (15); Z3, a sort comparator calling a sub that writes `$a`/`$b` by name
+  (6). `probes/kh/unverified/`: the 25 whose wires break a verifier rule
+  (read-unversioned `$g`/`$_`; refused by the loader, L13). `_run1.log` is the
+  sweep of all 400 at producer d7071645, chalk 4756d644e. The other 313 are
+  chalk's `kh*` rows.
 - `tools/`: the audit's scripts -- `ch.sh`/`runp.sh` (run a probe: B::SoN,
   then chalk T2, then lli, against perl), `d.pl`/`dump.pl` (compact wire
   dump), `census.pl` (which effects are on the memory chain),
