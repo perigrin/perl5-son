@@ -27653,7 +27653,21 @@ class SoN::FromOptree 0.01 {
                         package => $stash,
                         sigil   => '$',
                         symbol  => $gv->NAME);
-                    my $node  = $sim->lookup($key) // $name;
+                    # THE SUBJECT IS READ AS THE gvsv READ OF IT IS: a foreach
+                    # alias or a loop-carried Phi this graph bound is the
+                    # variable; any other binding of a written package scalar
+                    # is a register copy, stale past a loop's back edge or a
+                    # write the walk does not bind, so it is read at the
+                    # memory version here, with the binding's stamp (audit 16,
+                    # Z1: `our $g = "aa"; for (1, 2) { $g =~ s/a/b/ }` ran
+                    # pass 2 on "aa").
+                    my $bound = $sim->lookup($key);
+                    my $node  = $bound && grep( { $_ eq $key } @ALIAS_BOUND_KEYS, @LOOP_PHI_KEYS )
+                        ? $bound
+                        : $factory->make('EntryDef',
+                            package => $stash, sigil => '$', symbol => $gv->NAME,
+                            mem => $sim->memory,
+                            ( $bound && $bound->can('stamp') && defined $bound->stamp ? ( stamp => $bound->stamp ) : () ));
                     $sim->define($key, $node);
                     # THE STORE TARGET IS THE NAME, NOT THE BOUND VALUE --
                     # the same split the $_ branch below makes, for the same
