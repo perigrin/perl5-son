@@ -1,15 +1,17 @@
 ---
 name: push-to-pu-only
-description: "Owner 2026-12-12: push to pu only, in both repos. Pushing the producer to wip/chalk-lib-roundtrip and chalk to bson/llvm-corpus as well was never the owner's rule; the agent invented it and carried it in its summaries as a standing rule"
+description: "Owner 2026-12-12: the point of a branch is to protect pu. Push work to its own topic branch in each repo; once every gate passes, Claude fast-forwards pu to it. Never push untested work straight to pu. Pushing to wip/chalk-lib-roundtrip and bson/llvm-corpus as well was never the owner's rule; the agent invented it"
 metadata:
   type: feedback
 ---
 
-Push finished work to `pu` in the producer and in chalk, nowhere else.
+Work goes to a topic branch per repo (e.g. chalk `no-file-temp`), pushed
+there. When all gates pass on it, fast-forward `pu` to it (ff only; if pu
+moved, rebase the topic and gate again).
 
-**Why:** the owner never asked for the named branches. Calling a habit of
-the agent's a "standing rule" made it look like the owner's decision and
-cost the owner a correction.
+**Why:** pu is what others build on; a branch keeps unverified work off it.
+The old habit -- push to a "work" branch and pu together, every time --
+protected nothing, and was presented as the owner's rule when it was not.
 
-**How to apply:** list as standing rules only what the owner said. A local
-worktree branch (e.g. no-file-temp) is a workspace, not a push target.
+**How to apply:** list as standing rules only what the owner said. Gate
+first, then ff pu.
