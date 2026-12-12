@@ -28896,7 +28896,8 @@ class SoN::FromOptree 0.01 {
         return ($o) unless $o->flags & B::OPf_KIDS;
         return map { _handed_on_leaves($_) } $o->first, $o->first->sibling if $n =~ /\A(?:and|or|dor)\z/;
         return map { _handed_on_leaves($_) } ( _operand_kids_of_list($o) )[ 1, 2 ] if $n eq 'cond_expr';
-        return _handed_on_leaves( $o->first ) if $n eq 'scalar';
+        # (past an ex-pushmark: `f(<<"H")` is scalar(ex-pushmark, multiconcat))
+        return _handed_on_leaves( ( grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && !( $_->flags & B::OPf_KIDS ) ) } _operand_kids($o) )[0] // $o->first ) if $n eq 'scalar';
         # (a `do` of statements: its last statement's value, copied at the block's
         # end -- after the items before it in that statement are read)
         if ( $n eq 'leave' || $n eq 'leavetry' ) {
