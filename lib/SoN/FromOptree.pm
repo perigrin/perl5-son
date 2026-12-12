@@ -5775,6 +5775,8 @@ class SoN::FromOptree 0.01 {
             return 0 if !blessed($c) || $seen->{ refaddr($c) }++;
             # A die an eval catches goes on at the eval's join, which dies no more.
             return !defined $c->eval_id if $c->operation eq 'Unwind';
+            # (nor does an exit: a path ending on it never returns -- Harness::LLI::lli)
+            return 1 if $c->operation eq 'Call' && ( $c->dispatch_kind // '' ) eq 'builtin' && ( $c->name // '' ) eq 'exit';
             return 0 unless $c->operation eq 'Region' && !defined $c->eval_entry;
             my @in = grep { defined } ( $c->v1_inputs // [] )->@*;
             return @in && !grep { !$dies->($_, { %$seen }) } @in;   # per path: a shared set made order matter
