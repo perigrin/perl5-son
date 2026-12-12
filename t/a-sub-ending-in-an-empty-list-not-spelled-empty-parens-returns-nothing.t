@@ -86,6 +86,9 @@ for my $src (
 # a count no one knows, and the merge took it as one value: `$f->()` of
 # `sub { () }` gave one element, of `sub { (1, 2) }` one for two. Refused by
 # name where another exit merges with it; alone it is passed through as is.
+# LOWERED AGAIN beside exits of one value (`return "t"`): the call is made in
+# the caller's context since audit 8, and chalk prints perl's answer
+# (t/a-method-call-merges-with-one-value-exits.t). Beside a list, refused.
 sub refusal ($src) {
     my $f = "$dir/p" . ++$n . '.pl';
     open my $o, '>', $f or die $!;
@@ -99,8 +102,10 @@ for my $src (
     'my $f = sub { (1, 2) }; sub c1 { my $x = shift; return "t" if $x; return $f->() } my @a = c1(0);',
     'package O; sub new { bless {}, shift } sub m { () } package main; my $o = O->new; sub c1 { my $x = shift; return "t" if $x; $o->m } my @a = c1(0);',
 ) {
-    is refusal($src), 'refused', $src;
+    is refusal($src), 'not refused', $src;
 }
+is refusal('my $f = sub { () }; sub c1 { my $x = shift; return ("t", "u") if $x; $f->() } my @a = c1(0);'), 'refused',
+    'beside a list exit: refused';
 is refusal('my $f = sub { () }; sub c1 { $f->() } my @a = c1(0);'), 'not refused', 'one way out: passed through';
 
 done_testing;
