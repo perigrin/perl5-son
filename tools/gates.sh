@@ -255,6 +255,12 @@ export PERL5_SON_LIB=$P/lib
 # chalk's corpus gate, and the suite tests that run it, write a worklist:
 # here, never into a tree's paad/worklist.json.
 export CHALK_WORKLIST_OUT=$OUT/worklist.json
+# chalk's tests make their temporary files under one run directory
+# (Chalk::Test::Temp) and remove none: the run removes it when it ends,
+# however it ends.
+export CHALK_TEST_TMP=$OUT/test-tmp
+rm -rf "$CHALK_TEST_TMP" && mkdir -p "$CHALK_TEST_TMP" || exit 2
+trap 'rm -rf "$CHALK_TEST_TMP"' EXIT
 # lli runs eager: chalk emits only the runtime a program reaches (chalk e0b4d5275),
 # and eager beat orc-lazy at every size measured (docs/memory/t2-emits-only-the-runtime-it-reaches.md).
 # THE SNAPSHOT'S XS, BUILT: the fork server (SoN::WireBatch) needs
