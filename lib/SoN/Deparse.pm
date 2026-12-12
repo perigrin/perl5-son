@@ -1560,6 +1560,13 @@ class SoN::Deparse 0.01 {
                     $inline_return{$id} = 1;
                     next;
                 }
+                # ...ELSE A CALL OF AN UNKNOWN CALLEE has no temporary of its
+                # context: `return $w ? $x : $o->m` bound $o->m to a `$eff`,
+                # one element for m's () (the producer lowers it; chalk keeps
+                # its count).
+                die "GAP: a call of an unknown callee made in the caller's context, read other than by the exit, is not yet deparsed\n"
+                    if (($n->{fields} // {})->{dispatch_kind} // '') =~ /\A(?:indirect|method|dynamic_method)\z/
+                    && (($n->{fields} // {})->{want} // '') eq 'caller';
             }
             # AN :lvalue CALL A STORE IS THROUGH -- `slot() = 42` -- is spelled
             # where that Assign stands, its target, as perl runs it: bound to
