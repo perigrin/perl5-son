@@ -474,6 +474,12 @@ sub _start_up_refusal {
                 my $pkg = eval { $n->package } // next;
                 $reads{$pkg} = 1 if $pkg ne 'main' && $mods->{$pkg};
             }
+            # (an anon sub's body runs where it is called: `subtest x => sub { M::f() }`)
+            elsif ( $n->isa('SoN::IR::Node::AnonSub') ) {
+                # (exists: grep's aliasing would vivify a missing key, a refused body)
+                my $name = $n->name;
+                push @q, grep { defined } $n->graph, ( defined $name && exists $graphs->{$name} ? $graphs->{$name} : () );
+            }
             elsif ( $n->isa('SoN::IR::Node::Call') && ( $n->dispatch_kind // '' ) ne 'builtin' ) {
                 my $name = $n->name // next;
                 # (a method by its name, any class's -- but `import`, which a

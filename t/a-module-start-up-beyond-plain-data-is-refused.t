@@ -48,7 +48,10 @@ sub compile ($src) {
 
 for my $case (
     [ 'use MPriv; print MPriv::priv(), "\n";',            qr/file-level code beyond plain `our` data \(MPriv: pad/ ],
-    [ 'use MPrint; print "main\n";',                       qr/a followed module's file-level code \(MPrint: print\)/ ],
+    # (read only from an anon sub's body -- Test::More's `subtest 'x' => sub
+    # { ok(M::f()) }`: precedence-table-named-unary.t printed 5 wrong oks)
+    [ 'use MPriv; sub run { $_[0]->() } run(sub { print MPriv::priv(), "\n" });',qr/file-level code beyond plain `our` data \(MPriv: pad/ ],
+    [ 'use MPrint; print "main\n";',                      qr/a followed module's file-level code \(MPrint: print\)/ ],
     [ 'our $g; use MMain; print defined $g ? $g : "u";',  qr/file-level code \(MMain: store-into-main\)/ ],
     [ 'our $imp; use MImp; print $imp // "u", "\n";',      qr/the import of a followed module \(MImp\) storing into another package/ ],
     [ 'use MInit; print MInit::get(), "\n";',              qr/a followed module's INIT block \(MInit\)/ ],
