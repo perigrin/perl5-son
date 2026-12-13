@@ -663,6 +663,25 @@ sub _reads_args_op ( $sub, $o ) {
     return $$up && $up->name =~ /\A(?:aassign|aelem|aslice|enteriter|mapstart|grepstart)\z/ ? 1 : 0;
 }
 
+# args_read_by_signature_only($sub) -> true when $sub takes its arguments by a
+# signature and no other op of it reads @_: not an element, a shift, `&f;`,
+# `goto &f`, nor @_ whole (`"@_"`, a join) -- each argument copied at entry.
+sub args_read_by_signature_only ($sub) {
+    my $root = _root($sub) or return 0;
+    my @ops = _fo('_subtree_ops')->($root);
+    return 0 unless grep { $_->name =~ /\A(?:argcheck|argelem|multiparam|signature)\z/ } @ops;
+    for my $o (@ops) {
+        my $n = $o->name;
+        return 0 if $n =~ /\A(?:shift|pop)\z/ && !( $o->flags & B::OPf_KIDS );
+        return 0 if $n eq 'goto' || $n eq 'entersub' && !( $o->flags & B::OPf_STACKED );
+        next unless $n =~ /\A(?:aelemfast|gv|multideref)\z/;
+        return 0 if $n eq 'multideref';
+        my $gv = eval { _fo('_op_gv')->( $sub, $o ) } or next;
+        return 0 if $gv->NAME eq '_';
+    }
+    return 1;
+}
+
 # _is_call($op) -> true for an op that runs code of the program: a sub or
 # method call, a string eval, a require or do FILE, a tie.
 sub _is_call ($o) { return $o->name =~ /\A(?:entersub|entereval|require|dofile|tie|untie|goto)\z/ ? 1 : 0 }

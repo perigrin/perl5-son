@@ -29125,7 +29125,7 @@ class SoN::FromOptree 0.01 {
                 # entry: only a later argument's store reaches it)
                 my $real = $as_place ? $site : SoN::FromOptree::ModSets::_site( $cv, $call );
                 my $at_entry = _feature_class_new( $cv, $call ) || !$real->{unknown} && $real->{cvs}->@*
-                    && !grep { SoN::FromOptree::ModSets::_read_after_store( $_, sub (@e) { scalar @e }, 1 )
+                    && !grep { !SoN::FromOptree::ModSets::args_read_by_signature_only($_)
                                || grep { $_->{loc} eq 'P' } SoN::FromOptree::ModSets::summary($_)->@* } $real->{cvs}->@*;
                 my $e = $at_entry ? [ map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @a[ $j + 1 .. $#a ] ]
                     : !$site->{unknown}

@@ -73,4 +73,12 @@ print X->new->e(r => 5)->r, X->new->e->r, "\n";
 P
 is refusal($ctor), '', 'a feature class constructor: lowered (perl prints 51)';
 
+my $mixed = <<'P';
+use v5.42.0; no warnings;
+our $g = "a";
+sub h ($y) { $g = "z"; return "@_" }
+print h($g // "d"), "\n";
+P
+like refusal($mixed), qr/hands on as an SV/, 'a signature callee that also reads @_ whole after a store: still refused (perl prints z)';
+
 done_testing;
