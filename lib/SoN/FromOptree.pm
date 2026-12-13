@@ -1587,6 +1587,32 @@ class SoN::FromOptree 0.01 {
         }
         return 0;
     }
+    # _grep_block_may_store_an_element($cv, $grepstart) -> true when a grep
+    # read as a list has a block that may store anything but a lexical scalar:
+    # itself, or through a call (ModSets). Its result is then the elements'
+    # places -- a store in a later pass reaches an element already kept
+    # (`grep { $a[0] = 9 if $_ == 2; 1 } @a` is perl's `9 2`). A block that
+    # stores nothing else keeps values, exactly.
+    sub _grep_block_may_store_an_element ($cv, $start) {
+        my $while = $start->next;
+        return 0 unless $$while && $while->name eq 'grepwhile';
+        return 0 if ($while->flags & 3) == 1 || ($while->flags & 3) == 2;   # void, scalar
+        return 0 if _into_a_my_array_never_read($cv, $while);
+        my $list = $start->first;
+        $list = $list->sibling while $$list && $list->name eq 'pushmark';
+        return 0 unless $$list;
+        local $SoN::FromOptree::ModSets::KEEP_OWN = 1;   # (the sub's own `my`s count here)
+        my @e = ( ( map { SoN::FromOptree::ModSets::_stores($cv, $_) } _subtree_ops($list) ),
+                  SoN::FromOptree::ModSets::op_effects($cv, $list) );
+        # (a lexical the list does not name holds none of its elements:
+        # `grep { !$seen{$_}++ } @a` keeps values)
+        my %named;
+        for ( my $k = $list->sibling; $k && $$k; $k = $k->sibling ) {
+            $named{$_}++ for map { ( SoN::FromOptree::ModSets::_lex($cv, $_->targ) )[0] // () }
+                grep { $_->name =~ /\Apad[sah]v\z/ && $_->targ } _subtree_ops($k);
+        }
+        return scalar grep { $_->{loc} !~ /\AL:/ || $named{ $_->{loc} } } @e;
+    }
     # _into_a_my_array_never_read($cv, $op) -> true when $op is the whole
     # right side of `my @g = ...` and no other op of the sub names @g: what
     # it holds is never read (probe lw40).
@@ -12059,9 +12085,8 @@ class SoN::FromOptree 0.01 {
 
         if ($name eq 'mapstart' || $name eq 'grepstart') {
             ( my $word = $name ) =~ s/start\z//;
-            die "GAP: a grep whose block writes \$_, read as a list, is not yet lowered -- what"
-              . " grep returns are the elements, written after the walk read them\n"
-                if $word eq 'grep' && _grep_block_writes_topic($cv, $op);
+            # (a grep whose block writes `$_`: its collector appends places,
+            # refused there where it cannot -- _translate_foreach_array)
             if ( my $gap = _alias_list_gap($cv, $op, $sim) ) { die $gap }
             die "GAP: a map or grep over a `my` scalar its block may write is not yet lowered -- \$_ is"
               . " perl's alias of the variable, and the walk binds it to the value\n"
@@ -20693,13 +20718,37 @@ class SoN::FromOptree 0.01 {
             if ($collect eq 'grep') {
                 die "GAP: grep block did not produce a single predicate value\n"
                     unless @produced == 1;
-                # (GREP RETURNS THE ELEMENT ITSELF, as the body left it: a
-                # body that stores -- a call handed `$_` -- is read after)
-                my $kept = $elem;
-                my $now  = $sim->memory;
-                $kept = _at_memory( $factory, $elem, $now ) // $elem
-                    if blessed($elem) && $elem->can('mem_in') && blessed( $elem->mem_in ) && blessed($now)
+                # GREP RETURNS THE ELEMENT'S SCALAR, not its value: perl's
+                # `grep { $_ .= "x"; 1 } @a` gives "px qx", and a store into
+                # an element (a callee handed `$_`, or one reaching it another
+                # way) after the walk read it is seen in what grep returned.
+                # So what is appended is the element's PLACE -- the list's
+                # index as a place, read when the result is.
+                # Not a scalar's one-element wrapper (`grep {...} $l`): its
+                # write rebinds the scalar, which the wrapper's element is not;
+                # nor a hash's pairs. Those append the value, and a block that
+                # may write `$_` stays refused by name.
+                my $wrapper = $array->can('operation') && $array->operation eq 'ArrayLiteral'
+                    && scalar( $array->v1_inputs->@* ) == 1
+                    && $array->v1_inputs->[0]->can('operation')
+                    && $array->v1_inputs->[0]->operation eq 'PadAccess'
+                    && !$array->v1_inputs->[0]->place;
+                # (A BLOCK THAT STORES NOTHING appends the value: nothing runs
+                # between the read and grep's return that could change it,
+                # and a list of values is what the deparser can spell)
+                my $now = $sim->memory;
+                my $stored = blessed($elem) && $elem->can('mem_in') && blessed( $elem->mem_in ) && blessed($now)
                     && refaddr($now) != refaddr( $elem->mem_in ) && _stored_since( $now, $elem->mem_in );
+                my $kept;
+                if ( $stored && !$is_hash && !$wrapper && _grep_block_may_store_an_element($cv, $collect_op) ) {
+                    $kept = $factory->make('Subscript', kind => 'array', inputs => [$array, $i_phi], place => 1);
+                }
+                else {
+                    die "GAP: a grep whose block writes \$_, read as a list, is not yet lowered -- what"
+                      . " grep returns are the elements, written after the walk read them\n"
+                        if _grep_block_writes_topic($cv, $collect_op);
+                    $kept = $stored ? _at_memory( $factory, $elem, $now ) // $elem : $elem;
+                }
                 $acc_next = $factory->make('ListAppend',
                     inputs    => [$acc_phi, $kept, $produced[0]],
                     collector => 'grep',

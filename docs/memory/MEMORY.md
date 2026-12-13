@@ -428,3 +428,4 @@
 - [Zero producer refusals in chalk](zero-producer-refusals-in-chalk.md) — owner target: B::SoN refuses nothing in chalk lib/ or t/
 - [A regex over the runtime IR needs unrolling](a-regex-over-the-runtime-ir-needs-unrolling.md) — (?:a|b)* passes the recursion limit over Runtime.pm and matches nothing; the no-@_ baseline had 12 Config GAP failures; scope arity scans per caller set
 - [A signature callee takes its arguments at entry](a-signature-callee-takes-its-arguments-at-entry.md) — @_-family refusal lifted for signature subs and feature-class new; my-sub calls resolve
+- [Grep collects the places of its elements](grep-collects-the-places-of-its-elements.md) — 2026-12-13: grep ListAppend appends Subscript place where the block may store what the list names; chalk pushes the alias onto a NewArgs list; lifts "grep whose block writes $_" (50 lib subs) except scalar wrapper/hash; deparser refuses by name; also fixed a silent `1 2` for perl `9 2`

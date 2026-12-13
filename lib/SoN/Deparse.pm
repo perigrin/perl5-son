@@ -8434,6 +8434,13 @@ class SoN::Deparse 0.01 {
                 # perl gives `2 [2 3]`: every element kept, plus its predicate.
                 die "GAP: a grep ListAppend with " . scalar(@in) . " inputs is"
                   . " not yet rendered\n" unless @in == 3;
+                # (THE ELEMENT'S PLACE -- grep returns the element scalars:
+                # spelled as a list, each was copied as the pass appended it,
+                # and a later store into it was lost)
+                my $kept = $nodes->{ $in[1] } // {};
+                die "GAP: a grep collecting its elements' places is not yet rendered --"
+                  . " a list copies each element as the pass appends it\n"
+                    if ( $kept->{fields} // {} )->{place};
                 $text = sprintf('(%s, (%s) ? (%s) : ())',
                     $self->_expr($in[0]), $self->_expr($in[2]),
                     $self->_expr($in[1]));
