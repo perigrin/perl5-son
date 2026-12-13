@@ -45,8 +45,16 @@ check( $_, 'refused' ) for
     'my @x = (1, 2); my @l = map { $_ } $x[0], do { unshift @x, 9; "d" }; print "@l\n";',
     'my @x = (1, 2); my @l = map { $_ } @x, do { push @x, 9; "d" }; print "@l\n";',
     'my $x = [1]; my @l = map { $_ } @$x, do { push @$x, 9; "d" }; print "@l\n";',
-    'my @x = (1, 2); my @o; for my $e ($x[0]) { unshift @x, 9; push @o, $e } print "@o\n";',
-    'my @a = (1,2,3); my @l = map { push @a, 9 if $_ == 1; $_ } @a; print "@l\n";';
+    'my @x = (1, 2); my @o; for my $e ($x[0]) { unshift @x, 9; push @o, $e } print "@o\n";';
+# (a map over one array its body moves walks an AliasList, the scalars perl
+# pushed: lowered, which the deparser does not render -- chalk's
+# llvm-a-map-walks-the-scalars-it-pushed.t gives perl's answer)
+{   my $f = file('my @a = (1,2,3); my @l = map { push @a, 9 if $_ == 1; $_ } @a; print "@l\n";');
+    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
+    unlike( $err, qr/GAP: /, 'a map over an array its body pushes onto is not refused' );
+    like( $j, qr/"op"\s*:\s*"AliasList"/, '... it walks an AliasList' );
+}
 # (what moves no element it holds: lowered as before)
 check( $_, 'same' ) for
     "my \@a = (1,2,3); $f print f(\$a[0], push \@a, 9), qq{\\n};",

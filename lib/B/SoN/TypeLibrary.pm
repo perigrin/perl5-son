@@ -102,6 +102,8 @@ my %SIGNATURES = (
     # (perl's immortal yes, no or undef where aliased: its input's type)
     ReadOnly   => { operands => [],             result => 'Unknown' },
     Copy       => { operands => [],             result => 'Unknown' },
+    # (an array's element scalars, taken where it stands: a list)
+    AliasList  => { operands => [],             result => 'List' },
     UnaryPlus  => { operands => ['Num'],        result => 'Num' },
     # `++` on a maybe-string: NO operand requirement, because a Num requirement
     # would have the coercion pass insert the very Coerce that destroys the

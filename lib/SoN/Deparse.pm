@@ -8799,6 +8799,13 @@ class SoN::Deparse 0.01 {
               . " rendered\n" unless @in == 1;
             $text = $self->_expr($in[0]);
         }
+        elsif ($op eq 'AliasList') {
+            # AN ARRAY'S ELEMENT SCALARS, taken where it stands. Its loop
+            # counts and indexes it each pass; rendered as the array, those
+            # read the array live (`1,3 left 1` for perl's `1,2,3 left 0`).
+            die "GAP: an AliasList (a map's or grep's array, its scalars taken before the loop) is not yet"
+              . " rendered -- read each pass, the array is the one the block moved\n";
+        }
         elsif ($op eq 'Copy') {
             # A NEW SCALAR of its input's value: a consumer that aliases its
             # list gets the copy, not the variable read.

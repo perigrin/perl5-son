@@ -6827,6 +6827,7 @@ class SoN::FromOptree 0.01 {
         return 1 unless _aliasing_consumer($o);
         return $o->name eq 'match' && ( $o->flags & 3 ) != 2 ? 1 : 0;
     }
+    my %SNAP_LIST;   # mapstart/grepstart op address -> its one array is walked as an AliasList
     sub _refuse_aliased_call_list ($cv, $op) {
         # (substr or $#a as an item: perl's alias is a magic lvalue, an
         # Lvalue place -- _magic_lvalue_place; audit 3, N11)
@@ -6858,8 +6859,12 @@ class SoN::FromOptree 0.01 {
         # (a foreach over an array walks the array itself, live: not flattened)
         # (a hash's element as a plain foreach's item: chalk's alias is its
         # cell, which no delete or reshape moves -- trt005)
-        _refuse_moved_handed_on( $cv, [ _alias_list_item_ops($op) ], after => \@eff, arrays => $op->name ne 'enteriter',
-            hash_cells => $plain_foreach );
+        # (A MAP OR GREP OVER ONE ARRAY walks an AliasList, its element
+        # scalars taken before the loop, as perl walks what it pushed: what
+        # the block does to the array then moves nothing the walk reads)
+        my @snap = _refuse_moved_handed_on( $cv, [ _alias_list_item_ops($op) ], after => \@eff, arrays => $op->name ne 'enteriter',
+            hash_cells => $plain_foreach, snap => $op->name ne 'enteriter' );
+        $SNAP_LIST{$$op} = 1 if @snap;
         # (unless beside a later item: flattened then, which a call there may
         # grow -- eighth final audit, R7. Copied where it stands, or refused:
         # _foreach_arrays_to_copy)
@@ -12059,8 +12064,9 @@ class SoN::FromOptree 0.01 {
             _refuse_aliased_call_list($cv, $op);
             # (a hash too: chalk walks its keys and values through their
             # aliases, HPairsAlias -- a list made of it lost the alias, f8 merge)
+            my $snap = delete $SNAP_LIST{$$op};
             my $input = ($items->@* == 1 && _is_aggregate_node($items->[0]))
-                ? $items->[0]
+                ? ( $snap ? $factory->make('AliasList', inputs => [ $items->[0] ], stamp => SoN::IR::Stamp->new(type => 'List')) : $items->[0] )
                 : do { $factory->make('ArrayLiteral', inputs => _alias_list_items($items, $factory, [ _alias_list_item_ops($op) ], $cv, $ctx),
                     stamp => SoN::IR::Stamp->new(type => 'List')) };
 
@@ -29243,10 +29249,14 @@ class SoN::FromOptree 0.01 {
                 push @moved, $i if !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@eff );
                 next;
             }
+            my $moves = !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@eff );
+            # (A MAP'S OR GREP'S ONE ARRAY, moved only by what its block does:
+            # walked as an AliasList, taken before the block runs)
+            if ( $moves && $o{snap} && !$elem && @$items == 1 ) { push @moved, $i; next }
             die "GAP: " . ( $elem ? "an element handed on by its index" : "an array flattened into a call's or a map's list" )
               . " is read when its consumer runs, after a later operand may move the container's elements (shift,"
               . " unshift, push, delete, a call) -- perl's alias is the scalar, not the index; not yet lowered\n"
-                if !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@eff );
+                if $moves;
         }
         return @moved;
     }

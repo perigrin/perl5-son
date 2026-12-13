@@ -89,6 +89,7 @@ use SoN::IR::Node::Transliterate;
 use SoN::IR::Node::TransliterateCount;
 use SoN::IR::Node::ChompValue;
 use SoN::IR::Node::Copy;
+use SoN::IR::Node::AliasList;
 use SoN::IR::Node::ReadOnly;
 use SoN::IR::Node::RegexCapture;
 use SoN::IR::Node::Print;
@@ -133,7 +134,7 @@ my %DATA_CLASSES = map { $_ => "SoN::IR::Node::$_" } qw(
     TernaryExpr StructRef StructFieldAccess
     ExpressionList
     Start MemStart Return Unwind
-    Coerce Copy ReadOnly
+    Coerce Copy ReadOnly AliasList
 );
 
 # CFG ops that are NEVER hash-consed via make_cfg (each call allocates fresh).
