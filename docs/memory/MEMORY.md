@@ -427,3 +427,4 @@
 - [A map over an array walks its scalars as pushed](a-map-over-an-array-walks-its-scalars-as-pushed.md) — 2026-12-13: new wire op AliasList (owner's design) made before a map/grep loop over one array its block may move; chalk lowers it as an alias array; several-item lists stay refused; perl itself reads freed SVs after a shift there
 - [Zero producer refusals in chalk](zero-producer-refusals-in-chalk.md) — owner target: B::SoN refuses nothing in chalk lib/ or t/
 - [A regex over the runtime IR needs unrolling](a-regex-over-the-runtime-ir-needs-unrolling.md) — (?:a|b)* passes the recursion limit over Runtime.pm and matches nothing; the no-@_ baseline had 12 Config GAP failures; scope arity scans per caller set
+- [A signature callee takes its arguments at entry](a-signature-callee-takes-its-arguments-at-entry.md) — @_-family refusal lifted for signature subs and feature-class new; my-sub calls resolve

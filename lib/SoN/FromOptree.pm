@@ -1603,6 +1603,27 @@ class SoN::FromOptree 0.01 {
     }
 
     # (a method's invocant is $_[0] to it, as an argument is)
+    # _feature_class_new($entersub) -> true for `Name->new(...)` where Name is a
+    # `class` whose new is perl's own: it copies its arguments into a parameter
+    # hash before any field initializer or ADJUST runs -- taken at entry.
+    sub _feature_class_new ( $cv, $call ) {
+        my $l = $call->first;
+        my @k;
+        for ( my $k = $l->name eq q{pushmark} ? $l->sibling : $$l && ( $l->flags & 4 ) ? $l->first : undef; $k && $$k; $k = $k->sibling ) {
+            push @k, $k unless $k->name eq q{pushmark};
+        }
+        my ( $inv, $m ) = ( _strip_null( $k[0] // return 0 ), _strip_null( $k[-1] ) );
+        return 0 unless $m->name eq 'method_named' && $inv->name eq 'const';
+        my $msv = eval { $m->meth_sv };
+        $msv = eval { $cv->PADLIST->ARRAYelt(1)->ARRAYelt( $m->targ ) } if ( !$msv || !$$msv || $msv->isa('B::SPECIAL') ) && $m->targ;
+        my $name = eval { $msv->PV } // return 0;
+        my $pkg  = _const_op_pv( $cv, $inv ) // return 0;
+        return 0 unless $name eq 'new' && $pkg =~ /\A\w+(?:::\w+)*\z/;
+        no strict 'refs';
+        return 0 unless SoN::ClassAux::is_class( \%{"${pkg}::"} );
+        my $code = *{"${pkg}::new"}{CODE} or return 0;
+        return B::svref_2object($code)->XSUB ? 1 : 0;
+    }
     sub _entersub_args_and_invocant ($call) {
         my $l = $call->first;
         my $k = $l->name eq q{pushmark} ? $l->sibling : $$l && ($l->flags & 4) ? $l->first : undef;
@@ -29099,11 +29120,23 @@ class SoN::FromOptree 0.01 {
                 my $site = $as_place ? SoN::FromOptree::ModSets::_site( $cv, $call ) : { unknown => 1 };
                 my @later = $top->name eq q{rv2sv} ? () : map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @a[ $j + 1 .. $#a ];
                 next if $as_place && $site->{unknown} && !@later && _lexical_named_only_here( $cv, $o );
-                my $e = !$site->{unknown}
+                # (A CALLEE THAT READS @_ ONLY BEFORE IT STORES OR CALLS
+                # ANYTHING -- a signature -- takes each argument's value at
+                # entry: only a later argument's store reaches it)
+                my $real = $as_place ? $site : SoN::FromOptree::ModSets::_site( $cv, $call );
+                my $at_entry = _feature_class_new( $cv, $call ) || !$real->{unknown} && $real->{cvs}->@*
+                    && !grep { SoN::FromOptree::ModSets::_read_after_store( $_, sub (@e) { scalar @e }, 1 )
+                               || grep { $_->{loc} eq 'P' } SoN::FromOptree::ModSets::summary($_)->@* } $real->{cvs}->@*;
+                my $e = $at_entry ? [ map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @a[ $j + 1 .. $#a ] ]
+                    : !$site->{unknown}
                     ? [ ( grep { $_->{loc} ne q{P} } map { SoN::FromOptree::ModSets::summary($_)->@* } $site->{cvs}->@* ), @later ]
                     : $eff->[$j][0];
+                # (say which callee: one not known here, or which reads @_ late)
+                my $who = $at_entry ? 'a later argument'
+                    : $real->{unknown} || !$real->{cvs}->@* ? 'a callee not known here'
+                    : 'a callee reading @_ after a store: ' . join( ', ', map { eval { $_->GV->STASH->NAME . '::' . $_->GV->NAME } // '?' } $real->{cvs}->@* );
                 die "GAP: a call's argument perl hands on as an SV (" . $o->name . ") is read when the callee reads \@_, after"
-                  . " the call or a later argument may store it -- not yet lowered\n"
+                  . " the call or a later argument may store it ($who) -- not yet lowered\n"
                     if _sv_may_be_stored( $cv, $o, $e, $eff->[$j][1] );
             }
         }

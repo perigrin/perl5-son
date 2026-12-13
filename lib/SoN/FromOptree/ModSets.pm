@@ -436,6 +436,11 @@ sub _callees ( $cv, $call ) {
         return () unless $code && $$code && $code->isa('B::CV') && _root($code);
         return ( [$code], $shares );
     }
+    # A LEXICAL SUB (`my sub f`): its body, as FromOptree's padcv arm finds it
+    if ( $cn eq 'padcv' ) {
+        my $code = eval { _fo('_anoncode_cv')->( $cv, $c ) };
+        return $code && $$code && $code->isa('B::CV') && _root($code) ? ( [$code], $shares ) : ();
+    }
     # A CODE REF in a lexical the sub stores once, with a sub it names.
     if ( $cn eq 'padsv' || ( $cn eq 'rv2cv' && _strip( $c->first )->name eq 'padsv' ) ) {
         my $pad = $cn eq 'padsv' ? $c : _strip( $c->first );
