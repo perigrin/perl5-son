@@ -8558,9 +8558,7 @@ class SoN::FromOptree 0.01 {
                     mem => $sim->memory);
             }
             else {
-                $target = $sim->lookup(_stash_name_key('$', 'main', '_'))
-                    // $factory->make('EntryDef',
-                        package => 'main', sigil => '$', symbol => '_');
+                $target = _package_subject_now($factory, $sim, 'main', '_');
             }
 
             # A STACKED DESTRUCTIVE tr/// WRITES WHAT THE STACK NAMED. With
@@ -8597,7 +8595,7 @@ class SoN::FromOptree 0.01 {
                 }
                 elsif ($target->isa('SoN::IR::Node::EntryDef')) {
                     $store = $target;
-                    $target = $sim->lookup(_stash_key($target)) // $target;
+                    $target = _package_subject_now($factory, $sim, $target->package, $target->symbol);
                 }
                 elsif ($target->isa('SoN::IR::Node::Subscript')
                     || $target->isa('SoN::IR::Node::PostfixDeref')) {
@@ -27706,6 +27704,22 @@ class SoN::FromOptree 0.01 {
         return ('', $pat);
     }
 
+    # _package_subject_now($factory, $sim, $package, $symbol) -> the subject
+    # an in-place s/// or tr/// on the package scalar reads: a foreach alias
+    # or a loop-carried Phi this graph bound is the variable; any other
+    # binding is a register copy, stale past a loop's back edge or a write the
+    # walk does not bind, so it is read at the memory version, with the
+    # binding's stamp (audit 16, Z1 and class A).
+    sub _package_subject_now ($factory, $sim, $package, $symbol) {
+        my $key   = _stash_name_key('$', $package, $symbol);
+        my $bound = $sim->lookup($key);
+        return $bound if $bound && grep { $_ eq $key } @ALIAS_BOUND_KEYS, @LOOP_PHI_KEYS;
+        return $factory->make('EntryDef',
+            package => $package, sigil => '$', symbol => $symbol,
+            mem => $sim->memory,
+            ( $bound && $bound->can('stamp') && defined $bound->stamp ? ( stamp => $bound->stamp ) : () ));
+    }
+
     sub _subst_target ($cv, $op, $sim, $factory, $r_value_ok = 0) {
         my $targ      = $op->targ;
         # NO TARG DOES NOT MEAN $_. It means the target is not a pad slot, and
@@ -27790,13 +27804,7 @@ class SoN::FromOptree 0.01 {
                     # memory version here, with the binding's stamp (audit 16,
                     # Z1: `our $g = "aa"; for (1, 2) { $g =~ s/a/b/ }` ran
                     # pass 2 on "aa").
-                    my $bound = $sim->lookup($key);
-                    my $node  = $bound && grep( { $_ eq $key } @ALIAS_BOUND_KEYS, @LOOP_PHI_KEYS )
-                        ? $bound
-                        : $factory->make('EntryDef',
-                            package => $stash, sigil => '$', symbol => $gv->NAME,
-                            mem => $sim->memory,
-                            ( $bound && $bound->can('stamp') && defined $bound->stamp ? ( stamp => $bound->stamp ) : () ));
+                    my $node  = _package_subject_now($factory, $sim, $stash, $gv->NAME);
                     $sim->define($key, $node);
                     # THE STORE TARGET IS THE NAME, NOT THE BOUND VALUE --
                     # the same split the $_ branch below makes, for the same
@@ -27826,7 +27834,8 @@ class SoN::FromOptree 0.01 {
           . " is not yet lowered -- the new string must be stored through its cell\n"
             if $targ && $CELLS && $CELLS->{cell_params} && $CELLS->{cell_params}{$targ};
         my $scope_key = $targ || '$main::_';
-        my $target    = $sim->lookup($scope_key);
+        my $target    = $targ ? $sim->lookup($scope_key)
+                      : _package_subject_now($factory, $sim, 'main', '_');
         # A DESTRUCTIVE s/// ON A PAD SLOT reads it at the CURRENT memory
         # version: _address_taken demoted the slot, and a binding left by an
         # earlier read is the version before any store since. Read through it,
