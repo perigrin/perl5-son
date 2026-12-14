@@ -2518,13 +2518,34 @@ class SoN::FromOptree 0.01 {
         $k = $k->first if $k && $$k && $k->name eq 'null' && ( $k->flags & B::OPf_KIDS() );   # (the ex-list)
         for ( ; $k && $$k; $k = $k->sibling ) { push @kids, $k }
         my $callee = pop @kids;
-        return unless grep { my $s = _strip_null($_); $s->name =~ /\A(?:padav|rv2av|aelem|aelemfast|aelemfast_lex|multideref)\z/
+        my @from = grep { my $s = _strip_null($_); $s->name =~ /\A(?:padav|rv2av|aelem|aelemfast|aelemfast_lex|multideref)\z/
             && !_is_args_array( $cv, $s ) && !( $s->name eq 'aelem' && _is_args_array( $cv, _strip_null( $s->first ) ) ) } @kids;   # (`f(@_)`, `f($_[1])` pass on what they were passed)
+        return unless @from;
         my $g = $callee && $$callee ? _strip_null($callee) : undef;
         $g = _strip_null( $g->first ) if $g && $g->name eq 'rv2cv' && ( $g->flags & B::OPf_KIDS() );
         my $gv = $g && $g->name eq 'gv' ? eval { _op_gv( $cv, $g ) } : undef;
-        $ARGS_FROM_ARRAY{ $gv && $$gv ? $gv->STASH->NAME . '::' . $gv->NAME : '*' } = 1;
+        # (what is passed: `$a[K]`, K > 0, of an array named here survives K
+        # shifts of it -- {key, k}; anything else, k 0: any shrink frees it)
+        my $e = $ARGS_FROM_ARRAY{ $gv && $$gv ? $gv->STASH->NAME . '::' . $gv->NAME : '*' } //= { k => undef };
+        for my $s ( map { _strip_null($_) } @from ) {
+            my ( $key, $k ) = $s->name eq 'aelem' ? ( _array_key( $cv, $s->first ), _const_val( $cv, $s->last ) ) : ();
+            $k = 0 unless defined $key && defined $k && $k =~ /\A[1-9]\d*\z/ && ( !defined $e->{key} || $e->{key} eq $key );
+            $e->{key} //= $key;
+            $e->{k} = defined $e->{k} && $e->{k} < $k ? $e->{k} : $k;
+        }
         return;
+    }
+    # _array_key($cv, $op) -> 'my:@a' or 'our:main::a' for an array op naming
+    # one (a padav, an rv2av of a gv), else undef: what a shift names in a
+    # callee (a closure's padav carries the same name).
+    sub _array_key ($cv, $op) {
+        my $o = _strip_null($op);
+        return undef unless $o && $$o;
+        return 'my:' . _padname( $cv, $o->targ ) if $o->name eq 'padav';
+        return undef unless $o->name eq 'rv2av' && ( $o->flags & B::OPf_KIDS() );
+        my $g = _strip_null( $o->first );
+        my $gv = $g->name eq 'gv' ? eval { _op_gv( $cv, $g ) } : undef;
+        return $gv && $$gv ? 'our:' . $gv->STASH->NAME . '::' . $gv->NAME : undef;
     }
 
     # _is_args_array($cv, $op) -> $op names @_ (an rv2av of the gv, or an
@@ -2570,19 +2591,27 @@ class SoN::FromOptree 0.01 {
         # sub that shrinks the array itself is refused, not one whose callee
         # does -- every module sub reading @_ after a call was refused; upgrade
         # when calls are resolved program-wide)
-        my $named = $ARGS_FROM_ARRAY{$self};
-        return unless $named || $ARGS_FROM_ARRAY{'*'};
+        my ( $named, $any ) = ( $ARGS_FROM_ARRAY{$self}, $ARGS_FROM_ARRAY{'*'} );
+        return unless $named || $any;
+        # (how many shifts of one array what it is passed survives: `f($a[1])`
+        # loses $a[1] at the second `shift @a`; 0 -- any shrink frees it)
+        my @e = grep { defined } $named, $any;
+        my $key = ( grep { ( $_->{key} // '' ) ne ( $e[0]{key} // '' ) } @e ) ? undef : $e[0]{key};
+        my $k = defined $key ? ( sort { $a <=> $b } map { $_->{k} } @e )[0] : 0;
         my ( %seen, @work ) = ();
-        @work = ( [ $cv->START, 0 ] );
+        @work = ( [ $cv->START, 0 ] );   # (shifts so far; 'S' once what it holds may be freed)
         while ( my $w = shift @work ) {
-            my ( $o, $shrunk ) = @$w;
-            next unless $o && $$o && !$seen{ $$o . ':' . ( $shrunk ? 1 : 0 ) }++;
+            my ( $o, $n ) = @$w;
+            next unless $o && $$o && !$seen{ $$o . ':' . $n }++;
             die "GAP: a sub that reads \@_ after an array may have lost elements is not yet lowered"
               . " -- perl's \@_ does not own them, and a removed one reads undef\n"
-                if $shrunk && _is_args_array( $cv, $o );
-            $shrunk ||= _shrinks_an_array( $cv, $o ) || $named && $ARRAY_SHRUNK && $o->name eq 'entersub';
-            push @work, [ $o->next, $shrunk ];
-            push @work, [ $o->other, $shrunk ] if $o->can('other');
+                if $n eq 'S' && _is_args_array( $cv, $o );
+            if ( $n ne 'S' && _shrinks_an_array( $cv, $o ) ) {
+                $n = $k && $o->name eq 'shift' && ( _array_key( $cv, $o->first ) // '' ) eq $key && $n + 1 <= $k ? $n + 1 : 'S';
+            }
+            $n = 'S' if $named && $ARRAY_SHRUNK && $o->name eq 'entersub';
+            push @work, [ $o->next, $n ];
+            push @work, [ $o->other, $n ] if $o->can('other');
         }
         return;
     }
@@ -2690,7 +2719,9 @@ class SoN::FromOptree 0.01 {
     sub _scan_op_package_writes ($op, $cv, $mod) {
         return unless ref($op) && $$op;
         my $name = $op->name;
-        $ARRAY_SHRUNK ||= _shrinks_an_array($cv, $op);
+        # (the program's own body runs while no sub does: only a sub's shrink
+        # can free what a running sub's @_ holds)
+        $ARRAY_SHRUNK ||= $$cv != ${ B::main_cv() } && _shrinks_an_array($cv, $op);
         _note_args_from_array($cv, $op) if $name eq 'entersub';
         # (a scalar deref of what is no gv, strict refs off: a name made at run time)
         $PKG_SYMBOLIC = 1 if $name eq 'rv2sv' && ( $op->flags & B::OPf_KIDS ) && _strip_null( $op->first )->name ne 'gv'
@@ -10296,7 +10327,11 @@ class SoN::FromOptree 0.01 {
             my $g = $o->name eq 'gvsv' ? $o
                   : $o->name eq 'rv2sv' && ( $o->flags & B::OPf_KIDS() ) && _strip_null( $o->first )->name eq 'gv' ? _strip_null( $o->first )
                   : undef;
-            if ( $g && ( $o->flags & 32 ) ) {   # OPf_MOD
+            # (OPf_MOD; not on an argument of the call itself: perl marks
+            # printf's and sprintf's own operands so -- `$g, $g` writes nothing)
+            my $p = eval { $o->parent };
+            $p = $p->parent while $p && $$p && $p->name eq 'null' && eval { ${ $p->parent } };
+            if ( $g && ( $o->flags & 32 ) && !( $p && $$p && $$p == $$consumer ) ) {
                 my $gv = eval { _op_gv( $cv, $g ) };
                 return 1 if $gv && $$gv && _stash_name_key( '$', $gv->STASH->NAME, $gv->NAME ) eq $key;
             }

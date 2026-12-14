@@ -27,6 +27,8 @@ for my $c (
 for my $c (
     [ 'another scalar written',  q{our ($g, $h) = ("ab", "x"); my $s = sprintf("%s-%s", $g, $h .= "!"); print "$s\n";} ],
     [ 'the topic, read only',    q{for (1, 2) { print sprintf("<%s>", $_) } print "\n";} ],
+    [ 'kg079, printf of it twice, a store after', q{my @a = ('ab', 'cd'); my @r = map { printf "<%s|%s>", $_, $_; $_ .= '!'; $_ } @a; print "[@r][@a]\n";} ],
+    [ 'sprintf of it twice',     q{our $g = 1; my $s = sprintf("%s %s", $g, $g); print "$s\n";} ],
     [ 'written before the call', q{our $g = 1; $g++; my $s = sprintf("%d", $g); print "$s\n";} ],
 ) {
     my ( $name, $src ) = @$c;
