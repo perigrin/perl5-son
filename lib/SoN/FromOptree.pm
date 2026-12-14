@@ -1729,6 +1729,7 @@ class SoN::FromOptree 0.01 {
         push @TRANSLATED, $coderef;
         my $cv = B::svref_2object($coderef);
         die "Not a CODE ref" unless $cv->isa('B::CV');
+        _refuse_args_after_shrink($cv);
         return _translate_from($cv, $cv->START);
     }
 
@@ -2502,6 +2503,80 @@ class SoN::FromOptree 0.01 {
     # The keys some op stores into by name -- the written set less the call
     # arguments, whose OPf_MOD says only that a callee may write $_[N].
     my %PKG_SCALAR_STORED;
+    # Whether some op of the program removes elements from an array other than
+    # @_ (_shrinks_an_array): a call may then free what a caller's @_ holds.
+    my $ARRAY_SHRUNK;
+    # The subs some call passes an array's own elements ('pkg::name', or '*'
+    # for a call of code not named): perl puts them on the stack unowned, so
+    # the callee's @_ loses one the array drops. One a map or foreach alias
+    # passes is held by the loop (measured: `map { f($_) } @a` keeps it).
+    my %ARGS_FROM_ARRAY;
+
+    sub _note_args_from_array ($cv, $op) {
+        my ( @kids, $k ) = ();
+        $k = $op->first;
+        $k = $k->first if $k && $$k && $k->name eq 'null' && ( $k->flags & B::OPf_KIDS() );   # (the ex-list)
+        for ( ; $k && $$k; $k = $k->sibling ) { push @kids, $k }
+        my $callee = pop @kids;
+        return unless grep { my $s = _strip_null($_); $s->name =~ /\A(?:padav|rv2av|aelem|aelemfast|aelemfast_lex|multideref)\z/ } @kids;
+        my $g = $callee && $$callee ? _strip_null($callee) : undef;
+        $g = _strip_null( $g->first ) if $g && $g->name eq 'rv2cv' && ( $g->flags & B::OPf_KIDS() );
+        my $gv = $g && $g->name eq 'gv' ? eval { _op_gv( $cv, $g ) } : undef;
+        $ARGS_FROM_ARRAY{ $gv && $$gv ? $gv->STASH->NAME . '::' . $gv->NAME : '*' } = 1;
+        return;
+    }
+
+    # _is_args_array($cv, $op) -> $op names @_ (an rv2av of the gv, or an
+    # aelemfast of it).
+    sub _is_args_array ($cv, $op) {
+        my $g = $op->name eq 'aelemfast' ? $op
+              : $op->name eq 'rv2av' && ( $op->flags & B::OPf_KIDS() ) ? _strip_null( $op->first ) : undef;
+        return 0 unless $g && $$g && $g->name =~ /\A(?:gv|aelemfast)\z/;
+        my $gv = eval { _op_gv( $cv, $g ) };
+        return $gv && $$gv && $gv->NAME eq '_' && eval { $gv->STASH->NAME } eq 'main' ? 1 : 0;
+    }
+
+    # _shrinks_an_array($cv, $op) -> $op removes elements from an array that
+    # is not @_: shift, pop or splice of it, `undef @a`, a list assignment to
+    # it (not a `my` it declares). Perl's @_ does not own its elements, and
+    # one removed from the array it came from reads undef there after.
+    sub _shrinks_an_array ($cv, $op) {
+        my $n = $op->name;
+        my $arr = sub ($o) {
+            $o = _strip_null($o) if $o && $$o;
+            return $o && $$o && ( $o->name eq 'padav' && !( $o->private & 128 )
+                || $o->name eq 'rv2av' && !( $o->private & 128 ) && !_is_args_array( $cv, $o ) );
+        };
+        return $arr->( $op->first ) ? 1 : 0
+            if $n =~ /\A(?:shift|pop|splice|undef)\z/ && ( $op->flags & B::OPf_KIDS() );
+        if ( $n eq 'aassign' ) {
+            my $l = $op->last;
+            return ( grep { $arr->($_) } $l, _subtree_ops($l) ) ? 1 : 0;
+        }
+        return 0;
+    }
+
+    # _refuse_args_after_shrink($cv) -- a sub that reads @_ after an op that
+    # shrinks an array, or after a call where the program shrinks one, is
+    # refused: the element @_ held may be freed (ya57: `21 2` for perl's `2 2`).
+    sub _refuse_args_after_shrink ($cv) {
+        _package_scalars_written();
+        my $self = eval { $cv->STASH->NAME . '::' . $cv->GV->NAME } // '';
+        return unless $ARGS_FROM_ARRAY{'*'} || $ARGS_FROM_ARRAY{$self};
+        my ( %seen, @work ) = ();
+        @work = ( [ $cv->START, 0 ] );
+        while ( my $w = shift @work ) {
+            my ( $o, $shrunk ) = @$w;
+            next unless $o && $$o && !$seen{ $$o . ':' . $shrunk }++;
+            die "GAP: a sub that reads \@_ after an array may have lost elements is not yet lowered"
+              . " -- perl's \@_ does not own them, and a removed one reads undef\n"
+                if $shrunk && _is_args_array( $cv, $o );
+            $shrunk ||= _shrinks_an_array( $cv, $o ) || $ARRAY_SHRUNK && $o->name eq 'entersub';
+            push @work, [ $o->next, $shrunk ];
+            push @work, [ $o->other, $shrunk ] if $o->can('other');
+        }
+        return;
+    }
     my $PKG_SCALAR_SCANNED = 0;
     my %PKG_SCALAR_CV;          # CV address => 1: its ops have been read
     # A PACKAGE THE FIRST ANSWER DID NOT READ WHOLE -- one with a sub that is
@@ -2606,6 +2681,8 @@ class SoN::FromOptree 0.01 {
     sub _scan_op_package_writes ($op, $cv, $mod) {
         return unless ref($op) && $$op;
         my $name = $op->name;
+        $ARRAY_SHRUNK ||= _shrinks_an_array($cv, $op);
+        _note_args_from_array($cv, $op) if $name eq 'entersub';
         # (a scalar deref of what is no gv, strict refs off: a name made at run time)
         $PKG_SYMBOLIC = 1 if $name eq 'rv2sv' && ( $op->flags & B::OPf_KIDS ) && _strip_null( $op->first )->name ne 'gv'
             && !( $op->private & 2 );   # OPpHINT_STRICT_REFS
@@ -2684,8 +2761,9 @@ class SoN::FromOptree 0.01 {
                 if ($name =~ /\A[A-Za-z_]\w*::\z/ && $st ne 'main::' . $name) { push @stashes, $st eq 'main::' ? $name : $st . $name; next }
                 next unless $name =~ /^[A-Za-z_]\w*$/;
                 my $glob = ${$st}{$name};
-                next unless ref(\$glob) eq 'GLOB';
-                my $code = *{$glob}{CODE} or next;
+                # (a sub nothing names as a glob is a bare code ref in the stash)
+                my $code = ref(\$glob) eq 'GLOB' ? *{$glob}{CODE} : ref($glob) eq 'CODE' ? $glob : undef;
+                next unless $code;
                 push @subs, [ $st, $code ];
             }
         }
