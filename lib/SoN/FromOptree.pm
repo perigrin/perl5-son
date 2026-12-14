@@ -2576,7 +2576,7 @@ class SoN::FromOptree 0.01 {
         @work = ( [ $cv->START, 0 ] );
         while ( my $w = shift @work ) {
             my ( $o, $shrunk ) = @$w;
-            next unless $o && $$o && !$seen{ $$o . ':' . $shrunk }++;
+            next unless $o && $$o && !$seen{ $$o . ':' . ( $shrunk ? 1 : 0 ) }++;
             die "GAP: a sub that reads \@_ after an array may have lost elements is not yet lowered"
               . " -- perl's \@_ does not own them, and a removed one reads undef\n"
                 if $shrunk && _is_args_array( $cv, $o );
@@ -8257,6 +8257,10 @@ class SoN::FromOptree 0.01 {
         # assign beside it lost its list (audit 2026-11-22: the held record).
         die "GAP: an aelemfast of a package array (compiled with the peephole optimizer on, before B::SoN) is not translated\n"
             if $op->name eq 'aelemfast';
+        # (and a multideref, its index in its aux list: the op map made an
+        # element with no index -- List::Util::_Pair::key, audit 16, ka145)
+        die "GAP: a multideref (compiled with the peephole optimizer on, before B::SoN) is not translated\n"
+            if $op->name eq 'multideref';
         # (A FOREACH ALIASES A CAPTURE VARIABLE, `for my $e ($1)`: what $e
         # reads is the last match when it is read, and the body may match
         # again -- fifth final audit, Q5)
@@ -10909,6 +10913,13 @@ class SoN::FromOptree 0.01 {
             } else {
                 my $node = _make_pad_or_field($cv, $targ, $factory);
                 $sim->define($targ, $node) unless $existing;
+                # (A SHARED AGGREGATE'S FIRST READ, read whole, is at this
+                # memory version, as its later reads are -- the branch above:
+                # `wantarray ? @a : \@a` read @a at no version)
+                $node = $factory->make('PadAccess', targ => $targ, sigil => $node->sigil,
+                    symbol => $node->symbol, shared => 1, mem => $sim->memory)
+                    if !$existing && !$is_assign_target && !$is_lvintro && !$ref_or_mod && $want != 2
+                       && defined $sim->memory && $node->isa('SoN::IR::Node::PadAccess') && $node->shared;
                 # A FIELD AGGREGATE'S FIRST READ has no binding yet, so the
                 # count rule above (which needs one) passed it by: `method n {
                 # scalar @l }` returned the array, and a list-context caller
@@ -15878,7 +15889,11 @@ class SoN::FromOptree 0.01 {
                 # array. Stamp with the array's element type so the removed
                 # value (and anything derived from it) carries a repr.
                 if ($node_type eq 'Call' && ($name eq 'shift' || $name eq 'pop')
-                        && @inputs == 1 && _is_array_operand($inputs[0])
+                        && @inputs == 1
+                        && ( _is_array_operand($inputs[0])
+                            # (a field array: its FieldAccess has no sigil, its op says @)
+                            || $inputs[0]->isa('SoN::IR::Node::FieldAccess') && ( $op->flags & B::OPf_KIDS() )
+                                && _strip_null( $op->first )->name eq 'padav' )
                         && defined $sim->control && defined $sim->memory) {
                     # NO FLOOR HERE. The array's own element type is the
                     # better answer and belongs at construction time

@@ -610,6 +610,12 @@ sub _graph_v2 ( $name, $g, $res ) {
             return $alias_list{ $c->{id} } = ( @u && !grep { !__SUB__->(@$_) } @u ) ? 1 : 0;
         }
         return $i < ( $f->{targets} // 1 ) if $op eq 'Assign';
+        # (a builtin's operand, typed -- a 4-argument substr's target -- is
+        # what its Coerce's uses make it: V16 and V17 read through it too)
+        if ( $op eq 'Coerce' ) {
+            my @u = grep { $live{ $_->[0]{id} } } ( $cons{ $c->{id} } // [] )->@*;
+            return @u && !grep { !__SUB__->(@$_) } @u;
+        }
         # (a control node's control predecessor -- an alias list made where it
         # stands, as one that makes an element exist is -- is no value use)
         return 1 if $op =~ /^(?:Loop|Region|Proj)$/ || $op eq 'If' && $i == 0;
