@@ -27,3 +27,14 @@ a grep of places appends to it. The deparser cannot spell a list of aliases
 stays refused under "a foreach over what a call returns as aliases" (another
 class). Tests: t/a-grep-collects-the-places-of-its-elements.t; chalk
 t/bootstrap/ir/llvm-grep-returns-its-elements-scalars.t.
+
+**The gates caught three silent wrong answers this first cut gave (ke186,
+xxb11, zpa71) and a wire rule broken (kg120).** A list of aliases is only
+right while grep is returning: chalk now copies its values at the loop's exit
+(`my @b = grep ...` holds copies -- a store into $b[0] is not $a[0]'s). A
+call's list (`grep {...} f()`) keeps the cells element_place stores through,
+not list_read_array's copy. Lowering a refused class exposes the old bugs it
+hid: `sprintf("<%s>", $_)` read $_ at no version (gvsv missed the
+multiconcat-is-a-read rule padsv and aelem had) --
+t/wire-a-sprintf-of-the-topic-reads-it-at-its-version.t. Run the probes
+before calling a lowering done.

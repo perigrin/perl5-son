@@ -11176,8 +11176,12 @@ class SoN::FromOptree 0.01 {
                     && _is_call_argument($op);
                 # SO IS A builtin THAT ONLY READS IT -- `blessed($_)` in a
                 # grep read the global `$main::_` (see EffectTable::reads_its_operands).
+                # (and a "%s"-only sprintf, the multiconcat perl makes of it,
+                # keeping sprintf's `sM` operands -- as padsv's and aelem's:
+                # `sprintf("<%s>", $_)` read $_ at no version, kg120)
                 $is_lvalue = 0 if $is_lvalue
-                    && B::SoN::EffectTable::reads_its_operands(_operand_consumer($op));
+                    && ( B::SoN::EffectTable::reads_its_operands(_operand_consumer($op))
+                         || _operand_consumer($op) eq 'multiconcat' );
                 if ($existing && !$is_lvalue && $forwardable) {
                     # (THE TOPIC ALIASED TO AN ELEMENT is the element as it is
                     # now: read again after a store since the pass bound it --
