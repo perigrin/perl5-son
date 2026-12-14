@@ -32,6 +32,8 @@ for my $c (
     [ '@_ read before',          q{my @a=(1,2); sub f { my @x = @_; shift @a; "[@x]" } print f(@a), "\n";} ],
     [ 'shifting @_ itself',      q{sub f { my $x = shift; "$x[@_]" } print f(1, 2), "\n";} ],
     [ 'a call, nothing shrinks', q{sub g { 1 } sub f { g(); "[@_]" } print f(1, 2), "\n";} ],
+    [ 'a slice assignment',  q{my @x = (1, 2); my $g = sub { @x[0, 1] = (8, 9); my @c = @_; join ",", @c }; print $g->($x[0]), "\n";} ],
+    [ '@_ handed on',        q{my @a = (1, 2); sub g { shift @a; "[@_]" } sub f { g(@_) } print f(@a), "\n";} ],
     [ 'a map alias passed',  q{my @a = (1, 2); sub f { shift @a; "[@_]" } print join(",", map { f($_) } @a), "\n";} ],
 ) {
     my ( $name, $src ) = @$c;

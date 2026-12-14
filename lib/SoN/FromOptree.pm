@@ -2518,7 +2518,8 @@ class SoN::FromOptree 0.01 {
         $k = $k->first if $k && $$k && $k->name eq 'null' && ( $k->flags & B::OPf_KIDS() );   # (the ex-list)
         for ( ; $k && $$k; $k = $k->sibling ) { push @kids, $k }
         my $callee = pop @kids;
-        return unless grep { my $s = _strip_null($_); $s->name =~ /\A(?:padav|rv2av|aelem|aelemfast|aelemfast_lex|multideref)\z/ } @kids;
+        return unless grep { my $s = _strip_null($_); $s->name =~ /\A(?:padav|rv2av|aelem|aelemfast|aelemfast_lex|multideref)\z/
+            && !_is_args_array( $cv, $s ) && !( $s->name eq 'aelem' && _is_args_array( $cv, _strip_null( $s->first ) ) ) } @kids;   # (`f(@_)`, `f($_[1])` pass on what they were passed)
         my $g = $callee && $$callee ? _strip_null($callee) : undef;
         $g = _strip_null( $g->first ) if $g && $g->name eq 'rv2cv' && ( $g->flags & B::OPf_KIDS() );
         my $gv = $g && $g->name eq 'gv' ? eval { _op_gv( $cv, $g ) } : undef;
@@ -2550,8 +2551,11 @@ class SoN::FromOptree 0.01 {
         return $arr->( $op->first ) ? 1 : 0
             if $n =~ /\A(?:shift|pop|splice|undef)\z/ && ( $op->flags & B::OPf_KIDS() );
         if ( $n eq 'aassign' ) {
+            # (the list's own items: `@x[0, 1] = ...` stores into elements, removes none)
             my $l = $op->last;
-            return ( grep { $arr->($_) } $l, _subtree_ops($l) ) ? 1 : 0;
+            my @items = ($l);
+            for ( my $k = ( $l->flags & B::OPf_KIDS() ) ? $l->first : undef; $k && $$k; $k = $k->sibling ) { push @items, $k }
+            return ( grep { $arr->($_) } @items ) ? 1 : 0;
         }
         return 0;
     }
@@ -2562,7 +2566,12 @@ class SoN::FromOptree 0.01 {
     sub _refuse_args_after_shrink ($cv) {
         _package_scalars_written();
         my $self = eval { $cv->STASH->NAME . '::' . $cv->GV->NAME } // '';
-        return unless $ARGS_FROM_ARRAY{'*'} || $ARGS_FROM_ARRAY{$self};
+        # (a call of code not named passes to any sub: shortcut: then only a
+        # sub that shrinks the array itself is refused, not one whose callee
+        # does -- every module sub reading @_ after a call was refused; upgrade
+        # when calls are resolved program-wide)
+        my $named = $ARGS_FROM_ARRAY{$self};
+        return unless $named || $ARGS_FROM_ARRAY{'*'};
         my ( %seen, @work ) = ();
         @work = ( [ $cv->START, 0 ] );
         while ( my $w = shift @work ) {
@@ -2571,7 +2580,7 @@ class SoN::FromOptree 0.01 {
             die "GAP: a sub that reads \@_ after an array may have lost elements is not yet lowered"
               . " -- perl's \@_ does not own them, and a removed one reads undef\n"
                 if $shrunk && _is_args_array( $cv, $o );
-            $shrunk ||= _shrinks_an_array( $cv, $o ) || $ARRAY_SHRUNK && $o->name eq 'entersub';
+            $shrunk ||= _shrinks_an_array( $cv, $o ) || $named && $ARRAY_SHRUNK && $o->name eq 'entersub';
             push @work, [ $o->next, $shrunk ];
             push @work, [ $o->other, $shrunk ] if $o->can('other');
         }
