@@ -1778,6 +1778,14 @@ class SoN::FromOptree 0.01 {
         }
         my $graph = _translate_from($cv, $start, shared_lexicals => $shared, ( $file ? ( file_slots => $file ) : () ));
         _refuse_outer_reach($graph, $cv, $start, undef, 'a sort comparator block', $shared // {});
+        # $a AND $b ALIAS THE ELEMENTS, and the body reads them as values: a
+        # callee's `$a .= '.'` changed neither the element nor the comparison
+        # (audit 16, class C: kh319 `[b a]` for perl's `[b. a]`).
+        my $pkg = eval { $cv->STASH->NAME } // 'main';
+        die "GAP: a sort comparator block that calls a sub which may write \$a or \$b"
+          . " is not yet lowered -- they alias the elements, and the body reads them as values\n"
+            if ( _scalar_stored("\$${pkg}::a") || _scalar_stored("\$${pkg}::b") )
+            && grep { $_->isa('SoN::IR::Node::Call') && $_->dispatch_kind ne 'builtin' } $graph->nodes->@*;
         return $graph;
     }
 
@@ -2491,6 +2499,9 @@ class SoN::FromOptree 0.01 {
     # my $x = $main::g; for (1..3) { print "$main::g\n"; $f->() }` printed four
     # empty lines for perl's "", 10, 20, 30: the anon sub was not read.
     my %PKG_SCALAR_WRITTEN;
+    # The keys some op stores into by name -- the written set less the call
+    # arguments, whose OPf_MOD says only that a callee may write $_[N].
+    my %PKG_SCALAR_STORED;
     my $PKG_SCALAR_SCANNED = 0;
     my %PKG_SCALAR_CV;          # CV address => 1: its ops have been read
     # A PACKAGE THE FIRST ANSWER DID NOT READ WHOLE -- one with a sub that is
@@ -2539,6 +2550,15 @@ class SoN::FromOptree 0.01 {
         return 1 if defined $pkg && $PKG_UNREAD{$pkg};
         $PKG_TAKEN_UNWRITTEN{$key} = 1;
         return 0;
+    }
+
+    # _scalar_stored($key) -> whether some op may store into the package
+    # scalar by name: _scalar_written without the call arguments.
+    sub _scalar_stored ($key) {
+        my $w = _package_scalars_written();
+        return 1 if $PKG_SCALAR_STORED{$key} || $w->{'*'};
+        my ($pkg) = $key =~ /\A\W(.*)::[^:]+\z/s;
+        return defined $pkg && $PKG_UNREAD{$pkg} ? 1 : 0;
     }
 
     # _scan_run_set_cv($cv) -- read a body the walk is about to translate,
@@ -2613,6 +2633,11 @@ class SoN::FromOptree 0.01 {
             $PKG_SCALAR_WRITTEN{
                 _stash_name_key('$', $gv->STASH->NAME, $gv->NAME) } = 1
                 if $gv && $$gv;
+            # (and STORED, unless the MOD is only a call's argument: _scalar_stored)
+            my $p = $op->parent;
+            $p = $p->parent while $p && $$p && $p->name eq 'null';
+            $PKG_SCALAR_STORED{ _stash_name_key('$', $gv->STASH->NAME, $gv->NAME) } = 1
+                if $gv && $$gv && !( $p && $$p && $p->name eq 'entersub' );
         }
         # A STORE THROUGH A NAME: without strict refs `$$n = 7` writes the
         # package scalar $n's string names -- any of them, so all are written.
