@@ -19,6 +19,16 @@ for my $c (
     [ 'kh122, in a loop',        q{our $g = "ab"; for my $i (1, 2) { my @l = (sprintf("%s-%s", $g, $g .= "!")); print scalar(@l), "[@l]"; } print "|\n";} ],
     [ 'yp158, %s and ++',        q{our $g=1; my $s = sprintf("%s %s", $g, $g++); print "$s\n";} ],
     [ '%d and ++',               q{our $g = 1; my $s = sprintf("%d-%d", $g, $g++); print "$s\n";} ],
+    # (audit 11, F2: the writer a call, the topic's s///, a branch; the argument an element)
+    [ 'd10, a call writes it',   q{our $g = $ENV{CHALK_NO_SUCH} // 1; sub w { $g = 9; return 5 } my $s = sprintf("%s %s", $g, scalar(w())); print "$s\n";} ],
+    [ 'g5, a method writes it',  q{package P; sub new { bless { n => 1 }, shift } sub bump { $main::g = 9; 5 } package main; our $g = 1; my $o = P->new; my $s = sprintf("%s %s", $g, scalar($o->bump)); print "$s\n";} ],
+    [ 'd30, s/// on the topic',  q{local $_ = "ab"; my $s = sprintf("%s %s", $_, (s/a/z/)); print "$s\n";} ],
+    [ 'g7, tr in a foreach',     q{my @a = ("ab"); for (@a) { my $s = sprintf("%s %s", $_, scalar(tr/a/z/)); print "$s\n"; }} ],
+    [ 'd17, in a branch',        q{our $g = $ENV{CHALK_NO_SUCH} // 1; my $c = $ENV{CHALK_NO_SUCH} // 1; my $s = sprintf("%s %s", $g, ($c ? $g++ : 0)); print "$s\n";} ],
+    [ 'd31, a package hash element', q{our %h = (k => 1); my $s = sprintf("%s %s", $h{k}, $h{k}++); print "$s\n";} ],
+    [ 'd32, a my array element', q{my @a = (1); my $s = sprintf("%s %s", $a[0], $a[0]++); print "$s\n";} ],
+    [ 'g10, an element assigned', q{my @a = (1, 2); my $s = sprintf("%s %s", $a[1], ($a[1] = 7)); print "$s\n";} ],
+    [ 'g11, through a reference', q{my $r = { k => 1 }; my $s = sprintf("%s %s", $r->{k}, $r->{k}++); print "$s\n";} ],
 ) {
     my ( $name, $src ) = @$c;
     like gap($src), qr/sprintf argument a later argument of the same call writes/, "$name: refused by name";
@@ -30,6 +40,10 @@ for my $c (
     [ 'kg079, printf of it twice, a store after', q{my @a = ('ab', 'cd'); my @r = map { printf "<%s|%s>", $_, $_; $_ .= '!'; $_ } @a; print "[@r][@a]\n";} ],
     [ 'sprintf of it twice',     q{our $g = 1; my $s = sprintf("%s %s", $g, $g); print "$s\n";} ],
     [ 'written before the call', q{our $g = 1; $g++; my $s = sprintf("%d", $g); print "$s\n";} ],
+    [ 'd25, a my scalar',        q{my $x = $ENV{CHALK_NO_SUCH} // 1; my $s = sprintf("%s %s", $x, ($x = 7)); print "$s\n";} ],
+    [ 'g3, a my scalar in a branch', q{my $x = $ENV{CHALK_NO_SUCH} // 1; my $c = $ENV{CHALK_NO_SUCH} // 1; my $s = sprintf("%s %s", $x, ($c ? $x++ : 0)); print "$s\n";} ],
+    [ 'elements, none written',  q{our %h = (k => 1); my @a = (2); my $s = sprintf("%s %s", $h{k}, $a[0]); print "$s\n";} ],
+    [ 'a call, no scalar passed', q{sub w { 5 } my $x = 1; my $s = sprintf("%s %s", $x, scalar(w())); print "$s\n";} ],
 ) {
     my ( $name, $src ) = @$c;
     is gap($src), undef, "$name: lowered";

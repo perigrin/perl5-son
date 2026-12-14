@@ -1785,7 +1785,7 @@ class SoN::FromOptree 0.01 {
         my $pkg = eval { $cv->STASH->NAME } // 'main';
         die "GAP: a sort comparator block that calls a sub which may write \$a or \$b"
           . " is not yet lowered -- they alias the elements, and the body reads them as values\n"
-            if ( _scalar_stored("\$${pkg}::a") || _scalar_stored("\$${pkg}::b") )
+            if ( _scalar_stored("\$${pkg}::a") || _scalar_stored("\$${pkg}::b") || _ab_handed_to_a_writer($pkg) )
             && grep { $_->isa('SoN::IR::Node::Call') && $_->dispatch_kind ne 'builtin' } $graph->nodes->@*;
         return $graph;
     }
@@ -2503,6 +2503,9 @@ class SoN::FromOptree 0.01 {
     # The keys some op stores into by name -- the written set less the call
     # arguments, whose OPf_MOD says only that a callee may write $_[N].
     my %PKG_SCALAR_STORED;
+    # (the calls handed $a or $b, [cv, entersub]: one that may write an
+    # argument writes the element a comparator's $a aliases -- audit 11, F3)
+    my @AB_HANDED;
     # Whether some op of the program removes elements from an array other than
     # @_ (_removes_array_elements): a call may then free what a caller's @_ holds.
     my $ELEMENTS_REMOVED;
@@ -2667,6 +2670,13 @@ class SoN::FromOptree 0.01 {
 
     # _scalar_stored($key) -> whether some op may store into the package
     # scalar by name: _scalar_written without the call arguments.
+    # _ab_handed_to_a_writer($pkg) -> whether some call hands that package's
+    # $a or $b to a sub that may write an argument
+    sub _ab_handed_to_a_writer ($pkg) {
+        _package_scalars_written();
+        return scalar grep { $_->[2] eq $pkg && _call_may_write_an_argument( $_->[0], $_->[1] ) } @AB_HANDED;
+    }
+
     sub _scalar_stored ($key) {
         my $w = _package_scalars_written();
         return 1 if $PKG_SCALAR_STORED{$key} || $w->{'*'};
@@ -2755,6 +2765,8 @@ class SoN::FromOptree 0.01 {
             $p = $p->parent while $p && $$p && $p->name eq 'null';
             $PKG_SCALAR_STORED{ _stash_name_key('$', $gv->STASH->NAME, $gv->NAME) } = 1
                 if $gv && $$gv && !( $p && $$p && $p->name eq 'entersub' );
+            push @AB_HANDED, [ $cv, $p, $gv->STASH->NAME ]
+                if $gv && $$gv && $p && $$p && $p->name eq 'entersub' && $gv->NAME =~ /\A[ab]\z/;
         }
         # A STORE THROUGH A NAME: without strict refs `$$n = 7` writes the
         # package scalar $n's string names -- any of them, so all are written.
@@ -8292,6 +8304,15 @@ class SoN::FromOptree 0.01 {
         # element with no index -- List::Util::_Pair::key, audit 16, ka145)
         die "GAP: a multideref (compiled with the peephole optimizer on, before B::SoN) is not translated\n"
             if $op->name eq 'multideref';
+        # (PERL PASSES sprintf's and printf's SCALARS THEMSELVES: a later
+        # argument's write is what the call sees -- _argument_written_later)
+        if ( $op->name =~ /\A(?:sprintf|prtf)\z/
+            || $op->name eq 'multiconcat' && ( $op->private & B::OPpMULTICONCAT_FAKE() ) ) {
+            my $name = $op->name eq 'multiconcat' ? 'sprintf' : $op->name;
+            die "GAP: a $name argument a later argument of the same call writes is not yet"
+              . " lowered -- perl passes the scalar itself, so the call sees the write\n"
+                if ( $op->flags & B::OPf_KIDS() ) && _argument_written_later( $cv, $op );
+        }
         # (A FOREACH ALIASES A CAPTURE VARIABLE, `for my $e ($1)`: what $e
         # reads is the last match when it is read, and the body may match
         # again -- fifth final audit, Q5)
@@ -10317,27 +10338,46 @@ class SoN::FromOptree 0.01 {
         return $$p ? $p->name : q{};
     }
 
-    # _written_before_consumer($cv, $op, $consumer, $key) -> true when an op
-    # run after $op and before $consumer stores into the package scalar $key
-    # by name: `$g .= "!"`, `$g++` in a later argument of the same call.
-    sub _written_before_consumer ($cv, $op, $consumer, $key) {
-        my $o = $op->next;
-        for ( 1 .. 10_000 ) {
-            return 0 unless $o && $$o && $$o != $$consumer;
+    # _argument_written_later($cv, $call) -> true when sprintf/printf (or the
+    # multiconcat perl makes of a "%s"-only sprintf) is passed a scalar that
+    # lives in memory -- a package scalar, the topic, an element -- and a
+    # later argument may write it. Perl passes the scalar itself, so the call
+    # sees the write: `sprintf("%s %s", $g, $g++)` is `2 1` (audit 16, D).
+    # Fails closed: a call, the topic's s/// or tr, a store in a branch, any
+    # element store (audit 11, F2). A `my` scalar is a value: not counted.
+    sub _argument_written_later ($cv, $call) {
+        my $passed = sub ($o) {    # what a passed argument is: its key, 'elem', or undef
+            $o = _strip_null($o);
+            return 'elem' if $o->name =~ /\A(?:aelem|helem)\z/;
             my $g = $o->name eq 'gvsv' ? $o
                   : $o->name eq 'rv2sv' && ( $o->flags & B::OPf_KIDS() ) && _strip_null( $o->first )->name eq 'gv' ? _strip_null( $o->first )
-                  : undef;
-            # (OPf_MOD; not on an argument of the call itself: perl marks
-            # printf's and sprintf's own operands so -- `$g, $g` writes nothing)
-            my $p = eval { $o->parent };
-            $p = $p->parent while $p && $$p && $p->name eq 'null' && eval { ${ $p->parent } };
-            if ( $g && ( $o->flags & 32 ) && !( $p && $$p && $$p == $$consumer ) ) {
-                my $gv = eval { _op_gv( $cv, $g ) };
-                return 1 if $gv && $$gv && _stash_name_key( '$', $gv->STASH->NAME, $gv->NAME ) eq $key;
+                  : return undef;
+            my $gv = eval { _op_gv( $cv, $g ) } or return undef;
+            return $$gv ? _stash_name_key( '$', $gv->STASH->NAME, $gv->NAME ) : undef;
+        };
+        my %seen;
+        for ( my $arg = $call->first; $arg && $$arg; $arg = $arg->sibling ) {
+            if (%seen) {
+                for my $o ( _subtree_ops($arg) ) {
+                    my $n = $o->name;
+                    return 1 if $n =~ /\A(?:entersub|entereval|dofile|require)\z/;
+                    return 1 if $n =~ /\A(?:subst|trans)\z/ && !( $o->flags & B::OPf_STACKED() )
+                        && !( $n eq 'trans' && ( $o->private & B::OPpTRANS_IDENTICAL() ) )
+                        && grep { /::_\z/ } keys %seen;
+                    # (OPf_MOD; not on an argument of the call itself: perl
+                    # marks printf's and sprintf's own operands so -- `$g, $g`)
+                    next unless $o->flags & B::OPf_MOD();
+                    my $p = eval { $o->parent };
+                    $p = $p->parent while $p && $$p && $p->name eq 'null' && eval { ${ $p->parent } };
+                    next if $p && $$p && $$p == $$call;
+                    my $k = $passed->($o);
+                    return 1 if defined $k && $seen{$k};
+                }
             }
-            $o = $o->next;
+            my $k = $passed->($arg);
+            $seen{$k} = 1 if defined $k;
         }
-        return 1;   # (no end found: assume the worst)
+        return 0;
     }
     # _body_may_delete(@ops) -> true when the ops may delete a hash entry: a
     # delete (or a peeped one, multideref's OPpMULTIDEREF_DELETE), or a call
@@ -11384,16 +11424,9 @@ class SoN::FromOptree 0.01 {
                     my $reader = $c && $$c && B::SoN::EffectTable::reads_its_operands($c->name) ? $c
                         : do { my $p = $op->parent; $p = $p->parent while $$p && $p->name eq 'null';
                                $$p && $p->name eq 'multiconcat' && ( $p->private & B::OPpMULTICONCAT_FAKE() ) ? $p : undef };
-                    if ($reader) {
-                        # (BUT PERL PASSES THE SCALAR ITSELF: a later argument's
-                        # write is what the call sees -- `sprintf("%s %s", $g,
-                        # $g++)` is `2 1`, read here as a value `1 1`; audit 16, D)
-                        my $name = $reader->name eq 'multiconcat' ? 'sprintf' : $reader->name;
-                        die "GAP: a $name argument a later argument of the same call writes is not yet"
-                          . " lowered -- perl passes the scalar itself, so the call sees the write\n"
-                            if _written_before_consumer($cv, $op, $reader, $key);
-                        $is_lvalue = 0;
-                    }
+                    # (a later argument's write: _step refuses it at the call --
+                    # _argument_written_later)
+                    $is_lvalue = 0 if $reader;
                 }
                 if ($existing && !$is_lvalue && $forwardable) {
                     # (THE TOPIC ALIASED TO AN ELEMENT is the element as it is

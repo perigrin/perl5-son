@@ -21,6 +21,10 @@ for my $c (
     [ 'kh397, through a second sub', q{my @a = ("b", "a"); sub inner { $a .= "." } sub outer { inner() } my @s = sort { outer(); $a cmp $b } @a; print "[@a][@s]\n";} ],
     [ 'kh399, chop',                 q{my @a = ("bb", "a"); sub cut { chop $a if length $a > 1 } my @s = sort { cut(); $a cmp $b } @a; print "[@a][@s]\n";} ],
     [ 'kh400, a code value',         q{my @a = ("b", "a"); my $f = sub { $a .= "." }; my @s = sort { $f->(); $a cmp $b } @a; print "[@a][@s]\n";} ],
+    # (audit 11, F3: the callee hands $a or $b on to a writer of $_[0])
+    [ 'c1, handed to a writer',      q{my @a = ("b", "a"); sub g { $_[0] .= "." } sub f { g($a) } my @s = sort { f(); $a cmp $b } @a; print "[@a][@s]\n";} ],
+    [ 'c9, $b handed on',            q{my @a = (3, 1, 2); sub g { $_[0]++ } sub f { g($b); 0 } my @s = sort { f() || $a <=> $b } @a; print "[@a][@s]\n";} ],
+    [ 'c12, to a method',            q{package P; sub new { bless {}, shift } sub t { $_[1] .= "."; 0 } package main; my $o = P->new; sub f { $o->t($a) } my @a = ("b", "a"); my @s = sort { f(); $a cmp $b } @a; print "[@a][@s]\n";} ],
 ) {
     my ( $name, $src ) = @$c;
     like gap($src), qr/sort comparator block that calls a sub which may write \$a or \$b/, "$name: refused by name";
@@ -30,6 +34,7 @@ for my $c (
 for my $c (
     [ 'a builtin',             q{my @a = ('b', 'a'); my @s = sort { lc($a) cmp lc($b) } @a; print "[@s]\n";} ],
     [ 'a sub that only reads', q{my @a = ('b', 'a'); sub key { $_[0] } my @s = sort { key($a) cmp key($b) } @a; print "[@s]\n";} ],
+    [ 'handed to a reader',    q{my @a = ('b', 'a'); sub g { lc $_[0] } sub f { g($a) } my @s = sort { f(); $a cmp $b } @a; print "[@s]\n";} ],
     [ 'a method of each',      q{package O; sub v { $_[0]{v} } package main; my @a = map { bless { v => $_ }, 'O' } 'b', 'a'; my @s = sort { $a->v cmp $b->v } @a; print join(",", map { $_->v } @s), "\n";} ],
 ) {
     my ( $name, $src ) = @$c;
