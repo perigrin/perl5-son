@@ -1552,6 +1552,10 @@ class SoN::FromOptree 0.01 {
             map { $_->targ } grep { $_->name eq 'padsv' && $_->targ && !( $_->private & 128 ) } map { _strip_null($_) } @items;
         return 0 unless @targs;
         my @body = _subtree_ops($body);
+        # ($_ IS THE VARIABLE: a write through it -- `$_ .= "!"`, or a sub
+        # handed $_ storing through $_[0] -- writes it. chalk printed `1 2`
+        # for perl's `1! 2!`.)
+        return 1 if _block_writes_topic( $cv, @body );
         for my $t (@targs) {
             return 1 if grep { $_->name eq 'padsv' && $_->targ == $t && ( $_->flags & 32 ) } @body;    # OPf_MOD
             return 1 if grep { SoN::FromOptree::ModSets::stores_var( $cv, $_, "p$t" ) } @body;
@@ -1573,12 +1577,18 @@ class SoN::FromOptree 0.01 {
         my $list = $start->first;
         $list = $list->sibling while $$list && $list->name eq 'pushmark';
         return 0 unless $$list;
+        return _block_writes_topic( $cv, _subtree_ops($list) );
+    }
+    # _block_writes_topic($cv, @ops) -> true when one of @ops writes $_: an
+    # lvalue $_, a s///, tr///, chop or chomp with no target, or $_ handed to
+    # a call whose callee may store through an argument.
+    sub _block_writes_topic ($cv, @ops) {
         my $is_topic = sub ($o) {
             return 0 unless $$o && $o->name eq 'rv2sv' && ($o->flags & 4) && $o->first->name eq 'gv';
             my $gv = _op_gv($cv, $o->first) or return 0;
             return $gv->NAME eq '_' && $gv->STASH->NAME eq 'main';
         };
-        for my $o (_subtree_ops($list)) {
+        for my $o (@ops) {
             # (what the op itself stores: ModSets, as the alias rules ask it)
             return 1 if grep { $_->{loc} eq q{N:$main::_} } SoN::FromOptree::ModSets::_stores($cv, $o);
             # ($_ handed to a call whose callee may store through an argument)
@@ -1601,6 +1611,12 @@ class SoN::FromOptree 0.01 {
         my $list = $start->first;
         $list = $list->sibling while $$list && $list->name eq 'pushmark';
         return 0 unless $$list;
+        # (A LIST OF ELEMENTS WRITTEN OUT -- `grep {...} $x[0]`: each is read
+        # again after the pass, as a value; as a place chalk cannot alias an
+        # element read at no version -- ttrf499)
+        for ( my $k = $list->sibling; $k && $$k; $k = $k->sibling ) {
+            return 0 if _strip_null($k)->name =~ /\A(?:aelem|helem|aelemfast|aelemfast_lex|multideref)\z/;
+        }
         local $SoN::FromOptree::ModSets::KEEP_OWN = 1;   # (the sub's own `my`s count here)
         my @e = ( ( map { SoN::FromOptree::ModSets::_stores($cv, $_) } _subtree_ops($list) ),
                   SoN::FromOptree::ModSets::op_effects($cv, $list) );
@@ -11177,11 +11193,13 @@ class SoN::FromOptree 0.01 {
                 # SO IS A builtin THAT ONLY READS IT -- `blessed($_)` in a
                 # grep read the global `$main::_` (see EffectTable::reads_its_operands).
                 # (and a "%s"-only sprintf, the multiconcat perl makes of it,
-                # keeping sprintf's `sM` operands -- as padsv's and aelem's:
-                # `sprintf("<%s>", $_)` read $_ at no version, kg120)
+                # keeping sprintf's `sM` operands -- OPpMULTICONCAT_FAKE, as
+                # padsv's: `sprintf("<%s>", $_)` read $_ at no version, kg120.
+                # Not `$_ .= 'd'`, a multiconcat that stores -- kb116)
                 $is_lvalue = 0 if $is_lvalue
                     && ( B::SoN::EffectTable::reads_its_operands(_operand_consumer($op))
-                         || _operand_consumer($op) eq 'multiconcat' );
+                         || do { my $p = $op->parent; $p = $p->parent while $$p && $p->name eq 'null';
+                                 $$p && $p->name eq 'multiconcat' && ( $p->private & B::OPpMULTICONCAT_FAKE() ) } );
                 if ($existing && !$is_lvalue && $forwardable) {
                     # (THE TOPIC ALIASED TO AN ELEMENT is the element as it is
                     # now: read again after a store since the pass bound it --

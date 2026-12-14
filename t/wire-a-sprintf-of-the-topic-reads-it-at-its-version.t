@@ -11,7 +11,10 @@ my $dir = tempdir(CLEANUP => 1);
 sub wire ($src) {
     my $f = "$dir/g.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    return JSON::PP->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null));
+    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $err = do { local (@ARGV, $/) = "$dir/err"; <> } // '';
+    return undef if $err =~ /GAP/;   # (refused: no wire to verify)
+    return JSON::PP->new->decode($json);
 }
 
 # Found by chalk's wire-verify.t on probe kg120 once a grep writing $_ was
@@ -23,6 +26,15 @@ for my $src ('$_ = "x"; my $s = sprintf("<%s>", $_); $_ .= "y"; print "$s$_\n";'
     my $w = wire($src);
     ok $w, "a wire: $src";
     is SoN::Verify::verify($w)->{violations}, [], "no violation: $src";
+}
+
+# (`$_ .= 'd'` is a multiconcat too, not a fake one: a store, still lowered --
+# probe kb116, and lw63's per-pass store)
+for my $src (q{my $s = 'abc'; for ($s) { s/b/B/; $_ .= 'd' } print "$s\n";},
+             q{my @a=(1,2); for my $i (1..2) { for (@a) { $_ .= "x" } } print "@a\n";}) {
+    my $w = wire($src);
+    ok $w, "a wire: $src";
+    is SoN::Verify::verify($w)->{violations}, [], "no violation: $src" if $w;
 }
 
 done_testing;

@@ -54,6 +54,12 @@ P
     'a store into a hash the list does not name' => <<'P',
 my @a = (1, 2, 1); my %seen; my @g = grep { !$seen{$_}++ } @a; print "@g\n";
 P
+    # (a list of elements written out, the block storing into their
+    # aggregate: each read again after the pass, as a value -- ttrf499; as
+    # places, chalk cannot alias an element read at no version)
+    'a list of elements whose aggregate the block stores' => <<'P',
+my @x = (1, 2); print join(",", grep { $x[0] = 9; 1 } $x[0]), "\n";
+P
     'a plain predicate' => <<'P',
 my @a = (1, 2, 3, 4); my @g = grep { $_ % 2 } @a; print "@g\n";
 P
@@ -66,7 +72,7 @@ for my $name ( sort keys %case ) {
     # (a block that stores nothing the list names appends the value: nothing
     # can change the element between its read and grep's return, and the
     # deparser spells it)
-    my $place = $name =~ /plain|does not name/ ? 0 : 1;
+    my $place = $name =~ /plain|does not name|list of elements/ ? 0 : 1;
     is [ map { [ $_->{op}, $_->{fields}{place} ? 1 : 0 ] } @k ], [ map { [ 'Subscript', $place ] } @k ],
         $place ? '... each kept element appended as its place' : '... each kept element appended as its value';
 }
