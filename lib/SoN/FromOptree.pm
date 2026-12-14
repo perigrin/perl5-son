@@ -1729,7 +1729,7 @@ class SoN::FromOptree 0.01 {
         push @TRANSLATED, $coderef;
         my $cv = B::svref_2object($coderef);
         die "Not a CODE ref" unless $cv->isa('B::CV');
-        _refuse_args_after_shrink($cv);
+        _refuse_args_after_removal($cv);
         return _translate_from($cv, $cv->START);
     }
 
@@ -2504,8 +2504,8 @@ class SoN::FromOptree 0.01 {
     # arguments, whose OPf_MOD says only that a callee may write $_[N].
     my %PKG_SCALAR_STORED;
     # Whether some op of the program removes elements from an array other than
-    # @_ (_shrinks_an_array): a call may then free what a caller's @_ holds.
-    my $ARRAY_SHRUNK;
+    # @_ (_removes_array_elements): a call may then free what a caller's @_ holds.
+    my $ELEMENTS_REMOVED;
     # The subs some call passes an array's own elements ('pkg::name', or '*'
     # for a call of code not named): perl puts them on the stack unowned, so
     # the callee's @_ loses one the array drops. One a map or foreach alias
@@ -2525,7 +2525,7 @@ class SoN::FromOptree 0.01 {
         $g = _strip_null( $g->first ) if $g && $g->name eq 'rv2cv' && ( $g->flags & B::OPf_KIDS() );
         my $gv = $g && $g->name eq 'gv' ? eval { _op_gv( $cv, $g ) } : undef;
         # (what is passed: `$a[K]`, K > 0, of an array named here survives K
-        # shifts of it -- {key, k}; anything else, k 0: any shrink frees it)
+        # shifts of it -- {key, k}; anything else, k 0: any removal frees it)
         my $e = $ARGS_FROM_ARRAY{ $gv && $$gv ? $gv->STASH->NAME . '::' . $gv->NAME : '*' } //= { k => undef };
         for my $s ( map { _strip_null($_) } @from ) {
             my ( $key, $k ) = $s->name eq 'aelem' ? ( _array_key( $cv, $s->first ), _const_val( $cv, $s->last ) ) : ();
@@ -2558,11 +2558,11 @@ class SoN::FromOptree 0.01 {
         return $gv && $$gv && $gv->NAME eq '_' && eval { $gv->STASH->NAME } eq 'main' ? 1 : 0;
     }
 
-    # _shrinks_an_array($cv, $op) -> $op removes elements from an array that
+    # _removes_array_elements($cv, $op) -> $op removes elements from an array that
     # is not @_: shift, pop or splice of it, `undef @a`, a list assignment to
     # it (not a `my` it declares). Perl's @_ does not own its elements, and
     # one removed from the array it came from reads undef there after.
-    sub _shrinks_an_array ($cv, $op) {
+    sub _removes_array_elements ($cv, $op) {
         my $n = $op->name;
         my $arr = sub ($o) {
             $o = _strip_null($o) if $o && $$o;
@@ -2581,20 +2581,20 @@ class SoN::FromOptree 0.01 {
         return 0;
     }
 
-    # _refuse_args_after_shrink($cv) -- a sub that reads @_ after an op that
-    # shrinks an array, or after a call where the program shrinks one, is
+    # _refuse_args_after_removal($cv) -- a sub that reads @_ after an op that
+    # removes elements from an array, or after a call where a sub removes some, is
     # refused: the element @_ held may be freed (ya57: `21 2` for perl's `2 2`).
-    sub _refuse_args_after_shrink ($cv) {
+    sub _refuse_args_after_removal ($cv) {
         _package_scalars_written();
         my $self = eval { $cv->STASH->NAME . '::' . $cv->GV->NAME } // '';
         # (a call of code not named passes to any sub: shortcut: then only a
-        # sub that shrinks the array itself is refused, not one whose callee
+        # sub that removes elements itself is refused, not one whose callee
         # does -- every module sub reading @_ after a call was refused; upgrade
         # when calls are resolved program-wide)
         my ( $named, $any ) = ( $ARGS_FROM_ARRAY{$self}, $ARGS_FROM_ARRAY{'*'} );
         return unless $named || $any;
         # (how many shifts of one array what it is passed survives: `f($a[1])`
-        # loses $a[1] at the second `shift @a`; 0 -- any shrink frees it)
+        # loses $a[1] at the second `shift @a`; 0 -- any removal frees it)
         my @e = grep { defined } $named, $any;
         my $key = ( grep { ( $_->{key} // '' ) ne ( $e[0]{key} // '' ) } @e ) ? undef : $e[0]{key};
         my $k = defined $key ? ( sort { $a <=> $b } map { $_->{k} } @e )[0] : 0;
@@ -2603,13 +2603,13 @@ class SoN::FromOptree 0.01 {
         while ( my $w = shift @work ) {
             my ( $o, $n ) = @$w;
             next unless $o && $$o && !$seen{ $$o . ':' . $n }++;
-            die "GAP: a sub that reads \@_ after an array may have lost elements is not yet lowered"
+            die "GAP: a sub that reads \@_ after elements may have been removed from an array is not yet lowered"
               . " -- perl's \@_ does not own them, and a removed one reads undef\n"
                 if $n eq 'S' && _is_args_array( $cv, $o );
-            if ( $n ne 'S' && _shrinks_an_array( $cv, $o ) ) {
+            if ( $n ne 'S' && _removes_array_elements( $cv, $o ) ) {
                 $n = $k && $o->name eq 'shift' && ( _array_key( $cv, $o->first ) // '' ) eq $key && $n + 1 <= $k ? $n + 1 : 'S';
             }
-            $n = 'S' if $named && $ARRAY_SHRUNK && $o->name eq 'entersub';
+            $n = 'S' if $named && $ELEMENTS_REMOVED && $o->name eq 'entersub';
             push @work, [ $o->next, $n ];
             push @work, [ $o->other, $n ] if $o->can('other');
         }
@@ -2719,9 +2719,9 @@ class SoN::FromOptree 0.01 {
     sub _scan_op_package_writes ($op, $cv, $mod) {
         return unless ref($op) && $$op;
         my $name = $op->name;
-        # (the program's own body runs while no sub does: only a sub's shrink
+        # (the program's own body runs while no sub does: only a sub's removal
         # can free what a running sub's @_ holds)
-        $ARRAY_SHRUNK ||= $$cv != ${ B::main_cv() } && _shrinks_an_array($cv, $op);
+        $ELEMENTS_REMOVED ||= $$cv != ${ B::main_cv() } && _removes_array_elements($cv, $op);
         _note_args_from_array($cv, $op) if $name eq 'entersub';
         # (a scalar deref of what is no gv, strict refs off: a name made at run time)
         $PKG_SYMBOLIC = 1 if $name eq 'rv2sv' && ( $op->flags & B::OPf_KIDS ) && _strip_null( $op->first )->name ne 'gv'
