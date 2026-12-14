@@ -22,5 +22,11 @@ for my $src (q{sub g { $_[0] .= "!" } my ($x, $y) = (1, 2); my @o = map { g($_);
 }
 # (a block that only reads $_ is lowered)
 unlike err(q{my ($x, $y) = (1, 2); my @o = map { $_ + 1 } ($x, $y); print "@o\n";}), qr/GAP/, 'a reading block is lowered';
+# (a field lives in memory: $_ aliases its cell, and the store is seen --
+# probes kd465, ke106)
+for my $src (q{use v5.38; use experimental 'class'; class P { field $n = 'ab'; method m { my @o = map { s/a/A/; $_ } $n; "@o $n" } } print P->new->m, "\n";},
+             q{use v5.38; use experimental 'class'; class P { field $n = 'ab'; method m { my @o = map { $_ =~ tr/a/A/; $n } $n; "@o $n" } } print P->new->m, "\n";}) {
+    unlike err($src), qr/GAP/, "a field's cell is lowered: $src";
+}
 
 done_testing;

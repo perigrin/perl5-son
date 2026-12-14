@@ -1555,7 +1555,14 @@ class SoN::FromOptree 0.01 {
         # ($_ IS THE VARIABLE: a write through it -- `$_ .= "!"`, or a sub
         # handed $_ storing through $_[0] -- writes it. chalk printed `1 2`
         # for perl's `1! 2!`.)
-        return 1 if _block_writes_topic( $cv, @body );
+        # (only a scalar the walk holds as a value: a field's or a cell's $_
+        # aliases memory, and the store is seen -- kd465, ke106)
+        my $names = eval { $cv->PADLIST->ARRAYelt(0) };
+        my @plain = grep {
+            my $pn = $names ? $names->ARRAYelt($_) : undef;
+            !$ctx->{cell_params}{$_} && !$ctx->{cells}{$_} && !( ref $pn eq 'B::PADNAME' && SoN::FieldInfo::is_field($pn) )
+        } @targs;
+        return 1 if @plain && _block_writes_topic( $cv, @body );
         for my $t (@targs) {
             return 1 if grep { $_->name eq 'padsv' && $_->targ == $t && ( $_->flags & 32 ) } @body;    # OPf_MOD
             return 1 if grep { SoN::FromOptree::ModSets::stores_var( $cv, $_, "p$t" ) } @body;
