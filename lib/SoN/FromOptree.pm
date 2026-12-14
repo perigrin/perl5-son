@@ -10194,6 +10194,25 @@ class SoN::FromOptree 0.01 {
                 && eval { ${ $p->parent } };
         return $$p ? $p->name : q{};
     }
+
+    # _written_before_consumer($cv, $op, $consumer, $key) -> true when an op
+    # run after $op and before $consumer stores into the package scalar $key
+    # by name: `$g .= "!"`, `$g++` in a later argument of the same call.
+    sub _written_before_consumer ($cv, $op, $consumer, $key) {
+        my $o = $op->next;
+        for ( 1 .. 10_000 ) {
+            return 0 unless $o && $$o && $$o != $$consumer;
+            my $g = $o->name eq 'gvsv' ? $o
+                  : $o->name eq 'rv2sv' && ( $o->flags & B::OPf_KIDS() ) && _strip_null( $o->first )->name eq 'gv' ? _strip_null( $o->first )
+                  : undef;
+            if ( $g && ( $o->flags & 32 ) ) {   # OPf_MOD
+                my $gv = eval { _op_gv( $cv, $g ) };
+                return 1 if $gv && $$gv && _stash_name_key( '$', $gv->STASH->NAME, $gv->NAME ) eq $key;
+            }
+            $o = $o->next;
+        }
+        return 1;   # (no end found: assume the worst)
+    }
     # _body_may_delete(@ops) -> true when the ops may delete a hash entry: a
     # delete (or a peeped one, multideref's OPpMULTIDEREF_DELETE), or a call
     # where the program deletes anywhere or runs code it cannot see
@@ -11226,10 +11245,23 @@ class SoN::FromOptree 0.01 {
                 # keeping sprintf's `sM` operands -- OPpMULTICONCAT_FAKE, as
                 # padsv's: `sprintf("<%s>", $_)` read $_ at no version, kg120.
                 # Not `$_ .= 'd'`, a multiconcat that stores -- kb116)
-                $is_lvalue = 0 if $is_lvalue
-                    && ( B::SoN::EffectTable::reads_its_operands(_operand_consumer($op))
-                         || do { my $p = $op->parent; $p = $p->parent while $$p && $p->name eq 'null';
-                                 $$p && $p->name eq 'multiconcat' && ( $p->private & B::OPpMULTICONCAT_FAKE() ) } );
+                if ($is_lvalue) {
+                    my $c = eval { $op->parent };   # (_operand_consumer's walk, to the op)
+                    $c = $c->parent while $c && $$c && $c->name =~ /\A(?:null|cond_expr|and|or|dor)\z/ && eval { ${ $c->parent } };
+                    my $reader = $c && $$c && B::SoN::EffectTable::reads_its_operands($c->name) ? $c
+                        : do { my $p = $op->parent; $p = $p->parent while $$p && $p->name eq 'null';
+                               $$p && $p->name eq 'multiconcat' && ( $p->private & B::OPpMULTICONCAT_FAKE() ) ? $p : undef };
+                    if ($reader) {
+                        # (BUT PERL PASSES THE SCALAR ITSELF: a later argument's
+                        # write is what the call sees -- `sprintf("%s %s", $g,
+                        # $g++)` is `2 1`, read here as a value `1 1`; audit 16, D)
+                        my $name = $reader->name eq 'multiconcat' ? 'sprintf' : $reader->name;
+                        die "GAP: a $name argument a later argument of the same call writes is not yet"
+                          . " lowered -- perl passes the scalar itself, so the call sees the write\n"
+                            if _written_before_consumer($cv, $op, $reader, $key);
+                        $is_lvalue = 0;
+                    }
+                }
                 if ($existing && !$is_lvalue && $forwardable) {
                     # (THE TOPIC ALIASED TO AN ELEMENT is the element as it is
                     # now: read again after a store since the pass bound it --
