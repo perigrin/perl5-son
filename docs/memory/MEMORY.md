@@ -1,3 +1,8 @@
+- [Self-host loop and gate tiers](self-host-loop-and-gate-tiers.md) — fix the lightest failing t/ file; check census + corpus-gate + deparse; ratchet +1 pushes; suites/probes on demand
+- [Chalk is not an inliner](chalk-is-not-an-inliner.md) — skip's `last SKIP` is Unwind leave + a Leave edge, not inlining (unwound in 45cab4d80)
+- [Compiles clean means every call shape](compiles-clean-means-every-call-shape.md) — Test::Chalk's claim was only its probes; one program of every t/ call shape, addresses masked
+- [A prototype sets an argument's context](a-prototype-sets-an-argument-s-context.md) — is's `$` makes a slice scalar (Coerce List->Scalar); a one-value call is one argument; list qx to is() was a test bug
+- [Do not export HOME when committing](do-not-export-home-when-committing.md) — HOME=/home/runner on the test command only
 - [Cause: && / || truth](census-cause-and-or-truth.md) — any scalar by _ensure_i1; xor; an Array LHS stays refused (perl yields the count); 222 -> 225
 - [Cause: run-time dispatch](census-cause-runtime-dispatch.md) — dispatch by bless table over packages declaring the sub; refuse classes lacking it; producer memory flag wholesale miscompiled 124; 220 -> 222
 - [Cause: split](census-cause-split.md) — literal/awk/chars split as views, trailing empties dropped by a keep count; regex refused; 218 -> 220
