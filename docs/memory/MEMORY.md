@@ -1,3 +1,4 @@
+- [Push only pu](push-only-pu.md) — the owner: "only push pu"; fast-forward it, no work-branch push
 - [Self-host loop and gate tiers](self-host-loop-and-gate-tiers.md) — fix the lightest failing t/ file; check census + corpus-gate + deparse; ratchet +1 pushes; suites/probes on demand
 - [Chalk is not an inliner](chalk-is-not-an-inliner.md) — skip's `last SKIP` is Unwind leave + a Leave edge, not inlining (unwound in 45cab4d80)
 - [Compiles clean means every call shape](compiles-clean-means-every-call-shape.md) — Test::Chalk's claim was only its probes; one program of every t/ call shape, addresses masked
