@@ -32,6 +32,8 @@ for my $c (
     [ 'nothing writes it',          q{our $x = "a"; sub f { "b" } $x = $x . "-" . lc("C"); print "$x\n";} ],
     [ 'another scalar assigned',    q{our ($x, $y) = ("a", "b"); $y = $x . ($y = "c"); print "$y\n";} ],
     [ 'a my scalar',                q{my $x = "a"; sub f { "b" } $x = $x . f(); print "$x\n";} ],
+    # .= puts the target first; perl appends to it after the operands run
+    [ 'xxu59, an append',           q{our $x = 1; sub c { $x = 3; 2 } $x .= c() . $x; print "$x\n";} ],
 ) {
     my ( $name, $src ) = @$c;
     is gap($src), undef, "$name: lowered";

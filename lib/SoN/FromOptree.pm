@@ -8327,7 +8327,7 @@ class SoN::FromOptree 0.01 {
         # audit 12, G1: n22 `ab` for perl's `zb`)
         die "GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet"
           . " lowered -- perl reads the scalar when the concatenation runs\n"
-            if $op->name eq 'multiconcat' && !( $op->private & B::OPpMULTICONCAT_FAKE() )
+            if $op->name eq 'multiconcat' && !( $op->private & ( B::OPpMULTICONCAT_FAKE() | B::OPpMULTICONCAT_APPEND() ) )
             && ( $op->flags & B::OPf_STACKED() ) && ( $op->flags & B::OPf_KIDS() ) && _argument_written_later( $cv, $op, 1 );
         # (A FOREACH ALIASES A CAPTURE VARIABLE, `for my $e ($1)`: what $e
         # reads is the last match when it is read, and the body may match
