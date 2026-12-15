@@ -25,6 +25,11 @@ for my $c (
     [ 'c1, handed to a writer',      q{my @a = ("b", "a"); sub g { $_[0] .= "." } sub f { g($a) } my @s = sort { f(); $a cmp $b } @a; print "[@a][@s]\n";} ],
     [ 'c9, $b handed on',            q{my @a = (3, 1, 2); sub g { $_[0]++ } sub f { g($b); 0 } my @s = sort { f() || $a <=> $b } @a; print "[@a][@s]\n";} ],
     [ 'c12, to a method',            q{package P; sub new { bless {}, shift } sub t { $_[1] .= "."; 0 } package main; my $o = P->new; sub f { $o->t($a) } my @a = ("b", "a"); my @s = sort { f(); $a cmp $b } @a; print "[@a][@s]\n";} ],
+    # (audit 12, G2: a sort outside package main uses that package's $a and $b)
+    [ 'x22, in package P',         q{package P; my @a = ("b", "a"); sub f { $a .= "." } my @s = sort { f(); $a cmp $b } @a; print "[@a][@s]\n";} ],
+    [ 'n28, P handed to a writer',  q{package P; my @a = ("b", "a"); sub g { $_[0] .= "." } sub f { g($P::a) } my @s = sort { f(); $a cmp $b } @a; print "[@a][@s]\n";} ],
+    [ 'y15, a package block in main', q{my @a = ("b", "a"); my @s; { package P; sub f { $a .= "." } @s = sort { f(); $a cmp $b } @a } print "[@a][@s]\n";} ],
+    [ 'y16, a package inside a sub', q{sub srt { package P; my @a = ("b", "a"); sub f { $a .= "." } my @s = sort { f(); $a cmp $b } @a; "[@a][@s]" } print srt(), "\n";} ],
 ) {
     my ( $name, $src ) = @$c;
     like gap($src), qr/sort comparator block that calls a sub which may write \$a or \$b/, "$name: refused by name";

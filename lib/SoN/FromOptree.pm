@@ -1785,7 +1785,7 @@ class SoN::FromOptree 0.01 {
         my $pkg = eval { $cv->STASH->NAME } // 'main';
         die "GAP: a sort comparator block that calls a sub which may write \$a or \$b"
           . " is not yet lowered -- they alias the elements, and the body reads them as values\n"
-            if ( _scalar_stored("\$${pkg}::a") || _scalar_stored("\$${pkg}::b") || _ab_handed_to_a_writer($pkg) )
+            if _ab_may_be_written($pkg)
             && grep { $_->isa('SoN::IR::Node::Call') && $_->dispatch_kind ne 'builtin' } $graph->nodes->@*;
         return $graph;
     }
@@ -2672,6 +2672,16 @@ class SoN::FromOptree 0.01 {
     # scalar by name: _scalar_written without the call arguments.
     # _ab_handed_to_a_writer($pkg) -> whether some call hands that package's
     # $a or $b to a sub that may write an argument
+    # _ab_may_be_written($pkg) -> whether $a or $b of $pkg, or of any package
+    # whose $a or $b some op stores or hands to a call, may be written: perl
+    # sorts with the CURRENT package's, which may not be the sub's stash
+    # (audit 12, G2: `package P; ... sort { f(); ... }` in main's file)
+    sub _ab_may_be_written ($pkg) {
+        _package_scalars_written();
+        my %pkgs = map { $_ => 1 } $pkg, map( { $_->[2] } @AB_HANDED ),
+            map { /\A\$(.+)::[ab]\z/s ? $1 : () } keys %PKG_SCALAR_STORED;
+        return scalar grep { _scalar_stored("\$${_}::a") || _scalar_stored("\$${_}::b") || _ab_handed_to_a_writer($_) } sort keys %pkgs;
+    }
     sub _ab_handed_to_a_writer ($pkg) {
         _package_scalars_written();
         return scalar grep { $_->[2] eq $pkg && _call_may_write_an_argument( $_->[0], $_->[1] ) } @AB_HANDED;
@@ -8313,6 +8323,12 @@ class SoN::FromOptree 0.01 {
               . " lowered -- perl passes the scalar itself, so the call sees the write\n"
                 if ( $op->flags & B::OPf_KIDS() ) && _argument_written_later( $cv, $op );
         }
+        # (`$x = $x . E`: perl reads $x when the concatenation runs, after E --
+        # audit 12, G1: n22 `ab` for perl's `zb`)
+        die "GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet"
+          . " lowered -- perl reads the scalar when the concatenation runs\n"
+            if $op->name eq 'multiconcat' && !( $op->private & B::OPpMULTICONCAT_FAKE() )
+            && ( $op->flags & B::OPf_STACKED() ) && ( $op->flags & B::OPf_KIDS() ) && _argument_written_later( $cv, $op, 1 );
         # (A FOREACH ALIASES A CAPTURE VARIABLE, `for my $e ($1)`: what $e
         # reads is the last match when it is read, and the body may match
         # again -- fifth final audit, Q5)
@@ -10347,7 +10363,9 @@ class SoN::FromOptree 0.01 {
     # element store (audit 11, F2). A `my` scalar is a value: not counted.
     # printf: chalk reads its list by alias when it runs, so only a package
     # scalar a later argument writes itself is refused there.
-    sub _argument_written_later ($cv, $call) {
+    # With $target (a STACKED multiconcat, `$x = $x . E`): the last kid is the
+    # scalar assigned, and only an operand that is that scalar counts.
+    sub _argument_written_later ($cv, $call, $target = 0) {
         my $by_alias = $call->name eq q{prtf};
         my $passed = sub ($o) {    # what a passed argument is: its key, 'elem', or undef
             $o = _strip_null($o);
@@ -10358,8 +10376,12 @@ class SoN::FromOptree 0.01 {
             my $gv = eval { _op_gv( $cv, $g ) } or return undef;
             return $$gv ? _stash_name_key( '$', $gv->STASH->NAME, $gv->NAME ) : undef;
         };
+        my @args;
+        for ( my $arg = $call->first; $arg && $$arg; $arg = $arg->sibling ) { push @args, $arg }
+        my $assigned = $target ? $passed->( pop @args ) : undef;
+        return 0 if $target && !defined $assigned;
         my %seen;
-        for ( my $arg = $call->first; $arg && $$arg; $arg = $arg->sibling ) {
+        for my $arg (@args) {
             if (%seen) {
                 for my $o ( _subtree_ops($arg) ) {
                     my $n = $o->name;
@@ -10367,6 +10389,10 @@ class SoN::FromOptree 0.01 {
                     return 1 if !$by_alias && $n =~ /\A(?:subst|trans)\z/ && !( $o->flags & B::OPf_STACKED() )
                         && !( $n eq 'trans' && ( $o->private & B::OPpTRANS_IDENTICAL() ) )
                         && grep { /::_\z/ } keys %seen;
+                    # (map and grep alias $_ to each element; a match sets the captures)
+                    return 1 if !$by_alias && $n =~ /\A(?:mapwhile|grepwhile)\z/ && $seen{elem};
+                    return 1 if !$by_alias && $n =~ /\A(?:match|subst|split|qr)\z/
+                        && grep { /::(?:[0-9]+|[&`'+])\z/ } keys %seen;
                     # (OPf_MOD; not on an argument of the call itself: perl
                     # marks printf's and sprintf's own operands so -- `$g, $g`)
                     next unless $o->flags & B::OPf_MOD();
@@ -10378,7 +10404,7 @@ class SoN::FromOptree 0.01 {
                 }
             }
             my $k = $passed->($arg);
-            $seen{$k} = 1 if defined $k;
+            $seen{$k} = 1 if defined $k && ( !$target || $k eq $assigned );
         }
         return 0;
     }

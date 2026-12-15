@@ -151,6 +151,10 @@
   (read-unversioned `$g`/`$_`; refused by the loader, L13). `_run1.log` is the
   sweep of all 400 at producer d7071645, chalk 4756d644e. The other 313 are
   chalk's `kh*` rows.
+  `probes/m/`: the 130 probes of the 2026-12-15 audit 12
+  (../2026-12-15-memory-model-final-audit-12.md): 22 WRONG at producer
+  a0e5fab9 (G1 `$x = $x . E`, G2 sort outside package main, G3 sprintf map/grep
+  and `$1`), all refused by name after.
 - `tools/`: the audit's scripts -- `ch.sh`/`runp.sh` (run a probe: B::SoN,
   then chalk T2, then lli, against perl), `d.pl`/`dump.pl` (compact wire
   dump), `census.pl` (which effects are on the memory chain),

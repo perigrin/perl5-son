@@ -29,6 +29,11 @@ for my $c (
     [ 'd32, a my array element', q{my @a = (1); my $s = sprintf("%s %s", $a[0], $a[0]++); print "$s\n";} ],
     [ 'g10, an element assigned', q{my @a = (1, 2); my $s = sprintf("%s %s", $a[1], ($a[1] = 7)); print "$s\n";} ],
     [ 'g11, through a reference', q{my $r = { k => 1 }; my $s = sprintf("%s %s", $r->{k}, $r->{k}++); print "$s\n";} ],
+    # (audit 12, G3: an element written through $_ by a later map or grep; $1 changed by a later match)
+    [ 'n06, map writes an element', q{my @a = (1, 2); my $s = sprintf("%s %s", $a[0], scalar(map { $_++ } @a)); print "$s @a\n";} ],
+    [ 'x16, grep writes an element', q{my @a = (1, 2); my $s = sprintf("%s %s", $a[0], scalar(grep { $_ .= "x" } @a)); print "$s @a\n";} ],
+    [ 'n10, a later match, $1',     q{"ab" =~ /(a)/; my $s = sprintf("%s %s", $1, ("b" =~ /(b)/ ? 1 : 0)); print "$s\n";} ],
+    [ 'x15, a later match in scalar', q{"ab" =~ /(a)/; my $s = sprintf("%s %s", $1, scalar("b" =~ /(b)/)); print "$s\n";} ],
 ) {
     my ( $name, $src ) = @$c;
     like gap($src), qr/sprintf argument a later argument of the same call writes/, "$name: refused by name";
