@@ -155,6 +155,11 @@
   (../2026-12-15-memory-model-final-audit-12.md): 22 WRONG at producer
   a0e5fab9 (G1 `$x = $x . E`, G2 sort outside package main, G3 sprintf map/grep
   and `$1`), all refused by name after.
+  `probes/n/`: the 351 probes of the 2026-12-15 audit 13
+  (../2026-12-15-memory-model-final-audit-13.md). `_run1.log` is their sweep at
+  producer 7f4d3de3, chalk abb236784: 16 WRONG (H1 `$$r = $$r . E`, H2
+  `$x = $x . ($x =~ tr///)`), and x05/x07, perl's own freed-SV garbage, not
+  counted. `_wrong-confirm.log`: each WRONG run against perl twice.
 - `tools/`: the audit's scripts -- `ch.sh`/`runp.sh` (run a probe: B::SoN,
   then chalk T2, then lli, against perl), `d.pl`/`dump.pl` (compact wire
   dump), `census.pl` (which effects are on the memory chain),

@@ -1,0 +1,351 @@
+a01.pl SAME 
+a02.pl SAME 
+a03.pl SAME 
+a04.pl SAME 
+a05.pl REFUSED B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
+a06.pl SAME 
+a07.pl SAME 
+a08.pl SAME 
+a09.pl SAME 
+a10.pl SAME 
+a11.pl SAME 
+a12.pl SAME 
+a13.pl SAME 
+a14.pl REFUSED GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+a15.pl REFUSED GAP: T2: out of its slices (a slice of an array B::SoN reads at no version, aliased where it may be written)
+a16.pl REFUSED B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+a17.pl REFUSED GAP: T2: out of its slices (a list perl may alias (Phi) passed where a sub writes @_)
+a18.pl REFUSED load: from_json failed: GAP: main::f, which the program calls, is refused in its module: GAP: a write to a foreach iterator over @_ is not yet lowered -- @_ aliases t
+a19.pl SAME 
+a20.pl SAME 
+a21.pl SAME 
+a22.pl SAME 
+a23.pl REFUSED B::SoN: GAP: a foreach whose body writes its alias and may reshape the array (a shift, push, splice, list assign or call) not yet lowered
+a24.pl SAME 
+a25.pl SAME 
+a26.pl SAME 
+a27.pl SAME 
+a28.pl REFUSED GAP: T2: out of its slices (a reference to what is not an array)
+a29.pl SAME 
+a30.pl REFUSED B::SoN: GAP: a reference to a package foreach iterator is not yet lowered -- the alias is a binding, and the reference names the global
+a31.pl REFUSED B::SoN: GAP: a loop body writes an aggregate after a read that flattened it (1), where its header's scan does not show the write, not yet lowered
+a32.pl REFUSED B::SoN: GAP: an element operand is read by alias and a later operand calls code whose stores cannot be known here (a dynamic method or code ref, a string eval, a sub ou
+c01.pl SAME 
+c02.pl SAME 
+c03.pl SAME 
+c04.pl SAME 
+c05.pl SAME 
+c06.pl SAME 
+c07.pl SAME 
+c08.pl SAME 
+c09.pl SAME 
+c10.pl SAME 
+c11.pl SAME 
+c12.pl SAME 
+c13.pl SAME 
+c14.pl REFUSED B::SoN: GAP: a sprintf argument a later argument of the same call writes is not yet lowered -- perl passes the scalar itself, so the call sees the write
+c15.pl SAME 
+c16.pl SAME 
+c17.pl SAME 
+c18.pl SAME 
+c19.pl REFUSED B::SoN: GAP: `||=` into something other than a lexical scalar or an element
+c20.pl REFUSED B::SoN: GAP: `//=` into something other than a lexical scalar or an element
+c21.pl SAME 
+c22.pl SAME 
+c23.pl SAME 
+c24.pl SAME 
+c25.pl SAME 
+c26.pl SAME 
+c27.pl SAME 
+c28.pl SAME 
+c29.pl SAME 
+c30.pl SAME 
+c31.pl SAME 
+c32.pl SAME 
+c33.pl SAME 
+c34.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+c35.pl SAME 
+c36.pl SAME 
+c37.pl SAME 
+c38.pl SAME 
+c39.pl SAME 
+c40.pl SAME 
+d01.pl WRONG got=[az ] want=[zz ]
+d02.pl WRONG got=[ab ] want=[zb ]
+d03.pl REFUSED GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+d04.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+d05.pl SAME 
+d06.pl SAME 
+d07.pl SAME 
+d08.pl SAME 
+d09.pl WRONG got=[a-b ] want=[z-b ]
+d10.pl WRONG got=[ab ] want=[zb ]
+d11.pl SAME 
+d12.pl SAME 
+d13.pl WRONG got=[ab ] want=[zb ]
+d14.pl WRONG got=[a1 ] want=[z1 ]
+d15.pl WRONG got=[ab ] want=[zb ]
+d16.pl SAME 
+d17.pl SAME 
+d18.pl WRONG got=[ab ] want=[zb ]
+e01.pl SAME 
+e02.pl SAME 
+e03.pl SAME 
+e04.pl SAME 
+e05.pl SAME 
+e06.pl SAME 
+e07.pl SAME 
+e08.pl SAME 
+e09.pl SAME 
+e10.pl SAME 
+e11.pl SAME 
+e12.pl SAME 
+e13.pl SAME 
+e14.pl SAME 
+e15.pl SAME 
+e16.pl REFUSED B::SoN: GAP: an until whose condition is not a negatable comparison is not yet lowered
+e17.pl SAME 
+e18.pl SAME 
+e19.pl REFUSED B::SoN: GAP: a block eval whose body rebinds a variable from outside it is not yet lowered -- after a die the variable holds what the body had stored by then, which the
+e20.pl REFUSED no program graph
+e21.pl SAME 
+e22.pl SAME 
+g01.pl REFUSED GAP: T2: out of its slices (a reference to what is not an array)
+g02.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g03.pl REFUSED GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+g04.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g05.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g06.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g07.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g08.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g09.pl WRONG got=[ab ] want=[zb ]
+g10.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g11.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g12.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g13.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g14.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g15.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g16.pl SAME 
+g17.pl SAME 
+g18.pl SAME 
+g19.pl SAME 
+g20.pl REFUSED load: from_json failed: GAP: wire invariant L13: main::__PROGRAM__: EntryDef#2 reads changeable state (package: EntryDef $x) at no memory version: when it is read is
+g21.pl SAME 
+g22.pl SAME 
+g23.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g24.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g25.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g26.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g27.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g28.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g29.pl SAME 
+g30.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g31.pl WRONG got=[a1 ] want=[z1 ]
+g32.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g33.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g34.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g35.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g36.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g37.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g38.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g39.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+g40.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+h01.pl SAME 
+h02.pl SAME 
+h03.pl SAME 
+h04.pl SAME 
+h05.pl SAME 
+h06.pl SAME 
+h07.pl SAME 
+h08.pl SAME 
+h09.pl SAME 
+h10.pl SAME 
+h11.pl SAME 
+h12.pl SAME 
+h13.pl SAME 
+h14.pl SAME 
+h15.pl SAME 
+h16.pl SAME 
+h17.pl REFUSED GAP: T2: out of its slices (Call builtin splice)
+h18.pl REFUSED GAP: T2: out of its slices (Call builtin splice)
+h19.pl SAME 
+h20.pl SAME 
+h21.pl REFUSED B::SoN: GAP: an in-place reverse of an array other than a plain lexical is not yet lowered -- the sorted list must be stored back where others can see it
+h22.pl SAME 
+k01.pl SAME 
+k02.pl REFUSED B::SoN: GAP: an anonymous sub closing over $i is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+k03.pl SAME 
+k04.pl SAME 
+k05.pl SAME 
+k06.pl SAME 
+k07.pl SAME 
+k08.pl SAME 
+k09.pl SAME 
+k10.pl SAME 
+k11.pl REFUSED B::SoN: GAP: an anonymous sub closing over $i is not yet lowered -- it is built once per pass of a loop that gives it a fresh variable, and its lifted body reads one
+k12.pl REFUSED GAP: T2: out of its slices (a captured variable that is not one kept in memory)
+k13.pl SAME 
+k14.pl SAME 
+k15.pl SAME 
+k16.pl SAME 
+k17.pl SAME 
+k18.pl SAME 
+k19.pl SAME 
+k20.pl SAME 
+k21.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+k22.pl SAME 
+l01.pl SAME 
+l02.pl SAME 
+l03.pl REFUSED GAP: T2: out of its slices (a local)
+l04.pl SAME 
+l05.pl SAME 
+l06.pl SAME 
+l07.pl SAME 
+l08.pl SAME 
+l09.pl REFUSED GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+l10.pl SAME 
+l11.pl SAME 
+l12.pl SAME 
+l13.pl SAME 
+l14.pl SAME 
+l15.pl SAME 
+l16.pl REFUSED B::SoN: GAP: an anonymous sub closing over $x has a capture that does not resolve to a slot in the enclosing pad (a nested closure's grandparent capture)
+l17.pl SAME 
+l18.pl SAME 
+l19.pl SAME 
+l20.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+m01.pl REFUSED B::SoN: GAP: a sprintf argument a later argument of the same call writes is not yet lowered -- perl passes the scalar itself, so the call sees the write
+m02.pl REFUSED GAP: T2: out of its slices (the match variable $& (B::SoN ties it to no match))
+m03.pl REFUSED GAP: T2: out of its slices (the match variable $& (B::SoN ties it to no match))
+m04.pl REFUSED B::SoN: GAP: a sprintf argument a later argument of the same call writes is not yet lowered -- perl passes the scalar itself, so the call sees the write
+m05.pl REFUSED B::SoN: GAP: an SV perl hands on (rv2sv) is read when its consumer runs, after a later operand may store it -- not yet lowered
+m06.pl REFUSED B::SoN: GAP: a sprintf argument a later argument of the same call writes is not yet lowered -- perl passes the scalar itself, so the call sees the write
+m07.pl REFUSED B::SoN: GAP: an SV perl hands on (rv2sv) is read when its consumer runs, after a later operand may store it -- not yet lowered
+m08.pl SAME 
+m09.pl REFUSED GAP: T2: out of its slices (a hash element of a named hash)
+m10.pl SAME 
+m11.pl REFUSED GAP: T2: out of its slices (an array that is not a `my` array (EntryDef -))
+m12.pl REFUSED GAP: T2: out of its slices (EntryDef)
+m13.pl REFUSED GAP: T2: out of its slices (EntryDef)
+m14.pl REFUSED GAP: T2: out of its slices (the match variable $' (B::SoN ties it to no match))
+r01.pl SAME 
+r02.pl SAME 
+r03.pl SAME 
+r04.pl SAME 
+r05.pl SAME 
+r06.pl SAME 
+r07.pl SAME 
+r08.pl REFUSED B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+r09.pl SAME 
+r10.pl SAME 
+r11.pl SAME 
+r12.pl SAME 
+r13.pl SAME 
+r14.pl SAME 
+r15.pl SAME 
+r16.pl SAME 
+r17.pl SAME 
+r18.pl SAME 
+r19.pl REFUSED GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+r20.pl SAME 
+r21.pl SAME 
+r22.pl SAME 
+r23.pl SAME 
+r24.pl SAME 
+r25.pl SAME 
+r26.pl SAME 
+r27.pl REFUSED B::SoN: GAP: an element operand is read by alias and a later operand (or a sub it calls) may reshape its container or replace what holds it -- not yet lowered
+r28.pl SAME 
+r29.pl SAME 
+r30.pl SAME 
+r31.pl SAME 
+r32.pl SAME 
+r33.pl REFUSED GAP: T2: out of its slices (a slice of kind )
+r34.pl SAME 
+r35.pl SAME 
+r36.pl SAME 
+s01.pl SAME 
+s02.pl REFUSED B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+s03.pl REFUSED B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+s04.pl REFUSED GAP: T2: out of its slices (a sort comparator with no body)
+s05.pl SAME 
+s06.pl SAME 
+s07.pl REFUSED GAP: T2: out of its slices (a sort comparator with no body)
+s08.pl REFUSED GAP: T2: out of its slices (a sort comparator with no body)
+s09.pl REFUSED GAP: T2: out of its slices (a sort comparator with no body)
+s10.pl REFUSED GAP: T2: out of its slices (a sort comparator with no body)
+s11.pl REFUSED GAP: T2: out of its slices (a sort comparator with no body)
+s12.pl REFUSED GAP: T2: out of its slices (a sort comparator with no body)
+s13.pl REFUSED B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+s14.pl SAME 
+s15.pl SAME 
+s16.pl REFUSED GAP: T2: out of its slices (a list perl may alias (Call) passed where a sub writes @_)
+s17.pl REFUSED B::SoN: GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:) whose body may store into it is not yet lowered -- the wire
+s18.pl REFUSED GAP: T2: out of its slices (a sort comparator with no body)
+s19.pl REFUSED GAP: T2: out of its slices (a sort comparator with no body)
+s20.pl SAME 
+s21.pl REFUSED GAP: T2: out of its slices (a sort comparator with no body)
+s22.pl REFUSED B::SoN: GAP: a sort comparator that may write $a or $b is not yet lowered -- perl aliases them to the elements it sorts
+t01.pl WRONG got=[a1 ] want=[z1 ]
+t02.pl WRONG got=[a1 ] want=[z1 ]
+t03.pl SAME 
+t04.pl SAME 
+t05.pl SAME 
+t06.pl SAME 
+t07.pl SAME 
+t08.pl REFUSED B::SoN: GAP: a foreach over a scalar variable its body may write is not yet lowered -- the iterator is perl's alias of the variable, and the walk binds it to the value
+t09.pl WRONG got=[a1 ] want=[z1 ]
+t10.pl WRONG got=[a1c ] want=[z1c ]
+t11.pl SAME 
+t12.pl SAME 
+t13.pl SAME 
+t14.pl SAME 
+t15.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+u01.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+u02.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+u03.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+u04.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+u05.pl REFUSED GAP: T2: out of its slices (a scalar deref where a reference T2 does not make may reach it)
+u06.pl REFUSED B::SoN: GAP: s/// on a target that is not a named scalar (an element, a dereference or an assignment) not yet lowered
+u07.pl WRONG got=[az1z2 ] want=[z2z2 ]
+u08.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+u09.pl WRONG got=[ab ] want=[bb ]
+u10.pl SAME 
+u11.pl REFUSED GAP: T2: out of its slices (an argument perl aliases (PostfixDeref) passed where a sub writes @_)
+u12.pl SAME 
+w01.pl SAME 
+w02.pl SAME 
+w03.pl SAME 
+w04.pl SAME 
+w05.pl SAME 
+w06.pl SAME 
+w07.pl SAME 
+w08.pl SAME 
+w09.pl SAME 
+w10.pl SAME 
+w11.pl SAME 
+w12.pl SAME 
+w13.pl SAME 
+w14.pl SAME 
+w15.pl SAME 
+w16.pl REFUSED B::SoN: GAP: a concatenation assigned to a scalar it reads, whose later operand may write that scalar, is not yet lowered -- perl reads the scalar when the concatenatio
+x01.pl SAME 
+x02.pl SAME 
+x03.pl SAME 
+x04.pl REFUSED B::SoN: GAP: a hash flattened into a list hands on its value scalars, which a later item or the callee may store before they are read -- the wire passes the hash's valu
+x05.pl WRONG got=[1,2,x ] want=[x,,x ]
+x06.pl SAME 
+x07.pl WRONG got=[1,2,5 ] want=[,,5 ]
+x08.pl REFUSED B::SoN: GAP: a list item perl aliases element by element (an aggregate, a slice, values, reverse, sort, grep, or a ?: of them) is read when its list is used, and a late
+x09.pl REFUSED load: from_json failed: GAP: wire invariant L12: main::__PROGRAM__: Assign#12 is a record (a binding, no store) of package-var: its stores would never be made
+x10.pl SAME 
+x11.pl SAME 
+x12.pl SAME 
+x13.pl SAME 
+x14.pl SAME 
+x15.pl SAME 
+x16.pl REFUSED GAP: T2: out of its slices (a slice taken as a scalar (Coerce))
+x17.pl SAME 
+x18.pl SAME 
+x19.pl SAME 
+x20.pl SAME 

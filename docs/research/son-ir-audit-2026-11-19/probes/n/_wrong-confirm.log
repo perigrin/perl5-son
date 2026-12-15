@@ -1,0 +1,48 @@
+g09 perl=zb 
+g31 perl=z1 
+d01 perl=zz 
+d02 perl=zb 
+d09 perl=z-b 
+d10 perl=zb 
+d13 perl=zb 
+d14 perl=z1 
+d15 perl=zb 
+d18 perl=zb 
+t01 perl=z1 
+t02 perl=z1 
+t09 perl=z1 
+t10 perl=z1c 
+g09 perl=zb 
+g31 perl=z1 
+d01 perl=zz 
+d02 perl=zb 
+d09 perl=z-b 
+d10 perl=zb 
+d13 perl=zb 
+d14 perl=z1 
+d15 perl=zb 
+d18 perl=zb 
+t01 perl=z1 
+t02 perl=z1 
+t09 perl=z1 
+t10 perl=z1c 
+g09.pl WRONG got=[ab ] want=[zb ]
+g31.pl WRONG got=[a1 ] want=[z1 ]
+d01.pl WRONG got=[az ] want=[zz ]
+d02.pl WRONG got=[ab ] want=[zb ]
+d09.pl WRONG got=[a-b ] want=[z-b ]
+d10.pl WRONG got=[ab ] want=[zb ]
+d13.pl WRONG got=[ab ] want=[zb ]
+d14.pl WRONG got=[a1 ] want=[z1 ]
+d15.pl WRONG got=[ab ] want=[zb ]
+d18.pl WRONG got=[ab ] want=[zb ]
+t01.pl WRONG got=[a1 ] want=[z1 ]
+t02.pl WRONG got=[a1 ] want=[z1 ]
+t09.pl WRONG got=[a1 ] want=[z1 ]
+t10.pl WRONG got=[a1c ] want=[z1c ]
+u07 perl=z2z2 
+u09 perl=bb 
+u07 perl=z2z2 
+u09 perl=bb 
+u07.pl WRONG got=[az1z2 ] want=[z2z2 ]
+u09.pl WRONG got=[ab ] want=[bb ]
