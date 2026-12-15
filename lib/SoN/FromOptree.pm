@@ -8134,6 +8134,8 @@ class SoN::FromOptree 0.01 {
     # `defined $$n`, `\$$n` (audit 8 R2). (`$$r += 1` is a place.)
     sub _makes_the_scalar ($op) {
         my $p = eval { _strip_null_up( $op->parent ) } or return 0;
+        # (`$$p = V`: the target is sassign's last kid)
+        return 1 if $$p && $p->name eq 'sassign' && ${ _strip_null( $p->last ) } == $$op;
         return $$p && $p->name =~ /\A(?:entersub|defined|srefgen|refgen)\z/ ? 1 : 0;
     }
     sub _refuse_tie_of_a_stored_lexical ($cv, $op) {

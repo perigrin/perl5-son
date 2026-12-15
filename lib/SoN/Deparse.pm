@@ -8518,6 +8518,9 @@ class SoN::Deparse 0.01 {
             # `\$r->@*` IS THE REFERENCE: `->` binds tighter than `\`. In
             # parentheses it would be a list of references to the elements.
             my $inner = $self->_location($in[0]);
+            # A NEW SCALAR (anon, perl's autovivification): `\(undef)` is
+            # read-only, so each run makes its own.
+            return $text = sprintf('\\do { my $v = %s }', $inner) if ( $n->{fields} // {} )->{anon};
             $text = $inner =~ /\A[\@%][\w:]+\z|->[\@%]\*\z/
                 ? sprintf('\\%s', $inner)
                 : sprintf('\\(%s)', $inner);
