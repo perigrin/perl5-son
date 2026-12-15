@@ -57,7 +57,7 @@ my @VALUE_CLASSES = qw(
 );
 
 my @CONTROL_CLASSES = qw(
-    Exc If ListAssign Loop MemStart PackageMark Print Proj Region Return Start TryCatch
+    Exc If Leave ListAssign Loop MemStart PackageMark Print Proj Region Return Start TryCatch
     Unwind VarDecl
 );
 
@@ -123,7 +123,7 @@ my @KNOWN_AT_98 = qw(
     Coerce Complement
     CompoundAssign Concat Constant Count Defined DefinedOr Delete Divide ElemRestore EntryDef EntryWrite LocalAlias
     EnvRead Exc Exists ExpressionList FieldAccess HashLiteral If Interpolate
-    Increment IsaOp LeftShift Length ListAppend ListAssign Loop Match MemStart Modulo
+    Increment IsaOp Leave LeftShift Length ListAppend ListAssign Loop Match MemStart Modulo
     MakeCell
     Multiply Negate Not NotMatch NumCmp NumEq NumGe NumGt NumLe NumLt NumNe
     Or PackageMark PadAccess Parameter Phi PostfixDeref Power Print Proj Range Ref
@@ -150,7 +150,7 @@ subtest 'every node class is one or the other, never neither' => sub {
     # is stale" -- and only one of those is interesting. chalk hit the second
     # running this suite against a lib/ snapshot taken one commit before an
     # Exists node landed, and nearly attributed the red to its own change.
-    my $EXPECTED = 113;
+    my $EXPECTED = 114;
     if (scalar @names != $EXPECTED) {
         my %known = map { $_ => 1 } @KNOWN_AT_98;
         my @extra   = grep { !$known{$_} } @names;

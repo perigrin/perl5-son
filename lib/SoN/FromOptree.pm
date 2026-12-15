@@ -714,6 +714,10 @@ class SoN::FromOptree 0.01 {
     # Inside a block eval's (or try's) body, that eval's id: each Unwind
     # built there carries it, as does the eval's Region.
     our $EVAL_ID;
+    # THE CALL THE MAIN WALK LOWERS AS LEAVING ITS CALLER'S BLOCK (its callee
+    # ends in `last LABEL`: _final_leave). Any other walker reaching such a
+    # call refuses it, as the leave would be dropped.
+    our $LEAVE_OK;
     our $EVAL_COUNT = 0;   # (reset by B::SoN for each pass over the program)
     # THE EXCEPTIONAL EDGES (wire v2's `eval` profile) of the evals being
     # walked in this graph, innermost last: { eval_id, factory, base (the
@@ -3539,6 +3543,25 @@ class SoN::FromOptree 0.01 {
         # fall-through is dead (an unconditional goto was the last thing run).
         my %pending_goto;
         my $goto_dead = 0;
+        # THE BARE BLOCKS OPEN, innermost last ({ label, end, depth }), and the
+        # edges of calls that leave one (a callee ending in `last LABEL`,
+        # Test::More's skip), pending at its end as a forward goto's are at
+        # its label. A call in an and/or arm resumes, after its Leave, on the
+        # arm not taken (%leave_resume).
+        my ( @bare_open, %pending_leave, %leave_resume, $stmt_label );
+        # (edges reaching a join: after an unconditional jump the first is the
+        # state there, the rest merge into it)
+        my $join_edges = sub ($edges) {
+            if ($goto_dead) {
+                my $first = shift @$edges;
+                $sim->set_control($first->control);
+                $sim->set_memory($first->memory);
+                my $b = $first->scope_bindings;
+                $sim->define($_, $b->{$_}) for keys %$b;
+                $goto_dead = 0;
+            }
+            $sim->merge($_, $factory) for @$edges;
+        };
         # A label BEHIND a computed goto is a loop header: the goto's
         # `eq LABEL` arm is its back edge. See the computed-goto handler.
         my $label_loop;
@@ -3582,16 +3605,9 @@ class SoN::FromOptree 0.01 {
             # here -- or, after an unconditional goto, replace it.
             if ($name eq 'nextstate' && defined $op->label
                     && (my $edges = delete $pending_goto{ $op->label })) {
-                if ($goto_dead) {
-                    my $first = shift @$edges;
-                    $sim->set_control($first->control);
-                    $sim->set_memory($first->memory);
-                    my $b = $first->scope_bindings;
-                    $sim->define($_, $b->{$_}) for keys %$b;
-                    $goto_dead = 0;
-                }
-                $sim->merge($_, $factory) for @$edges;
+                $join_edges->($edges);
             }
+            $stmt_label = $op->label if $name eq 'nextstate';
             if ($name eq 'nextstate' && defined $op->label
                     && _computed_goto_ahead($op->next)) {
                 die "GAP: a computed goto with more than one label behind it"
@@ -3619,6 +3635,38 @@ class SoN::FromOptree 0.01 {
             # A LOOP CONTROL WITH NO LOOP OF THIS SUB OPEN leaves the sub, to
             # its caller's loop or block (Test::More's skip: `last SKIP`). It
             # was walked past as a no-op: the skipped tests ran.
+            # A SUB'S LAST STATEMENT `last LABEL`, outside any eval, is its way
+            # out: an Unwind marked leave, after its live locals are put back
+            # (as a die's are), and each call to it is followed by a Leave.
+            if ($name eq 'last' && !@LOOP_STACK && !defined $EVAL_ID
+                    && ${ _final_leave($cv) // \0 } == $$op) {
+                my $unwind = $factory->make_cfg('Unwind', inputs => [[]]);
+                $unwind->set_leave('last', $op->pv);
+                if ( defined $sim->memory && (my @saves = map { $_->@* } @SAVES_STACK) ) {
+                    local $EXC_EDGE = 1;
+                    _restore_locals($sim, { local_saves => \@saves }, $factory, 0, 1);
+                }
+                _pin($sim, $unwind);
+                $op = $op->next;
+                next;
+            }
+            # A CALL THAT LEAVES ITS CALLER'S BLOCK in an and/or arm --
+            # `skip(...) unless C`: an If, the call and its Leave on the arm
+            # taken, and the walk resumes on the other after it.
+            if (($name eq 'and' || $name eq 'or')
+                    && (my $call = _leaving_call_arm($cv, $op))) {
+                my $if = $factory->make_cfg('If',
+                    inputs => [$sim->control, $sim->pop_node]);
+                my ($jump, $stay) = $name eq 'and' ? (0, 1) : (1, 0);
+                my $back = $sim->snapshot;
+                $back->set_control($factory->make_cfg('Proj',
+                    inputs => [$if], index => $stay));
+                $leave_resume{$$call} = { sim => $back, depth => $sim->stack_depth };
+                $sim->set_control($factory->make_cfg('Proj',
+                    inputs => [$if], index => $jump));
+                $op = $op->other;
+                next;
+            }
             die "GAP: a `$name` with no loop of its sub to leave (it leaves the"
               . " sub, to its caller's loop or block) is not yet lowered\n"
                 if $name =~ /\A(?:last|next|redo)\z/ && !@LOOP_STACK;
@@ -4476,8 +4524,12 @@ class SoN::FromOptree 0.01 {
             $loop_saves{$$op} = scalar $ctx->{local_saves}->@*
                 if $name eq 'enterloop' || $name eq 'enteriter';
             if ($name eq 'enterloop') {
+                my $enter = $op;
                 $op = _enterloop($cv, $op, $sim, $factory, $opmap, \%visited,
                     $ctx);
+                push @bare_open, { label => $stmt_label, end => $enter->lastop,
+                                   depth => scalar @enter_depth }
+                    if exists $ctx->{bare_match}{$$enter};
                 next;
             }
 
@@ -4551,6 +4603,11 @@ class SoN::FromOptree 0.01 {
 
             # leaveloop - end of loop or bare block: restore any `local`.
             if ($name eq 'leaveloop') {
+                if (@bare_open && ${ $bare_open[-1]{end} } == $$op) {
+                    pop @bare_open;
+                    my $edges = delete $pending_leave{$$op};
+                    $join_edges->($edges) if $edges;
+                }
                 _settle_loop_value($op, $sim, $factory, $ctx);
                 _leaveloop_match($op, $sim, $ctx);
                 my $entry = eval { $op->first };
@@ -4565,7 +4622,49 @@ class SoN::FromOptree 0.01 {
             # arm (_walk_branch/_step). Method dispatch is signalled by a
             # preceding method_named recorded on $ctx->{pending_method}.
             if ($name eq 'entersub') {
-                _handle_entersub($cv, $op, $sim, $factory, $ctx);
+                my $fl = _leaving_callee($cv, $op);
+                {
+                    local $LEAVE_OK = $fl ? $$op : undef;
+                    _handle_entersub($cv, $op, $sim, $factory, $ctx);
+                }
+                # A CALL THAT LEAVES ITS CALLER'S BLOCK: a Leave after it, its
+                # edge pending at the block's end. A statement of its own
+                # leaves the fall-through dead; in an and/or arm the walk
+                # resumes on the other arm.
+                if ($fl) {
+                    my $label  = $fl->pv;
+                    my $b      = $bare_open[-1];
+                    my $resume = delete $leave_resume{$$op};
+                    die "GAP: a call to a sub that leaves its caller's `$label`"
+                      . " block (it ends in `last $label`) is not yet lowered"
+                      . " unless it is a statement, or an and/or arm, of the"
+                      . " innermost bare block open, labelled $label\n"
+                        unless $b && ($b->{label} // '') eq $label
+                            && $b->{depth} == @enter_depth
+                            && ($resume || ($op->flags & 3) == 1);
+                    my $leave = $factory->make_cfg('Leave', kind => 'last',
+                        label => $label);
+                    _pin($sim, $leave);
+                    my $edge = SoN::FromOptree::StackSim->new(
+                        control => $leave, memory => $sim->memory);
+                    my $bind = $sim->scope_bindings;
+                    $edge->define($_, $bind->{$_}) for keys %$bind;
+                    push $pending_leave{ ${ $b->{end} } }->@*, $edge;
+                    if ($resume) {
+                        my $back = $resume->{sim};
+                        $sim->pop_node while $sim->stack_depth > $resume->{depth};
+                        $sim->set_control($back->control);
+                        $sim->set_memory($back->memory);
+                        my $bb = $back->scope_bindings;
+                        $sim->define($_, $bb->{$_}) for keys %$bb;
+                        $op = $op->next;
+                    }
+                    else {
+                        $goto_dead = 1;
+                        $op = $b->{end};
+                    }
+                    next;
+                }
                 $op = $op->next;
                 next;
             }
@@ -7343,7 +7442,44 @@ class SoN::FromOptree 0.01 {
         }
         return \@out;
     }
+    # _final_leave($sub) -> the `last LABEL` that ends $sub when every way
+    # through it that does not die ends there: the last statement of its
+    # body, with no return or goto anywhere in it. Otherwise undef.
+    sub _final_leave ($sub) {
+        my $root = eval { $sub->ROOT };
+        return undef unless $root && $$root && $root->name eq 'leavesub';
+        my $seq = $root->first;
+        return undef unless $$seq && $seq->name eq 'lineseq';
+        my ($k, $end) = ($seq->first);
+        for (; $$k; $k = $k->sibling) { $end = $k }
+        return undef unless $end && $end->name eq 'last' && $end->isa('B::PVOP')
+            && length( $end->pv // '' );
+        return undef if grep { $_->name =~ /\A(?:return|goto)\z/ } _subtree_ops($root);
+        return $end;
+    }
+
+    # _leaving_callee($cv, $call) -> _final_leave of the call's callee, or undef
+    sub _leaving_callee ($cv, $call) {
+        my $sub = eval { _entersub_callee_cv($cv, $call) };
+        return $sub ? _final_leave($sub) : undef;
+    }
+
+    # _leaving_call_arm($cv, $op) -> the call an and/or arm ends in, when that
+    # arm is the call alone (with its arguments) and its callee leaves.
+    sub _leaving_call_arm ($cv, $op) {
+        my ($o, $after, %seen) = ($op->other, ${ $op->next });
+        while ($$o && !$seen{$$o}++ && $$o != $after) {
+            return $o->name eq 'entersub' && _leaving_callee($cv, $o) ? $o : undef
+                if ${ $o->next } == $after;
+            $o = $o->next;
+        }
+        return undef;
+    }
+
     sub _handle_entersub ($cv, $op, $sim, $factory, $ctx) {
+        die "GAP: a call to a sub that leaves its caller's block (it ends in"
+          . " `last LABEL`) is not yet lowered here, in a branch or loop body\n"
+            if ($LEAVE_OK // 0) != $$op && _leaving_callee($cv, $op);
         # AN ARGUMENT THAT IS AN ASSIGNMENT passes the variable it stores,
         # and a sub that writes $_[N] writes that variable:
         # the wire passes the value, so the write would be lost (final audit

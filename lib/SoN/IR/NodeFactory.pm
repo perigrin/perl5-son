@@ -110,6 +110,7 @@ use SoN::IR::Node::Return;
 use SoN::IR::Node::Unwind;
 use SoN::IR::Node::Exc;
 use SoN::IR::Node::PackageMark;
+use SoN::IR::Node::Leave;
 use SoN::IR::Node::If;
 use SoN::IR::Node::Proj;
 use SoN::IR::Node::Region;
@@ -144,7 +145,7 @@ my %DATA_CLASSES = map { $_ => "SoN::IR::Node::$_" } qw(
 # Callers picking between the two pick by semantic intent: make() for shared
 # entry/exit/sentinel positions, make_cfg() for per-statement control nodes.
 my %CFG_CLASSES = map { $_ => "SoN::IR::Node::$_" } qw(
-    Start Return Unwind If Proj Region Loop PackageMark Exc
+    Start Return Unwind If Proj Region Loop PackageMark Exc Leave
 );
 
 # Ops that have CFG semantics (per-position identity, never hash-consed

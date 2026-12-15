@@ -101,12 +101,13 @@ serializes (§2.4). The rest are internal to the producer.
 | **Control** | | |
 | Start | Node | — |
 | Return | Node | **implicit**, **valueless**, synthetic. Inputs `[value, scalar_value?]`; control comes from `control_in`. |
-| Unwind (die) | Node | **eval_id**, **file**, **line**. Inputs `[exception args…]`. |
+| Unwind (die) | Node | **eval_id**, **file**, **line**, **rethrow**, **leave**, **label**. Inputs `[exception args…]`. |
 | If | Node | region (internal). Inputs `[control, condition]`. |
 | Proj | Node | **index**. Inputs `[If or Loop]`. |
 | Region | Node | `head` (a top-level wire key), **eval_entry**, **eval_want**, **eval_may_die**, **eval_id**. Inputs `[pred control…]`. |
 | Loop | Node | **bound** (`each` or `entry`). Inputs `[entry_ctrl]`. |
 | PackageMark | Node | **package** |
+| Leave | Node | **kind**, **label**. After a call whose callee leaves this block. |
 | MemStart | Node | — (the initial memory state) |
 | **Merge** | | |
 | Phi | Value | **region** (node index), **predecessors** (node indices), **memory** (bool) |
@@ -673,8 +674,16 @@ CLASS, as observed:
 - **RegexSubst** `{pattern, replacement, flags, pattern_is_input?,
   replacement_body?}`
 - **Divide/Modulo** `{eval_id?, file, line}`, only when a line is set
-- **Unwind** `{eval_id?, file?, line?, rethrow?}`; `rethrow: true` ends a
-  rethrow edge (its one input the Exc)
+- **Unwind** `{eval_id?, file?, line?, rethrow?, leave?, label?}`;
+  `rethrow: true` ends a rethrow edge (its one input the Exc); `leave: "last"`
+  with a `label` is no die: it is the sub's last statement `last LABEL`
+  (Test::More's skip), leaving the caller's block of that label, with the
+  sub's live locals put back before it. No arguments.
+- **Leave** `{kind, label}` -- on the control chain right after each call to
+  such a sub. The call must be a statement of the innermost bare block of
+  that label, or an and/or arm there (`skip(...) unless C`). Its edge joins
+  the block's end: as the only way on for a statement, or at a Region with
+  the other arm. Any other call to such a sub is refused by name.
 - **Region** `{eval_entry, eval_want?, eval_may_die?, eval_id?}`, eval joins
   only; `{catch: true, eval_id}` on an eval's catch
 - **Exc** no fields; `inputs: [the node that may die]`; in an eval it
@@ -802,7 +811,7 @@ excerpt:
 - **Node identity** (`lib/SoN/IR/NodeFactory.pm`):
   - Data nodes are hash-consed by `content_hash`, which becomes the node id.
   - These get per-call ids `Op#N` instead:
-    - CFG nodes (`Start Return Unwind If Proj Region Loop PackageMark Exc`);
+    - CFG nodes (`Start Return Unwind If Proj Region Loop PackageMark Exc Leave`);
     - the routed CFG ops (`If Proj Region Phi Loop`);
     - VarDecl and ListAssign;
     - `%STATEMENT_EFFECT_OPS`;

@@ -39,6 +39,17 @@ class SoN::IR::Node::Unwind :isa(SoN::IR::Node) {
         return;
     }
 
+    # A LEAVE, not a die: the sub's last statement is `last LABEL`, which
+    # leaves the caller's block of that label (Test::More's skip). Each call
+    # to the sub is followed by a Leave of the same kind and label.
+    field $leave :reader = undef;
+    field $label :reader = undef;
+
+    method set_leave($kind, $l) {
+        ($leave, $label) = ($kind, $l);
+        return;
+    }
+
     # The exception arguments (an arrayref). Control flows through the
     # control_in decoration (set via set_control_in), not through inputs.
     method value() { return $self->inputs->[0] }

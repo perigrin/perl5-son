@@ -241,6 +241,9 @@ sub _extract_fields ($node, $id_remap) {
     if ($op eq 'PackageMark') {
         return { package => $node->package };
     }
+    if ($op eq 'Leave') {
+        return { kind => $node->kind, label => $node->label };
+    }
     if ($op eq 'TernaryExpr') {
         return defined $node->rebind_arm ? { rebind_arm => 0 + $node->rebind_arm } : undef;
     }
@@ -363,6 +366,7 @@ sub _extract_fields ($node, $id_remap) {
             ( defined $node->eval_id ? ( eval_id => $node->eval_id ) : () ),
             ( defined $node->line ? ( file => $node->file, line => $node->line ) : () ),
             ( $node->rethrow ? ( rethrow => JSON::PP::true ) : () ),
+            ( defined $node->leave ? ( leave => $node->leave, label => $node->label ) : () ),
         );
         return %f ? \%f : undef;
     }
