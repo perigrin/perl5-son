@@ -22,6 +22,15 @@ for my $c (
     [ 'y06, in a loop',             q{our $x = "a"; for my $i (1 .. 2) { $x = $x . ($x = "z$i") } print "$x\n";} ],
     [ 'y07, a hash element',        q{our %h = (k => "a"); sub f { $h{k} = "z"; "b" } $h{k} = $h{k} . f(); print "$h{k}\n";} ],
     [ 'z03, ++ on it',              q{our $x = "a"; $x = $x . "-" . $x++; print "$x\n";} ],
+    # (audit 13 H1: a dereference destination, which the check could not name)
+    [ 'd01, a deref, no call',      q{my $s = "a"; my $r = \$s; $$r = $$r . ($$r = "z"); print "$s\n";} ],
+    [ 'd02, a deref, a call',       q{my $s = "a"; my $r = \$s; sub f { $s = "z"; "b" } $$r = $$r . f(); print "$s\n";} ],
+    [ 'u09, a deref, ++',           q{my $s = "a"; my $r = \$s; $$r = $$r . ++$$r; print "$s\n";} ],
+    [ 'a write through a deref',   q{our $x = "a"; my $r = \$x; $x = $x . ($$r = "z"); print "$x\n";} ],
+    # (audit 13 H2: a tr bound to the destination)
+    [ 'g31, tr on it',              q{our $x = "a"; $x = $x . ($x =~ tr/a/z/); print "$x\n";} ],
+    [ 't01, tr on an element',      q{our @a = ("a"); $a[0] = $a[0] . ($a[0] =~ tr/a/z/); print "@a\n";} ],
+    [ 't09, tr on a hash element',  q{our %h = (k => "a"); $h{k} = $h{k} . ($h{k} =~ tr/a/z/); print "$h{k}\n";} ],
 ) {
     my ( $name, $src ) = @$c;
     like gap($src), qr/concatenation assigned to a scalar it reads/, "$name: refused by name";

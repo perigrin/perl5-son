@@ -10374,6 +10374,8 @@ class SoN::FromOptree 0.01 {
             return $by_alias ? undef : q{elem} if $o->name =~ /\A(?:aelem|helem)\z/;
             my $g = $o->name eq 'gvsv' ? $o
                   : $o->name eq 'rv2sv' && ( $o->flags & B::OPf_KIDS() ) && _strip_null( $o->first )->name eq 'gv' ? _strip_null( $o->first )
+                  # (a scalar through a reference: it may be any scalar -- audit 13, H1)
+                  : $o->name eq 'rv2sv' ? return( $by_alias ? undef : q{deref} )
                   : return undef;
             my $gv = eval { _op_gv( $cv, $g ) } or return undef;
             return $$gv ? _stash_name_key( '$', $gv->STASH->NAME, $gv->NAME ) : undef;
@@ -10398,11 +10400,15 @@ class SoN::FromOptree 0.01 {
                     # (OPf_MOD; not on an argument of the call itself: perl
                     # marks printf's and sprintf's own operands so -- `$g, $g`)
                     next unless $o->flags & B::OPf_MOD();
-                    my $p = eval { $o->parent };
-                    $p = $p->parent while $p && $$p && $p->name eq 'null' && eval { ${ $p->parent } };
+                    # (only a null that wraps the operand alone: `$x =~ tr` is a null over
+                    # the target and the tr -- audit 13, H2)
+                    my ( $p, $c ) = ( eval { $o->parent }, $o );
+                    ( $c, $p ) = ( $p, $p->parent ) while $p && $$p && $p->name eq 'null' && !${ $c->sibling } && eval { ${ $p->parent } };
                     next if $p && $$p && $$p == $$call;
                     my $k = $passed->($o);
                     return 1 if defined $k && $seen{$k};
+                    # (through a reference: any scalar stored may be it, and it any scalar seen)
+                    return 1 if $seen{deref} || defined $k && $k eq q{deref} && %seen;
                 }
             }
             my $k = $passed->($arg);
