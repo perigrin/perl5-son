@@ -10345,10 +10345,13 @@ class SoN::FromOptree 0.01 {
     # sees the write: `sprintf("%s %s", $g, $g++)` is `2 1` (audit 16, D).
     # Fails closed: a call, the topic's s/// or tr, a store in a branch, any
     # element store (audit 11, F2). A `my` scalar is a value: not counted.
+    # printf: chalk reads its list by alias when it runs, so only a package
+    # scalar a later argument writes itself is refused there.
     sub _argument_written_later ($cv, $call) {
+        my $by_alias = $call->name eq q{prtf};
         my $passed = sub ($o) {    # what a passed argument is: its key, 'elem', or undef
             $o = _strip_null($o);
-            return 'elem' if $o->name =~ /\A(?:aelem|helem)\z/;
+            return $by_alias ? undef : q{elem} if $o->name =~ /\A(?:aelem|helem)\z/;
             my $g = $o->name eq 'gvsv' ? $o
                   : $o->name eq 'rv2sv' && ( $o->flags & B::OPf_KIDS() ) && _strip_null( $o->first )->name eq 'gv' ? _strip_null( $o->first )
                   : return undef;
@@ -10360,8 +10363,8 @@ class SoN::FromOptree 0.01 {
             if (%seen) {
                 for my $o ( _subtree_ops($arg) ) {
                     my $n = $o->name;
-                    return 1 if $n =~ /\A(?:entersub|entereval|dofile|require)\z/;
-                    return 1 if $n =~ /\A(?:subst|trans)\z/ && !( $o->flags & B::OPf_STACKED() )
+                    return 1 if !$by_alias && $n =~ /\A(?:entersub|entereval|dofile|require)\z/;
+                    return 1 if !$by_alias && $n =~ /\A(?:subst|trans)\z/ && !( $o->flags & B::OPf_STACKED() )
                         && !( $n eq 'trans' && ( $o->private & B::OPpTRANS_IDENTICAL() ) )
                         && grep { /::_\z/ } keys %seen;
                     # (OPf_MOD; not on an argument of the call itself: perl

@@ -44,6 +44,11 @@ for my $c (
     [ 'g3, a my scalar in a branch', q{my $x = $ENV{CHALK_NO_SUCH} // 1; my $c = $ENV{CHALK_NO_SUCH} // 1; my $s = sprintf("%s %s", $x, ($c ? $x++ : 0)); print "$s\n";} ],
     [ 'elements, none written',  q{our %h = (k => 1); my @a = (2); my $s = sprintf("%s %s", $h{k}, $a[0]); print "$s\n";} ],
     [ 'a call, no scalar passed', q{sub w { 5 } my $x = 1; my $s = sprintf("%s %s", $x, scalar(w())); print "$s\n";} ],
+    # (printf: chalk reads its list by alias when it runs, so these are lowered)
+    [ 'ttrs148, printf, a call writes an element', q{my @x = (1, 2); sub c { $x[1] = 9; "c" } printf("%s-%s\n", $x[1], c());} ],
+    [ 'printf, an element assigned', q{my @a = (1, 2); printf("%s %s\n", $a[1], ($a[1] = 7));} ],
+    [ 'printf, a call writes it', q{our $g = 1; sub c { $g = 9; "c" } printf("%s-%s\n", $g, c());} ],
+    [ 'printf, s/// on the topic', q{$_ = "ab"; printf("%s %s\n", $_, s/a/X/);} ],
 ) {
     my ( $name, $src ) = @$c;
     is gap($src), undef, "$name: lowered";
