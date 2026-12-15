@@ -433,3 +433,4 @@
 - [Audit 16 probes are not gated](audit-16-probes-not-mirrored.md) — 2026-12-14: owner decision: compiling chalk's t/** beats one-line probes; 1,601-probe mirror dropped; producer WRONG fixes kept; 81 wire violations listed for reference
 - [Audit 11 silent wrongs F1, F2, F3](audit-11-silent-wrongs-f1-f2-f3.md) — 2026-12-15: class new reads a place arg at the call (chalk); sprintf later-argument writes and sort $a/$b handed to a writer refused by name; printf reads by alias so its wider refusal was dropped after gates lost 2 SAME
 - [Minimize Fable usage](minimize-fable-usage.md) — 2026-12-15: owner: no Fable agents (audits included, even when a stop hook asks) without asking first
+- [Audit 12 silent wrongs G1, G2, G3](audit-12-silent-wrongs-g1-g2-g3.md) — 2026-12-15: `$x = $x . E`, sort $a/$b outside main, sprintf with map/grep or $1 refused by name (22 WRONG to 0); `.=` puts its target first, so the first G1 refusal lost xxu59
