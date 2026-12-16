@@ -29641,7 +29641,12 @@ class SoN::FromOptree 0.01 {
     sub _refuse_args_handed_on ( $cv, $call ) {
         my @a = _entersub_args_and_invocant($call);
         _refuse_moved_handed_on( $cv, \@a, arrays => 1 );
-        _refuse_hash_values_stored( $cv, \@a, [ SoN::FromOptree::ModSets::callee_effects( $cv, $call ) ] );
+        # (a callee taking its arguments by a signature copies a flattened
+        # hash's values at entry: only a later argument's store reaches them)
+        my $site = SoN::FromOptree::ModSets::_site( $cv, $call );
+        my $at_entry = _feature_class_new( $cv, $call ) || !$site->{unknown} && $site->{cvs}->@*
+            && !grep { !SoN::FromOptree::ModSets::args_read_by_signature_only($_) } $site->{cvs}->@*;
+        _refuse_hash_values_stored( $cv, \@a, $at_entry ? [] : [ SoN::FromOptree::ModSets::callee_effects( $cv, $call ) ] );
         # (a variable or an element the call passes as its place is read by the
         # callee: not checked. NOT A ?: OF THEM, NOR `$$r`, against the CALLEE's
         # stores: the walk passes those as values read before the call -- sixth
