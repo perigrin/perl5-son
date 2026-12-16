@@ -25,9 +25,11 @@ class SoN::IR::Node::LexicalAccess :isa(SoN::IR::Node::Access) {
     field $shared :param :reader = 0;
     # ...and of those, the FILE's (the program's own, or one a named sub reaches
     # out to) -- not a sub's own aggregate a closure in it captures, which is
-    # made anew each call. Set once the graph is built (FromOptree).
+    # made anew each call. Set once the graph is built (FromOptree): 1 for
+    # the program's file, a followed module's path (as perl compiled it) for
+    # that module's -- `$x` in two files is two variables.
     field $file :reader = 0;
-    method set_file($v) { $file = $v ? 1 : 0; return }
+    method set_file($v) { $file = $v || 0; return }
     # A `my` MADE ANEW EACH PASS of a loop, as a place handed to a call (wire
     # `fields.fresh_each_pass`, as a Ref says it): a consumer gives each pass
     # its own scalar, which the callee's `\$_[N]` may outlive.

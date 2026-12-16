@@ -744,6 +744,11 @@ class SoN::FromOptree 0.01 {
     our %PAD_SYMBOL;
     # The same for a file's shared scalars -- see _shared_scalar_renames.
     our %SHARED_SYMBOL;
+    # A FOLLOWED MODULE'S FILE LEXICALS its translated subs use: file =>
+    # sigil.symbol => SV address => a reference to the variable, for
+    # B::SoN's start-up block. Two addresses under one name are two
+    # variables the wire would name as one (refused there).
+    our %FILE_LEXICALS;
 
     # A FOREACH ITERATOR ALIASED BY REFERENCE: pad targ => the Ref its pass
     # took to the element. A read of the iterator is a read through it, where
@@ -3363,6 +3368,9 @@ class SoN::FromOptree 0.01 {
     # start state (B::SoN::_module_start_state), which runs before anything
     # the scan read: its stores are no writer of the program's.
     our $START_STATE;
+    # ...and with it, the followed module's file it stores the lexicals of
+    # (B::SoN::_module_file_lexicals).
+    our $START_FILE;
     sub _translate_from ($cv, $start_op, %opts) {
         local $OPS_CV = $cv;
         my $program_root = $opts{program_root};
@@ -4835,7 +4843,19 @@ class SoN::FromOptree 0.01 {
           . "an array's start) is never used -- perl evaluates it and dies; the graph would "
           . "drop it\n"
             if grep { !$present{$_} } keys $SoN::IR::NodeFactory::MADE_MAY_DIE->%*;
-        $_->set_file(1) for grep { $_->isa('SoN::IR::Node::LexicalAccess') && $_->shared && $ctx->{file_slots}{ $_->targ // '' } } $graph->members->@*;
+        # THE FILE'S NAME: 1 for the program's, a followed module's path for
+        # its own -- `$x` in two files is two variables. A module's start
+        # value is read through this CV's pad, where the sub holds the very
+        # variable, for B::SoN's start-up block (%FILE_LEXICALS).
+        my $fname = $START_STATE && defined $START_FILE ? $START_FILE
+            # (the sub's own CvFILE: the file's CV keeps none once it has run)
+            : do { my $o = eval { $cv->OUTSIDE }; $o && $$o && $$o != ${ B::main_cv() } && _required_file_cv($o) ? ( eval { $cv->FILE } || 1 ) : 1 };
+        for my $la ( grep { $_->isa('SoN::IR::Node::LexicalAccess') && $_->shared && $ctx->{file_slots}{ $_->targ // '' } } $graph->members->@* ) {
+            $la->set_file($fname);
+            next if $fname eq '1' || $START_STATE;
+            my $sv = eval { ( $cv->PADLIST->ARRAYelt(1)->ARRAY )[ $la->targ ] };
+            $FILE_LEXICALS{$fname}{ $la->sigil . $la->symbol }{$$sv} = $sv->object_2svref if ref($sv) && $$sv;
+        }
         return $graph;
     }
 

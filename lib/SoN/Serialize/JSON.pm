@@ -260,7 +260,7 @@ sub _extract_fields ($node, $id_remap) {
             ( defined $node->sigil  ? ( sigil  => $node->sigil )  : () ),
             ( defined $node->symbol ? ( symbol => $node->symbol ) : () ),
             ( $node->shared ? ( shared => 1 ) : () ),
-            ( $node->file ? ( file => 1 ) : () ),
+            ( $node->file ? ( file => $node->file ) : () ),
         };
     }
     if ($op eq 'FieldAccess') {

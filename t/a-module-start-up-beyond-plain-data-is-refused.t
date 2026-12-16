@@ -47,10 +47,6 @@ sub compile ($src) {
 }
 
 for my $case (
-    [ 'use MPriv; print MPriv::priv(), "\n";',            qr/file-level code beyond plain `our` data \(MPriv: pad/ ],
-    # (read only from an anon sub's body -- Test::More's `subtest 'x' => sub
-    # { ok(M::f()) }`: precedence-table-named-unary.t printed 5 wrong oks)
-    [ 'use MPriv; sub run { $_[0]->() } run(sub { print MPriv::priv(), "\n" });',qr/file-level code beyond plain `our` data \(MPriv: pad/ ],
     [ 'use MPrint; print "main\n";',                      qr/a followed module's file-level code \(MPrint: print\)/ ],
     [ 'our $g; use MMain; print defined $g ? $g : "u";',  qr/file-level code \(MMain: store-into-main\)/ ],
     [ 'our $imp; use MImp; print $imp // "u", "\n";',      qr/the import of a followed module \(MImp\) storing into another package/ ],
@@ -66,6 +62,10 @@ for my $case (
 # (plain data, and code in a module the program reads nothing of: as before)
 for my $src (
     'use MPlain; print MPlain::get(), "@MPlain::l $MPlain::h{a}\n";',
+    # (a file lexical: a location its subs share, its value at CHECK in the
+    # start-up block -- t/a-module-file-lexical-is-a-location.t)
+    'use MPriv; print MPriv::priv(), "\n";',
+    'use MPriv; sub run { $_[0]->() } run(sub { print MPriv::priv(), "\n" });',
     'use MUnread; print "x\n";',
     'use MOwn; print "x\n";',
     'use MOther; print "$Other::lvl\n";',

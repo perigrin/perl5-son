@@ -19,18 +19,20 @@ use B ();
 #
 # <kind>: `effect` (output, a die or an exit, a store into a variable of
 # another package: seen whether or not the program reads the module) or
-# `code` (state beyond plain package data: a file lexical, a reference, a
+# `code` (state beyond plain package data: a lexical sub, a reference, a
 # call, code made or loaded, an object -- %CODE).
 
 # WHAT IS NOT PLAIN PACKAGE DATA: state the start state read at CHECK does
-# not hold, or holds as a copy. A file lexical (any pad op: a sub may close
-# over it), a reference (two variables sharing one thing; srefgen/refgen
-# below), code made or run (a sub, a call, a method, a string eval, a require
-# of a file), an object, a tie, a glob. Pure computation of package data --
-# `$Test::Builder::Level = 1 unless defined $Test::Builder::Level`, a loop
-# filling a package hash -- leaves exactly what CHECK reads, and is not here.
+# not hold, or holds as a copy. A lexical sub (padcv: a closure), a
+# reference (two variables sharing one thing; srefgen/refgen below), code
+# made or run (a sub, a call, a method, a string eval, a require of a file),
+# an object, a tie, a glob. Pure computation of package data -- `$Test::
+# Builder::Level = 1 unless defined $Test::Builder::Level`, a loop filling a
+# package hash -- leaves exactly what CHECK reads, and is not here; nor is a
+# file lexical, whose value CHECK reads through the sub that shares it
+# (B::SoN::_module_file_lexicals).
 my %CODE = map { $_ => 1 } qw(
-    padsv padav padhv padany padrange padsv_store padcv introcv clonecv aelemfast_lex aelemfastlex_store
+    padcv introcv clonecv
     entersub entereval require dofile anoncode method method_named method_super method_redir method_redir_super
     bless tie untie rv2gv
 );

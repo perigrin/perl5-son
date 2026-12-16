@@ -721,15 +721,87 @@ sub _module_start_state {
             warn "B::SoN: skipped $g: $REFUSED{$g}\n";
         }
     }
+    # (after the program's BEGIN blocks, before its END blocks)
+    my $at = 0;
+    $at++ while $at < @$phases && $phases->[$at][0] eq 'BEGIN';
+    for my $graph ( _module_file_lexicals( $graphs, $lit ) ) { splice @$phases, $at, 0, [ 'BEGIN', $graph, 'main' ] }
     return unless @lines;
     my $src = join "\n", 'no strict; no warnings; sub {', ( map { $_->[1] } @lines ), 'return }';
     my $code = eval $src or die "B::SoN: the modules' start state did not compile: $@";
     my $graph = do { local $SoN::FromOptree::START_STATE = 1; SoN::FromOptree->translate($code) };
-    # (after the program's BEGIN blocks, before its END blocks)
-    my $at = 0;
-    $at++ while $at < @$phases && $phases->[$at][0] eq 'BEGIN';
     splice @$phases, $at, 0, [ 'BEGIN', $graph, 'main' ];
     return;
+}
+
+# _module_file_lexicals(\%graphs, $lit) -> start-up graphs, one per followed
+# module file whose file lexicals (`my $DEFAULT = '/usr/bin/lli'` -- one
+# variable its subs share, named on the wire by its file) a graph names:
+# each stores those variables' values at CHECK. The store is a named sub
+# compiled as a file of its own -- its `my`s are that file's lexicals, as the
+# module's are its own -- and named by the module's file (START_FILE), so
+# its stores are the module's variables. A graph naming one whose value is
+# not plain data, or a name two variables of one file share (`{ my $x; sub
+# a {$x} } { my $x; sub b {$x} }`), is refused by name. See
+# docs/plans/2026-09-29-a-named-sub-shares-the-file-lexical.md.
+sub _module_file_lexicals {
+    my ( $graphs, $lit ) = @_;
+    my %named;    # "file\0sigil.symbol" => [ graph names ]
+    for my $g ( sort keys %$graphs ) {
+        for my $n ( $graphs->{$g}->nodes->@* ) {
+            next unless ref($n) && $n->isa('SoN::IR::Node::LexicalAccess');
+            my $f = $n->file;
+            next unless $f && $f ne '1';
+            my $k = join "\0", $f, $n->sigil . $n->symbol;
+            push $named{$k}->@*, $g unless grep { $_ eq $g } ( $named{$k} // [] )->@*;
+        }
+    }
+    my ( %lines, %refuse );
+    for my $k ( sort keys %named ) {
+        my ( $f, $var ) = split /\0/, $k, 2;
+        my $svs = $SoN::FromOptree::FILE_LEXICALS{$f}{$var} // {};
+        if ( keys %$svs != 1 ) {
+            $refuse{$k} = keys %$svs
+                ? "GAP: two file lexicals of one name in a followed module ($var) would be one variable on the wire -- not yet lowered"
+                : "GAP: a followed module's file lexical whose value at CHECK was not seen ($var) -- not yet lowered";
+            next;
+        }
+        my ($ref) = values %$svs;
+        my ( $sig, $name ) = ( substr( $var, 0, 1 ), substr( $var, 1 ) );
+        my $l = $sig eq '$' ? ( defined $$ref ? $lit->( $$ref, 0 ) : next )
+              : $sig eq '@' ? ( @$ref ? $lit->( $ref, 0 ) : next )
+              : $sig eq '%' ? ( %$ref ? $lit->( $ref, 0 ) : next )
+              : undef;
+        if ( !defined $l ) {
+            $refuse{$k} = "GAP: a followed module's file lexical its file-level code set ($var) is not plain data -- not yet lowered";
+            next;
+        }
+        $l = '(' . substr( $l, 1, -1 ) . ')' if $sig ne '$';
+        push $lines{$f}->@*, [ $var, "$var = $l;" ];
+    }
+    for my $k ( sort keys %refuse ) {
+        for my $g ( $named{$k}->@* ) {
+            next if exists $REFUSED{$g};
+            delete $graphs->{$g};
+            $REFUSED{$g} = $refuse{$k};
+            warn "B::SoN: skipped $g: $REFUSED{$g}\n";
+        }
+    }
+    my @out;
+    state $n = 0;
+    for my $f ( sort keys %lines ) {
+        my $pkg = 'B::SoN::StartLexicals::F' . ++$n;
+        ( my $inc = "$pkg.pm" ) =~ s{::}{/}g;
+        my $src = join "\n", "package $pkg; no strict; no warnings;", ( map { "my $_->[0];" } $lines{$f}->@* ),
+            'sub start {', ( map { $_->[1] } $lines{$f}->@* ), 'return }', '1;', '';
+        local @INC = ( sub { $_[1] eq $inc ? do { open my $fh, '<', \$src; $fh } : () }, @INC );
+        require $inc;
+        delete $INC{$inc};
+        no strict 'refs';
+        local $SoN::FromOptree::START_STATE = 1;
+        local $SoN::FromOptree::START_FILE  = $f;
+        push @out, SoN::FromOptree->translate( \&{"${pkg}::start"} );
+    }
+    return @out;
 }
 
 # _phase_blocks() -- the program's own BEGIN and END blocks, in order, as
