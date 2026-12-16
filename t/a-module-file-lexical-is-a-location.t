@@ -21,6 +21,8 @@ module( 'FPriv',  'my $priv = 5; my %h = (a => 1); my @l = (2, 3); sub priv { $p
 module( 'FTwo',   '{ my $x = 1; sub a { $x } } { my $x = 2; sub b { $x } }' );
 module( 'FRe',    'my $re = qr/a/; sub m { "a" =~ $re }' );
 module( 'FUndef', 'my $n; sub inc { ++$n }' );
+# (POSIX's %replacement: `bsearch => \'not supplied'`, a reference to a plain value)
+module( 'FSref',  'my %r = (a => \\"x", b => undef); sub get { ${ $r{a} } }' );
 
 my $n = 0;
 sub wire ($src) {
@@ -61,5 +63,9 @@ sub lexicals ($nodes) {
 {   my $w = wire('use FUndef; FUndef::inc(); print FUndef::inc(), "\n";');
     is $w->{start_up} // '', '', 'an undef one: not refused';
     is lexicals( $w->{methods}{'FUndef::inc'}{nodes} ), ["$dir/FUndef.pm \$n"], '...and named by its file';
+}
+{   my $w = wire('use FSref; print FSref::get(), "\n";');
+    ok !exists $w->{refused}{'FSref::get'}, 'a reference to a plain value: not refused' or diag $w->{refused}{'FSref::get'};
+    is $w->{start_up} // '', '', '...nor its start-up';
 }
 done_testing;

@@ -611,6 +611,12 @@ sub _module_start_state {
             return $f & B::SVf_POK ? B::perlstring($v) : $f & B::SVf_IOK ? int($v) : $f & B::SVf_NOK ? sprintf( '%.17g', $v ) : undef;
         }
         return undef if Scalar::Util::blessed($v);
+        # (a reference to a plain value -- POSIX's `bsearch => \'not supplied'`)
+        if ( ref $v eq 'SCALAR' ) {
+            return undef if ref $$v;
+            my $e = $lit->( $$v, $depth + 1 ) // return undef;
+            return "\\($e)";
+        }
         if ( ref $v eq 'ARRAY' ) {
             my @e;
             for (@$v) { push @e, $lit->( $_, $depth + 1 ) // return undef }
