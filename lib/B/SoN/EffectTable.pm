@@ -65,7 +65,10 @@ sub _rows ( $fact, @names ) {
 }
 
 # --- writes the world: files, directories, processes ------------------------
-_rows { writes => 1 }, qw(
+# A VERSION: a file test, a stat or a $! read after it reads the world (and
+# errno) it left. Not one, `mkdir $d unless -d $d; die "$!" unless -d $d` read
+# both -d and $! at the memory before the mkdir and ran them above it.
+_rows { writes => 1, version => 1 }, qw(
     open close binmode prtf read sysread syswrite sysopen sysseek seek getc truncate flock
     opendir readdir closedir rewinddir seekdir open_dir
     chdir chroot mkdir rmdir unlink rename link symlink chmod chown utime umask
