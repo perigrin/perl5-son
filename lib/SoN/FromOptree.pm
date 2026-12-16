@@ -703,6 +703,9 @@ class SoN::FromOptree 0.01 {
     # walkers have no path to _translate_from's @exits otherwise. `local` per
     # translated CV.
     our $FN_EXITS;
+    # The main walk may end its path at a loop left only by a return (it sets
+    # $RETURN_ENDS_LOOP); the loop says it did so in $LOOP_ENDED_PATH.
+    our ( $RETURN_ENDS_LOOP, $LOOP_ENDED_PATH );
     # The `local_saves` of every walk under way, outermost first: a `return`
     # restores them all (_restore_locals_for_return).
     our @SAVES_STACK;
@@ -4533,8 +4536,11 @@ class SoN::FromOptree 0.01 {
                 if $name eq 'enterloop' || $name eq 'enteriter';
             if ($name eq 'enterloop') {
                 my $enter = $op;
+                local $RETURN_ENDS_LOOP = 1;
+                local $LOOP_ENDED_PATH;
                 $op = _enterloop($cv, $op, $sim, $factory, $opmap, \%visited,
                     $ctx);
+                if ($LOOP_ENDED_PATH) { $main_terminated = 1; last }
                 push @bare_open, { label => $stmt_label, end => $enter->lastop,
                                    depth => scalar @enter_depth }
                     if exists $ctx->{bare_match}{$$enter};
@@ -19240,6 +19246,9 @@ class SoN::FromOptree 0.01 {
     }
 
     sub _translate_while_loop ($cv, $cond_start, $sim, $factory, $opmap, $visited) {
+        # (this loop only: one nested in its body cannot end the main path)
+        my $may_end_path = $RETURN_ENDS_LOOP;
+        local $RETURN_ENDS_LOOP;
         # This loop's redo op, when an enterloop opened it; see $LOOP_REDO.
         local $LOOP_REDO = $NEXT_LOOP_REDO;
         local $NEXT_LOOP_REDO;
@@ -19276,6 +19285,7 @@ class SoN::FromOptree 0.01 {
         # loop's set is restored on the way out.
         local @LOOP_PHI_KEYS = (@LOOP_PHI_KEYS, _carried_stash_keys(\%phis));
         @$frame{qw(loop breaks nexts phis)} = ($loop_node, \@break_projs, [], \%phis);
+        my $exits_before = $FN_EXITS ? scalar @$FN_EXITS : 0;
         my $exit_proj = _walk_loop_body($cv, $cond_start, $sim, $factory,
             $opmap, {}, $visited, $loop_node, \@break_projs);
         _set_loop_back($loop_node, $sim);
@@ -19305,8 +19315,14 @@ class SoN::FromOptree 0.01 {
         # `while (1) { $x = $x + 1 }` never terminates, and refusing it is the
         # honest answer rather than emitting a graph whose exit Region has no
         # predecessors.
+        # A LOOP LEFT ONLY BY A RETURN (`while (1) { ... return $p unless -e $p }`)
+        # has a way out: the function's exit its body recorded. Nothing runs
+        # after it, so the path ends here, as at a return -- for the walk that
+        # can end its path ($RETURN_ENDS_LOOP); elsewhere it stays refused.
+        my $only_returns = !defined $exit_proj && !@break_projs && $may_end_path
+            && $FN_EXITS && @$FN_EXITS > $exits_before;
         die "GAP: loop without a lowerable condition\n"
-            unless defined $exit_proj || @break_projs;
+            unless defined $exit_proj || @break_projs || $only_returns;
 
         # Phase 4: patch back-edges and stamps.
         my $post_scope = $sim->scope_bindings;
@@ -19341,6 +19357,7 @@ class SoN::FromOptree 0.01 {
         # Phase 5: post-loop control continues on the exit edge. A mid-body
         # `last` adds its guard-taken Proj as an extra predecessor of the exit
         # Region -- the loop now exits via the header-false edge OR the break.
+        if ($only_returns) { $LOOP_ENDED_PATH = 1; return }
         # grep defined: a break-only loop has no header exit to lead with.
         my @exit_preds = grep { defined }
             ($exit_proj, map { $_->{proj} } @break_projs);
