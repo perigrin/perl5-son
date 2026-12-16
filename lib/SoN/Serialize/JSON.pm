@@ -309,6 +309,7 @@ sub _extract_fields ($node, $id_remap) {
             # exactly what the producer just kept apart.
             sigil      => $node->sigil,
             symbol => $node->symbol,
+            ( defined $node->metaclass ? ( metaclass => $node->metaclass ) : () ),
         };
     }
     if ($op eq 'CompoundAssign') {

@@ -27,6 +27,18 @@ class SoN::IR::Node::EntryDef :isa(SoN::IR::Node::Access) {
 
     method operation() { 'EntryDef' }
 
+    # THE CONTAINER'S METACLASS: the Impl class whose FETCH and STORE a read
+    # or a store of it means. The defaults go by sigil; a variable perl
+    # itself gives behaviour (its English.pm name, or SIG/ENV/INC) names
+    # its own. Perl forces these names into main, so only main's are special.
+    # The wire carries the bare name; a consumer maps it to its own package.
+    my %SPECIAL = ( '$' => { '$' => 'PROCESS_ID', '<' => 'REAL_USER_ID', '!' => 'OS_ERROR', '/' => 'INPUT_RECORD_SEPARATOR' },
+                    '%' => { SIG => 'SIG', ENV => 'ENV', INC => 'INC' } );
+    my %DEFAULT = ( '$' => 'Scalar', '@' => 'Array', '%' => 'Hash' );
+    method metaclass() {
+        return ( $package eq 'main' && $SPECIAL{$sigil}{$symbol} ) || $DEFAULT{$sigil};
+    }
+
     method content_hash() {
         return join('|', 'EntryDef', "package=$package",
             "sigil=$sigil", "symbol=$symbol", $self->_serialize_inputs());
