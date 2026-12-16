@@ -19,7 +19,7 @@ applying the model already agreed: "you're re-litigating work we just
 completed".
 
 **How to apply:** when a variable behaves specially, ask which metaclass
-the MOP gives its container and make B::SoN emit it (with its methods'
-graphs). The consumer only lowers or runs FETCH/STORE. Never add a second
+the MOP gives its container and make B::SoN name it (its methods' bodies
+come from chalk's runtime: see the-wire-defines-the-application.md). The consumer only lowers or runs FETCH/STORE. Never add a second
 compile, a linker or a cache on the consumer's side; never re-open a
 settled design in a discussion -- restate it and apply it.
