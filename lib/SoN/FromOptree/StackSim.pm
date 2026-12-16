@@ -258,7 +258,7 @@ class SoN::FromOptree::StackSim 0.01 {
         my %seen;
         my $walk = sub ($n) {
             return '' if !defined $n || $seen{ builtin::refaddr($n) }++;
-            return $n->sigil if $n->isa('SoN::IR::Node::PadAccess')
+            return $n->sigil if $n->isa('SoN::IR::Node::LexicalAccess')
                 && ($n->sigil // '') =~ /\A[\@%]\z/;
             my $t = $n->can('stamp') && $n->stamp ? $n->stamp->type : '';
             return $t eq 'Array' ? '@' : $t eq 'Hash' ? '%' : ''

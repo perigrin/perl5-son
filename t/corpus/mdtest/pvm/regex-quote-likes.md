@@ -131,18 +131,18 @@ main::__PROGRAM__: {start: 0, returns: [28], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: t}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: t}, ~, ~, Unknown, 2], # 3
   [EnvRead, {key: X}, ~, ~, Str], # 4
   [Constant, {const_type: string, value: a.c}, ~, ~, Str], # 5
   [DefinedOr, ~, [4, 5], ~, Str], # 6
   [Assign, ~, [3, 6], 0, Str, 2, true], # 7
-  [PadAccess, {sigil: $, symbol: t}, ~, ~, Unknown, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: t}, ~, ~, Unknown, 7], # 8
   [Transliterate, {flags: "", from: ".", to: Z}, [8], 7, Str, 7, true], # 9
-  [PadAccess, {sigil: $, symbol: u}, ~, ~, Unknown, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: u}, ~, ~, Unknown, 9], # 10
   [Assign, ~, [10, 6], 9, Str, 9, true], # 11
-  [PadAccess, {sigil: $, symbol: u}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: u}, ~, ~, Unknown, 11], # 12
   [RegexSubst, {flags: "", pattern: ".", replacement: Z}, [12], 11, Str, 11, true], # 13
-  [PadAccess, {sigil: $, symbol: t}, ~, ~, Str, 13], # 14
+  [LexicalAccess, {sigil: $, symbol: t}, ~, ~, Str, 13], # 14
   [Coerce, {from_repr: Unknown, to_repr: Str}, [14], ~, Str], # 15
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 16
   [Concat, ~, [15, 16], ~, Str], # 17
@@ -150,7 +150,7 @@ main::__PROGRAM__: {start: 0, returns: [28], nodes: [
   [Coerce, {from_repr: Int, to_repr: Str}, [18], ~, Str], # 19
   [Concat, ~, [17, 19], ~, Str], # 20
   [Concat, ~, [20, 16], ~, Str], # 21
-  [PadAccess, {sigil: $, symbol: u}, ~, ~, Str, 13], # 22
+  [LexicalAccess, {sigil: $, symbol: u}, ~, ~, Str, 13], # 22
   [Coerce, {from_repr: Unknown, to_repr: Str}, [22], ~, Str], # 23
   [Concat, ~, [21, 23], ~, Str], # 24
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 25

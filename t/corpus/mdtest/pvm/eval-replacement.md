@@ -65,14 +65,14 @@ main::__PROGRAM__: {start: 0, returns: [15], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: string, value: abc}, ~, ~, Str], # 4
   [Assign, ~, [3, 4], 0, Str, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 5], # 6
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 7
   [Add, ~, [7, 7], ~, Int], # 8
   [RegexSubst, {flags: "", pattern: a, replacement: ""}, [6, 8], 5, Str, 5, true], # 9
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 9], # 10
   [Coerce, {from_repr: Unknown, to_repr: Str}, [10], ~, Str], # 11
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 12
   [Concat, ~, [11, 12], ~, Str], # 13
@@ -123,10 +123,10 @@ main::__PROGRAM__: {start: 0, returns: [32], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: string, value: abc}, ~, ~, Str], # 4
   [Assign, ~, [3, 4], 0, Str, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 5], # 6
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 5], # 7
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 8
   [RegexMatch, {flags: "", pattern: b}, [6], ~, Boolean], # 9
@@ -147,7 +147,7 @@ main::__PROGRAM__: {start: 0, returns: [32], nodes: [
   [Phi, {memory: true, region: 19}, [15, 18], ~, Unknown], # 24
   [Phi, {memory: true, region: 22}, [24, 5], ~, Unknown], # 25
   [RegexSubst, {flags: "", pattern: b, replacement: ""}, [6, 23], 22, Str, 25, true], # 26
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 26], # 27
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 26], # 27
   [Coerce, {from_repr: Unknown, to_repr: Str}, [27], ~, Str], # 28
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 29
   [Concat, ~, [28, 29], ~, Str], # 30
@@ -251,7 +251,7 @@ main::__PROGRAM__: {start: 0, returns: [25], nodes: [
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: "i="}, ~, ~, Str], # 2
   [MemStart], # 3
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 3], # 4
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 5
   [Assign, ~, [4, 5], 0, Int, 3, true], # 6
   [MakeCell, {captured_written: true, cell_name: $i}, [1], 6, Ref, 6, true], # 7

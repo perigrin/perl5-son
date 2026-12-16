@@ -22,7 +22,7 @@ sub producer_stderr () {
 
 my $PRE = "use v5.38; use experimental 'class';";
 
-# THE DEPARSER IS NO WITNESS: the graph must name the field. No PadAccess of
+# THE DEPARSER IS NO WITNESS: the graph must name the field. No LexicalAccess of
 # the field's name (a slot nothing reads), the field stored $stores times in
 # P::m (an Assign into a FieldAccess), each op's subject a FieldAccess read at
 # a version, and the wire passes the verifier.
@@ -34,7 +34,7 @@ sub writes_the_field ($body, $name, $stores, %o) {
     my ($m) = grep { /P::m\z/ } keys $data->{methods}->%*;
     my @n = $data->{methods}{$m}{nodes}->@*;
     my %by = map { $_->{id} => $_ } @n;
-    is [ grep { $_->{op} eq 'PadAccess' && ( $_->{fields}{symbol} // '' ) eq 'n' } @n ], [], "$name: no pad slot \$n";
+    is [ grep { $_->{op} eq 'LexicalAccess' && ( $_->{fields}{symbol} // '' ) eq 'n' } @n ], [], "$name: no pad slot \$n";
     is scalar( grep { $_->{op} eq 'Assign' && $by{ $_->{inputs}[0] }{op} eq 'FieldAccess' } @n ), $stores, "$name: the field is stored $stores times";
     for my $op ( $o{subject} // () ) {
         ok scalar( grep { $_->{op} eq $op && $by{ $_->{inputs}[0] }{op} eq 'FieldAccess' && defined $by{ $_->{inputs}[0] }{mem_in} } @n ),

@@ -36,7 +36,7 @@ sub round_trips ($name, $src) {
 }
 
 # The Assign branch walks its leading inputs while they are targets, keyed on
-# a list of node kinds: PadAccess, EntryDef, Subscript, PostfixDeref. An
+# a list of node kinds: LexicalAccess, EntryDef, Subscript, PostfixDeref. An
 # ArgsSource is none of those, so `@_ = ("a","b")` reported ZERO targets and
 # refused -- although ArgsSource already renders as `@_`, which is an
 # ordinary lvalue.

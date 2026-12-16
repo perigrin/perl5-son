@@ -138,7 +138,7 @@ my $t = Tag->new(s => "x"); say($t->get);', 'param_str_widens');
 # its AUTHORITATIVE SOURCE is the field's declared type, which is a third
 # connection.
 #
-# The accessor body USED to be a PadAccess read of the pad slot, which is what
+# The accessor body USED to be a LexicalAccess read of the pad slot, which is what
 # made this pass necessary in the first place and what these subtests were
 # written against. _readers_read_fields now rewrites it to the FieldAccess the
 # field actually is, so the reads below assert that kind -- the stamps they

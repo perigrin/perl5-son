@@ -199,12 +199,12 @@ main::__PROGRAM__: {start: 0, returns: [3], nodes: [
 main::corpus_case: {start: 0, returns: [11], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 1], # 2
   [Constant, {const_type: string, value: foobar}, ~, ~, Str], # 3
   [Assign, ~, [2, 3], 0, Str, 1, true], # 4
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 4], # 5
   [RegexSubst, {flags: u, pattern: foo, replacement: baz}, [5], 4, Str, 4, true], # 6
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 6], # 7
   [Coerce, {from_repr: Unknown, to_repr: Str}, [7], ~, Str], # 8
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
   [Print, ~, [8, 9], 6, "Maybe[Boolean]"], # 10
@@ -507,7 +507,7 @@ the pad target (`targ=1 flags=0x02`) and a package subject is pushed with
 OPf_STACKED (`targ=0 flags=0x46`).
 
 The producer read `$op->targ` unconditionally, so both targ-less forms got a
-fabricated read of pad slot 0 — emitted as `PadAccess(varname: "$?0")`, which
+fabricated read of pad slot 0 — emitted as `LexicalAccess(varname: "$?0")`, which
 names no variable. That reached the backend unstamped and GAPped there, and the
 GAP text blamed TypeInference ("fix TypeInference so this node carries an
 explicit repr"). Stamping it would have compiled a match against an

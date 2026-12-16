@@ -119,7 +119,7 @@ Counter::TIESCALAR: {start: 0, returns: [5], nodes: [
 main::__PROGRAM__: {start: 0, returns: [13], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Str], # 2
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Str], # 2
   [Coerce, {from_repr: Unknown, to_repr: Str}, [2], ~, Str], # 3
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 4
   [EnvRead, {key: X}, ~, ~, Str], # 5
@@ -211,7 +211,7 @@ Counter::TIESCALAR: {start: 0, returns: [5], nodes: [
 main::__PROGRAM__: {start: 0, returns: [17], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown], # 2
   [EnvRead, {key: X}, ~, ~, Str], # 3
   [Constant, {const_type: string, value: Counter}, ~, ~, Str], # 4
   [DefinedOr, ~, [3, 4], ~, Str], # 5
@@ -221,7 +221,7 @@ main::__PROGRAM__: {start: 0, returns: [17], nodes: [
   [Constant, {const_type: string, value: t}, ~, ~, Str], # 9
   [Constant, {const_type: string, value: u}, ~, ~, Str], # 10
   [TernaryExpr, ~, [8, 9, 10], ~, Str], # 11
-  [PadAccess, {sigil: $, symbol: plain}, ~, ~, Unknown], # 12
+  [LexicalAccess, {sigil: $, symbol: plain}, ~, ~, Unknown], # 12
   [Call, {dispatch_kind: builtin, name: tied, param_names: []}, [12], ~, Unknown, 7], # 13
   [TernaryExpr, ~, [13, 9, 10], ~, Str], # 14
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 15

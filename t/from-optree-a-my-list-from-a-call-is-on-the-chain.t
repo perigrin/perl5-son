@@ -17,7 +17,7 @@ sub graph_of ($src) {
 
 # The list assign of a `my` from a call floated: nothing consumed it and it had
 # no control input, so a consumer walking the chain never reached it, and the
-# targets' reads (their own PadAccess nodes) had no value. A call's effects
+# targets' reads (their own LexicalAccess nodes) had no value. A call's effects
 # also fix its place: `my ($s) = f(); print "x"` prints f's output first.
 for my $case (
     [ q{sub f { (1, 2) } my ($s, $m) = f(); print "$s $m\n";}, 'main::__PROGRAM__', 'a call' ],

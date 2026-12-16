@@ -88,7 +88,7 @@ subtest 'a read after the store names it as its memory version' => sub {
         or diag "versions: @versions, Assign: $a->{id}";
 };
 
-# BY THE SIGIL, NOT THE STAMP. A bare `my @rest` PadAccess is unstamped (or
+# BY THE SIGIL, NOT THE STAMP. A bare `my @rest` LexicalAccess is unstamped (or
 # stamped by whatever used it), so the stamp test took it for a scalar and
 # bound targets to values by position.
 subtest 'an aggregate target has no position: the scalar after it is not bound to a value' => sub {
@@ -117,7 +117,7 @@ subtest 'a scalar from an array is a copy of the element, not the array' => sub 
     is scalar(@elem), 1, 'the print reads one element' or return;
     is $by{ $elem[0]{inputs}[0] }{fields}{symbol}, 'r', 'of @r';
     is $elem[0]{mem_in}, $push->{id}, 'at the memory version after the push';
-    my @whole = grep { $_->{op} eq 'Coerce' && $by{ $_->{inputs}[0] }{op} eq 'PadAccess' } map { $by{$_} } keys %seen;
+    my @whole = grep { $_->{op} eq 'Coerce' && $by{ $_->{inputs}[0] }{op} eq 'LexicalAccess' } map { $by{$_} } keys %seen;
     is scalar(@whole), 0, 'and never the array as a value';
 };
 

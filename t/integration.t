@@ -96,9 +96,9 @@ subtest 'Feature class field access' => sub {
 subtest 'Feature class reader method' => sub {
     my ($graph, $text) = translate_and_render(\&IntegrationTestClass::x);
     # Auto-generated :reader methods access the field via pad (the field
-    # variable is in the method's pad), which may appear as PadAccess
+    # variable is in the method's pad), which may appear as LexicalAccess
     # rather than FieldAccess depending on how perl compiles the reader.
-    like($text, qr/FieldAccess|PadAccess/, 'reader accesses field via pad or field');
+    like($text, qr/FieldAccess|LexicalAccess/, 'reader accesses field via pad or field');
     note($text);
 };
 

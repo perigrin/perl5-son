@@ -15,13 +15,13 @@ subtest 'sub with single signature parameter' => sub {
     my $graph = SoN::FromOptree->translate($sub);
     ok(defined $graph, 'got a graph');
     my $text = $renderer->render($graph);
-    # A declared parameter is a Parameter node, NOT a PadAccess. The pad slot
+    # A declared parameter is a Parameter node, NOT a LexicalAccess. The pad slot
     # is perl's STORAGE for the parameter; the parameter itself is a value
     # identified by POSITION. See docs/plans/2026-08-22-parameter-node-design.md
     # in chalk.
     like($text, qr/Parameter/, 'has Parameter for signature parameter');
-    unlike($text, qr/PadAccess/,
-        'and NOT a PadAccess -- the pad slot is storage, not the parameter');
+    unlike($text, qr/LexicalAccess/,
+        'and NOT a LexicalAccess -- the pad slot is storage, not the parameter');
     like($text, qr/Add/, 'has Add node');
     note($text);
 };
@@ -36,7 +36,7 @@ subtest 'sub with multiple signature parameters' => sub {
     my @param_matches = ($text =~ /Parameter/g);
     ok(scalar @param_matches >= 2, 'has Parameter for both parameters')
         or diag("Only found " . scalar @param_matches . " Parameter nodes");
-    unlike($text, qr/PadAccess/, 'and no PadAccess for either');
+    unlike($text, qr/LexicalAccess/, 'and no LexicalAccess for either');
     like($text, qr/Add/, 'has Add node');
     note($text);
 };

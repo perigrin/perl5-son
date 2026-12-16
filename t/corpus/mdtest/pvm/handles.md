@@ -55,7 +55,7 @@ opened
 main::__PROGRAM__: {start: 0, returns: [10], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [PadAccess, {sigil: $, symbol: fh}, ~, ~, GlobRef], # 2
+  [LexicalAccess, {sigil: $, symbol: fh}, ~, ~, GlobRef], # 2
   [Constant, {const_type: string, value: "opened\n"}, ~, ~, Str], # 3
   [Constant, {const_type: string, value: "<"}, ~, ~, Str], # 4
   [Constant, {const_type: ref, value: "x\n"}, ~, ~, ScalarRef], # 5
@@ -112,7 +112,7 @@ no operator whose text is "<"
 main::__PROGRAM__: {start: 0, returns: [11], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [PadAccess, {sigil: $, symbol: fh}, ~, ~, GlobRef], # 2
+  [LexicalAccess, {sigil: $, symbol: fh}, ~, ~, GlobRef], # 2
   [Constant, {const_type: string, value: "<"}, ~, ~, Str], # 3
   [Constant, {const_type: ref, value: "one\ntwo\n"}, ~, ~, ScalarRef], # 4
   [MemStart], # 5
@@ -165,7 +165,7 @@ no operator whose text is "<"
 main::__PROGRAM__: {start: 0, returns: [14], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [PadAccess, {sigil: $, symbol: fh}, ~, ~, GlobRef], # 2
+  [LexicalAccess, {sigil: $, symbol: fh}, ~, ~, GlobRef], # 2
   [Constant, {const_type: string, value: "<"}, ~, ~, Str], # 3
   [Constant, {const_type: ref, value: "one\ntwo\n"}, ~, ~, ScalarRef], # 4
   [MemStart], # 5
@@ -214,7 +214,7 @@ eof
 main::__PROGRAM__: {start: 0, returns: [16], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [PadAccess, {sigil: $, symbol: fh}, ~, ~, GlobRef], # 2
+  [LexicalAccess, {sigil: $, symbol: fh}, ~, ~, GlobRef], # 2
   [Constant, {const_type: string, value: "<"}, ~, ~, Str], # 3
   [Constant, {const_type: ref, value: "only\n"}, ~, ~, ScalarRef], # 4
   [MemStart], # 5

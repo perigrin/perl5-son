@@ -121,7 +121,7 @@ subtest 'a non-capturing anon sub gets no cell' => sub {
 
 # A CAPTURE READ IN AN ARM is still a cell read. A conditional arm and a loop
 # body are walked with their own ctx, which carried addr_taken but not the
-# closure's cells -- so `$w` in an arm became a PadAccess naming a slot the
+# closure's cells -- so `$w` in an arm became a LexicalAccess naming a slot the
 # closure does not own. A recursive closure reads itself exactly there.
 for my $case (
     # (the recursive call for one value: in its caller's context a code
@@ -138,7 +138,7 @@ for my $case (
         ok defined $body, 'the body graph exists' or return;
         my $b = nodes_of($w, $body);
         ok scalar(grep { $_->{op} eq 'CellRead' } $b->@*), 'the capture is read through its cell';
-        is scalar(grep { $_->{op} eq 'PadAccess' && ($_->{symbol} // '') =~ /\A[wn]\z/ } $b->@*), 0,
+        is scalar(grep { $_->{op} eq 'LexicalAccess' && ($_->{symbol} // '') =~ /\A[wn]\z/ } $b->@*), 0,
             'and never as a pad slot the closure does not own';
     };
 }

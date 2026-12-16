@@ -12,19 +12,19 @@ my $f = SoN::IR::NodeFactory->new;
 # case that bites -- the same collision the stash-key work hit earlier: a key
 # spelled without its sigil bound two different variables to one slot.
 #
-# For a NODE the consequence is sharper than a lookup miss. PadAccess and
+# For a NODE the consequence is sharper than a lookup miss. LexicalAccess and
 # EntryDef are hash-consed by content, so two nodes with the same symbol and no
 # sigil ARE THE SAME NODE. The merge is silent and it is wrong.
 #
-# EntryDef has required this since it was written; PadAccess did not, and the
+# EntryDef has required this since it was written; LexicalAccess did not, and the
 # chalk session's deserializer now dies rather than invent one. Enforcing it
 # only at the consumer makes it a convention; enforcing it at both ends makes
 # it a contract.
-subtest 'a PadAccess requires its sigil' => sub {
-    ok lives { $f->make('PadAccess', targ => 1, sigil => '$', symbol => 'x') },
-        'a sigil-carrying PadAccess builds';
+subtest 'a LexicalAccess requires its sigil' => sub {
+    ok lives { $f->make('LexicalAccess', targ => 1, sigil => '$', symbol => 'x') },
+        'a sigil-carrying LexicalAccess builds';
 
-    ok !lives { $f->make('PadAccess', targ => 1, symbol => 'x') },
+    ok !lives { $f->make('LexicalAccess', targ => 1, symbol => 'x') },
         'one without a sigil dies rather than guessing';
     like $@, qr/sigil/, '... naming what is missing';
 };
@@ -42,8 +42,8 @@ subtest 'an EntryDef requires its sigil' => sub {
 # node; with it they are two. This is the assertion that would have caught a
 # regression, rather than merely checking a die fires.
 subtest '$_ and @_ are different nodes' => sub {
-    my $scalar = $f->make('PadAccess', targ => 1, sigil => '$', symbol => '_');
-    my $array  = $f->make('PadAccess', targ => 1, sigil => '@', symbol => '_');
+    my $scalar = $f->make('LexicalAccess', targ => 1, sigil => '$', symbol => '_');
+    my $array  = $f->make('LexicalAccess', targ => 1, sigil => '@', symbol => '_');
 
     isnt $scalar->id, $array->id,
         'the sigil keeps $_ and @_ apart in the content hash';
@@ -53,7 +53,7 @@ subtest '$_ and @_ are different nodes' => sub {
 # can collide. `$?3` is the synthetic spelling for an unnamed slot.
 subtest 'a synthetic pad name still carries a sigil' => sub {
     ok lives {
-        $f->make('PadAccess', targ => 3, sigil => '$', symbol => '$?3')
+        $f->make('LexicalAccess', targ => 3, sigil => '$', symbol => '$?3')
     }, 'a synthetic name builds with a sigil';
 };
 

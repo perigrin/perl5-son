@@ -49,7 +49,7 @@ sub round_trips ($src, $name) {
 }
 
 
-# A DEMOTED ITERATOR'S BINDING is `Assign(PadAccess x, Subscript(list, i))` --
+# A DEMOTED ITERATOR'S BINDING is `Assign(LexicalAccess x, Subscript(list, i))` --
 # the element is the VALUE. The renderer's target walk takes a Subscript for a
 # target, so both inputs read as targets; position settles a scalar assign as
 # [target, value], but the refusal of a store into an anonymous list ran

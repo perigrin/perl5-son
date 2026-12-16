@@ -123,7 +123,7 @@ round_trips(q{my $n = "abc"; my $f = sub { $n }; $n =~ tr/a-c/A-C/; print $f->()
     'tr/// in the scope that made the cell');
 
 # `undef $n` IS A STORE, as `$n = undef` is (audit 7, V2: to01 tn53 to14). In
-# the closure it wrote a PadAccess of the body's own pad -- a slot nobody
+# the closure it wrote a LexicalAccess of the body's own pad -- a slot nobody
 # reads -- so `$_[0]` and the caller's `$n` kept the old value.
 round_trips(q{my $n = 1; my $f = sub { undef $n; 1 }; $f->(); print defined $n ? "d" : "u", "\n";},
     'a closure: undef $n');
@@ -136,7 +136,7 @@ round_trips(q{my $n = 1; my $f = sub { $n }; undef $n; print defined $f->() ? "d
     is $err, '', 'undef $n in a closure: the producer says nothing';
     my @body = ops_of($w, qr/__ANON__/);
     ok( ( grep { $_ eq 'CellWrite' } @body ), 'undef $n in the closure writes through the cell');
-    ok( !( grep { $_ eq 'PadAccess' } @body ), 'and names no slot of the body\'s own pad');
+    ok( !( grep { $_ eq 'LexicalAccess' } @body ), 'and names no slot of the body\'s own pad');
 }
 
 done_testing;

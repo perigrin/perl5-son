@@ -1574,11 +1574,11 @@ sub _stamp_field_reads {
 # different node kinds:
 #
 #     class P { field $x :param :reader = 1 }
-#       P::x     ->  Start, PadAccess:Scalar,   Return
+#       P::x     ->  Start, LexicalAccess:Scalar,   Return
 #     class Q { field $y :param = 1; method get { $y } }
 #       Q::get   ->  Start, FieldAccess:Scalar, Return
 #
-# A PadAccess is a LEXICAL read and the field lives in the object, so the reader
+# A LexicalAccess is a LEXICAL read and the field lives in the object, so the reader
 # graph described reading somewhere the value is not. Reported by chalk, which
 # never hit it as a miscompile only because its backend SYNTHESISES the accessor
 # from the field record rather than lowering this graph -- the wrong-shaped
@@ -1609,15 +1609,15 @@ sub _readers_read_fields {
             # `field $x` synthesizes the accessor `Class::x`.
             my $graph = $graphs->{"${cname}::${bare}"} or next;
 
-            # The reader body is one PadAccess of the field's own name. Rewire
+            # The reader body is one LexicalAccess of the field's own name. Rewire
             # every consumer of it -- a Return here, but nothing depends on
-            # that -- so no stale PadAccess is left reachable.
-            # COMPOSED FROM THE PARTS. A PadAccess carries `sigil` and
+            # that -- so no stale LexicalAccess is left reachable.
+            # COMPOSED FROM THE PARTS. A LexicalAccess carries `sigil` and
             # `symbol` separately; the field record's name arrives with its
             # sigil attached ('$n'), so the comparison composes rather than
             # splitting one of them by hand.
             my @stale = grep {
-                $_->isa('SoN::IR::Node::PadAccess')
+                $_->isa('SoN::IR::Node::LexicalAccess')
                     && ( ( $_->sigil // '' ) . ( $_->symbol // '' ) ) eq $fname
             } $graph->nodes->@*;
             next unless @stale;
@@ -1648,7 +1648,7 @@ sub _readers_read_fields {
 # _stamp_reader_accessors(\%graphs, \%classes) -- a `:reader` accessor returns
 # its field's declared type.
 #
-# WHAT WAS MISSING. The accessor body is synthesized as a `PadAccess` read of
+# WHAT WAS MISSING. The accessor body is synthesized as a `LexicalAccess` read of
 # the field slot, NOT a `FieldAccess` -- so `_stamp_field_reads` never sees it,
 # and the accessor reached the wire `Unknown` while the field record beside it
 # said `type: Int`. Found while unblocking chalk's vtable ABI probe:
@@ -2497,7 +2497,7 @@ sub _infer_backward {
                          && grep { Scalar::Util::blessed($_) && $_->operation eq 'ArgsSource' } ( $src->v1_inputs // [] )->@* ) );
                 next unless $from_args;
                 $param{ $_->symbol // '' } = 1
-                    for grep { Scalar::Util::blessed($_) && $_->operation eq 'PadAccess' } @in[ 0 .. $#in - 1 ];
+                    for grep { Scalar::Util::blessed($_) && $_->operation eq 'LexicalAccess' } @in[ 0 .. $#in - 1 ];
             }
             for my $node ( $graph->nodes->@* ) {
                 my $op_name = B::SoN::TypeLibrary::type_key($node);
@@ -2512,7 +2512,7 @@ sub _infer_backward {
                         # (A PLACE handed on is the variable handed on: every read of
                         # it may be what the promotion pass hands the call instead)
                         $raw_sym{ $raw->symbol // '' } = 1
-                            if Scalar::Util::blessed($raw) && $raw->operation eq 'PadAccess' && $raw->can('place') && $raw->place
+                            if Scalar::Util::blessed($raw) && $raw->operation eq 'LexicalAccess' && $raw->can('place') && $raw->place
                             && $SEES_UNDEF{ $node->operation } && $i >= $targets;
                         $raw{ $raw->id } = 1
                             if Scalar::Util::blessed($raw) && $raw->isa('SoN::IR::Value')
@@ -2566,10 +2566,10 @@ sub _infer_backward {
                 next unless $node->isa('SoN::IR::Value');
                 next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
                 next unless _is_backward_inferable($node);
-                next if $node->operation eq 'PadAccess' && $raw_sym{ $node->symbol // '' } && $param{ $node->symbol // '' };
+                next if $node->operation eq 'LexicalAccess' && $raw_sym{ $node->symbol // '' } && $param{ $node->symbol // '' };
                 next if $raw{ $node->id }
                     && ( $node->operation eq 'Parameter'
-                         || ( $node->operation eq 'PadAccess' && $param{ $node->symbol // '' } )
+                         || ( $node->operation eq 'LexicalAccess' && $param{ $node->symbol // '' } )
                          || $SoN::FromOptree::ARGS_COPY{ Scalar::Util::refaddr($node) } );
                 # AN AGGREGATE'S DECLARATION IS ITS TYPE: nothing sits below
                 # Array or Hash, so no requirement narrows it, and one that
@@ -2626,7 +2626,7 @@ sub _infer_backward {
 sub _is_backward_inferable {
     my ($node) = @_;
     my $op = $node->operation;
-    return 1 if $op eq 'PadAccess';
+    return 1 if $op eq 'LexicalAccess';
     return 1 if $op eq 'FieldAccess';
     return 1 if $op eq 'Parameter';
     # (a copy of an argument for `my (...) = @_` is the parameter as the walk
@@ -2655,7 +2655,7 @@ sub _thread_through_coerce {
 # Hash, Code and Glob, so it is a real constraint and not a placeholder.
 #
 # THE DECLARATION IS THE PAD ENTRY, and its sigil is part of it: `my @a`
-# holds an Array and `my %h` a Hash. Answering Scalar for every PadAccess let
+# holds an Array and `my %h` a Hash. Answering Scalar for every LexicalAccess let
 # a use type the container -- `!@a` requires a List, meet(Scalar, List) is
 # Scalar, and `\@a` became a ScalarRef; `my $n = %h` stamped the hash Str.
 #
@@ -2664,7 +2664,7 @@ sub _thread_through_coerce {
 sub _declared_slot_type {
     my ($node) = @_;
     my $op = $node->operation;
-    if ( $op eq 'PadAccess' ) {
+    if ( $op eq 'LexicalAccess' ) {
         my $sigil = $node->sigil // '$';
         return SoN::IR::Stamp->new(
             type => $sigil eq '@' ? 'Array' : $sigil eq '%' ? 'Hash' : 'Scalar' );
@@ -3901,7 +3901,7 @@ sub _extract_class {
             # to recover a return type this record should have carried.
             #
             # Safe only NOW THAT THE BODY IS RIGHT. While the reader's graph
-            # read a PadAccess, listing it here would have handed consumers a
+            # read a LexicalAccess, listing it here would have handed consumers a
             # plausible method whose body lowers to the wrong thing -- worse
             # than the absence, because a missing record is visible and a wrong
             # body is not. _readers_read_fields makes the body a FieldAccess,

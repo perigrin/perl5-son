@@ -208,7 +208,7 @@ subtest 'subst produces RegexSubst node' => sub {
 subtest 'anon-ref deref resolves the container to the bound aggregate (R4)' => sub {
     # `my $r = [1,2,3]; $r->[0]` -- the deref read of $r (a DREFAV padsv, which
     # carries OPf_MOD for autovivification) must resolve to the bound ArrayRef,
-    # not emit a fresh unbound PadAccess. Otherwise the Subscript container has
+    # not emit a fresh unbound LexicalAccess. Otherwise the Subscript container has
     # no aggregate and reaches the backend with no repr.
     require SoN;
     SoN::OptSuppress::suppress_peep();
@@ -220,10 +220,10 @@ subtest 'anon-ref deref resolves the container to the bound aggregate (R4)' => s
     ok($sub, 'has a Subscript node') or return;
     my $container = $sub->inputs->[0];
     # The container must reach an ArrayRef (directly or through a deref), NOT be
-    # a bare unbound PadAccess.
+    # a bare unbound LexicalAccess.
     my $ck = ref($container); $ck =~ s/.*:://;
-    isnt($ck, 'PadAccess',
-        'the Subscript container is not an unbound PadAccess');
+    isnt($ck, 'LexicalAccess',
+        'the Subscript container is not an unbound LexicalAccess');
     my @arefs = nodes_of_type($g, 'ArrayLiteral');
     ok(scalar @arefs > 0, 'the anon-list ArrayRef survives into the graph');
 };

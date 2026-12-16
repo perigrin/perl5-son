@@ -56,7 +56,7 @@ class SoN::IR::Graph {
         return unless defined $node && blessed($node);
         # Per-call ids are bare "Op#N" tokens; content-hash ids are
         # pipe-joined ("Op|...") and can END in an embedded per-call input
-        # id ("PadAccess|...|VarDecl#3"), so the suffix alone is not enough.
+        # id ("LexicalAccess|...|VarDecl#3"), so the suffix alone is not enough.
         my $id = $node->id();
         if (defined $id && $id !~ /\|/ && $id =~ /#\d+$/) {
             $cache{$id} = $node;

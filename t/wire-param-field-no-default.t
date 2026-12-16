@@ -64,7 +64,7 @@ subtest 'a :param field with no default is Scalar' => sub {
 subtest 'the :reader accessor and its return type follow' => sub {
     my $d = wire($PAIR);
     my $g = $d->{methods}{'Pair::left'} or return fail('Pair::left graph exists');
-    # A FieldAccess, not a PadAccess: the reader reads the object's field, and
+    # A FieldAccess, not a LexicalAccess: the reader reads the object's field, and
     # _readers_read_fields rewrites perl's generated pad read to say so.
     my ($pad) = grep { $_->{op} eq 'FieldAccess' } $g->{nodes}->@*;
     ok($pad, 'the accessor body reads the field') or return;

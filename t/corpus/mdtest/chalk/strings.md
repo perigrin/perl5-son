@@ -36,7 +36,7 @@ context: scalar
 %nc  = Constant("s") :Str
 %val = Constant("hello") :Str
 %vd  = VarDecl(%nc, %val) :Str
-%pa  = PadAccess(%vd, "s") :Str
+%pa  = LexicalAccess(%vd, "s") :Str
 control: %vd
 %nl = Constant("\n") :Str
 %p  = Print(%pa, %nl)
@@ -93,7 +93,7 @@ context: scalar
 %nc  = Constant("s") :Str
 %val = Constant("hello world") :Str
 %vd  = VarDecl(%nc, %val) :Str
-%pa  = PadAccess(%vd, "s") :Str
+%pa  = LexicalAccess(%vd, "s") :Str
 control: %vd
 %nl = Constant("\n") :Str
 %p  = Print(%pa, %nl)
@@ -189,7 +189,7 @@ main::corpus_case: {start: 0, returns: [5], nodes: [
 
 The compound-assign `.=` appends to an existing string variable. A Concat node
 replaces the binding in the SSA var_table. Both the VarDecl and the Concat carry
-Str representation. The PadAccess after `.=` sees the post-concat SSA value.
+Str representation. The LexicalAccess after `.=` sees the post-concat SSA value.
 
 ```perl
 # source
@@ -209,11 +209,11 @@ context: scalar
 %nc   = Constant("s") :Str
 %va   = Constant("a") :Str
 %vd   = VarDecl(%nc, %va) :Str
-%pa1  = PadAccess(%vd, "s") :Str
+%pa1  = LexicalAccess(%vd, "s") :Str
 %vb   = Constant("b") :Str
 %cat  = Concat(%pa1, %vb) :Str
 %asgn = Assign(%pa1, %cat) :Str
-%pa2  = PadAccess(%vd, "s") :Str
+%pa2  = LexicalAccess(%vd, "s") :Str
 control: %vd -> %asgn
 %nl = Constant("\n") :Str
 %p  = Print(%pa2, %nl)
@@ -363,7 +363,7 @@ main::corpus_case: {start: 0, returns: [7], nodes: [
   [Print, ~, [3, 4], 0, "Maybe[Boolean]"], # 5
   [MemStart], # 6
   [Return, {implicit: true}, [5], 5, ~, 6], # 7
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Str], # 8
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Str], # 8
   [VarDecl, {scope: my}, [8, 3]]]} # 9
 "BEGIN 1": {start: 0, returns: [4], nodes: [
   [Start], # 0
@@ -440,7 +440,7 @@ main::corpus_case: {start: 0, returns: [13], nodes: [
   [Print, ~, [9, 10], 0, "Maybe[Boolean]"], # 11
   [MemStart], # 12
   [Return, {implicit: true}, [11], 11, ~, 12], # 13
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Str], # 14
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Str], # 14
   [VarDecl, {scope: my}, [14, 9]]]} # 15
 "BEGIN 1": {start: 0, returns: [4], nodes: [
   [Start], # 0

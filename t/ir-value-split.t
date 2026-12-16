@@ -81,7 +81,7 @@ subtest 'control node classes are NOT SoN::IR::Value' => sub {
 
 subtest 'inherited leaves ride their intermediate parent' => sub {
     # Add/Concat/Divide reach Value through BinOp, Length and Count through UnaryOp,
-    # PadAccess through Access. Reparenting the intermediates is what makes
+    # LexicalAccess through Access. Reparenting the intermediates is what makes
     # the other 57 classes values without touching them.
     my %VIA = (
         Add        => 'BinOp',
@@ -90,7 +90,7 @@ subtest 'inherited leaves ride their intermediate parent' => sub {
         Length     => 'UnaryOp',
         Count      => 'UnaryOp',
         Negate     => 'UnaryOp',
-        PadAccess  => 'Access',
+        LexicalAccess  => 'Access',
         Parameter  => 'Access',
         ArrayLiteral   => 'Aggregate',
         RegexMatch => 'Regex',
@@ -126,7 +126,7 @@ my @KNOWN_AT_98 = qw(
     Increment IsaOp Leave LeftShift Length ListAppend ListAssign Loop Match MemStart Modulo
     MakeCell
     Multiply Negate Not NotMatch NumCmp NumEq NumGe NumGt NumLe NumLt NumNe
-    Or PackageMark PadAccess Parameter Phi PostfixDeref Power Print Proj Range Ref
+    Or PackageMark LexicalAccess Parameter Phi PostfixDeref Power Print Proj Range Ref
     RefType Regex RegexCapture RegexMatch RegexSubst RegexSubstCount Transliterate TransliterateCount Chomp ChompValue Copy ReadOnly Lvalue AliasList
     Region Repeat Return
     RightShift Slice Start StrCmp StrEq StrGe StrGt StrLe StrLt StrNe

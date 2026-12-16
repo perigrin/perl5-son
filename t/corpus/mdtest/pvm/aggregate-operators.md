@@ -381,10 +381,10 @@ one word whose text is "each"
 main::__PROGRAM__: {start: 0, returns: [15], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [PadAccess, {sigil: $, symbol: v}, ~, ~, Str], # 2
+  [LexicalAccess, {sigil: $, symbol: v}, ~, ~, Str], # 2
   [Coerce, {from_repr: Unknown, to_repr: Str}, [2], ~, Str], # 3
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 4
-  [PadAccess, {sigil: $, symbol: k}, ~, ~, Str], # 5
+  [LexicalAccess, {sigil: $, symbol: k}, ~, ~, Str], # 5
   [Coerce, {from_repr: Unknown, to_repr: Str}, [5], ~, Str], # 6
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 7
   [Constant, {const_type: integer, value: "7"}, ~, ~, Int], # 8

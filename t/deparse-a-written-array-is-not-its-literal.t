@@ -109,7 +109,7 @@ round_trips(q{my $r=[9]; eval { push @$r, 1 }; print "@$r\n";},
 round_trips(q{my @a=(9); my $n = eval { push @a, 1 }; print "$n|@a\n";},
     q{a block eval's push, its value kept});
 
-# A BARE PadAccess written through a reference is read as the container.
+# A BARE LexicalAccess written through a reference is read as the container.
 round_trips(q{sub fill { push @{$_[0]}, 1 } my @c; fill(\@c); print "@c\n";},
     q{a bare-declared array filled through a reference, then read});
 round_trips(q{my @c; my $r=\@c; push @$r, 1; my @d = @c; print "@d\n";},

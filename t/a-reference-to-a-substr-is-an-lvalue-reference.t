@@ -37,7 +37,7 @@ for my $src (
     is [ $c->{op} // '', $c->{fields}{name} // '', scalar( ( $c->{inputs} // [] )->@* ) ], [ 'Call', 'substr', 3 ], "of a substr of three inputs: $src";
     my $v = $by{ ( $c->{inputs} // [-1] )->[0] // -1 } // {};
     $v = $by{ $v->{inputs}[0] } // {} while ( $v->{op} // '' ) eq 'Coerce';   # (a builtin's operand, typed)
-    like $v->{op} // '', qr/\A(?:PadAccess|EntryDef|CellRead|MakeCell)\z/, "its first input the variable: $src";
+    like $v->{op} // '', qr/\A(?:LexicalAccess|EntryDef|CellRead|MakeCell)\z/, "its first input the variable: $src";
     is [ map { "$_->{rule}: $_->{detail}" } SoN::Verify::verify($w)->{violations}->@* ], [], "verifies: $src";
 }
 # (A `my` MADE ANEW EACH PASS: each pass's reference is to that pass's

@@ -80,7 +80,7 @@ subtest 'an empty anon-ref literal is still an ArrayRef' => sub {
 };
 
 # `my @a` WITH NO INITIALIZER builds NO aggregate node at all -- just a
-# PadAccess stamped Unknown, and `scalar(@a)` over it produces no Length. So it
+# LexicalAccess stamped Unknown, and `scalar(@a)` over it produces no Length. So it
 # is not part of this split; it is its own gap, and a real one: an empty array
 # has a knowable length of 0. Recorded here because a reader will otherwise
 # expect the Array stamp to reach it.
@@ -89,7 +89,7 @@ subtest 'an uninitialised array has no aggregate node yet' => sub {
     is(scalar(aggregates($g)), 0, 'no ArrayRef node is built');
 
     my ($pad) = grep {
-        $_->operation eq 'PadAccess' && ( $_->sigil // '' ) eq '@' && ( $_->symbol // '' ) eq 'a'
+        $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) eq '@' && ( $_->symbol // '' ) eq 'a'
     } $g->nodes->@*;
     ok($pad, 'the pad slot exists') or return;
 

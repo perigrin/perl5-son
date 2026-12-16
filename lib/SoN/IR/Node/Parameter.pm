@@ -8,7 +8,7 @@ use SoN::IR::Node::Access;
 
 # A PARAMETER IS A VALUE, NOT A SLOT.
 #
-# `argelem` previously minted a PadAccess -- perl's STORAGE for the parameter
+# `argelem` previously minted a LexicalAccess -- perl's STORAGE for the parameter
 # rather than the parameter itself -- discarding the position and the sigil that
 # the op carries. That is the same layering leak as reading a lexical through
 # its pad index: it re-implements perl's implementation instead of expressing

@@ -27,7 +27,7 @@ subtest 'Comparison ops mapped' => sub {
 };
 
 subtest 'Variable access mapped' => sub {
-    is($map->node_type('padsv'), 'PadAccess', 'padsv -> PadAccess');
+    is($map->node_type('padsv'), 'LexicalAccess', 'padsv -> LexicalAccess');
     # gv/gvsv/rv2sv are handled directly in FromOptree.pm (GV name
     # extraction; $N reads become RegexCapture) -- not in the table.
     ok(!$map->is_known('gvsv'), 'gvsv is not table-mapped (direct handler)');

@@ -29,10 +29,10 @@ print $p->x, $q->get;
 # THE DEFECT, reported by chalk and reproduced here. Two methods that do the
 # same thing -- return a field -- reach the wire as different node kinds:
 #
-#     P::x    (generated :reader)  Start, PadAccess:Scalar,   Return
+#     P::x    (generated :reader)  Start, LexicalAccess:Scalar,   Return
 #     Q::get  (explicit method)    Start, FieldAccess:Scalar, Return
 #
-# A PadAccess is a LEXICAL read and the field lives in the object, so the
+# A LexicalAccess is a LEXICAL read and the field lives in the object, so the
 # reader graph describes reading somewhere the value is not.
 #
 # THE PRODUCER WAS NOT INVENTING THIS. perl's own metadata disagrees between
@@ -51,7 +51,7 @@ subtest 'a reader body is a FieldAccess, like the method it mirrors' => sub {
         'the explicit method reads a FieldAccess (unchanged)';
     ok scalar( grep { $_ eq 'FieldAccess' } $ops->('P::x')->@* ),
         'and the generated reader now does too';
-    is scalar( grep { $_ eq 'PadAccess' } $ops->('P::x')->@* ), 0,
+    is scalar( grep { $_ eq 'LexicalAccess' } $ops->('P::x')->@* ), 0,
         'the reader no longer reads a pad it does not own';
 };
 

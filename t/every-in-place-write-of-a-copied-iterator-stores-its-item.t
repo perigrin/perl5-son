@@ -21,7 +21,7 @@ sub producer_stderr () {
 
 # THE DEPARSER IS NO WITNESS (it spells a real foreach, which aliases). On the
 # wire: each in-place write node W of the copy's slot (a builtin substr Call, a
-# pinned RegexSubst or Transliterate over the slot's PadAccess) is followed by
+# pinned RegexSubst or Transliterate over the slot's LexicalAccess) is followed by
 # an Assign into an array Subscript (the item) of the slot read at W.
 sub unstored_writes ($data) {
     my @bad;
@@ -29,7 +29,7 @@ sub unstored_writes ($data) {
         my %by = map { $_->{id} => $_ } $m->{nodes}->@*;
         my @w = grep {
             my $n = $_;
-            defined $n->{control_in} && ( $by{ $n->{inputs}[0] // -1 }{op} // '' ) eq 'PadAccess'
+            defined $n->{control_in} && ( $by{ $n->{inputs}[0] // -1 }{op} // '' ) eq 'LexicalAccess'
                 && ( ( $n->{op} eq 'Call' && ( $n->{fields}{name} // '' ) eq 'substr' )
                      || ( $n->{op} =~ /\A(?:RegexSubst|Transliterate)\z/ && ( $n->{fields}{flags} // '' ) !~ /r/ ) )
         } $m->{nodes}->@*;
@@ -38,7 +38,7 @@ sub unstored_writes ($data) {
             push @bad, "$w->{op} $w->{id}" unless grep {
                 $_->{op} eq 'Assign' && ( $by{ $_->{inputs}[0] }{op} // '' ) eq 'Subscript'
                     && ( $by{ $_->{inputs}[0] }{fields}{kind} // '' ) eq 'array'
-                    && do { my $v = $by{ $_->{inputs}[1] }; $v->{op} eq 'PadAccess' && $v->{fields}{symbol} eq $sym
+                    && do { my $v = $by{ $_->{inputs}[1] }; $v->{op} eq 'LexicalAccess' && $v->{fields}{symbol} eq $sym
                         && ( $v->{mem_in} // -1 ) == $w->{id} }
             } $m->{nodes}->@*;
         }

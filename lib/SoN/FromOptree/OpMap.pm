@@ -44,7 +44,7 @@ class SoN::FromOptree::OpMap 0.01 {
         const     => [0, 'Constant', 1, 0],
 
         # === Pad (lexical) variable access ===
-        padsv       => [0, 'PadAccess', 1, 0],
+        padsv       => [0, 'LexicalAccess', 1, 0],
         padsv_store => [1, 'Assign',    1, 0],
         # padav/padhv handled directly in FromOptree.pm (need targ/varname extraction)
         # argelem handled directly in FromOptree.pm (need targ/varname extraction)

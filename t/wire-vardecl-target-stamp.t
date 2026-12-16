@@ -27,8 +27,8 @@ sub nodes_of ($src, $name) {
 #
 #     my $f = "abc$$";
 #       Concat    stamp=Str      <- the value, correctly typed
-#       PadAccess stamp=Unknown  <- the slot it is bound to
-#       VarDecl [PadAccess, Concat]
+#       LexicalAccess stamp=Unknown  <- the slot it is bound to
+#       VarDecl [LexicalAccess, Concat]
 #
 # Found by root-causing every remaining Unknown in base+comp: 314 of 426 are
 # string eval (deliberate -- Code sits outside Scalar so the join IS Unknown,
@@ -40,7 +40,7 @@ sub nodes_of ($src, $name) {
 
 subtest 'a declared string slot is Str' => sub {
     my $n = nodes_of('my $f = "abc$$"; print $f;', 'vd-str');
-    my ($pad) = grep { $_->{op} eq 'PadAccess'
+    my ($pad) = grep { $_->{op} eq 'LexicalAccess'
                        && (($_->{fields} // {})->{sigil} // '') eq '$'
                        && (($_->{fields} // {})->{symbol} // '') eq 'f' } $n->@*;
     ok $pad, 'the declaration target is built' or return;
@@ -48,7 +48,7 @@ subtest 'a declared string slot is Str' => sub {
 };
 
 # NOT EVERY DECLARATION BECOMES A NODE. `my $c = @a; print $c` emits no
-# PadAccess for $c at all -- the binding is resolved at translation time and
+# LexicalAccess for $c at all -- the binding is resolved at translation time and
 # the Count flows straight to the Print. So the assertion has to be "IF a
 # declaration target exists, it carries the type", not "a target exists".
 # Asserting the node would test the walker's folding, not the stamp.
@@ -56,7 +56,7 @@ subtest 'a declared Int slot, where one is built, is Int' => sub {
     # A read in another statement forces the slot to survive as a node.
     my $n = nodes_of('my @a=(1,2,3); my $c = @a; my $d = $c + 0; print $d;',
                      'vd-int');
-    my @pads = grep { $_->{op} eq 'PadAccess' } $n->@*;
+    my @pads = grep { $_->{op} eq 'LexicalAccess' } $n->@*;
   SKIP: {
         skip 'this shape folds its declarations away', 1 unless @pads;
         is scalar(grep { ($_->{stamp} // 'NONE') eq 'Unknown' } @pads), 0,
@@ -78,7 +78,7 @@ subtest 'the bound value keeps its own stamp' => sub {
 subtest 'an unknown value leaves the slot unknown' => sub {
     my $n = nodes_of('my $v = utf8::is_utf8("x"); my $d = $v; print $d ? 1 : 0;',
                      'vd-unknown');
-    my ($pad) = grep { $_->{op} eq 'PadAccess'
+    my ($pad) = grep { $_->{op} eq 'LexicalAccess'
                        && (($_->{fields} // {})->{sigil} // '') eq '$'
                        && (($_->{fields} // {})->{symbol} // '') eq 'd' } $n->@*;
   SKIP: {

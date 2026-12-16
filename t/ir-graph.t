@@ -72,15 +72,15 @@ subtest 'Text rendering is deterministic' => sub {
 # convenience method with no SoN::IR::Graph equivalent, so it was
 # dropped rather than ported.
 
-subtest 'PadAccess rendering' => sub {
+subtest 'LexicalAccess rendering' => sub {
     my $f = SoN::IR::NodeFactory->new();
     my $start = $f->make_cfg('Start');
-    my $pad = $f->make('PadAccess', targ => 3, sigil => '$', symbol => 'x');
+    my $pad = $f->make('LexicalAccess', targ => 3, sigil => '$', symbol => 'x');
     my $ret = $f->make_cfg('Return', inputs => [$start, $pad]);
     my $graph = SoN::IR::Graph->new(start => $start, returns => [$ret]);
 
     my $text = SoN::Render::Text->new()->render($graph);
-    like($text, qr/PadAccess\(targ: 3, name: '\$x'/, 'PadAccess renders with targ and name');
+    like($text, qr/LexicalAccess\(targ: 3, name: '\$x'/, 'LexicalAccess renders with targ and name');
 };
 
 done_testing;

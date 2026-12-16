@@ -173,12 +173,12 @@ main::__PROGRAM__: {start: 0, returns: [25], nodes: [
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
   [MemStart], # 3
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 3], # 4
   [Assign, ~, [4, 1], 0, Undef, 3, true], # 5
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 5], # 6
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 7
   [EntryWrite, ~, [6, 7], 5, Unknown, 5, true], # 8
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 8], # 9
   [Call, {dispatch_kind: method, eval_id: 1, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: field, package: main, param_names: [], want: void}, [9], 8, Unknown, 8, true], # 10
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 10], # 11
   [EntryWrite, ~, [11, 7], 10, Unknown, 10, true], # 12

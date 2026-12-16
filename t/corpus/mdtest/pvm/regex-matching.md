@@ -190,12 +190,12 @@ main::__PROGRAM__: {start: 0, returns: [13], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: string, value: abc}, ~, ~, Str], # 4
   [Assign, ~, [3, 4], 0, Str, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 5], # 6
   [RegexSubst, {flags: "", pattern: a, replacement: z}, [6], 5, Str, 5, true], # 7
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 7], # 8
   [Coerce, {from_repr: Unknown, to_repr: Str}, [8], ~, Str], # 9
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 10
   [Concat, ~, [9, 10], ~, Str], # 11
@@ -311,14 +311,14 @@ main::__PROGRAM__: {start: 0, returns: [21], nodes: [
 main::token_end: {start: 0, returns: [22], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {sigil: $, symbol: input}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {sigil: $, symbol: input}, ~, ~, Unknown, 1], # 2
   [Parameter, {index: 0, name: $input, sigil: $}, ~, ~, Unknown], # 3
   [Assign, ~, [2, 3], 0, Unknown, 1, true], # 4
-  [PadAccess, {sigil: $, symbol: input}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: input}, ~, ~, Unknown, 4], # 5
   [Call, {dispatch_kind: builtin, name: pos, param_names: []}, [5], ~, Scalar], # 6
   [Parameter, {index: 1, name: $position, sigil: $}, ~, ~, Unknown], # 7
   [Assign, ~, [6, 7], 4, Unknown, 4, true], # 8
-  [PadAccess, {sigil: $, symbol: input}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: input}, ~, ~, Unknown, 8], # 9
   [Constant, {const_type: string, value: "\\G("}, ~, ~, Str], # 10
   [Parameter, {index: 2, name: $pattern, sigil: $}, ~, ~, Str], # 11
   [Coerce, {from_repr: Unknown, to_repr: Str}, [11], ~, Str], # 12

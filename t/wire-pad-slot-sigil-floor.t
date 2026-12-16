@@ -17,7 +17,7 @@ sub pads_of ($src, $name) {
     my $out = qx{$PERL -Ilib -MO=SoN,json,package=main $file 2>/dev/null};
     my $w = ($out =~ /^\{/) ? eval { JSON::PP->new->decode($out) } : undef;
     return [] unless $w;
-    return [ grep { $_->{op} eq 'PadAccess' }
+    return [ grep { $_->{op} eq 'LexicalAccess' }
              map  { $_->{nodes}->@* } values $w->{methods}->%* ];
 }
 
@@ -32,7 +32,7 @@ sub pads_of ($src, $name) {
 #     my %h = @_       reftype(\%h) is HASH,  including for f()
 #
 # So "a parameter should be at least Scalar" is a correct observation. But
-# B::SoN::_declared_slot_type ALREADY returns Scalar for every PadAccess, and
+# B::SoN::_declared_slot_type ALREADY returns Scalar for every LexicalAccess, and
 # deliberately does NOT write it onto the node -- because the backward
 # inference pass skips any node whose stamp is not Unknown, and MEETS the
 # declared type with the use-site requirement instead:
@@ -60,7 +60,7 @@ subtest 'a parameter is narrowed by its use, not floored at its sigil' => sub {
 
 # AN AGGREGATE SLOT IS TYPED BY ITS DECLARATION. This read "stays Unknown ...
 # _declared_slot_type supplies Hash to the meet instead" until 2026-11-19 --
-# but _declared_slot_type supplied Scalar for every PadAccess, so a use typed
+# but _declared_slot_type supplied Scalar for every LexicalAccess, so a use typed
 # the container (`!@a` made `my @a` a Scalar and `\@a` a ScalarRef). Nothing
 # sits below Array or Hash in the lattice, so for `@` and `%` the declaration
 # IS the answer and is written; a `$` slot is still left for the meet, above.

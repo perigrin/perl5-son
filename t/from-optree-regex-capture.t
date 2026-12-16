@@ -97,8 +97,8 @@ subtest 's/// rebinds the pad so a later read sees the substituted value (R3)' =
     # value lives in memory, and a read is a location node threaded to the
     # store that produced it:
     #
-    #     6 RegexSubst in=[5:PadAccess, 4:Assign]
-    #     7 PadAccess  in=[6]              <- reads $s AFTER the subst
+    #     6 RegexSubst in=[5:LexicalAccess, 4:Assign]
+    #     7 LexicalAccess  in=[6]              <- reads $s AFTER the subst
     #     8 Return     in=[7]
     #
     # Asserting `$ret->v1_inputs->[0] == $subst` was right while the subject was a
@@ -110,7 +110,7 @@ subtest 's/// rebinds the pad so a later read sees the substituted value (R3)' =
     ok(defined $ret, 'has a Return node') or return;
 
     my $returned = $ret->v1_inputs->[0];
-    is($returned->operation, 'PadAccess',
+    is($returned->operation, 'LexicalAccess',
         'the returned $s is a read of the demoted slot');
     is(($returned->v1_inputs // [])->[0], $subst,
         '... at the memory version the substitution produced');

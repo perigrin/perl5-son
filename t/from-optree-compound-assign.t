@@ -51,11 +51,11 @@ subtest 'numeric += rebinds to the computed value' => sub {
     is($rv->stamp->type, 'Int', 'result stamp is Int');
 };
 
-subtest 'compound assign reads the bound value (not a bare PadAccess)' => sub {
+subtest 'compound assign reads the bound value (not a bare LexicalAccess)' => sub {
     my $g  = canonical_graph('sub { my $x = 1; $x += 2; $x }');
     my $rv = return_value($g);
     is($rv->inputs->[0]->operation, 'Constant',
-        'the += read resolved to the bound Constant(1), not an unstamped PadAccess');
+        'the += read resolved to the bound Constant(1), not an unstamped LexicalAccess');
 };
 
 subtest 'chained compound assigns each rebind' => sub {

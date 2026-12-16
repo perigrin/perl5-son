@@ -31,7 +31,7 @@ use SoN::IR::Node::UnaryOp;
 #
 # WHICH RESULT A RegexSubst IS, AS A VALUE. One of a value (/r, or a copy's:
 # `(my $t = $s) =~ s///`, unpinned) is the new string. One IN PLACE -- pinned,
-# not /r, over its variable's slot (a PadAccess) -- is handed on by no
+# not /r, over its variable's slot (a LexicalAccess) -- is handed on by no
 # producer site: chalk reads it as its count, so the count is this node and
 # the new string is the variable read after it (FromOptree's _slot_now).
 # Stored as a value through a foreach copy it printed `1` for `Xb` (audit 13).

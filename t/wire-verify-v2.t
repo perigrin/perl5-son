@@ -115,7 +115,7 @@ subtest 'V5 memory-order-disagrees' => sub {
 
 subtest 'V7 record' => sub {
     my $r = good(
-        nd( 6, 'PadAccess', [], sigil => '$', symbol => 'x' ),
+        nd( 6, 'LexicalAccess', [], sigil => '$', symbol => 'x' ),
         nd( 7, 'Assign', [ 6, 2 ], record => JSON::PP::true, ctl => 4 ),
     );
     $r->{methods}{g}{nodes}[8]{control_in} = 7;

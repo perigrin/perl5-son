@@ -52,7 +52,7 @@ for my $src (
     my %by = map { $_->{id} => $_ } @n;
     my ($call) = grep { $_->{op} eq 'Call' && ( $_->{fields}{dispatch_kind} // '' ) eq 'direct' } @n;
     my $arg = $by{ $call->{inputs}[0] };
-    ok $arg && $arg->{op} eq 'PadAccess' && $arg->{fields}{place}, "the argument is \$x's place: $src";
+    ok $arg && $arg->{op} eq 'LexicalAccess' && $arg->{fields}{place}, "the argument is \$x's place: $src";
 }
 
 done_testing;

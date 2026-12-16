@@ -12,7 +12,7 @@ sub shared ($src) {
     my %by;
     for my $m (keys %{ $j->{methods} }) {
         my $walk; $walk = sub ($x) {
-            if (ref $x eq 'HASH') { push @{ $by{$m} }, $x->{fields} if ( $x->{op} // '' ) eq 'PadAccess' && $x->{fields}{shared}; $walk->($_) for values %$x }
+            if (ref $x eq 'HASH') { push @{ $by{$m} }, $x->{fields} if ( $x->{op} // '' ) eq 'LexicalAccess' && $x->{fields}{shared}; $walk->($_) for values %$x }
             elsif (ref $x eq 'ARRAY') { $walk->($_) for @$x }
         };
         $walk->($j->{methods}{$m});

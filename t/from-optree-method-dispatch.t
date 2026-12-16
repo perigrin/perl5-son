@@ -175,14 +175,14 @@ subtest 'a $self-> method call stamps the enclosing class_name (zhi 019f5dec)' =
     is($call->dispatch_kind, 'method', 'dispatch_kind is method');
     is($call->class_name, 'SelfCaller',
         'class_name is the ENCLOSING class (from the CV stash), not undef');
-    # The receiver is the $self PadAccess, Object-stamped (so the backend gives
+    # The receiver is the $self LexicalAccess, Object-stamped (so the backend gives
     # it a repr) with no VarDecl input (so the backend lowers it to %self).
     my ($recv) = grep {
-        $_->operation eq 'PadAccess'
+        $_->operation eq 'LexicalAccess'
             && ( $_->sigil  // '' ) eq '$'
             && ( $_->symbol // '' ) eq 'self'
     } $g->nodes->@*;
-    ok(defined $recv, 'the receiver is a $self PadAccess');
+    ok(defined $recv, 'the receiver is a $self LexicalAccess');
     is(($recv->stamp ? $recv->stamp->type : undef), 'Object',
         'the $self receiver is Object-stamped');
     ok(!defined $recv->inputs->[0], 'the $self receiver has no VarDecl input');

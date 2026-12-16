@@ -152,6 +152,6 @@ main::__PROGRAM__: {start: 0, returns: [61], nodes: [
   [Print, ~, [50, 51, 52, 53, 56, 57, 58], 0, "Maybe[Boolean]"], # 59
   [MemStart], # 60
   [Return, {implicit: true}, [1], 59, ~, 60], # 61
-  [PadAccess, {sigil: $, symbol: dq}, ~, ~, Str], # 62
+  [LexicalAccess, {sigil: $, symbol: dq}, ~, ~, Str], # 62
   [VarDecl, {scope: my}, [62, 48]]]} # 63
 ```

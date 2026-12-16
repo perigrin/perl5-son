@@ -37,7 +37,7 @@ sub hashes_read_as_scalars (@nodes) {
         my $in = $user->{inputs} // [];
         for my $slot ( 0 .. $#$in ) {
             my $n = $by{ $in->[$slot] // '' } // next;
-            next unless ( $n->{fields}{sigil} // '' ) eq '%' && $n->{op} =~ /\A(?:PadAccess|HashLiteral|EntryDef)\z/;
+            next unless ( $n->{fields}{sigil} // '' ) eq '%' && $n->{op} =~ /\A(?:LexicalAccess|HashLiteral|EntryDef)\z/;
             push @bad, "$op#$user->{id} reads $n->{op}#$n->{id}"
                 if $op =~ /\A(?:Concat|Add|Subtract|Multiply|And|Or|Xor|DefinedOr|NumEq|NumGt|NumLt)\z/
                 || exists $scalar_slot{$op} && $scalar_slot{$op} == $slot;

@@ -557,7 +557,7 @@ main::__PROGRAM__: {start: 0, returns: [28], nodes: [
   [Phi, {memory: true, region: 19}, [4, 4], ~, Unknown], # 20
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 20], # 21
   [Coerce, {from_repr: Scalar, to_repr: Str}, [21], ~, Str], # 22
-  [PadAccess, {sigil: "@", symbol: s}, ~, ~, Array, 20], # 23
+  [LexicalAccess, {sigil: "@", symbol: s}, ~, ~, Array, 20], # 23
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [22, 23], ~, Str, 20], # 24
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 25
   [Concat, ~, [24, 25], ~, Str], # 26
@@ -569,7 +569,7 @@ main::__PROGRAM__: {start: 0, returns: [28], nodes: [
   [Coerce, {from_repr: Str, to_repr: Num}, [31], ~, Num], # 32
   [NumLt, ~, [8, 32], 3, Boolean], # 33
   [Phi, {region: 19}, [8, 10], ~, Int], # 34
-  [PadAccess, {sigil: "@", symbol: s}, ~, ~, Array], # 35
+  [LexicalAccess, {sigil: "@", symbol: s}, ~, ~, Array], # 35
   [Constant, {const_type: string, value: c}, ~, ~, Str], # 36
   [Coerce, {from_repr: Int, to_repr: Str}, [10], ~, Str], # 37
   [Concat, ~, [36, 37], ~, Str], # 38
@@ -631,7 +631,7 @@ main::__PROGRAM__: {start: 0, returns: [13], nodes: [
   [Phi, {region: 3}, [19, 30], ~, Int], # 20
   [NumGt, ~, [18, 20], 3, Boolean], # 21
   [Proj, {index: 0}, [3]], # 22
-  [PadAccess, {sigil: "%", symbol: seen}, ~, ~, Hash], # 23
+  [LexicalAccess, {sigil: "%", symbol: seen}, ~, ~, Hash], # 23
   [Subscript, {kind: array}, [17, 20], ~, Str, 11], # 24
   [Subscript, {kind: hash}, [23, 24], 22, Scalar, 11], # 25
   [Subscript, {kind: hash}, [23, 24], ~, Scalar], # 26
@@ -678,7 +678,7 @@ main::__PROGRAM__: {start: 0, returns: [18], nodes: [
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 2
   [ArrayLiteral, ~, ~, ~, Array], # 3
-  [PadAccess, {sigil: "%", symbol: h}, ~, ~, Hash], # 4
+  [LexicalAccess, {sigil: "%", symbol: h}, ~, ~, Hash], # 4
   [Constant, {const_type: string, value: k}, ~, ~, Str], # 5
   [Subscript, {kind: hash}, [4, 5], ~, Scalar], # 6
   [MemStart], # 7

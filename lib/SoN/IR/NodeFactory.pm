@@ -58,7 +58,7 @@ use SoN::IR::Node::RefType;
 use SoN::IR::Node::Length;
 use SoN::IR::Node::Count;
 use SoN::IR::Node::Slice;
-use SoN::IR::Node::PadAccess;
+use SoN::IR::Node::LexicalAccess;
 use SoN::IR::Node::FieldAccess;
 use SoN::IR::Node::EntryDef;
 use SoN::IR::Node::ArgsSource;
@@ -126,7 +126,7 @@ my %DATA_CLASSES = map { $_ => "SoN::IR::Node::$_" } qw(
     And Or BitAnd BitOr BitXor LeftShift RightShift
     Assign Repeat Match NotMatch DefinedOr Xor Range Yada IsaOp
     Not Negate Complement Defined UnaryPlus Increment Ref RefType Length Count
-    PadAccess FieldAccess EntryDef EntryWrite ArgsSource Wantarray Exists Delete ElemRestore LocalAlias CellRead CellParam Parameter Subscript Slice Lvalue
+    LexicalAccess FieldAccess EntryDef EntryWrite ArgsSource Wantarray Exists Delete ElemRestore LocalAlias CellRead CellParam Parameter Subscript Slice Lvalue
     Call HashLiteral ArrayLiteral ListAppend MakeCell CellWrite
     Interpolate AnonSub
     RegexMatch RegexSubst RegexSubstCount RegexCapture
@@ -357,7 +357,7 @@ class SoN::IR::NodeFactory {
         # A DEMOTED FOREACH ITERATOR IS ITS ELEMENT while its body is walked
         # (SoN::FromOptree::%ITER_ELEMENT, aliases-as-places): its slot read
         # is the element read at that version, its slot as a target the element.
-        if ( $op_name eq 'PadAccess' && %SoN::FromOptree::ITER_ELEMENT && defined $args{targ}
+        if ( $op_name eq 'LexicalAccess' && %SoN::FromOptree::ITER_ELEMENT && defined $args{targ}
                 && ( $args{sigil} // '' ) eq '$' && ( my $el = $SoN::FromOptree::ITER_ELEMENT{ $args{targ} } ) ) {
             return $self->make('Subscript', kind => 'array', inputs => [ $el->@* ],
                 map { exists $args{$_} ? ( $_ => $args{$_} ) : () } qw(mem stamp place));
@@ -556,7 +556,7 @@ class SoN::IR::NodeFactory {
         my $hash = $tmp->content_hash();
 
         # Return cached node if one exists with this hash
-        # ...UNLESS IT IS ANOTHER PAD SLOT. PadAccess identity leaves the pad
+        # ...UNLESS IT IS ANOTHER PAD SLOT. LexicalAccess identity leaves the pad
         # index out (one variable is at two indices in two subs), but one
         # factory builds one sub, where two indices are two variables: an
         # inner `my $s` shadowing an outer one hash-consed to the outer's
@@ -574,7 +574,7 @@ class SoN::IR::NodeFactory {
                 $SoN::IR::NodeFactory::ON_VALUE->($node);
                 return $node;
             }
-            return $hit unless $op_name eq 'PadAccess'
+            return $hit unless $op_name eq 'LexicalAccess'
                 && defined $args{targ} && ($hit->targ // '') ne $args{targ};
             return $self->make_unique($op_name, %args);
         }

@@ -45,7 +45,7 @@ for my $t ( sort keys %src ) {
     my ($loop) = grep { $_->{op} eq 'Loop' } @$nodes;
     my ($mphi) = grep { $_->{op} eq 'Phi' && $_->{fields}{memory} && $_->{fields}{region} == $loop->{id} } @$nodes;
     my ($iphi) = grep { $_->{op} eq 'Phi' && !$_->{fields}{memory} && $_->{fields}{region} == $loop->{id} } @$nodes;
-    my ($list) = grep { $_->{op} eq 'PadAccess' && ( $_->{fields}{symbol} // '' ) eq 'a' && !defined $_->{mem_in} } @$nodes;
+    my ($list) = grep { $_->{op} eq 'LexicalAccess' && ( $_->{fields}{symbol} // '' ) eq 'a' && !defined $_->{mem_in} } @$nodes;
     my ($print) = grep { $_->{op} eq 'Print' && ( $by{ $_->{inputs}[0] }{op} // '' ) eq 'Coerce' } @$nodes;
     ok $loop && $mphi && $iphi && $list && $print, 'pa69 has its loop, list and print';
     my $id = 1 + ( sort { $b <=> $a } map { $_->{id} } @$nodes )[0];

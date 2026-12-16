@@ -41,7 +41,7 @@ class SoN::Render::Text 0.01 {
             if ($op eq 'Constant') {
                 push @attrs, $node->value // 'undef';
             }
-            elsif ($op eq 'PadAccess') {
+            elsif ($op eq 'LexicalAccess') {
                 push @attrs, "targ: " . $node->targ;
                 push @attrs, "name: '"
                     . ( $node->sigil // '' ) . ( $node->symbol // '' ) . "'";

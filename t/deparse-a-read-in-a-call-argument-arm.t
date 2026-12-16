@@ -52,7 +52,7 @@ sub round_trips ($src, $name) {
 # PERL FLAGS EVERY CALL ARGUMENT OPf_MOD, the arms of a ternary argument
 # included (`padsv sM` under cond_expr under the entersub). The read was
 # recognised as an argument only when its parent, past nulls, WAS the
-# entersub, so an arm's read became an unbound PadAccess and the emission
+# entersub, so an arm's read became an unbound LexicalAccess and the emission
 # passed an undeclared variable. chalk's NodeFactory::make builds every Phi
 # with `inputs => (defined $values ? $values : [])` -- each got undef, and
 # 51 of chalk's test files failed against the emitted lib/.

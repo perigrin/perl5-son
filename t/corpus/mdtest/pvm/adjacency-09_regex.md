@@ -120,10 +120,10 @@ main::__PROGRAM__: {start: 0, returns: [89], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: string, value: abcd}, ~, ~, Str], # 4
   [Assign, ~, [3, 4], 0, Str, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 5], # 6
   [RegexMatch, {flags: "", pattern: abc}, [6], 5, Boolean], # 7
   [Coerce, {from_repr: Boolean, to_repr: Str}, [7], ~, Str], # 8
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 9
@@ -156,33 +156,33 @@ main::__PROGRAM__: {start: 0, returns: [89], nodes: [
   [Concat, ~, [33, 35], ~, Str], # 36
   [Concat, ~, [36, 9], ~, Str], # 37
   [RegexSubst, {flags: "", pattern: a, replacement: z}, [6], 30, Str, 5, true], # 38
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 38], # 39
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 38], # 39
   [RegexSubst, {flags: "", pattern: c, replacement: "y"}, [39], 38, Str, 38, true], # 40
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 40], # 41
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 40], # 41
   [RegexSubst, {flags: "", pattern: d, replacement: w}, [41], 40, Str, 40, true], # 42
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 42], # 43
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 42], # 43
   [Assign, ~, [43, 24], 42, Str, 42, true], # 44
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 44], # 45
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 44], # 45
   [RegexSubst, {flags: "", pattern: "a{b}c", replacement: ok}, [45], 44, Str, 44, true], # 46
-  [PadAccess, {sigil: $, symbol: tr}, ~, ~, Unknown, 46], # 47
+  [LexicalAccess, {sigil: $, symbol: tr}, ~, ~, Unknown, 46], # 47
   [Constant, {const_type: string, value: a.c}, ~, ~, Str], # 48
   [Assign, ~, [47, 48], 46, Str, 46, true], # 49
-  [PadAccess, {sigil: $, symbol: tr}, ~, ~, Unknown, 49], # 50
+  [LexicalAccess, {sigil: $, symbol: tr}, ~, ~, Unknown, 49], # 50
   [Transliterate, {flags: "", from: ".", to: Z}, [50], 49, Str, 49, true], # 51
-  [PadAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 51], # 52
+  [LexicalAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 51], # 52
   [Constant, {const_type: string, value: abcabc}, ~, ~, Str], # 53
   [Assign, ~, [52, 53], 51, Str, 51, true], # 54
-  [PadAccess, {sigil: $, symbol: pos}, ~, ~, Str, 54], # 55
+  [LexicalAccess, {sigil: $, symbol: pos}, ~, ~, Str, 54], # 55
   [RegexMatch, {flags: g, pattern: b}, [55], 54, Boolean, 54, true], # 56
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 56], # 57
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 56], # 57
   [Coerce, {from_repr: Unknown, to_repr: Str}, [57], ~, Str], # 58
   [Concat, ~, [37, 58], ~, Str], # 59
   [Concat, ~, [59, 9], ~, Str], # 60
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Str, 56], # 61
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Str, 56], # 61
   [Coerce, {from_repr: Unknown, to_repr: Str}, [61], ~, Str], # 62
   [Concat, ~, [60, 62], ~, Str], # 63
   [Concat, ~, [63, 9], ~, Str], # 64
-  [PadAccess, {sigil: $, symbol: tr}, ~, ~, Str, 56], # 65
+  [LexicalAccess, {sigil: $, symbol: tr}, ~, ~, Str, 56], # 65
   [Coerce, {from_repr: Unknown, to_repr: Str}, [65], ~, Str], # 66
   [Concat, ~, [64, 66], ~, Str], # 67
   [Concat, ~, [67, 9], ~, Str], # 68
@@ -199,7 +199,7 @@ main::__PROGRAM__: {start: 0, returns: [89], nodes: [
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [74, 78], ~, Str, 56], # 79
   [Concat, ~, [72, 79], ~, Str], # 80
   [Concat, ~, [80, 9], ~, Str], # 81
-  [PadAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 56], # 82
+  [LexicalAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 56], # 82
   [Call, {dispatch_kind: builtin, name: pos, param_names: []}, [82], 56, Scalar, 56], # 83
   [Coerce, {from_repr: Scalar, to_repr: Str}, [83], ~, Str], # 84
   [Concat, ~, [81, 84], ~, Str], # 85

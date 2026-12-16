@@ -35,7 +35,7 @@ sub round_trips ($name, $src) {
         or diag "emitted:\n$emitted";
 }
 
-# The producer built `Call(schomp, [PadAccess])` consumed by NOBODY, so the
+# The producer built `Call(schomp, [LexicalAccess])` consumed by NOBODY, so the
 # mutation was invisible and the following read still named the original:
 #
 #     my $s = "ab\n"; chomp($s); print "[$s]"
@@ -67,7 +67,7 @@ subtest 'chop is not chomp' => sub {
 };
 
 # chomp's operand carries OPf_MOD -- genuinely, since chomp writes -- and the
-# padsv handler answers that by pushing an UNBOUND PadAccess. The Chomp then
+# padsv handler answers that by pushing an UNBOUND LexicalAccess. The Chomp then
 # read a node nothing defines and `my $s = ...` vanished from the graph: the
 # emitted program chomped an undeclared variable and printed "".
 subtest 'the subject is the slot value, not a fresh read' => sub {

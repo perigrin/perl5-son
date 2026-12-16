@@ -135,7 +135,7 @@ sub refers_to_t ($src) {
     my $data = graph_of($src) or return 0;
     for my $m (values $data->{methods}->%*) {
         my %by = map { $_->{id} => $_ } $m->{nodes}->@*;
-        return 1 if grep { $_->{op} eq 'Ref' && do { my $i = $by{ $_->{inputs}[0] }; $i->{op} eq 'PadAccess' && $i->{fields}{symbol} eq 't' } } $m->{nodes}->@*;
+        return 1 if grep { $_->{op} eq 'Ref' && do { my $i = $by{ $_->{inputs}[0] }; $i->{op} eq 'LexicalAccess' && $i->{fields}{symbol} eq 't' } } $m->{nodes}->@*;
     }
     return 0;
 }

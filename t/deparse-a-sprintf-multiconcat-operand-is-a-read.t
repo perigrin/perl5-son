@@ -47,7 +47,7 @@ sub round_trips ($src, $name) {
 
 
 # A "%s"-ONLY sprintf IS A multiconcat (flagged FAKE), and its pad operand is
-# `padsv sM` exactly as it is under sprintf. Read as a fresh PadAccess, the
+# `padsv sM` exactly as it is under sprintf. Read as a fresh LexicalAccess, the
 # value bound at a join or a loop Phi never reached it.
 round_trips(<<'SRC', 'a %s sprintf of a value set in a branch');
 sub f { my $n = 0; $n = $_[0] if @_; return sprintf "%s", $n }

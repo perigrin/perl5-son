@@ -22,7 +22,7 @@ sub write_back () {
         my %by = map { $_->{id} => $_ } ( $g->{nodes} // [] )->@*;
         return 1 if grep {
             my ( $t, $v ) = map { $by{ $_ // "" } // {} } $_->{inputs}->@[ 0, 1 ];
-            $_->{op} eq 'Assign' && ( $t->{op} // '' ) eq 'Subscript' && ( $v->{op} // '' ) eq 'PadAccess'
+            $_->{op} eq 'Assign' && ( $t->{op} // '' ) eq 'Subscript' && ( $v->{op} // '' ) eq 'LexicalAccess'
                 && ( $v->{fields}{symbol} // '' ) =~ /\A[xy]\z/
         } values %by;
     }

@@ -246,7 +246,7 @@ main::__PROGRAM__: {start: 0, returns: [3], nodes: [
   [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
 main::add1: {start: 0, returns: [5], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Num], # 1
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Num], # 1
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
   [Add, ~, [1, 2], ~, Num], # 3
   [MemStart], # 4
@@ -256,10 +256,10 @@ main::add1: {start: 0, returns: [5], nodes: [
 main::add2: {start: 0, returns: [9], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 1], # 2
   [ArgsSource, ~, ~, ~, Array], # 3
   [Assign, {targets: 1}, [2, 3], 0, List, 1, true], # 4
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 4], # 5
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 5, name: main::add1, package: main, param_names: [], want: scalar}, [5], 4, Num, 4, true], # 6
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 7
   [Add, ~, [6, 7], ~, Num], # 8
@@ -498,7 +498,7 @@ main::id: {start: 0, returns: [4], nodes: [
 A callee that reads its arguments as an aggregate — `my ($a,$b) = @_` — does NOT
 carry the positional binding the caller's args need: the producer emits the pad
 params but does not connect the list-assign to `@_` in the graph, so the two
-PadAccess reads have no def linking them to the caller's `3` and `4`. Inlining
+LexicalAccess reads have no def linking them to the caller's `3` and `4`. Inlining
 binds only positional `shift @_` reads; this shape (and its `$_[N]`-subscript and
 multiple-`shift` siblings) GAPs loudly rather than miscompiling to a stale/zero
 value. Flip to GREEN when the producer connects `my (...) = @_` to the call
@@ -528,8 +528,8 @@ main::__PROGRAM__: {start: 0, returns: [3], nodes: [
   [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
 main::add: {start: 0, returns: [5], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: a}, ~, ~, Num], # 1
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Num], # 2
+  [LexicalAccess, {sigil: $, symbol: a}, ~, ~, Num], # 1
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Num], # 2
   [Add, ~, [1, 2], ~, Num], # 3
   [MemStart], # 4
   [Return, {implicit: true}, [3], 0, ~, 4], # 5

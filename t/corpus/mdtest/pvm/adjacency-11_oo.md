@@ -152,14 +152,14 @@ main::__PROGRAM__: {start: 0, returns: [38], nodes: [
   [PackageMark, {package: main}, ~, 2], # 3
   [MemStart], # 4
   [Call, {class_name: Foo, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 13, name: new, package: main, param_names: [], want: scalar}, ~, 3, Object, 4, true], # 5
-  [PadAccess, {sigil: $, symbol: t}, ~, ~, Str], # 6
+  [LexicalAccess, {sigil: $, symbol: t}, ~, ~, Str], # 6
   [Constant, {const_type: string, value: Bar}, ~, ~, Str], # 7
   [Constant, {const_type: string, value: arg}, ~, ~, Str], # 8
   [HashLiteral, ~, ~, 5, HashRef], # 9
   [Call, {dispatch_kind: builtin, name: bless, param_names: []}, [9, 7], 9, Unknown, 5, true], # 10
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 10], # 11
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 10], # 11
   [Assign, ~, [11, 10], 10, Unknown, 10, true], # 12
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Scalar, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Scalar, 12], # 13
   [Constant, {const_type: string, value: hi}, ~, ~, Str], # 14
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 17, name: can, package: main, param_names: [], want: scalar}, [13, 14], 12, Unknown, 12, true], # 15
   [Call, {dispatch_kind: indirect, file: "/tmp/ucZOh245UI/case.pl", line: 17, name: "", package: main, param_names: [], want: scalar}, [15, 13], 15, Unknown, 15, true], # 16
@@ -167,11 +167,11 @@ main::__PROGRAM__: {start: 0, returns: [38], nodes: [
   [RefType, ~, [5], ~, Str, 17], # 18
   [Call, {class_name: Foo, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 20, name: m, package: main, param_names: [], want: list}, [5], 17, Int, 17, true], # 19
   [Coerce, {from_repr: Unknown, to_repr: Str}, [19], ~, Str], # 20
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 19], # 21
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 19], # 21
   [RefType, ~, [21], ~, Str, 19], # 22
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 20, name: hi, package: main, param_names: [], want: list}, [21], 19, Unknown, 19, true], # 23
   [Coerce, {from_repr: Unknown, to_repr: Str}, [23], ~, Str], # 24
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 23], # 25
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 23], # 25
   [Call, {dispatch_kind: dynamic_method, name: "", param_names: [], want: list}, [25, 14], 23, Unknown, 23, true], # 26
   [Coerce, {from_repr: Unknown, to_repr: Str}, [26], ~, Str], # 27
   [IsaOp, ~, [13, 7], ~, Boolean], # 28

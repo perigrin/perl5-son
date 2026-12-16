@@ -1,4 +1,4 @@
-# ABOUTME: A declared signature parameter lowers to a Parameter node, not a PadAccess.
+# ABOUTME: A declared signature parameter lowers to a Parameter node, not a LexicalAccess.
 # ABOUTME: Pure, hash-consed by index, typed from its sigil.
 use 5.42.0;
 use utf8;
@@ -30,7 +30,7 @@ sub params_in (@args) {
 }
 
 # The argelem handler HAS the parameter index and sigil and discards both,
-# minting a PadAccess -- a pad SLOT, which is perl's storage for the parameter
+# minting a LexicalAccess -- a pad SLOT, which is perl's storage for the parameter
 # rather than the parameter itself. Measured on the op:
 #
 #   sub two($a,$b)   argelem aux_list=[0] private=0   argelem aux_list=[1] private=0

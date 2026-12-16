@@ -56,8 +56,8 @@ subtest 'taking a reference no longer refuses' => sub {
 # THE STORE IS ON THE MEMORY CHAIN, and each read carries the store that
 # produced its value -- the memory-SSA shape an element access already uses:
 #
-#     PadAccess(MemStart) -> Assign -> PadAccess(Assign) -> Assign
-#                                   -> PadAccess(Assign) -> Return
+#     LexicalAccess(MemStart) -> Assign -> LexicalAccess(Assign) -> Assign
+#                                   -> LexicalAccess(Assign) -> Return
 #
 # A read threaded to MemStart when a store precedes it would be the silent
 # failure: the graph looks well-formed and observes the wrong value.
@@ -77,7 +77,7 @@ subtest 'a demoted write is a store, and the next read observes it' => sub {
     my ($ret) = grep { $_->operation eq 'Return' } $g->nodes->@*;
     ok $ret, 'the sub returns' or return;
     my $read = $ret->inputs->[0];
-    is $read->operation, 'PadAccess', 'it returns a location read';
+    is $read->operation, 'LexicalAccess', 'it returns a location read';
     is $read->mem_in->operation, 'Assign',
         'threaded to a STORE, not to MemStart -- it observes the write';
 };

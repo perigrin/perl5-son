@@ -57,8 +57,8 @@ for my $src (@k1) {
     my $nodes = $w->{methods}{'main::f'}{nodes};
     my ($args) = grep { $_->{op} eq 'ArgsSource' } @$nodes;
     my $id = 1 + ( sort { $b <=> $a } map { $_->{id} } @$nodes )[0];
-    my ($pad)  = grep { $_->{op} eq 'PadAccess' && ( $_->{fields}{symbol} // '' ) eq 'p' } @$nodes;
-    push @$nodes, $pad = { id => $id++, op => 'PadAccess', inputs => [], fields => { sigil => '$', symbol => 'p' }, stamp => 'Unknown' } unless $pad;
+    my ($pad)  = grep { $_->{op} eq 'LexicalAccess' && ( $_->{fields}{symbol} // '' ) eq 'p' } @$nodes;
+    push @$nodes, $pad = { id => $id++, op => 'LexicalAccess', inputs => [], fields => { sigil => '$', symbol => 'p' }, stamp => 'Unknown' } unless $pad;
     ok $args && $pad, 'the hand-made wire has @_ and $p';
     # (the record the producer made before audit 2: [$p, @_], read by the Return through $p)
     @$nodes = grep { !( $_->{op} eq 'Assign' && ( $_->{fields}{targets} // 0 ) ) } @$nodes;

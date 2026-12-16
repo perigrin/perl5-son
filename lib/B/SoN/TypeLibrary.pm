@@ -365,7 +365,7 @@ my %BUILTIN_SIGNATURES = (
     #
     # THE HANDLE IS POSITION 0 in all three, which is what lets one declaration
     # type every spelling: `open(my $T, ...)`, `<$T>` and `close($T)` all read
-    # the SAME PadAccess node, so seeding it once types the whole chain.
+    # the SAME LexicalAccess node, so seeding it once types the whole chain.
     open   => { operands => [], result => 'Maybe[Int]' },   # join(Int, Undef), 2026-11-09
 
     # A line, or undef at EOF, or the whole file in list context. A

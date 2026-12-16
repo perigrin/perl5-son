@@ -35,10 +35,10 @@ for my $case (
     is(scalar(@$bodies), 1, "$name: the match names one code body");
     my $body = $bodies->[0] // '';
     ok(exists $w->{methods}{$body}, "$name: the body is a graph ($body)");
-    # The body writes the file lexical by name: a shared PadAccess, in both.
-    my @w = grep { $_->{op} eq 'PadAccess' && $_->{fields}{shared} } nodes($w, $body);
+    # The body writes the file lexical by name: a shared LexicalAccess, in both.
+    my @w = grep { $_->{op} eq 'LexicalAccess' && $_->{fields}{shared} } nodes($w, $body);
     ok(@w, "$name: the body reaches the file lexical, shared by name");
-    my @p = grep { $_->{op} eq 'PadAccess' && $_->{fields}{shared} } nodes($w, 'main::__PROGRAM__');
+    my @p = grep { $_->{op} eq 'LexicalAccess' && $_->{fields}{shared} } nodes($w, 'main::__PROGRAM__');
     ok(@p, "$name: the program keeps it shared too");
 }
 

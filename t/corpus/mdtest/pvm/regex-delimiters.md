@@ -62,11 +62,11 @@ main::__PROGRAM__: {start: 0, returns: [19], nodes: [
   [Coerce, {from_repr: Boolean, to_repr: Str}, [5], ~, Str], # 6
   [Concat, ~, [4, 6], ~, Str], # 7
   [MemStart], # 8
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 8], # 9
   [Assign, ~, [9, 2], 0, Str, 8, true], # 10
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 10], # 11
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 10], # 11
   [RegexSubst, {flags: "", pattern: a, replacement: z}, [11], 10, Str, 10, true], # 12
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 12], # 13
   [Coerce, {from_repr: Unknown, to_repr: Str}, [13], ~, Str], # 14
   [Concat, ~, [7, 14], ~, Str], # 15
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 16
@@ -123,11 +123,11 @@ main::__PROGRAM__: {start: 0, returns: [16], nodes: [
   [RegexMatch, {flags: "", pattern: abc}, [2], ~, Boolean], # 3
   [Coerce, {from_repr: Boolean, to_repr: Str}, [3], ~, Str], # 4
   [MemStart], # 5
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 5], # 6
   [Assign, ~, [6, 2], 0, Str, 5, true], # 7
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 7], # 8
   [RegexSubst, {flags: "", pattern: a, replacement: z}, [8], 7, Str, 7, true], # 9
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 9], # 10
   [Coerce, {from_repr: Unknown, to_repr: Str}, [10], ~, Str], # 11
   [Concat, ~, [4, 11], ~, Str], # 12
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 13
@@ -192,12 +192,12 @@ main::__PROGRAM__: {start: 0, returns: [21], nodes: [
   [Constant, {const_type: string, value: "]["}, ~, ~, Str], # 7
   [Concat, ~, [6, 7], ~, Str], # 8
   [MemStart], # 9
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 9], # 10
   [Constant, {const_type: string, value: "xa{b}cy"}, ~, ~, Str], # 11
   [Assign, ~, [10, 11], 0, Str, 9, true], # 12
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 12], # 13
   [RegexSubst, {flags: "", pattern: "a{b}c", replacement: ok}, [13], 12, Str, 12, true], # 14
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 14], # 15
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 14], # 15
   [Coerce, {from_repr: Unknown, to_repr: Str}, [15], ~, Str], # 16
   [Concat, ~, [8, 16], ~, Str], # 17
   [Constant, {const_type: string, value: "]\n"}, ~, ~, Str], # 18

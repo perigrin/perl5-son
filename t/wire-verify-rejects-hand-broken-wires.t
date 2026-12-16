@@ -100,7 +100,7 @@ for my $t ( sort keys %src ) {
     rejected( 'M3b a push pinned, following memory, no version', $w, qr/\Aversion-off-chain\z/ );
 }
 {   my $w = wire( $src{t4} );
-    my @r = grep { $_->{op} eq 'PadAccess' && ( $_->{fields}{symbol} // '' ) eq 'x' && defined $_->{mem_in} } nodes($w)->@*;
+    my @r = grep { $_->{op} eq 'LexicalAccess' && ( $_->{fields}{symbol} // '' ) eq 'x' && defined $_->{mem_in} } nodes($w)->@*;
     delete $r[-1]{mem_in};
     rejected( 'M4 a read of a memory-kept `my $x` with no version', $w, qr/\Aread-unversioned/ );
 }

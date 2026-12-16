@@ -276,7 +276,7 @@ parses: yes
 main::__PROGRAM__: {start: 0, returns: [45], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [PadAccess, {sigil: "%", symbol: h}, ~, ~, Hash], # 2
+  [LexicalAccess, {sigil: "%", symbol: h}, ~, ~, Hash], # 2
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 3
   [MemStart], # 4
   [Subscript, {kind: hash}, [2, 3], 0, Scalar, 4], # 5

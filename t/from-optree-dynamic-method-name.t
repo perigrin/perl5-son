@@ -65,7 +65,7 @@ sub round_trips ($src, $name) {
 #
 # The result was a SILENT MISCOMPILE, not a refusal:
 #
-#     Call dispatch_kind=indirect name= in=[PadAccess]
+#     Call dispatch_kind=indirect name= in=[LexicalAccess]
 #
 # emitted as `$o->()` -- the method name dropped entirely -- which dies with
 # "Can't use an undefined value as a subroutine reference". Found by diffing

@@ -39,7 +39,7 @@ sub runs ($src) {
     return $o;
 }
 
-# `PadAccess::content_hash` EXCLUDES `targ` ON PURPOSE -- the pad index is
+# `LexicalAccess::content_hash` EXCLUDES `targ` ON PURPOSE -- the pad index is
 # CV-local, so two reads of the same variable at different indices must be one
 # node. That is right ACROSS units and wrong WITHIN one: two `my $m` in sibling
 # blocks are two variables at two indices, and they hash-cons to a single node.
@@ -54,7 +54,7 @@ sub runs ($src) {
 #     before got A / got            <- and `$m` undeclared in the emission
 #
 # The second store bound pad slot 1 a second time, slot 5 stayed empty, and the
-# read fell back to the bare PadAccess -- so `Constant "B"` never entered the
+# read fell back to the bare LexicalAccess -- so `Constant "B"` never entered the
 # graph at all. A silent wrong answer, not a refusal.
 #
 # The op's own targ is authoritative and already in hand: `$op->last` IS the

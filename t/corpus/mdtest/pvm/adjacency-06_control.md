@@ -344,7 +344,7 @@ main::__PROGRAM__: {start: 0, returns: [15], nodes: [
   [Phi, {memory: true, region: 6}, [4], ~, Unknown], # 7
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 7], # 8
   [Coerce, {from_repr: Scalar, to_repr: Str}, [8], ~, Str], # 9
-  [PadAccess, {sigil: "@", symbol: out}, ~, ~, Array, 7], # 10
+  [LexicalAccess, {sigil: "@", symbol: out}, ~, ~, Array, 7], # 10
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [9, 10], ~, Str, 7], # 11
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 12
   [Concat, ~, [11, 12], ~, Str], # 13
@@ -358,7 +358,7 @@ main::__PROGRAM__: {start: 0, returns: [15], nodes: [
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 21
   [NumEq, ~, [18, 21], ~, Boolean], # 22
   [If, ~, [20, 22], 20], # 23
-  [PadAccess, {sigil: "@", symbol: out}, ~, ~, Array], # 24
+  [LexicalAccess, {sigil: "@", symbol: out}, ~, ~, Array], # 24
   [Proj, {index: 1}, [23]], # 25
   [Constant, {const_type: integer, value: "4"}, ~, ~, Int], # 26
   [NumEq, ~, [18, 26], ~, Boolean], # 27

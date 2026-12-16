@@ -24,7 +24,7 @@ sub graph_of ($src) {
 }
 
 # Stage 6 found it (docs/memory/wire-v1-is-gone.md): the read of $x was the
-# target PadAccess itself -- one node, no version -- so a value made from it
+# target LexicalAccess itself -- one node, no version -- so a value made from it
 # after the first assign was made once and read again after the second.
 for my $case (
     [ 'two list assigns with an array beside the scalar',
@@ -45,11 +45,11 @@ for my $case (
         my @by_name = grep {
             my $u = $_;
             !( $u->{op} eq 'Assign' && $u->{fields}{targets} )
-                && grep { $target{$_} && $by{$_}{op} eq 'PadAccess' && $by{$_}{fields}{sigil} eq '$' } $u->{inputs}->@*
+                && grep { $target{$_} && $by{$_}{op} eq 'LexicalAccess' && $by{$_}{fields}{sigil} eq '$' } $u->{inputs}->@*
         } @nodes;
         is [ map { "$_->{op}#$_->{id}" } @by_name ], [], 'no target slot is read by name';
         if ( defined $reads ) {
-            my @x = grep { $_->{op} eq 'PadAccess' && $_->{fields}{symbol} eq 'x' && defined $_->{mem_in} } @nodes;
+            my @x = grep { $_->{op} eq 'LexicalAccess' && $_->{fields}{symbol} eq 'x' && defined $_->{mem_in} } @nodes;
             is scalar(@x), $reads, "$reads reads of \$x, each at a version";
         }
         my $d   = SoN::Deparse->new;

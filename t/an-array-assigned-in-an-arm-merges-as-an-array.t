@@ -9,7 +9,7 @@ use JSON::PP;
 
 # THE DEFECT (sixth final audit, U4: u/un02, un03, uo21): the rebind a void
 # `if` builds (_make_rebind) stamped only arms whose stamps were set, and a
-# `my @e;` is a pad aggregate PadAccess whose stamp comes later; the merge
+# `my @e;` is a pad aggregate LexicalAccess whose stamp comes later; the merge
 # went out Unknown, and chalk read it as a scalar -- `print "@e"` printed 2
 # (the count) for perl's `7 8`. _make_ternary already joined two arms of
 # one aggregate as that aggregate; the rebind now does too.

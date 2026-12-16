@@ -16,7 +16,7 @@ sub translate ($src) {
 }
 
 # What the program's joins (`"@c"`) and counts read whole: `@name`, by the
-# literal's symbol or the PadAccess's -- the copy's name, never its source's.
+# literal's symbol or the LexicalAccess's -- the copy's name, never its source's.
 sub joined ($w, $graph = 'main::__PROGRAM__') {
     my $g = $w->{methods}{$graph} or return 'no graph';
     my %by = map { $_->{id} => $_ } $g->{nodes}->@*;
@@ -30,7 +30,7 @@ sub joined ($w, $graph = 'main::__PROGRAM__') {
     return join ', ', sort keys %seen;
 }
 
-# Before: the join took the PadAccess of @a -- read after w() stored into it,
+# Before: the join took the LexicalAccess of @a -- read after w() stored into it,
 # so `"@c"` printed 9 2 for perl's 1 2.
 for my $c (
     [ 'my @a=(1,2); sub w { $a[0]=9 } my @c=@a; w(); print "@c\n";' ],

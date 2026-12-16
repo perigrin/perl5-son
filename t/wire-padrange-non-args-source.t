@@ -24,7 +24,7 @@ sub graph_of ($src) {
 # vanished with no diagnostic at all.
 #
 # Measured on `sub c { my ($p,$f,$l) = caller; return $l }`: the graph was
-# Start, Constant undef, Return. No Call, no Assign, no PadAccess -- the sub
+# Start, Constant undef, Return. No Call, no Assign, no LexicalAccess -- the sub
 # body was gone.
 # NOT FIXED. The assertions below are marked TODO individually rather than
 # the whole subtest: a subtest wrapped in `todo` reports as "TODO passed",

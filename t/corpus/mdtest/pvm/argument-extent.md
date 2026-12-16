@@ -407,7 +407,7 @@ main::__PROGRAM__: {start: 0, returns: [12], nodes: [
   [DefinedOr, ~, [3, 4], ~, Str], # 5
   [Coerce, {from_repr: Unknown, to_repr: Str}, [5], ~, Str], # 6
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 7
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 8
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 8
   [MemStart], # 9
   [Call, {dispatch_kind: builtin, name: lock, param_names: []}, [8], 0, Unknown, 9], # 10
   [Print, ~, [2, 6, 7], 10, "Maybe[Boolean]"], # 11

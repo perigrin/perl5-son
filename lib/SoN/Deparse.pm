@@ -197,7 +197,7 @@ class SoN::Deparse 0.01 {
     field $ordered_for;
     field @ordered;
     # _param_as_variable($param) -- is this signature parameter also used AS A
-    # VARIABLE: does the graph hold a PadAccess with its name? A parameter
+    # VARIABLE: does the graph hold a LexicalAccess with its name? A parameter
     # read as `$_[N]` serves every plain read; one that is an lvalue --
     # `pos($input) = $position` -- names its pad slot, and spelling the read
     # `$_[0]` and the slot `my $input` made them two variables: pos was set
@@ -209,7 +209,7 @@ class SoN::Deparse 0.01 {
         return 0 unless ($f->{sigil} // '$') eq '$' && $name =~ /\A\$(\w+)\z/;
         my $sym = $1;
         return scalar grep {
-            ($_->{op} // '') eq 'PadAccess'
+            ($_->{op} // '') eq 'LexicalAccess'
             && (($_->{fields} // {})->{symbol} // '') eq $sym
             && (($_->{fields} // {})->{sigil} // '') eq '$'
         } $self->_nodes_in_order;
@@ -435,7 +435,7 @@ class SoN::Deparse 0.01 {
     # THE CELL IS THE PAD SLOT, NOT A COPY OF IT. Measured on
     # `my $k = 7; my $get = sub { $k }`:
     #
-    #      3 PadAccess  sigil='$' symbol='k'
+    #      3 LexicalAccess  sigil='$' symbol='k'
     #      5 Assign     in=[3, 4]  ci=0        the `my $k = 7`
     #     11 MakeCell   in=[1, 5]  cell_name='$k'
     #
@@ -617,7 +617,7 @@ class SoN::Deparse 0.01 {
                 # A FILE LEXICAL SHARED WITH A NAMED SUB is declared here for
                 # the same reason a cell is: the subs are emitted above the
                 # program body, and must see the one variable.
-                if (($n->{op} // '') eq 'PadAccess'
+                if (($n->{op} // '') eq 'LexicalAccess'
                         && ($n->{fields} // {})->{shared}) {
                     my $v = ($n->{fields}{sigil} // '$') . $n->{fields}{symbol};
                     $out .= sprintf("my %s;\n", $v) unless $cell_slots{$v}++;
@@ -1175,7 +1175,7 @@ class SoN::Deparse 0.01 {
     # declared once at the top of its graph it becomes one lexical instead,
     # which is never less right than what ran before.
     #
-    # Only names this graph owns: its own pad variables (PadAccess) and the
+    # Only names this graph owns: its own pad variables (LexicalAccess) and the
     # renderer's numbered temporaries. `$self` is a method's, not ours; a
     # capture cell or a file lexical shared with a named sub is declared once
     # above every sub (_emit_cell_declarations), and a second `my` here would
@@ -1185,8 +1185,8 @@ class SoN::Deparse 0.01 {
         for my $n ($self->_nodes_in_order) {
             my $op = $n->{op} // '';
             # A NAMED PAD AGGREGATE is the variable too: `my %h; $h{k} = ...`
-            # reaches here as a HashLiteral carrying `%h`, not a PadAccess.
-            next unless $op eq 'PadAccess'
+            # reaches here as a HashLiteral carrying `%h`, not a LexicalAccess.
+            next unless $op eq 'LexicalAccess'
                 || ($op =~ /\A(?:Array|Hash)Literal\z/
                     && !$self->_agg_is_package($n));
             my $f = $n->{fields} // {};
@@ -1861,7 +1861,7 @@ class SoN::Deparse 0.01 {
                 # the operator rewrites.
                 next if $op =~ /\A(?:RegexSubst|Transliterate)\z/
                     && ( ( $c->{inputs} // [] )->[0] // -1 ) == $id
-                    && ( ( $nodes->{$id} // {} )->{op} // '' ) eq 'PadAccess';
+                    && ( ( $nodes->{$id} // {} )->{op} // '' ) eq 'LexicalAccess';
                 # A MATCH WITHOUT /g only reads: its captures are its own. A /g
                 # match sets pos, which is state on the variable.
                 next if $op eq 'RegexMatch'
@@ -2072,7 +2072,7 @@ class SoN::Deparse 0.01 {
         # sees, so ANY later store or call counts. Over-binding costs a
         # temporary; under-binding is the wrong answer above.
         #
-        # A PadAccess that is ALSO a location -- a store target, a referent, the
+        # A LexicalAccess that is ALSO a location -- a store target, a referent, the
         # string a substr rewrites -- is still bound: a read and its location
         # at one memory version are one hash-consed node. The location sites
         # spell it by name through _location, so the binding reaches only the
@@ -2202,7 +2202,7 @@ class SoN::Deparse 0.01 {
         for my $n ( $self->_nodes_in_order ) {
             my $op = $n->{op} // '';
             my $f  = $n->{fields} // {};
-            next unless ( $op eq 'PadAccess' && $f->{shared} )
+            next unless ( $op eq 'LexicalAccess' && $f->{shared} )
                      || ( $op eq 'EntryDef' && defined $f->{package} );
             next if $pass_top_node{ $n->{id} };   # (read once at the top of its pass)
             next unless $under_loop{ $n->{id} };
@@ -2224,9 +2224,9 @@ class SoN::Deparse 0.01 {
             # shared lexical's is bound at entry below, as a read outside any
             # loop is; spelled by name, `my $c = $n; $n = 0; for (1..$c) {...}`
             # read the 0.
-            if ( $at_entry && $op eq 'PadAccess' && grep {
+            if ( $at_entry && $op eq 'LexicalAccess' && grep {
                     my $t = $nodes->{ ( $nodes->{$_}{inputs} // [] )->[0] // -1 } // {};
-                    ( $t->{op} // '' ) eq 'PadAccess' && ( $t->{fields} // {} )->{shared}
+                    ( $t->{op} // '' ) eq 'LexicalAccess' && ( $t->{fields} // {} )->{shared}
                     && ( ( $t->{fields} // {} )->{symbol} // '' ) eq ( $f->{symbol} // '' )
                     && ( ( $t->{fields} // {} )->{sigil} // '' ) eq ( $f->{sigil} // '' )
                 } keys %before_loop ) {
@@ -2309,7 +2309,7 @@ class SoN::Deparse 0.01 {
             # the same way: `my $v = $s; $s = "z"; "$v $s"` in a closure
             # printed `z z` for perl's `a z`. Its cell input is not a version.
             my $is_cell = ( $n->{op} // '' ) eq 'CellRead';
-            next unless $is_cell || ( $n->{op} // '' ) eq 'PadAccess';
+            next unless $is_cell || ( $n->{op} // '' ) eq 'LexicalAccess';
             next if exists $bound{ $n->{id} };
             # A READ UNDER A LOOP is bound at the top of its pass, or not at
             # all -- see _bind_at_pass_top, which asks its own consumers.
@@ -2319,7 +2319,7 @@ class SoN::Deparse 0.01 {
                 next if !$read_before_loop{ $n->{id} };
             }
             next unless $is_cell || $safe_read->( $n->{id} );
-            # A LOCATION ONLY IS NOT A READ: a PadAccess whose every use is a
+            # A LOCATION ONLY IS NOT A READ: a LexicalAccess whose every use is a
             # store target or a referent needs no stale temporary -- binding it
             # emitted `$stale6 = $k;` ahead of the `my $k` it named.
             # EVERY TARGET OF A LIST ASSIGN IS A LOCATION, not only the first:
@@ -2508,7 +2508,7 @@ class SoN::Deparse 0.01 {
                 # its value from the one Assign into it: read after it on the
                 # chain, or -- floating, so spelled in the prologue ahead of
                 # the save prologue -- at entry, as a parameter is.
-                elsif ( $rop eq 'PadAccess' ) {
+                elsif ( $rop eq 'LexicalAccess' ) {
                     my @def = grep { ( $_->{op} // '' ) eq 'Assign'
                                      && ( $_->{inputs}[0] // -1 ) == $ref->{id} }
                               ( $consumers{ $ref->{id} } // [] )->@*;
@@ -2748,7 +2748,7 @@ class SoN::Deparse 0.01 {
                 # accesses, none of which is taken a reference to.
                 my $plain_hash = sub ($id) {
                     my $h = $nodes->{$id} // {};
-                    return 0 unless ( $h->{op} // '' ) =~ /\A(?:PadAccess|HashLiteral)\z/
+                    return 0 unless ( $h->{op} // '' ) =~ /\A(?:LexicalAccess|HashLiteral)\z/
                         && !( $h->{fields} // {} )->{shared};
                     for my $c ( ( $consumers{$id} // [] )->@* ) {
                         return 0 unless ( $c->{op} // '' ) eq 'Subscript'
@@ -2789,7 +2789,7 @@ class SoN::Deparse 0.01 {
                         my $xop = $x->{op} // '';
                         my @xin = ( $x->{inputs} // [] )->@*;
                         if    ( $xop eq 'TernaryExpr' ) { push @q, @xin[ 1 .. $#xin ] }
-                        elsif ( $xop =~ /\A(?:Ref|ArrayLiteral|HashLiteral|ListAppend|Phi|PadAccess)\z/ ) {
+                        elsif ( $xop =~ /\A(?:Ref|ArrayLiteral|HashLiteral|ListAppend|Phi|LexicalAccess)\z/ ) {
                             push @q, @xin;
                         }
                     }
@@ -2927,7 +2927,7 @@ class SoN::Deparse 0.01 {
                 my $top = !( grep { !$seen{$_} } @roots )
                     && !( $alias && grep { !$writeback->($_) } @stores )
                     && $plain && ( ( $nodes->{ $in[0] } // {} )->{op} // '' )
-                        =~ /\A(?:PadAccess|ArrayLiteral|HashLiteral|Phi)\z/
+                        =~ /\A(?:LexicalAccess|ArrayLiteral|HashLiteral|Phi)\z/
                     && !grep {
                         my ( @oq, %os, $made ) = ( $_ );
                         while ( defined( my $id = shift @oq ) ) {
@@ -2973,7 +2973,7 @@ class SoN::Deparse 0.01 {
                     # one neither dies nor autovivifies, so no guard need
                     # come first (`$chars[$k+1]` before `esc(\@chars, ...)`).
                     if ( !@made && !( $cont->{fields} // {} )->{shared}
-                         && ( ( ( $cont->{op} // '' ) eq 'PadAccess'
+                         && ( ( ( $cont->{op} // '' ) eq 'LexicalAccess'
                                 && ( ( $cont->{fields} // {} )->{sigil} // '' ) =~ /\A[\@%]\z/ )
                               || ( ( $cont->{op} // '' ) =~ /\A(?:Array|Hash)Literal\z/
                                    && defined( ( $cont->{fields} // {} )->{symbol} ) ) ) ) {
@@ -3081,7 +3081,7 @@ class SoN::Deparse 0.01 {
             # (Not a tied aggregate's, a `my` or package one's: its FETCH is a call.)
             while ( ( $version->{op} // '' ) =~ /\A(?:Subscript|Exists|PostfixDeref|Count|Ref)\z/
                     && defined $version->{control_in}
-                    && ( ( $nodes->{ ( $version->{inputs} // [] )->[0] // -1 } // {} )->{op} // '' ) !~ /\A(?:PadAccess|EntryDef)\z/ ) {
+                    && ( ( $nodes->{ ( $version->{inputs} // [] )->[0] // -1 } // {} )->{op} // '' ) !~ /\A(?:LexicalAccess|EntryDef)\z/ ) {
                 my $before = $nodes->{ ( $version->{inputs} // [] )->[-1] // -1 } or last;
                 $version = $before;
             }
@@ -3181,7 +3181,7 @@ class SoN::Deparse 0.01 {
                     return 1 if $rop eq 'Count' && $op eq 'FieldAccess'
                         && $self->_expr($id) =~ /\A[\@%]\w+\z/;
                     return ( $op eq 'Constant'
-                       || ( $op eq 'PadAccess' && ( $c->{fields} // {} )->{shared} )
+                       || ( $op eq 'LexicalAccess' && ( $c->{fields} // {} )->{shared} )
                        || $op eq 'EntryDef'
                        || ( $op eq 'Ref' && ( $c->{inputs} // [] )->@* == 1
                             && __SUB__->( $c->{inputs}[0] ) )
@@ -3495,7 +3495,7 @@ class SoN::Deparse 0.01 {
             }
 
             # NOR ONE WHOSE CONTENTS READ A STORE. `my @r = \($x, $y)` over
-            # demoted $x and $y holds Ref(PadAccess[memory]) -- the memory
+            # demoted $x and $y holds Ref(LexicalAccess[memory]) -- the memory
             # version is the Assign that declared them -- and hoisting it put
             # `my @r = (\($x), \($y))` above `my $x = 1`, so the references
             # were to the package variables. The dependency is two levels
@@ -5013,7 +5013,7 @@ class SoN::Deparse 0.01 {
     #
     # A WHOLE-AGGREGATE ASSIGN IS A FRESH LITERAL WITH THE SAME NAME. Measured
     # on `my @e; for my $k (0,1) { if ($k) { @e = (0,4) } else { @e = (9) } }`:
-    # PadAccess @e (the empty `my @e`), ArrayLiteral @e (0,4) and ArrayLiteral
+    # LexicalAccess @e (the empty `my @e`), ArrayLiteral @e (0,4) and ArrayLiteral
     # @e (9), merged by a Ternary into a loop Phi. Each is a different value,
     # and spelled `@e` all three were declared as one variable -- `my @e`
     # twice ("masks earlier declaration"), `$k ? @e : @e`, and the entry read
@@ -5039,7 +5039,7 @@ class SoN::Deparse 0.01 {
             my $f  = $n->{fields} // {};
             next unless defined $f->{symbol};
             my $key = ($f->{sigil} // '') . $f->{symbol};
-            if ($op eq 'PadAccess') {
+            if ($op eq 'LexicalAccess') {
                 $f->{shared} ? ($shared{$key} = 1) : ($pad{$key} = 1);
             }
             # AN IN-PLACE REVERSE IS PINNED BUT IS NOT A `my`: it rebinds
@@ -5217,7 +5217,7 @@ class SoN::Deparse 0.01 {
     # Phi merges whole aggregates, else ''.
     #
     # THE BARE PAD READ IS UNSTAMPED. `my @e; ... @e = (9)` in a loop merges
-    # PadAccess @e (Unknown) with an Array literal, so the Phi is Unknown --
+    # LexicalAccess @e (Unknown) with an Array literal, so the Phi is Unknown --
     # and a `$phi` took the array in scalar context: `"@e"` printed its count.
     # The inputs still say which: the pad read's sigil, an operand's stamp,
     # or (through a branch join inside the loop) another such Phi.
@@ -5228,8 +5228,8 @@ class SoN::Deparse 0.01 {
             my $op = $in->{op} // '';
             my $st = $in->{stamp} // '';
             my $sigil = ($in->{fields} // {})->{sigil} // '';
-            return 'Array' if $op eq 'PadAccess' ? $sigil eq '@' : $st eq 'Array';
-            return 'Hash'  if $op eq 'PadAccess' ? $sigil eq '%' : $st eq 'Hash';
+            return 'Array' if $op eq 'LexicalAccess' ? $sigil eq '@' : $st eq 'Array';
+            return 'Hash'  if $op eq 'LexicalAccess' ? $sigil eq '%' : $st eq 'Hash';
             if ($op eq 'Phi' && $st eq 'Unknown') {
                 my $s = $self->_phi_aggregate_stamp($in, $seen);
                 return $s if $s;
@@ -6477,7 +6477,7 @@ class SoN::Deparse 0.01 {
             my $op = $v->{op} // '';
             my $sig = ($v->{fields} // {})->{sigil} // '';
             return 1 if $op =~ /\A(?:ArrayLiteral|HashLiteral|ArgsSource)\z/
-                || ($op =~ /\A(?:PostfixDeref|PadAccess)\z/ && $sig =~ /\A[\@%]\z/);
+                || ($op =~ /\A(?:PostfixDeref|LexicalAccess)\z/ && $sig =~ /\A[\@%]\z/);
             push @todo, ($v->{inputs} // [])->@* if $op eq 'Phi';
         }
         return 0;
@@ -6720,8 +6720,8 @@ class SoN::Deparse 0.01 {
 
         # THE SAME, FOR A DEMOTED LEXICAL -- spelled from its name, for the
         # same reason.
-        if ($op eq 'PadAccess') {
-            die "GAP: a PadAccess reached as a statement with no binding is"
+        if ($op eq 'LexicalAccess') {
+            die "GAP: a LexicalAccess reached as a statement with no binding is"
               . " not yet rendered\n" unless exists $bound{ $n->{id} };
             my $var = $bound{ $n->{id} };
             return sprintf( "%s%s = %s;\n",
@@ -6954,7 +6954,7 @@ class SoN::Deparse 0.01 {
             # `@l = (...)`; spelled again here it is `@l = (@l)`.
             if (@in == 2) {
                 my ($t, $v) = map { $nodes->{$_} // {} } @in;
-                return '' if ($t->{op} // '') eq 'PadAccess'
+                return '' if ($t->{op} // '') eq 'LexicalAccess'
                     && ($t->{fields} // {})->{shared}
                     && ($v->{op} // '') =~ /\A(?:Array|Hash)Literal\z/
                     && (($v->{fields} // {})->{symbol} // '')
@@ -6964,7 +6964,7 @@ class SoN::Deparse 0.01 {
                 # entry store -- is the prologue's `my $v = $_[N]`; spelled
                 # again here it is a second `my $v`.
                 # AND IT DECLARES THE SLOT: a later store is no second `my`.
-                if (($t->{op} // '') eq 'PadAccess'
+                if (($t->{op} // '') eq 'LexicalAccess'
                     && ($v->{op} // '') eq 'Parameter'
                     && $self->_param_as_variable($v)
                     && '$' . (($t->{fields} // {})->{symbol} // '')
@@ -6977,7 +6977,7 @@ class SoN::Deparse 0.01 {
                 # -- a Phi over the raw argument of that name -- assigns the
                 # parameter the signature declared. A second `my` masks it.
                 # Not marked declared: an inner `my $x` is another variable.
-                if (($t->{op} // '') eq 'PadAccess'
+                if (($t->{op} // '') eq 'LexicalAccess'
                     && ($v->{op} // '') eq 'Phi'
                     && $self->_signature_of($current_sub)) {
                     my $pname = '$' . (($t->{fields} // {})->{symbol} // '');
@@ -7043,7 +7043,7 @@ class SoN::Deparse 0.01 {
             # target, but `my ($a,$b) = @$r` makes it the SOURCE -- and both
             # spell the same node kind. Measured on comp/require.t:
             #
-            #     Assign in=[PadAccess x5, PostfixDeref]
+            #     Assign in=[LexicalAccess x5, PostfixDeref]
             #
             # which is `my (...) = @$ref`. Walking it as a sixth target left
             # NO values and refused.
@@ -7055,7 +7055,7 @@ class SoN::Deparse 0.01 {
             my $t = 0;
             $t++ while $t < @in
                 && (($nodes->{ $in[$t] }{op} // '')
-                      =~ /\A(?:PadAccess|EntryDef|Subscript)\z/
+                      =~ /\A(?:LexicalAccess|EntryDef|Subscript)\z/
                     || ($t == 0
                         && ($nodes->{ $in[$t] }{op} // '') eq 'ArgsSource')
                     # A FIELD AGGREGATE FIRST is the target -- `%h = ...` --
@@ -7087,7 +7087,7 @@ class SoN::Deparse 0.01 {
             # ArgsSource and PostfixDeref cases above; a list assign is the one
             # stamped List, and only it can have several targets.
             # BEFORE THE ANONYMOUS-CONTAINER REFUSAL: a demoted foreach iterator is
-            # bound as `Assign(PadAccess x, Subscript(LIST, i))`, and that refusal
+            # bound as `Assign(LexicalAccess x, Subscript(LIST, i))`, and that refusal
             # took the element VALUE for a store into the list.
             $t = 1 if @in == 2 && ( $n->{stamp} // '' ) ne 'List'
                 && ( $t == 0 || $t == 2 );
@@ -7144,16 +7144,16 @@ class SoN::Deparse 0.01 {
             my %post_bind;
             if ( defined $counted && $t > $counted ) {
                 my $scalar_target = grep {
-                    ( $nodes->{$_}{op} // '' ) eq 'PadAccess'
+                    ( $nodes->{$_}{op} // '' ) eq 'LexicalAccess'
                         && ( ( $nodes->{$_}{fields} // {} )->{sigil} // '' ) eq '$'
                 } @in[ 0 .. $counted - 1 ];
-                # A TARGET IN MEMORY -- a PadAccess with a memory input, the
+                # A TARGET IN MEMORY -- a LexicalAccess with a memory input, the
                 # slot demoted -- is read back through memory, never as the
                 # value node, so the value it takes is safe to spell by name:
                 # chalk's FilterComposite `($correct, $rejected) = ($left, $right)`.
                 my $in_memory = sub ($i) {
                     my $tg = $nodes->{ $in[$i] // -1 } // {};
-                    ( $tg->{op} // '' ) eq 'PadAccess'
+                    ( $tg->{op} // '' ) eq 'LexicalAccess'
                         && ( ( $tg->{fields} // {} )->{sigil} // '' ) eq '$'
                         && ( $tg->{inputs} // [] )->@*;
                 };
@@ -7162,7 +7162,7 @@ class SoN::Deparse 0.01 {
                     # AN ELEMENT READ IS NO NAMED SCALAR: the walk counts a
                     # Subscript as a target, but the value names no variable.
                     if $scalar_target && grep {
-                        ( $nodes->{ $in[$_] }{op} // '' ) =~ /\A(?:PadAccess|EntryDef)\z/
+                        ( $nodes->{ $in[$_] }{op} // '' ) =~ /\A(?:LexicalAccess|EntryDef)\z/
                         && !( $_ - $counted < $counted && $in_memory->( $_ - $counted ) )
                     } $counted .. $t - 1;
                 # THE TARGET'S LATER READS ARE THE VALUE NODE, spelled again
@@ -7175,7 +7175,7 @@ class SoN::Deparse 0.01 {
                     next if $j >= $counted || $in_memory->($j);
                     my $tg = $nodes->{ $in[$j] } // {};
                     my $tf = $tg->{fields} // {};
-                    next unless ( $tg->{op} // '' ) eq 'PadAccess'
+                    next unless ( $tg->{op} // '' ) eq 'LexicalAccess'
                         && ( $tf->{sigil} // '' ) eq '$';
                     my $name = '$' . ( $tf->{symbol} // '' );
                     # BOUND ELSEWHERE, it keeps that spelling; bound to this
@@ -7187,7 +7187,7 @@ class SoN::Deparse 0.01 {
                         ( $w->{op} // '' ) eq 'Assign' && $w->{id} != $n->{id}
                             && grep {
                                 my $p = $nodes->{$_} // {};
-                                ( $p->{op} // '' ) eq 'PadAccess'
+                                ( $p->{op} // '' ) eq 'LexicalAccess'
                                     && '$' . ( ( $p->{fields} // {} )->{symbol} // '' ) eq $name
                                     && ( ( $p->{fields} // {} )->{sigil} // '' ) eq '$'
                             } ( $w->{inputs} // [] )->@*
@@ -7235,7 +7235,7 @@ class SoN::Deparse 0.01 {
             my $all_slots = 1;
             for my $i (0 .. $t-1) {
                 $all_slots = 0, last
-                    unless ($nodes->{ $in[$i] }{op} // '') eq 'PadAccess';
+                    unless ($nodes->{ $in[$i] }{op} // '') eq 'LexicalAccess';
             }
             # A CELL SLOT IS ALREADY DECLARED, at the top, because the subs
             # that close over it are emitted above this chain. A second `my`
@@ -7256,7 +7256,7 @@ class SoN::Deparse 0.01 {
             # `my $u = (($u // "") . "z")` names a $u that does not exist yet.
             # The slot is declared first, then stored: $decl becomes the whole
             # declaration statement, which every form below prefixes. A
-            # PadAccess's inputs are memory versions, not reads, so the walk
+            # LexicalAccess's inputs are memory versions, not reads, so the walk
             # stops there.
             if ($decl) {
                 my %target = map { $_ => 1 } @in[0 .. $t-1];
@@ -7266,7 +7266,7 @@ class SoN::Deparse 0.01 {
                     next if $seen{$id}++;
                     $reads_target = 1, last if $target{$id};
                     my $m = $nodes->{$id} or next;
-                    next if ( $m->{op} // '' ) eq 'PadAccess';
+                    next if ( $m->{op} // '' ) eq 'LexicalAccess';
                     push @queue, ( $m->{inputs} // [] )->@*;
                 }
                 $decl = sprintf( "my %s;\n",
@@ -7480,7 +7480,7 @@ class SoN::Deparse 0.01 {
             else {
                 for my $i (($n->{inputs} // [])->@*) {
                     my $t = $nodes->{ $i // -1 } or next;
-                    last unless ($t->{op} // '') eq 'PadAccess';
+                    last unless ($t->{op} // '') eq 'LexicalAccess';
                     $d{ $self->_slot_key($t) } = 1;
                 }
             }
@@ -7491,7 +7491,7 @@ class SoN::Deparse 0.01 {
                 my $m = $nodes->{$id} or next;
                 my $op = $m->{op} // '';
                 $r{ $self->_slot_key($m) } = 1
-                    if $op eq 'PadAccess'
+                    if $op eq 'LexicalAccess'
                     || ($op =~ /Literal\z/ && defined(($m->{fields} // {})->{symbol}));
                 push @todo, ($m->{inputs} // [])->@* unless $op =~ /Literal\z/ && $m != $n;
             }
@@ -7538,7 +7538,7 @@ class SoN::Deparse 0.01 {
     #      slot. `$w = "aXbY"` emits EntryWrite(EntryDef $w, Constant "aXbY"),
     #      so the Constant identifies the variable unambiguously.
     #
-    # A subject that already IS an EntryDef or PadAccess is its own lvalue and
+    # A subject that already IS an EntryDef or LexicalAccess is its own lvalue and
     # needs no lookup -- that is the `sub mangle { $main::g =~ s/a/b/g }` shape,
     # where the producer never forwarded the binding.
     #
@@ -7619,7 +7619,7 @@ class SoN::Deparse 0.01 {
         if ( $counted && $subj
             && ( $op eq 'Transliterate'
                  || ( $op eq 'RegexSubst' && ( $subj->{op} // '' ) eq 'Subscript' ) )
-            && ( $subj->{op} // '' ) ne 'PadAccess' ) {
+            && ( $subj->{op} // '' ) ne 'LexicalAccess' ) {
             my $f = $n->{fields} // {};
             ( my $flags = $f->{flags} // '' ) =~ s/r//g;
             my $tmp = sprintf( '$tr%d', $n->{id} );
@@ -7637,7 +7637,7 @@ class SoN::Deparse 0.01 {
                 $var, $tmp, $self->_expr( $n->{inputs}[0] ),
                 $f->{from} // '', $f->{to} // '', $flags );
         }
-        return undef unless $subj && ( $subj->{op} // '' ) eq 'PadAccess';
+        return undef unless $subj && ( $subj->{op} // '' ) eq 'LexicalAccess';
 
         my $lv = $self->_subst_lvalue($n);
         return undef unless defined $lv;
@@ -7691,7 +7691,7 @@ class SoN::Deparse 0.01 {
 
         return $self->_slot_name($root) if ($root->{op} // '') eq 'EntryDef';
         return $self->_location($root->{id})
-            if ($root->{op} // '') eq 'PadAccess';
+            if ($root->{op} // '') eq 'LexicalAccess';
 
         # AN ELEMENT IS AN LVALUE TOO. `for my $s (@w) { $s =~ s/a/b/g }`
         # aliases the iterator to the array element, so the subject arrives as
@@ -7804,7 +7804,7 @@ class SoN::Deparse 0.01 {
 
     # A NODE IN A LOCATION POSITION -- a store target, a referent, the string
     # a substr rewrites -- spelled as the variable, never as a binding. A
-    # demoted lexical's read and its location hash-cons into ONE PadAccess
+    # demoted lexical's read and its location hash-cons into ONE LexicalAccess
     # when they share a memory version, so the stale-read temporary a read
     # needs would otherwise become the thing assigned or referenced:
     # `\($stale8)` in place of `\$x`.
@@ -7823,7 +7823,7 @@ class SoN::Deparse 0.01 {
             return '(' . join( ', ', map { $self->_location($_) }
                                      ( $n->{inputs} // [] )->@* ) . ')';
         }
-        return $n && ( $n->{op} // '' ) eq 'PadAccess'
+        return $n && ( $n->{op} // '' ) eq 'LexicalAccess'
             ? $self->_expr_uncached($id)
             : $self->_expr($id);
     }
@@ -7937,7 +7937,7 @@ class SoN::Deparse 0.01 {
             # AN UNPINNED tr/// OVER A PAD READ writes no slot: it is a copy's
             # (`(my $t = $s) =~ tr///`, $s in memory), counted on a copy.
             my $subj = $nodes->{ ($tr->{inputs} // [])->[0] // -1 } // {};
-            $text = sprintf( !defined $tr->{control_in} && ($subj->{op} // '') eq 'PadAccess'
+            $text = sprintf( !defined $tr->{control_in} && ($subj->{op} // '') eq 'LexicalAccess'
                     ? 'do { my $c = %s; $c =~ tr[%s][%s]%s }' : '(%s =~ tr[%s][%s]%s)',
                 $self->_expr(($tr->{inputs} // [])->[0]),
                 $tf->{from} // '', $tf->{to} // '', $tflags);
@@ -8229,13 +8229,13 @@ class SoN::Deparse 0.01 {
             # renders as @_ and the emitted sub reads the same arguments.
             $text = '@_';
         }
-        elsif ($op eq 'PadAccess') {
+        elsif ($op eq 'LexicalAccess') {
             # A LEXICAL READ. SSA has no variable names, but the producer
             # keeps the source spelling in parts -- so the name survives the
             # round trip and the emitted program reads the same slot.
             my $f = $n->{fields} // {};
             my $sym = $f->{symbol};
-            die "GAP: a PadAccess with no symbol is not yet rendered\n"
+            die "GAP: a LexicalAccess with no symbol is not yet rendered\n"
                 unless defined $sym && length $sym;
             $text = ($f->{sigil} // '') . $sym;
         }
@@ -8395,7 +8395,7 @@ class SoN::Deparse 0.01 {
             my $t = 0;
             $t++ while $t < @in
                 && ($nodes->{ $in[$t] }{op} // '')
-                     =~ /\A(?:PadAccess|EntryDef|Subscript|PostfixDeref|FieldAccess)\z/;
+                     =~ /\A(?:LexicalAccess|EntryDef|Subscript|PostfixDeref|FieldAccess)\z/;
             # AN EMPTY LIST HAS NO VALUE INPUT: `%h = ()` is [target] alone,
             # and its `targets` says the one input is a target.
             my $empty = $t && $t == @in
@@ -8607,7 +8607,7 @@ class SoN::Deparse 0.01 {
                 # A SCALAR HOLDING THE REFERENCE is spelled as the scalar, and
                 # slices postfix: `@{$c}[...]` is `$c->@[...]`, not `@c[...]`.
                 $spelled = $self->_expr($agg->{id})
-                    if ($agg->{op} // '') eq 'PadAccess' && ($af->{sigil} // '') eq '$';
+                    if ($agg->{op} // '') eq 'LexicalAccess' && ($af->{sigil} // '') eq '$';
                 my @idx = map { $self->_expr($_) } @in[0 .. $#in - 1];
                 if (defined $spelled && $spelled =~ /\A([\@%])(\w+)\z/) {
                     my ($open, $close) = $1 eq '%' ? ('{', '}') : ('[', ']');

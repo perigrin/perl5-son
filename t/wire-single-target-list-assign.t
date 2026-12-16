@@ -35,7 +35,7 @@ sub nodes_of ($src, $name) {
 # plus an RHS -- and `my ($x) = @_` has just TWO inputs, so it read as a scalar
 # assign and kept the RHS's stamp:
 #
-#     Assign(PadAccess $x, ArgsSource)  stamp=Array
+#     Assign(LexicalAccess $x, ArgsSource)  stamp=Array
 #
 # The slot is a SCALAR. The graph said the scalar slot holds an array.
 #
@@ -79,7 +79,7 @@ subtest 'a scalar assign still takes its RHS type' => sub {
 subtest 'the read of the target is typed from its use' => sub {
     my $n = nodes_of('sub s2 { my ($x) = @_; return $x . "!" } print s2("a");',
                      'sl-read');
-    my ($pad) = grep { $_->{op} eq 'PadAccess' } $n->@*;
+    my ($pad) = grep { $_->{op} eq 'LexicalAccess' } $n->@*;
     ok $pad, 'the $x read exists' or return;
     is $pad->{stamp}, 'Str', 'Str from `$x . "!"`';
 };

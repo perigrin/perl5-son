@@ -69,7 +69,7 @@ main::corpus_case: {start: 0, returns: [6], nodes: [
 ## Multiple statements with two variables
 
 Two sequential variable declarations followed by their sum. Each VarDecl is a
-control node (sequencing the declarations); PadAccess threads each variable's
+control node (sequencing the declarations); LexicalAccess threads each variable's
 SSA value into the Add. This is the straight-line two-variable case, mirroring
 the A1 pattern from the spec.
 
@@ -93,8 +93,8 @@ context: scalar
 %c2   = Constant(2) :Int
 %yn   = Constant("$y") :Str
 %vy   = VarDecl(%yn, %c2) :Int
-%rx   = PadAccess(%vx, "$x") :Int
-%ry   = PadAccess(%vy, "$y") :Int
+%rx   = LexicalAccess(%vx, "$x") :Int
+%ry   = LexicalAccess(%vy, "$y") :Int
 %sum  = Add(%rx, %ry) :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%sum : Int -> Str) :Str

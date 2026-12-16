@@ -85,14 +85,14 @@ main::__PROGRAM__: {start: 0, returns: [57], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: string, value: abc}, ~, ~, Str], # 4
   [Assign, ~, [3, 4], 0, Str, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 5], # 6
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 7
   [Add, ~, [7, 7], ~, Int], # 8
   [RegexSubst, {flags: "", pattern: a, replacement: ""}, [6, 8], 5, Str, 5, true], # 9
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 9], # 10
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 9], # 11
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 12
   [RegexMatch, {flags: "", pattern: b}, [10], ~, Boolean], # 13
@@ -113,21 +113,21 @@ main::__PROGRAM__: {start: 0, returns: [57], nodes: [
   [Phi, {memory: true, region: 23}, [19, 22], ~, Unknown], # 28
   [Phi, {memory: true, region: 26}, [28, 9], ~, Unknown], # 29
   [RegexSubst, {flags: "", pattern: b, replacement: ""}, [10, 27], 26, Str, 29, true], # 30
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: k}, ~, ~, Unknown, 30], # 31
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: k}, ~, ~, Unknown, 30], # 31
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 32
   [Assign, ~, [31, 32], 30, Int, 30, true], # 33
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 33], # 34
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 33], # 34
   [RegexMatch, {code_bodies: [main::__PROGRAM__::__REGEXCODE__:1.0], flags: "", pattern: "2(?{ $k = 5 })"}, [34], 33, Boolean, 33, true], # 35
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: i}, ~, ~, Unknown, 35], # 36
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: i}, ~, ~, Unknown, 35], # 36
   [Constant, {const_type: regex, value: c}, ~, ~, Regex], # 37
   [Assign, ~, [36, 37], 35, Regex, 35, true], # 38
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 38], # 39
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 38], # 39
   [RegexMatch, {code_bodies: [main::__PROGRAM__::__REGEXCODE__:2.0], flags: "", pattern: "(??{ $i })"}, [39], 38, Boolean, 38, true], # 40
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 40], # 41
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 40], # 41
   [Coerce, {from_repr: Unknown, to_repr: Str}, [41], ~, Str], # 42
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 43
   [Concat, ~, [42, 43], ~, Str], # 44
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: k}, ~, ~, Str, 40], # 45
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: k}, ~, ~, Str, 40], # 45
   [Coerce, {from_repr: Unknown, to_repr: Str}, [45], ~, Str], # 46
   [Concat, ~, [44, 46], ~, Str], # 47
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 48
@@ -150,12 +150,12 @@ main::__PROGRAM__::__REGEXCODE__:1.0: {start: 0, returns: [5], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 1
   [MemStart], # 2
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: k}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: k}, ~, ~, Unknown, 2], # 3
   [Assign, ~, [3, 1], 0, Int, 2, true], # 4
   [Return, {implicit: true}, [1], 4, ~, 4]]} # 5
 main::__PROGRAM__::__REGEXCODE__:2.0: {start: 0, returns: [3], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: i}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: i}, ~, ~, Unknown, 1], # 2
   [Return, {implicit: true}, [2], 0, ~, 1]]} # 3
 ```

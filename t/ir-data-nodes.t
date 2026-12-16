@@ -92,8 +92,8 @@ subtest 'Hash consing for operations' => sub {
     is($add1, $add2, 'same Add with same inputs returns same instance');
 };
 
-subtest 'PadAccess' => sub {
-    my $pad = $factory->make('PadAccess', targ => 3, sigil => '$', symbol => 'x');
+subtest 'LexicalAccess' => sub {
+    my $pad = $factory->make('LexicalAccess', targ => 3, sigil => '$', symbol => 'x');
     is($pad->targ, 3, 'pad targ');
     is(( $pad->sigil . $pad->symbol ), '$x', 'pad varname');
 };

@@ -1,5 +1,5 @@
 # ABOUTME: Tests for SoN::FromOptree feature class field access translation.
-# ABOUTME: Verifies class fields produce FieldAccess nodes, lexicals get PadAccess.
+# ABOUTME: Verifies class fields produce FieldAccess nodes, lexicals get LexicalAccess.
 
 use v5.42.0;
 use feature 'class';
@@ -29,11 +29,11 @@ subtest 'Class field reads produce FieldAccess nodes' => sub {
     note($text);
 };
 
-subtest 'Regular lexicals still produce PadAccess' => sub {
+subtest 'Regular lexicals still produce LexicalAccess' => sub {
     my $sub = eval 'sub { my $z = 42; $z + 1 }';
     my $graph = SoN::FromOptree->translate($sub);
     my $text = $renderer->render($graph);
-    # $z is resolved through scope, so may not appear as PadAccess
+    # $z is resolved through scope, so may not appear as LexicalAccess
     # But it should NOT appear as FieldAccess
     unlike($text, qr/FieldAccess/, 'no FieldAccess for regular lexicals');
     note($text);

@@ -17,7 +17,7 @@ sub graph_of ($src) {
 }
 
 # `chomp($s)` compiles to `schomp`, which mutates its operand. The producer
-# emitted `Call(schomp, [PadAccess])` consumed by NOBODY, so the graph said
+# emitted `Call(schomp, [LexicalAccess])` consumed by NOBODY, so the graph said
 # nothing about the mutation and the following read still named the ORIGINAL:
 #
 #     my $s = "ab\n"; chomp($s); print "[$s]"

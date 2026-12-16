@@ -6,7 +6,7 @@ use JSON::PP;
 use File::Temp qw(tempdir);
 
 # THE DEFECT (docs/plans/2026-11-19-sigil-stamp-investigation.md, section 1).
-# B::SoN::_declared_slot_type answered `Scalar` for every PadAccess and never
+# B::SoN::_declared_slot_type answered `Scalar` for every LexicalAccess and never
 # read the sigil. Backward inference then met that with what a use required:
 # `!@a` requires a List (Count's operand), meet(Scalar, List) is Scalar, and
 # the one shared `@a` node was stamped Scalar -- so `\@a` was a ScalarRef.
@@ -30,12 +30,12 @@ sub nodes ($src) {
 }
 
 sub pad ( $ns, $sigil, $symbol ) {
-    grep { $_->{op} eq 'PadAccess' && $_->{fields}{sigil} eq $sigil && $_->{fields}{symbol} eq $symbol } @$ns;
+    grep { $_->{op} eq 'LexicalAccess' && $_->{fields}{sigil} eq $sigil && $_->{fields}{symbol} eq $symbol } @$ns;
 }
 
 subtest 'an array counted and referenced is an Array, its reference an ArrayRef' => sub {
     my $ns = nodes('my @a; print "e\n" if !@a; my $r = \@a; push @$r, 1; print scalar(@a), "\n";');
-    my ($a) = pad( $ns, '@', 'a' ) or return fail 'no PadAccess @a';
+    my ($a) = pad( $ns, '@', 'a' ) or return fail 'no LexicalAccess @a';
     is $a->{stamp}, 'Array', '@a is an Array';
     my ($ref) = grep { $_->{op} eq 'Ref' && $_->{inputs}[0] == $a->{id} } @$ns;
     is $ref->{stamp}, 'ArrayRef', '\@a is an ArrayRef' if ok $ref, 'a Ref of it';
@@ -43,14 +43,14 @@ subtest 'an array counted and referenced is an Array, its reference an ArrayRef'
 
 subtest 'a hash read as a string is still a Hash' => sub {
     my $ns = nodes('my %h; my $n = %h; print "n=$n\n";');
-    my ($h) = pad( $ns, '%', 'h' ) or return fail 'no PadAccess %h';
+    my ($h) = pad( $ns, '%', 'h' ) or return fail 'no LexicalAccess %h';
     is $h->{stamp}, 'Hash', '%h is a Hash';
 };
 
 subtest 'an aggregate nothing requires anything of is typed too' => sub {
     my $ns = nodes('my @u; push @u, 1; my %v; $v{a} = 1; print "ok\n";');
-    my ($u) = pad( $ns, '@', 'u' ) or return fail 'no PadAccess @u';
-    my ($v) = pad( $ns, '%', 'v' ) or return fail 'no PadAccess %v';
+    my ($u) = pad( $ns, '@', 'u' ) or return fail 'no LexicalAccess @u';
+    my ($v) = pad( $ns, '%', 'v' ) or return fail 'no LexicalAccess %v';
     is $u->{stamp}, 'Array', '@u is an Array';
     is $v->{stamp}, 'Hash',  '%v is a Hash';
 };

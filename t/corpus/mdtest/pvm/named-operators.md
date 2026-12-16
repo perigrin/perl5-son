@@ -369,26 +369,26 @@ main::__PROGRAM__: {start: 0, returns: [31], nodes: [
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: "["}, ~, ~, Str], # 2
   [MemStart], # 3
-  [PadAccess, {sigil: $, symbol: a}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: a}, ~, ~, Unknown, 3], # 4
   [EnvRead, {key: X}, ~, ~, Str], # 5
   [Constant, {const_type: string, value: hello}, ~, ~, Str], # 6
   [DefinedOr, ~, [5, 6], ~, Str], # 7
   [Assign, ~, [4, 7], 0, Str, 3, true], # 8
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 8], # 9
   [Assign, ~, [9, 7], 8, Str, 8, true], # 10
-  [PadAccess, {sigil: $, symbol: a}, ~, ~, Str, 10], # 11
+  [LexicalAccess, {sigil: $, symbol: a}, ~, ~, Str, 10], # 11
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 12
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 13
   [Constant, {const_type: string, value: J}, ~, ~, Str], # 14
   [Call, {dispatch_kind: builtin, name: substr, param_names: []}, [11, 12, 13, 14], 10, Str, 10, true], # 15
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Str, 15], # 16
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Str, 15], # 16
   [Call, {dispatch_kind: builtin, name: substr, param_names: []}, [16, 12, 13, 14], 15, Str, 15, true], # 17
-  [PadAccess, {sigil: $, symbol: a}, ~, ~, Str, 17], # 18
+  [LexicalAccess, {sigil: $, symbol: a}, ~, ~, Str, 17], # 18
   [Coerce, {from_repr: Unknown, to_repr: Str}, [18], ~, Str], # 19
   [Concat, ~, [2, 19], ~, Str], # 20
   [Constant, {const_type: string, value: "]["}, ~, ~, Str], # 21
   [Concat, ~, [20, 21], ~, Str], # 22
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Str, 17], # 23
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Str, 17], # 23
   [Coerce, {from_repr: Unknown, to_repr: Str}, [23], ~, Str], # 24
   [Concat, ~, [22, 24], ~, Str], # 25
   [Concat, ~, [25, 21], ~, Str], # 26

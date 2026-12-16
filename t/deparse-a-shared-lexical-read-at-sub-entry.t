@@ -158,7 +158,7 @@ round_trips('use v5.42; sub f ($l, $r, $v) { my ($c, $j); if ($v) { ($c, $j) = (
     'a list assign of signature parameters');
 round_trips('use v5.42; sub f ($l, $r) { my ($c, $j) = ($r, $l); $l = 9; return "$c>$j>$l" } print f(1, 2), "\n";',
     'a list assign of parameters, one written after');
-# PASSED TO A CALL, a parameter lives in memory and reads as a PadAccess,
+# PASSED TO A CALL, a parameter lives in memory and reads as a LexicalAccess,
 # which spells like a target. Into targets that live in memory too (passed
 # on to a call, as FilterComposite passes both to `on_merge`), the targets
 # are read back from memory, never as the value read, so it is safe.

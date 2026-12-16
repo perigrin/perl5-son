@@ -13,7 +13,7 @@ use SoN::Verify;
 # reading the flag, checked the writer against itself.
 subtest 'an Assign off both chains is no record unless it says so' => sub {
     my $f = SoN::IR::NodeFactory->new;
-    my $t = $f->make('PadAccess', targ => 1, sigil => '$', symbol => 'x');
+    my $t = $f->make('LexicalAccess', targ => 1, sigil => '$', symbol => 'x');
     my $v = $f->make('Constant', value => 1);
     my $a = $f->make('Assign', inputs => [ $t, $v ]);
     ok !$a->record, 'built with no flag';

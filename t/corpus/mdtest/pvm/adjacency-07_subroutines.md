@@ -176,12 +176,12 @@ main::__PROGRAM__: {start: 0, returns: [57], nodes: [
   [Constant, {const_type: string, value: __WARN__}, ~, ~, Str], # 8
   [Subscript, {kind: hash}, [7, 8], ~, Scalar], # 9
   [AnonSub, {name: main::__PROGRAM__::__ANON__:21:8}, ~, ~, CodeRef], # 10
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 11
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 11
   [MemStart], # 12
-  [PadAccess, {sigil: $, symbol: seen}, ~, ~, Unknown, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: seen}, ~, ~, Unknown, 12], # 13
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 14
   [Assign, ~, [13, 14], 0, Int, 12, true], # 15
-  [PadAccess, {sigil: $, symbol: seen}, ~, ~, Unknown, 15], # 16
+  [LexicalAccess, {sigil: $, symbol: seen}, ~, ~, Unknown, 15], # 16
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 18, name: main::bump, package: main, param_names: [], want: void}, [16], 15, Scalar, 15, true], # 17
   [Call, {dispatch_kind: builtin, name: lock, param_names: []}, [11], 17, Unknown, 17], # 18
   [Assign, ~, [9, 10], 18, CodeRef, 17, true], # 19
@@ -197,7 +197,7 @@ main::__PROGRAM__: {start: 0, returns: [57], nodes: [
   [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 29
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 24, name: main::__PROGRAM__::__ANON__:16:2, package: main, param_names: [], want: list}, [4, 29], 27, Str, 27, true], # 30
   [Coerce, {from_repr: Unknown, to_repr: Str}, [30], ~, Str], # 31
-  [PadAccess, {sigil: $, symbol: seen}, ~, ~, Str, 30], # 32
+  [LexicalAccess, {sigil: $, symbol: seen}, ~, ~, Str, 30], # 32
   [Coerce, {from_repr: Unknown, to_repr: Str}, [32], ~, Str], # 33
   [Print, ~, [24, 25, 28, 25, 31, 25, 33, 2], 30, "Maybe[Boolean]"], # 34
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 25, name: main::answer, package: main, param_names: [], shares_args: true, want: list}, ~, 34, Int, 30, true], # 35
@@ -223,7 +223,7 @@ main::__PROGRAM__: {start: 0, returns: [57], nodes: [
   [Print, ~, [53, 54], 52, "Maybe[Boolean]"], # 55
   [Print, ~, [2], 55, "Maybe[Boolean]"], # 56
   [Return, {implicit: true}, [1], 56, ~, 52], # 57
-  [PadAccess, {sigil: $, symbol: seen}, ~, ~, Unknown, 17]]} # 58
+  [LexicalAccess, {sigil: $, symbol: seen}, ~, ~, Unknown, 17]]} # 58
 main::__PROGRAM__::__ANON__:16:2: {start: 0, returns: [15], nodes: [
   [Start], # 0
   [ArgsSource, ~, ~, ~, Array], # 1

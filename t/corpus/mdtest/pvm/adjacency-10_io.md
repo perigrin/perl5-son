@@ -91,12 +91,12 @@ main::AUTOLOAD: {start: 0, returns: [11], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "auto:"}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 2], # 3
   [EntryDef, {package: main, sigil: $, symbol: AUTOLOAD}, ~, ~, Scalar, 2], # 4
   [Assign, ~, [3, 4], 0, Scalar, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 5], # 6
   [RegexSubst, {flags: "", pattern: ".*::", replacement: ""}, [6], 5, Str, 5, true], # 7
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Str, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Str, 7], # 8
   [Coerce, {from_repr: Unknown, to_repr: Str}, [8], ~, Str], # 9
   [Concat, ~, [1, 9], ~, Str], # 10
   [Return, ~, [10], 7, ~, 7]]} # 11
@@ -106,9 +106,9 @@ main::__PROGRAM__: {start: 0, returns: [55], nodes: [
   [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 2
   [EntryDef, {package: main, sigil: "&", symbol: sq}, ~, ~, Unknown], # 3
   [AnonSub, {name: main::__PROGRAM__::__ANON__:16:25}, ~, ~, CodeRef], # 4
-  [PadAccess, {sigil: $, symbol: out}, ~, ~, GlobRef], # 5
+  [LexicalAccess, {sigil: $, symbol: out}, ~, ~, GlobRef], # 5
   [Constant, {const_type: string, value: ">"}, ~, ~, Str], # 6
-  [PadAccess, {sigil: $, symbol: in}, ~, ~, GlobRef], # 7
+  [LexicalAccess, {sigil: $, symbol: in}, ~, ~, GlobRef], # 7
   [Constant, {const_type: glob, value: STDOUT}, ~, ~, Glob], # 8
   [Constant, {const_type: string, value: "<"}, ~, ~, Str], # 9
   [Constant, {const_type: ref, value: "first\nsecond\nthird\n"}, ~, ~, ScalarRef], # 10
@@ -129,7 +129,7 @@ main::__PROGRAM__: {start: 0, returns: [55], nodes: [
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 25
   [Print, {has_filehandle: true}, [8, 17, 18, 24, 25], 21, "Maybe[Boolean]"], # 26
   [Call, {dispatch_kind: builtin, name: close, param_names: []}, [7], 26, Boolean, 21, true], # 27
-  [PadAccess, {sigil: $, symbol: buf}, ~, ~, Unknown, 27], # 28
+  [LexicalAccess, {sigil: $, symbol: buf}, ~, ~, Unknown, 27], # 28
   [Ref, ~, [28], ~, Unknown], # 29
   [Call, {dispatch_kind: builtin, name: open, param_names: []}, [5, 6, 29], 27, "Maybe[Int]", 27, true], # 30
   [Call, {dispatch_kind: builtin, name: select, param_names: []}, [5], 30, Unknown, 30], # 31
@@ -140,7 +140,7 @@ main::__PROGRAM__: {start: 0, returns: [55], nodes: [
   [EntryWrite, {binds: true}, [3, 4], 35, Unknown, 35, true], # 36
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 17, name: main::sq, package: main, param_names: [], want: list}, [2], 36, Unknown, 36, true], # 37
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 17, name: main::missing, package: main, param_names: [], want: list}, ~, 37, Unknown, 37, true], # 38
-  [PadAccess, {sigil: $, symbol: buf}, ~, ~, Str, 38], # 39
+  [LexicalAccess, {sigil: $, symbol: buf}, ~, ~, Str, 38], # 39
   [Coerce, {from_repr: Unknown, to_repr: Str}, [39], ~, Str], # 40
   [Constant, {const_type: string, value: "ready "}, ~, ~, Str], # 41
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 42
@@ -157,7 +157,7 @@ main::__PROGRAM__: {start: 0, returns: [55], nodes: [
   [Coerce, {from_repr: Unknown, to_repr: Str}, [38], ~, Str], # 53
   [Print, ~, [40, 47, 48, 49, 51, 52, 53, 25], 38, "Maybe[Boolean]"], # 54
   [Return, {implicit: true}, [1], 54, ~, 38], # 55
-  [PadAccess, {sigil: $, symbol: buf}, ~, ~, Unknown, 36], # 56
+  [LexicalAccess, {sigil: $, symbol: buf}, ~, ~, Unknown, 36], # 56
   [EntryDef, {package: main, sigil: $, symbol: AUTOLOAD}, ~, ~, Scalar, 35]]} # 57
 main::__PROGRAM__::__ANON__:16:25: {start: 0, returns: [7], nodes: [
   [Start], # 0

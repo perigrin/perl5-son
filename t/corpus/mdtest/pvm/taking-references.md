@@ -222,7 +222,7 @@ main::__PROGRAM__: {start: 0, returns: [22], nodes: [
   [ArrayLiteral, {sigil: "@", symbol: a}, [2], ~, Array], # 3
   [Ref, ~, [3], ~, ArrayRef], # 4
   [MemStart], # 5
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 5], # 6
   [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 7
   [Assign, ~, [6, 7], 0, Int, 5, true], # 8
   [RefType, ~, [4], ~, Str, 8], # 9
@@ -231,7 +231,7 @@ main::__PROGRAM__: {start: 0, returns: [22], nodes: [
   [HashLiteral, {sigil: "%", symbol: h}, [11, 2], ~, Hash], # 12
   [Ref, ~, [12], ~, HashRef], # 13
   [RefType, ~, [13], ~, Str, 8], # 14
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 8], # 15
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 8], # 15
   [Ref, ~, [15], ~, Unknown], # 16
   [RefType, ~, [16], ~, Str, 8], # 17
   [PostfixDeref, {eval_id: ~, file: "/tmp/ucZOh245UI/case.pl", line: 7, package: main, sigil: $, strict: false}, [16], ~, Scalar, 8], # 18

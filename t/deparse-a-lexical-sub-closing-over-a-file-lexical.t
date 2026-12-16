@@ -71,7 +71,7 @@ round_trips('use v5.36; my $p = sub ($n) { $n > 1 }; my sub f ($x) { $p->($x) ? 
     'a lexical sub calling a code reference it closes over');
 
 # A FILE LEXICAL READ IN SCALAR CONTEXT IS ITS COUNT. The body has no binding
-# for the shared slot, so its first read is a bare PadAccess; the lifted body
+# for the shared slot, so its first read is a bare LexicalAccess; the lifted body
 # rendered `@arr;` as its last statement and the caller's list context took
 # the elements: perl's 2 became 12.
 for my $src (

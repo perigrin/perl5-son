@@ -35,7 +35,7 @@ sub _fields ($n) { $n->{fields} // {} }
 # through a reference, a cell or @_ is not. SoN::Promote asks this rule of
 # itself too, so a promotion it rejects is not made. Upgrade to a finer rule
 # only with mutation cases that break it.
-my %QUIET_OP = map { ( $_ => 1 ) } qw(Subscript PostfixDeref PadAccess EntryDef FieldAccess CellRead Exists Count RefType Keys Slice
+my %QUIET_OP = map { ( $_ => 1 ) } qw(Subscript PostfixDeref LexicalAccess EntryDef FieldAccess CellRead Exists Count RefType Keys Slice
     Coerce Ref MakeCell ArrayLiteral HashLiteral MemStart Phi Loop Region Start);
 my %QUIET_BUILTIN = map { ( $_ => 1 ) } qw(print say prtf warn);
 my $STORE_OP = qr/\A(?:EntryWrite|CellWrite|Delete|ElemRestore|LocalAlias|Unwind)\z/;
@@ -86,7 +86,7 @@ sub private_checker ($wire) {
         }
         return undef unless defined $sym && $sig =~ /\A[\$\@%]\z/;
         return $sig . ( $f->{package} // 'main' ) . "::$sym" if $op eq 'EntryDef';
-        return "my$sig$sym" if $op eq 'PadAccess';
+        return "my$sig$sym" if $op eq 'LexicalAccess';
         if ( $op =~ /\A(?:ArrayLiteral|HashLiteral)\z/ ) {
             return $sym =~ /::/ ? ( $sym =~ /\A[\@%]/ ? $sym : "$sig$sym" ) : "my$sig$sym";
         }
@@ -197,14 +197,14 @@ sub private_checker ($wire) {
     # sub, no Ref takes it, no closure captures it)
     my $own_my = sub ( $g, $a ) {
         my $f = _fields($a);
-        return 0 unless $a->{op} eq 'PadAccess' && ( $f->{sigil} // '' ) eq '$' && !$f->{shared} && defined $f->{symbol};
+        return 0 unless $a->{op} eq 'LexicalAccess' && ( $f->{sigil} // '' ) eq '$' && !$f->{shared} && defined $f->{symbol};
         my $name = '$' . $f->{symbol};
         for my $n ( values $by{$g}->%* ) {
             if ( $n->{op} eq 'Ref' ) {
                 my $t = $by{$g}{ $n->{inputs}[0] // '' } or return 0;
                 # (only a reference to another variable, named by its node, is harmless)
-                return 0 unless $t->{op} =~ /\A(?:PadAccess|EntryDef|Subscript|FieldAccess|ArrayLiteral|HashLiteral|CellRead)\z/;
-                return 0 if $t->{op} eq 'PadAccess' && ( _fields($t)->{symbol} // '' ) eq $f->{symbol};
+                return 0 unless $t->{op} =~ /\A(?:LexicalAccess|EntryDef|Subscript|FieldAccess|ArrayLiteral|HashLiteral|CellRead)\z/;
+                return 0 if $t->{op} eq 'LexicalAccess' && ( _fields($t)->{symbol} // '' ) eq $f->{symbol};
             }
             return 0 if $n->{op} eq 'MakeCell' && ( _fields($n)->{cell_name} // '' ) eq $name;
             return 0 if $n->{op} eq 'AnonSub' && grep { $_ eq $name } ( _fields($n)->{captures} // [] )->@*;
@@ -229,7 +229,7 @@ sub private_checker ($wire) {
             return 'read at a version its call does not follow' unless defined $v;
             my $why = $between->( $g, $c->{mem_in}, $at, $mine
                 ? sub ( $vn, $ = undef ) {
-                    my @named = grep { my $x = $by{$g}{$_}; !$x || $x->{op} eq 'PadAccess' && ( _fields($x)->{symbol} // '' ) eq $sym }
+                    my @named = grep { my $x = $by{$g}{$_}; !$x || $x->{op} eq 'LexicalAccess' && ( _fields($x)->{symbol} // '' ) eq $sym }
                         grep { defined && !ref } ( $vn->{inputs} // [] )->@*;
                     return 1 unless @named;
                     # (a sub call stores it only through a place it is handed,
@@ -306,7 +306,7 @@ sub private_checker ($wire) {
                 next;
             }
             $q = 0, last
-                if $n->{op} eq 'Assign' && !( $t && $t->{op} eq 'PadAccess' && ( _fields($t)->{sigil} // '' ) eq '$'
+                if $n->{op} eq 'Assign' && !( $t && $t->{op} eq 'LexicalAccess' && ( _fields($t)->{sigil} // '' ) eq '$'
                                               && !_fields($t)->{place} && !_fields($t)->{shared} )
                 || $n->{op} =~ $STORE_OP || $n->{op} eq 'Call' && $n->{mem_out};
         }
@@ -318,7 +318,7 @@ sub private_checker ($wire) {
     my $elem_reachable = sub ( $g, $a ) {
         my $c = $by{$g}{ $a->{inputs}[0] // '' } or return 1;
         my $f = _fields($c);
-        return 1 unless $c->{op} =~ /\A(?:PadAccess|ArrayLiteral|HashLiteral)\z/ && defined $f->{symbol} && $f->{symbol} !~ /::/ && !$f->{shared};
+        return 1 unless $c->{op} =~ /\A(?:LexicalAccess|ArrayLiteral|HashLiteral)\z/ && defined $f->{symbol} && $f->{symbol} !~ /::/ && !$f->{shared};
         my $sym = $f->{symbol} =~ s/\A[\@%]//r;
         for my $h ( keys %by ) {
             for my $n ( values $by{$h}->%* ) {
@@ -328,7 +328,7 @@ sub private_checker ($wire) {
                 $t = $by{$h}{ $t->{inputs}[0] // '' } if $t && $t->{op} =~ /\A(?:Subscript|Slice)\z/ && $n->{op} eq 'Ref';
                 next unless $t;
                 $t = $by{$h}{ $t->{inputs}[0] // '' } if $t->{op} eq 'Subscript';
-                return 1 if $t && ( ( _fields($t)->{symbol} // '' ) =~ s/\A[\@%]//r ) eq $sym && $t->{op} =~ /\A(?:PadAccess|ArrayLiteral|HashLiteral)\z/;
+                return 1 if $t && ( ( _fields($t)->{symbol} // '' ) =~ s/\A[\@%]//r ) eq $sym && $t->{op} =~ /\A(?:LexicalAccess|ArrayLiteral|HashLiteral)\z/;
             }
         }
         return 0;
@@ -346,7 +346,7 @@ sub private_checker ($wire) {
                     my $c = $_;
                     ( grep { $_ eq $h } ( $callees->($c) // [] )->@* )
                         && grep { my $a = $by{$g}{$_}; !$a || $a->{op} =~ /\A(?:PostfixDeref|TernaryExpr|Phi|CellRead|FieldAccess|Slice|ArgsSource)\z/
-                               || $a->{op} =~ /\A(?:PadAccess|EntryDef)\z/ && $named_reachable->($a)
+                               || $a->{op} =~ /\A(?:LexicalAccess|EntryDef)\z/ && $named_reachable->($a)
                                || $a->{op} eq 'Subscript' && $elem_reachable->( $g, $a ) }
                            grep { defined && !ref } ( $c->{inputs} // [] )->@*
                 } grep { $sub_call->($_) } values $by{$g}->%*

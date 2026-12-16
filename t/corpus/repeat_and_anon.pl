@@ -1,4 +1,4 @@
-# Repeat, AnonSub, Assign, VarDecl, PadAccess
+# Repeat, AnonSub, Assign, VarDecl, LexicalAccess
 my $line = "-" x 10;
 print "$line\n";
 my @three = (0) x 3;

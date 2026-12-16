@@ -1539,7 +1539,7 @@ Widget::flag: {start: 0, returns: [3], nodes: [
   [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
 Widget::pick: {start: 0, returns: [7], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Object], # 1
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Object], # 1
   [MemStart], # 2
   [Call, {class_name: Widget, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 7, name: flag, package: Widget, param_names: [], want: scalar}, [1], 0, Int, 2, true], # 3
   [Constant, {const_type: integer, value: "10"}, ~, ~, Int], # 4
@@ -1641,7 +1641,7 @@ Adder::base: {start: 0, returns: [3], nodes: [
   [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
 Adder::plus_one: {start: 0, returns: [6], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Object], # 1
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Object], # 1
   [MemStart], # 2
   [Call, {class_name: Adder, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 7, name: base, package: Adder, param_names: [], want: scalar}, [1], 0, Int, 2, true], # 3
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 4

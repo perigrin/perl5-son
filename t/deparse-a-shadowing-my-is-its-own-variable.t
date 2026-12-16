@@ -27,7 +27,7 @@ sub round_trips ($src, $name) {
     is run_perl($out), run_perl($src), $name or diag $out;
 }
 
-# THE PadAccess FOR EACH IS ONE NODE. Its identity leaves out the pad index on
+# THE LexicalAccess FOR EACH IS ONE NODE. Its identity leaves out the pad index on
 # purpose (one variable, two subs, two indices), so the inner `$s` and the
 # outer one hash-consed together and `$s += 1` inside the block rebound the
 # OUTER slot: perl 1, emitted 2.

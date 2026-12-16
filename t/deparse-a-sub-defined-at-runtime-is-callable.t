@@ -55,7 +55,7 @@ print sq(3), "\n";
 SRC
 
 # A SCALAR ASSIGN OF A PACKAGE VARIABLE. `my $n = $AUTOLOAD` is Assign(
-# PadAccess, EntryDef); both kinds count as targets, and the Assign refused
+# LexicalAccess, EntryDef); both kinds count as targets, and the Assign refused
 # with "no values". A scalar assign is [target, value] by position.
 round_trips(<<'SRC', 'a lexical assigned from a package scalar, then rewritten');
 our $g = "Pkg::name";

@@ -18,7 +18,7 @@ sub graph_of ($code) {
 sub ops_of ($g, $op) { return grep { $_->operation eq $op } $g->nodes->@* }
 
 # THE MISCOMPILE. The compound-assignment detector recognises `$x += 2` by three
-# facts: the first input is a PadAccess, the first op is a padsv, and that padsv
+# facts: the first input is a LexicalAccess, the first op is a padsv, and that padsv
 # carries OPf_MOD. Then it REBINDS the variable to the operator's result, which
 # is what `+=` means.
 #
@@ -72,13 +72,13 @@ subtest 'the body add reads the induction variable' => sub {
 };
 
 # THE SECOND HALF OF THE SAME FLAG BUG. Treating the OPf_MOD comparison operand
-# as an assignment TARGET also pushed a fresh unbound PadAccess in place of the
+# as an assignment TARGET also pushed a fresh unbound LexicalAccess in place of the
 # slot's live binding -- so the comparison read a node nothing defines while the
 # real value sat in the header Phi. Two nodes for one variable.
 #
 # Here perl has folded the round trip to the identity, so the elsif really is
 # `$i != $i` and BOTH operands must be the same node. If either is a bare
-# PadAccess the test is no longer provably false and the arm could fire.
+# LexicalAccess the test is no longer provably false and the arm could fire.
 subtest 'both operands of the folded self-comparison are the same node' => sub {
     my $g = graph_of(
         'sub { for my $i (0..2) { if (0) { print "n" }'
@@ -90,7 +90,7 @@ subtest 'both operands of the folded self-comparison are the same node' => sub {
     ok($l && $r, 'it has two operands') or return;
     is($l->id, $r->id, 'x != x compares one node with itself');
     is($l->operation, 'Phi',
-        'and that node is the induction Phi, not a fresh unbound PadAccess');
+        'and that node is the induction Phi, not a fresh unbound LexicalAccess');
 };
 
 # COMPOUND ASSIGNMENT STILL WORKS. The fix excludes comparisons only; `+=` is

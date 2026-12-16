@@ -123,8 +123,8 @@ main::__PROGRAM__: {start: 0, returns: [107], nodes: [
   [Constant, {const_type: string, value: plain}, ~, ~, Str], # 4
   [ArrayLiteral, {sigil: "@", symbol: a}, [2, 3, 4], ~, Array], # 5
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 6
-  [PadAccess, {sigil: $, symbol: ek}, ~, ~, Str], # 7
-  [PadAccess, {sigil: $, symbol: ev}, ~, ~, Str], # 8
+  [LexicalAccess, {sigil: $, symbol: ek}, ~, ~, Str], # 7
+  [LexicalAccess, {sigil: $, symbol: ev}, ~, ~, Str], # 8
   [Constant, {const_type: string, value: solo}, ~, ~, Str], # 9
   [Constant, {const_type: integer, value: "11"}, ~, ~, Int], # 10
   [HashLiteral, {sigil: "%", symbol: one}, [9, 10], ~, Hash], # 11
@@ -224,6 +224,6 @@ main::__PROGRAM__: {start: 0, returns: [107], nodes: [
   [Coerce, {from_repr: Unknown, to_repr: Str}, [8], ~, Str], # 105
   [Print, ~, [99, 102, 103, 104, 105, 51], 97, "Maybe[Boolean]"], # 106
   [Return, {implicit: true}, [1], 106, ~, 97], # 107
-  [PadAccess, {sigil: $, symbol: tag}, ~, ~, Str], # 108
+  [LexicalAccess, {sigil: $, symbol: tag}, ~, ~, Str], # 108
   [VarDecl, {scope: my}, [108, 87]]]} # 109
 ```

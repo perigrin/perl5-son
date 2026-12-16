@@ -476,7 +476,7 @@ Log::__DEFAULT_0: {start: 0, returns: [3], nodes: [
   [Return, ~, [1], 0, ~, 2]]} # 3
 Log::add: {start: 0, returns: [13], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 1
   [FieldAccess, {field_index: 0, field_stash: Log}, ~, ~, Str], # 2
   [MemStart], # 3
   [FieldAccess, {field_index: 0, field_stash: Log}, ~, 0, Str, 3], # 4
@@ -580,7 +580,7 @@ Node::__ADJUST_0: {start: 0, returns: [14], nodes: [
   [If, ~, [2, 3], 2], # 4
   [Proj, {index: 0}, [4]], # 5
   [FieldAccess, {field_index: 1, field_stash: Node}, ~, ~, Scalar], # 6
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Object], # 7
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Object], # 7
   [Proj, {index: 1}, [4]], # 8
   [Call, {class_name: Node, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 7, name: first, package: Node, param_names: [], want: scalar}, [7], 8, Scalar, 1, true], # 9
   [Assign, ~, [6, 9], 9, Scalar, 9, true], # 10
@@ -726,7 +726,7 @@ Base::trail: {start: 0, returns: [3], nodes: [
   [Return, ~, [2], 0, ~, 1]]} # 3
 Derived::__ADJUST_0: {start: 0, returns: [5], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Object], # 1
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Object], # 1
   [Constant, {const_type: string, value: d}, ~, ~, Str], # 2
   [MemStart], # 3
   [Call, {class_name: Derived, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 10, name: mark, package: Derived, param_names: []}, [1, 2], 0, Unknown, 3, true], # 4
@@ -793,7 +793,7 @@ parses: yes
 ```ir
 Registry::add: {start: 0, returns: [8], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 1
   [FieldAccess, {field_index: 0, field_stash: Registry}, ~, ~, Unknown], # 2
   [Parameter, {index: 0, name: $name, sigil: $}, ~, ~, Unknown], # 3
   [Subscript, {kind: hash}, [2, 3], ~, Scalar], # 4
@@ -880,14 +880,14 @@ parses: yes
 ```ir
 Holder::clear: {start: 0, returns: [5], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 1
   [FieldAccess, {field_index: 1, field_stash: Holder}, ~, ~, Unknown], # 2
   [MemStart], # 3
   [Assign, {targets: 1}, [2], 0, Unknown, 3, true], # 4
   [Return, ~, [1], 4, ~, 4]]} # 5
 Holder::register: {start: 0, returns: [11], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 1
   [FieldAccess, {field_index: 1, field_stash: Holder}, ~, ~, Unknown], # 2
   [FieldAccess, {field_index: 0, field_stash: Holder}, ~, ~, Unknown], # 3
   [Parameter, {index: 0, name: $graphs, sigil: $}, ~, ~, Unknown], # 4
@@ -1114,7 +1114,7 @@ op|a|b 2
 ```ir
 Node::count: {start: 0, returns: [4], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Object], # 1
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Object], # 1
   [MemStart], # 2
   [Call, {class_name: Node, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 6, name: parts, package: Node, param_names: [], want: scalar}, [1], 0, Array, 2, true], # 3
   [Return, ~, [3], 3, ~, 3]]} # 4
@@ -1122,19 +1122,19 @@ Node::hash: {start: 0, returns: [7], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "|"}, ~, ~, Str], # 1
   [Constant, {const_type: string, value: op}, ~, ~, Str], # 2
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Object], # 3
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Object], # 3
   [MemStart], # 4
   [Call, {class_name: Node, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 5, name: parts, package: Node, param_names: [], want: list}, [3], 0, Array, 4, true], # 5
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [1, 2, 5], ~, Str], # 6
   [Return, ~, [6], 5, ~, 5]]} # 7
 Node::parts: {start: 0, returns: [7], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: "@", symbol: p}, ~, ~, Array], # 1
+  [LexicalAccess, {sigil: "@", symbol: p}, ~, ~, Array], # 1
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 2
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 3
   [MemStart], # 4
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [1, 2, 3], 0, Int, 4, true], # 5
-  [PadAccess, {sigil: "@", symbol: p}, ~, ~, Array, 5], # 6
+  [LexicalAccess, {sigil: "@", symbol: p}, ~, ~, Array, 5], # 6
   [Return, ~, [6], 5, ~, 5]]} # 7
 main::__PROGRAM__: {start: 0, returns: [12], nodes: [
   [Start], # 0

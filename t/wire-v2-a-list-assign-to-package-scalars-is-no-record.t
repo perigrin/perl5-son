@@ -64,7 +64,7 @@ for my $case (
     my %n   = map { ( $_->{id} => $_ ) } $w->{methods}{'main::sw'}{nodes}->@*;
     my ($r) = grep { $_->{op} eq 'Return' } values %n;
     my $c   = $n{ $r->{inputs}[1] // -1 } // {};
-    is [ $c->{op}, map { "$n{$_}{op} $n{$_}{fields}{symbol}" } ( $c->{inputs} // [] )->@* ], [ 'Count', 'PadAccess x' ],
+    is [ $c->{op}, map { "$n{$_}{op} $n{$_}{fields}{symbol}" } ( $c->{inputs} // [] )->@* ], [ 'Count', 'LexicalAccess x' ],
         'an array on the right: the scalar reading counts it';
 }
 # ONLY THE ASSIGNMENT THAT IS THE VALUE IN THE CALLER'S CONTEXT: one made in

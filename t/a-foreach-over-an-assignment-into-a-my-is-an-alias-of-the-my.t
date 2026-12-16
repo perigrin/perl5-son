@@ -40,7 +40,7 @@ sub reads_after_alias_store ($src, $name, $sym) {
     for my $m ( values( ( $data // {} )->{methods}->%* ) ) {
         my %by = map { $_->{id} => $_ } $m->{nodes}->@*;
         $ok ||= grep {
-            $_->{op} eq 'PadAccess' && ( $_->{fields}{symbol} // '' ) eq $sym && !$_->{fields}{place} && defined $_->{mem_in}
+            $_->{op} eq 'LexicalAccess' && ( $_->{fields}{symbol} // '' ) eq $sym && !$_->{fields}{place} && defined $_->{mem_in}
                 && chain_has( \%by, $_->{id}, sub ($p) { stored_through_alias( \%by, $p ) } )
         } $m->{nodes}->@*;
     }
@@ -91,7 +91,7 @@ sub iter_reads_after_name_store ($src, $name) {
         $ok ||= grep {
             $_->{op} eq 'Subscript' && ( $_->{fields}{kind} // '' ) eq 'array' && defined $_->{mem_in}
                 && chain_has( \%by, $_->{id}, sub ($p) { $p->{op} eq 'Assign'
-                    && ( $by{ $p->{inputs}[0] }{op} // '' ) eq 'PadAccess' && $by{ $p->{inputs}[0] }{fields}{symbol} eq 'x' } )
+                    && ( $by{ $p->{inputs}[0] }{op} // '' ) eq 'LexicalAccess' && $by{ $p->{inputs}[0] }{fields}{symbol} eq 'x' } )
         } $m->{nodes}->@*;
     }
     ok $ok, "$name: the iterator is read after the store to \$x by name";

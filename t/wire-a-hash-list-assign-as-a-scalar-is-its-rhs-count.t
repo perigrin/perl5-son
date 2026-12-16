@@ -49,7 +49,7 @@ sub hashes_read_as_scalars (@nodes) {
         my ( $op, $in ) = ( $user->{op}, $user->{inputs} // [] );
         for my $slot ( 0 .. $#$in ) {
             my $v = $by{ $in->[$slot] // '' } // next;
-            next unless ( $v->{fields}{sigil} // '' ) eq '%' && $v->{op} =~ /\A(?:PadAccess|HashLiteral|EntryDef)\z/;
+            next unless ( $v->{fields}{sigil} // '' ) eq '%' && $v->{op} =~ /\A(?:LexicalAccess|HashLiteral|EntryDef)\z/;
             # (a VarDecl of the hash itself declares it; one of a scalar reads it)
             next if $op eq 'VarDecl' && ( $by{ $in->[0] }{fields}{sigil} // '' ) eq '%';
             push @bad, "$op#$user->{id} reads $v->{op}#$v->{id}"

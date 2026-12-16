@@ -30,7 +30,7 @@ sub nodes_of ($g, $op) { grep { $_->operation eq $op } $g->nodes->@* }
 #   /re/         unbound: the subject is $_             targ=0  flags=0x02
 #
 # Reading targ unconditionally gave the two targ-less forms a fabricated read of
-# pad slot 0, emitted as PadAccess(varname: "$?0") — a name that belongs to no
+# pad slot 0, emitted as LexicalAccess(varname: "$?0") — a name that belongs to no
 # variable. That node reached the LLVM backend unstamped and GAPped there, so
 # the failure LOOKED like a missing type. It was not: stamping it would have
 # compiled a match against an uninitialized slot, turning a loud refusal into a
@@ -40,8 +40,8 @@ sub nodes_of ($g, $op) { grep { $_->operation eq $op } $g->nodes->@* }
 subtest 'an unbound match reads $_, resolved to its reaching definition' => sub {
     my $g = translate('sub { $_ = "test"; /^test/ ? 1 : 0 }');
 
-    my @pads = nodes_of($g, 'PadAccess');
-    is(scalar @pads, 0, 'no PadAccess is fabricated for the missing subject')
+    my @pads = nodes_of($g, 'LexicalAccess');
+    is(scalar @pads, 0, 'no LexicalAccess is fabricated for the missing subject')
         or diag('varnames: ' . join(',', map { ( $_->sigil // '' ) . ( $_->symbol // '' ) // '(undef)' } @pads));
 
     # $_ is the package scalar main::_, an ordinary SSA variable, so the match
@@ -68,7 +68,7 @@ subtest 'the match observes the assignment, whatever its value' => sub {
 subtest 'a package-scalar subject is popped from the stack (OPf_STACKED)' => sub {
     my $g = translate('sub { our $pkgsubj = "test"; $pkgsubj =~ /^test/ ? 1 : 0 }');
 
-    is(scalar nodes_of($g, 'PadAccess'), 0, 'no fabricated PadAccess');
+    is(scalar nodes_of($g, 'LexicalAccess'), 0, 'no fabricated LexicalAccess');
 
     # A package scalar this body stores is read through memory: the subject
     # is the read at that store's version, and the store holds the value.

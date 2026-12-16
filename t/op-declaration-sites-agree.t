@@ -32,7 +32,7 @@ sub nodes_opmap_can_build () {
 }
 
 # NODES WITH NO TYPE SIGNATURE, and why. Not every node HAS operands to
-# constrain -- a Constant has none, a PadAccess reads a slot. Others are simply
+# constrain -- a Constant has none, a LexicalAccess reads a slot. Others are simply
 # undeclared and should gain a signature. Splitting them is the point: the
 # first list is a design fact, the second is a TODO with a name on it.
 # NODES WITH NO SIGNATURE, and why. TypeLibrary types OPERATORS: a fixed
@@ -44,7 +44,7 @@ sub nodes_opmap_can_build () {
 # (a) NO OPERANDS TO CONSTRAIN. A literal or a read has no inputs to derive
 # from; its type comes from the syntax or the slot.
 my %NO_OPERANDS_TO_DECLARE = map { $_ => 1 } qw(
-    Constant PadAccess ArrayLiteral HashLiteral AnonSub Ref
+    Constant LexicalAccess ArrayLiteral HashLiteral AnonSub Ref
 );
 
 # (b) RESULT DEPENDS ON SOMETHING THE TABLE CANNOT SEE. Not a TODO: no

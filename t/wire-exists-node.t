@@ -62,7 +62,7 @@ subtest 'the container and the key are both operands' => sub {
     ok defined $e, 'the node exists' or return;
     my @in = map { $byid{$_} } ($e->{inputs} // [])->@*;
     cmp_ok scalar(@in), '>=', 2, 'it has at least two operands' or return;
-    ok +($in[0] && $in[0]{op} =~ /HashLiteral|PadAccess|ArrayLiteral/),
+    ok +($in[0] && $in[0]{op} =~ /HashLiteral|LexicalAccess|ArrayLiteral/),
         "operand 0 is the container (got $in[0]{op})";
     ok +($in[1] && $in[1]{op} eq 'Constant' && ($in[1]{value} // '') eq 'a'),
         'operand 1 is the key';

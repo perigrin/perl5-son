@@ -60,7 +60,7 @@ sub src ( $s, $g, $n ) {
         my $name = ( $f->{package} // 'main' ) . "::$f->{symbol}";
         return $sig eq '$' ? '$' . $name : "agg:$sig$name";
     }
-    if ( $op eq 'PadAccess' ) {
+    if ( $op eq 'LexicalAccess' ) {
         return $sig eq q{$} ? "my|$g|\$$f->{symbol}" : "agg:$sig|$g|$f->{symbol}"
             unless $f->{shared};
         return $sig eq '$' ? "my:\$$f->{symbol}" : "agg:$sig$f->{symbol}";
@@ -112,7 +112,7 @@ sub _container ( $s, $g, $c, $kind ) {
 
 # referenced($g, $source) -> a reference or a closure may reach this source: a
 # package or field one always; a `my` one where the wire takes a Ref of it or
-# a closure captures it. (A captured `my` is still a PadAccess in its maker's
+# a closure captures it. (A captured `my` is still a LexicalAccess in its maker's
 # graph, beside the MakeCell: no Ref names it -- audit 4, X5.)
 sub referenced ( $s, $source ) {
     return 1 unless $source =~ /\|/;    # (a package, field or shared one: any reference)
@@ -172,7 +172,7 @@ sub effects ( $s, $g, $n, $read_at = undef ) {
     my @t = $op eq 'Assign' ? ( _f($n)->{record} ? () : $n->{inputs}->@[ 0 .. ( _f($n)->{targets} // 1 ) - 1 ] )
           : $op =~ /\A(?:EntryWrite|CellWrite|Delete|ElemRestore)\z/ ? ( $n->{inputs}[0] )
           # (memory versions that store nothing a value is read from)
-          : $op =~ /\A(?:Ref|MakeCell|Transliterate|RegexSubst|RegexMatch|Bless|Exc|Unwind|Return|MemStart|Phi|Loop|Region|Start|Subscript|PostfixDeref|Exists|Count|EntryDef|PadAccess|FieldAccess|CellRead|RefType|Coerce|Slice|Keys)\z/ ? ()   # (a read pinned where it stands is a version that stores nothing)
+          : $op =~ /\A(?:Ref|MakeCell|Transliterate|RegexSubst|RegexMatch|Bless|Exc|Unwind|Return|MemStart|Phi|Loop|Region|Start|Subscript|PostfixDeref|Exists|Count|EntryDef|LexicalAccess|FieldAccess|CellRead|RefType|Coerce|Slice|Keys)\z/ ? ()   # (a read pinned where it stands is a version that stores nothing)
           : $op eq 'ArrayLiteral' ? ()
           : $op eq 'Call' && ( _f($n)->{name} // '' ) =~ /\A(?:bless|print|say|prtf|warn|die)\z/ ? ()
           # (a container op stores its container; a builtin the effect table

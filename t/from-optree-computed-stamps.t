@@ -70,7 +70,7 @@ subtest 'Not of an unstamped operand is still Boolean' => sub {
 };
 
 subtest 'untyped inputs leave the result Unknown (honest GAP)' => sub {
-    # Signature params have no type annotation, so their PadAccess cannot be
+    # Signature params have no type annotation, so their LexicalAccess cannot be
     # given a real type; the Add result must NOT be invented -- the backend
     # has to report an honest GAP rather than a guessed representation.
     #

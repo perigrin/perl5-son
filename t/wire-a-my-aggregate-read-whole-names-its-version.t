@@ -1,5 +1,5 @@
 # ABOUTME: A `my` array or hash the graph writes, read whole, is read at a memory version (a
-# ABOUTME: PadAccess with mem_in), not as its slot: a later write does not reach the copy.
+# ABOUTME: LexicalAccess with mem_in), not as its slot: a later write does not reach the copy.
 
 use v5.42.0;
 use Test2::V0;

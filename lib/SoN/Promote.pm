@@ -21,7 +21,7 @@ our %STATS;
 # sub may be handed places by none of the wire's calls (P2).
 our %CALLED_UNKNOWN;
 
-my %PLACE_OP = map { ( $_ => 1 ) } qw(EntryDef PadAccess Subscript FieldAccess CellRead);
+my %PLACE_OP = map { ( $_ => 1 ) } qw(EntryDef LexicalAccess Subscript FieldAccess CellRead);
 
 sub promote ($data) {
     my $p = SoN::AliasProof->new($data);

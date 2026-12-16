@@ -21,7 +21,7 @@ my $rhs = match_rhs( <<'EOT', 'main::like' );
 sub like { my ( $got, $re ) = @_; my $s = defined $got ? $got : ''; my $ok = $s =~ $re ? 1 : 0; return $ok }
 print like( 'abc', qr/b/ ), "\n";
 EOT
-is $rhs && $rhs->{op}, 'PadAccess', 'the pattern is $re itself' or diag explain $rhs;
+is $rhs && $rhs->{op}, 'LexicalAccess', 'the pattern is $re itself' or diag explain $rhs;
 is $rhs && $rhs->{fields}{symbol}, 're', '... by name';
 
 # AN INTERPOLATED PATTERN still joins its parts.

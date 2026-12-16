@@ -71,7 +71,7 @@ class SoN::IR::Node {
     my %TOUCHES_MEMORY = map { $_ => 1 } qw(
         Assign EntryWrite CellWrite Delete ElemRestore MakeCell LocalAlias Call
         RegexSubst Transliterate Chomp
-        Subscript Exists Count Slice RefType PostfixDeref Ref CellRead FieldAccess EntryDef PadAccess
+        Subscript Exists Count Slice RefType PostfixDeref Ref CellRead FieldAccess EntryDef LexicalAccess
         Return Unwind
     );
     method touches_memory() { $TOUCHES_MEMORY{ $self->operation } ? 1 : 0 }

@@ -26,14 +26,14 @@ sub graph_of ($src) {
 sub scalar_symbols ($data, $graph) {
     my %s;
     for my $n ($data->{methods}{$graph}{nodes}->@*) {
-        next unless $n->{op} eq 'PadAccess' && ($n->{fields}{sigil} // '') eq '$';
+        next unless $n->{op} eq 'LexicalAccess' && ($n->{fields}{sigil} // '') eq '$';
         $s{ $n->{fields}{symbol} } = 1;
     }
     return [ sort keys %s ];
 }
 
 # A SCALAR HANDED TO A CALL IS A LOCATION, not an SSA value -- `@_` aliases
-# it -- so its reads and writes go through memory, and a PadAccess names it
+# it -- so its reads and writes go through memory, and a LexicalAccess names it
 # by its symbol alone. An inner `my $x` shadowing an outer one reached the
 # wire as the same `$x`: a consumer that keys the location by name (chalk's
 # LLVM backend) made one variable of the two, and the outer read after the

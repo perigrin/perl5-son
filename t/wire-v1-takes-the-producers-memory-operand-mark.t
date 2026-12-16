@@ -25,7 +25,7 @@ sub nodes ($w) { $w->{methods}{'main::__PROGRAM__'}{nodes} }
 {   my $w = wire('my $s = "abc"; my $r = \$s; substr($s, 0, 1) = "z"; print "$s\n";');
     my ($sub) = grep { $_->{op} eq 'Call' && ( $_->{fields}{name} // '' ) eq 'substr' && defined $_->{control_in} } nodes($w)->@*;
     ok $sub && defined $sub->{mem_in} && !$sub->{mem_operand}, 'the placed substr follows memory: no mark';
-    my ($read) = grep { $_->{op} eq 'PadAccess' && defined $_->{mem_in} } nodes($w)->@*;
+    my ($read) = grep { $_->{op} eq 'LexicalAccess' && defined $_->{mem_in} } nodes($w)->@*;
     ok $read->{mem_operand}, 'a read built at its version is marked';
     my $v1 = SoN::Wire::as_v1($w);
     my ($sub1) = grep { $_->{op} eq 'Call' && ( $_->{fields}{name} // '' ) eq 'substr' && defined $_->{control_in} } nodes($v1)->@*;

@@ -30,11 +30,11 @@ sub graph_of ($src) {
 # saw the declaration's undef. A silent miscompile in an ordinary construct.
 #
 # `my ($a,$b) = (1,2)` -- declaration and assignment together -- was always
-# correct and reads through PadAccess, which is what makes this about the
+# correct and reads through LexicalAccess, which is what makes this about the
 # REBIND rather than about list assignment.
 #
 # CHECKED AS BEHAVIOUR, not as node shapes: the two spellings produce
-# different but equally valid graphs (one reads PadAccess, the other resolves
+# different but equally valid graphs (one reads LexicalAccess, the other resolves
 # through the binding), so only running the emitted program separates a
 # correct rebind from a lost one.
 use SoN::Deparse;

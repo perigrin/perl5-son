@@ -147,13 +147,13 @@ main::__PROGRAM__: {start: 0, returns: [211], nodes: [
   [EntryDef, {package: main, sigil: "@", symbol: ARGV}, ~, ~, Array], # 3
   [Constant, {const_type: integer, value: "10"}, ~, ~, Int], # 4
   [MemStart], # 5
-  [PadAccess, {sigil: $, symbol: edit}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: edit}, ~, ~, Unknown, 5], # 6
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 7
   [Subscript, {kind: array}, [3, 7], ~, Scalar, 5], # 8
   [Constant, {const_type: string, value: ab}, ~, ~, Str], # 9
   [DefinedOr, ~, [8, 9], ~, Scalar], # 10
   [Assign, ~, [6, 10], 0, Scalar, 5, true], # 11
-  [PadAccess, {sigil: $, symbol: edit}, ~, ~, Str, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: edit}, ~, ~, Str, 11], # 12
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 13
   [Call, {dispatch_kind: builtin, name: ord, param_names: []}, [10], ~, Int], # 14
   [Add, ~, [14, 7], ~, Int], # 15
@@ -283,7 +283,7 @@ main::__PROGRAM__: {start: 0, returns: [211], nodes: [
   [Constant, {const_type: string, value: "%0*d"}, ~, ~, Str], # 139
   [Call, {dispatch_kind: builtin, name: sprintf, param_names: []}, [139, 48, 48], ~, Str], # 140
   [Constant, {const_type: string, value: " ["}, ~, ~, Str], # 141
-  [PadAccess, {sigil: $, symbol: edit}, ~, ~, Str, 17], # 142
+  [LexicalAccess, {sigil: $, symbol: edit}, ~, ~, Str, 17], # 142
   [Coerce, {from_repr: Unknown, to_repr: Str}, [142], ~, Str], # 143
   [Concat, ~, [141, 143], ~, Str], # 144
   [Constant, {const_type: string, value: "] "}, ~, ~, Str], # 145
@@ -355,6 +355,6 @@ main::__PROGRAM__: {start: 0, returns: [211], nodes: [
   [Return, {implicit: true}, [1], 210, ~, 17], # 211
   [Call, {dispatch_kind: builtin, name: substr, param_names: []}, [12, 13, 7], ~, Str], # 212
   [ArrayLiteral, {sigil: "@", symbol: cleared}, [44, 7, 45], ~, Array], # 213
-  [PadAccess, {sigil: $, symbol: rel}, ~, ~, Str], # 214
+  [LexicalAccess, {sigil: $, symbol: rel}, ~, ~, Str], # 214
   [VarDecl, {scope: my}, [214, 182]]]} # 215
 ```

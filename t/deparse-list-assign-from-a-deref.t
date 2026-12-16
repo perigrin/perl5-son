@@ -40,7 +40,7 @@ sub round_trips ($name, $src) {
 # `my ($a,$b) = @$r` puts a PostfixDeref in the SOURCE position, so walking it
 # as a third target left NO values and refused. Measured on comp/require.t:
 #
-#     Assign in=[PadAccess x5, PostfixDeref]      -- `my (...) = @$ref`
+#     Assign in=[LexicalAccess x5, PostfixDeref]      -- `my (...) = @$ref`
 #
 # A trailing PostfixDeref after pad targets cannot be a target: a list
 # assign's targets are all lvalues, and perl writes `($$r, $$s) = ...` with

@@ -76,17 +76,17 @@ main::__PROGRAM__: {start: 0, returns: [21], nodes: [
   [EntryDef, {package: main, sigil: "&", symbol: sq}, ~, ~, Unknown], # 2
   [AnonSub, {name: main::__PROGRAM__::__ANON__:2:4}, ~, ~, CodeRef], # 3
   [MemStart], # 4
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 4], # 5
   [EnvRead, {key: X}, ~, ~, Str], # 6
   [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 7
   [DefinedOr, ~, [6, 7], ~, Str], # 8
   [Assign, ~, [5, 8], 0, Str, 4, true], # 9
   [EntryWrite, {binds: true}, [2, 3], 9, Unknown, 9, true], # 10
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 10], # 11
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 10], # 11
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::sq, package: main, param_names: [], want: list}, [11], 10, Unknown, 10, true], # 12
   [Coerce, {from_repr: Unknown, to_repr: Str}, [12], ~, Str], # 13
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 14
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Num, 12], # 15
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Num, 12], # 15
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 16
   [Multiply, ~, [15, 16], ~, Num], # 17
   [Coerce, {from_repr: Unknown, to_repr: Str}, [17], ~, Str], # 18
@@ -203,12 +203,12 @@ main::AUTOLOAD: {start: 0, returns: [11], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "auto:"}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 2], # 3
   [EntryDef, {package: main, sigil: $, symbol: AUTOLOAD}, ~, ~, Scalar, 2], # 4
   [Assign, ~, [3, 4], 0, Scalar, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 5], # 6
   [RegexSubst, {flags: "", pattern: ".*::", replacement: ""}, [6], 5, Str, 5, true], # 7
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Str, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Str, 7], # 8
   [Coerce, {from_repr: Unknown, to_repr: Str}, [8], ~, Str], # 9
   [Concat, ~, [1, 9], ~, Str], # 10
   [Return, ~, [10], 7, ~, 7]]} # 11

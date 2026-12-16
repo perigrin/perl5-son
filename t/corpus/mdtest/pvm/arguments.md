@@ -195,19 +195,19 @@ main::__PROGRAM__: {start: 0, returns: [21], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: aliased}, ~, ~, Unknown, 2], # 3
-  [PadAccess, {sigil: $, symbol: untouched}, ~, ~, Unknown, 2], # 4
+  [LexicalAccess, {sigil: $, symbol: aliased}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: untouched}, ~, ~, Unknown, 2], # 4
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 5
   [Assign, {targets: 2}, [3, 4, 5, 5], 0, List, 2, true], # 6
-  [PadAccess, {sigil: $, symbol: aliased}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: aliased}, ~, ~, Unknown, 6], # 7
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 9, name: main::bump_alias, package: main, param_names: [], want: void}, [7], 6, Scalar, 6, true], # 8
-  [PadAccess, {sigil: $, symbol: untouched}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: untouched}, ~, ~, Unknown, 8], # 9
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 10, name: main::bump_copy, package: main, param_names: [], want: void}, [9], 8, Scalar, 8, true], # 10
-  [PadAccess, {sigil: $, symbol: aliased}, ~, ~, Str, 10], # 11
+  [LexicalAccess, {sigil: $, symbol: aliased}, ~, ~, Str, 10], # 11
   [Coerce, {from_repr: Unknown, to_repr: Str}, [11], ~, Str], # 12
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 13
   [Concat, ~, [12, 13], ~, Str], # 14
-  [PadAccess, {sigil: $, symbol: untouched}, ~, ~, Str, 10], # 15
+  [LexicalAccess, {sigil: $, symbol: untouched}, ~, ~, Str, 10], # 15
   [Coerce, {from_repr: Unknown, to_repr: Str}, [15], ~, Str], # 16
   [Concat, ~, [14, 16], ~, Str], # 17
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 18
@@ -227,7 +227,7 @@ main::bump_alias: {start: 0, returns: [9], nodes: [
   [Return, {implicit: true}, [5], 8, ~, 8]]} # 9
 main::bump_copy: {start: 0, returns: [5], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 1
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 2
   [DefinedOr, ~, [1, 2], ~, Scalar], # 3
   [MemStart], # 4
@@ -500,7 +500,7 @@ main::__PROGRAM__: {start: 0, returns: [15], nodes: [
   [Phi, {memory: true, region: 6}, [4], ~, Unknown], # 7
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 7], # 8
   [Coerce, {from_repr: Scalar, to_repr: Str}, [8], ~, Str], # 9
-  [PadAccess, {sigil: "@", symbol: r}, ~, ~, Array, 7], # 10
+  [LexicalAccess, {sigil: "@", symbol: r}, ~, ~, Array, 7], # 10
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [9, 10], ~, Str, 7], # 11
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 12
   [Concat, ~, [11, 12], ~, Str], # 13
@@ -511,10 +511,10 @@ main::__PROGRAM__: {start: 0, returns: [15], nodes: [
   [Phi, {region: 3}, [17, 27], ~, Int], # 18
   [NumGt, ~, [16, 18], 3, Boolean], # 19
   [Proj, {index: 0}, [3]], # 20
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 4], # 21
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 4], # 21
   [Assign, ~, [21, 18], 20, Int, 4, true], # 22
-  [PadAccess, {sigil: "@", symbol: r}, ~, ~, Array], # 23
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 22], # 24
+  [LexicalAccess, {sigil: "@", symbol: r}, ~, ~, Array], # 23
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 22], # 24
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::twice, package: main, param_names: [], want: list}, [24], 22, Num, 22, true], # 25
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [23, 25], 25, Int, 25, true], # 26
   [Add, ~, [18, 17], ~, Int]]} # 27
@@ -577,13 +577,13 @@ main::__PROGRAM__: {start: 0, returns: [18], nodes: [
   [Phi, {region: 3}, [20, 32], ~, Int], # 21
   [NumGt, ~, [19, 21], 3, Boolean], # 22
   [Proj, {index: 0}, [3]], # 23
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 4], # 24
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 4], # 24
   [Subscript, {kind: array}, [12, 21], ~, Int, 4], # 25
   [Assign, ~, [24, 25], 23, Int, 4, true], # 26
   [Subscript, {kind: array}, [12, 21], ~, Scalar], # 27
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 26], # 28
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 26], # 28
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::bump, package: main, param_names: [], want: void}, [28], 26, Scalar, 26, true], # 29
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 29], # 30
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 29], # 30
   [Assign, {if_changed: true}, [27, 30], 29, Unknown, 29, true], # 31
   [Add, ~, [21, 10], ~, Int], # 32
   [Count, ~, [12], ~, Int, 2]]} # 33

@@ -57,16 +57,16 @@ captured
 main::__PROGRAM__: {start: 0, returns: [14], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [PadAccess, {sigil: $, symbol: out}, ~, ~, GlobRef], # 2
+  [LexicalAccess, {sigil: $, symbol: out}, ~, ~, GlobRef], # 2
   [Constant, {const_type: string, value: "captured\n"}, ~, ~, Str], # 3
   [Constant, {const_type: string, value: ">"}, ~, ~, Str], # 4
   [MemStart], # 5
-  [PadAccess, {sigil: $, symbol: buf}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: buf}, ~, ~, Unknown, 5], # 6
   [Ref, ~, [6], ~, Unknown], # 7
   [Call, {dispatch_kind: builtin, name: open, param_names: []}, [2, 4, 7], 0, "Maybe[Int]", 5, true], # 8
   [Print, {has_filehandle: true}, [2, 3], 8, "Maybe[Boolean]"], # 9
   [Call, {dispatch_kind: builtin, name: close, param_names: []}, [2], 9, Boolean, 8, true], # 10
-  [PadAccess, {sigil: $, symbol: buf}, ~, ~, Str, 10], # 11
+  [LexicalAccess, {sigil: $, symbol: buf}, ~, ~, Str, 10], # 11
   [Coerce, {from_repr: Unknown, to_repr: Str}, [11], ~, Str], # 12
   [Print, ~, [12], 10, "Maybe[Boolean]"], # 13
   [Return, {implicit: true}, [1], 13, ~, 10]]} # 14
@@ -190,7 +190,7 @@ main::__PROGRAM__: {start: 0, returns: [24], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: "["}, ~, ~, Str], # 2
-  [PadAccess, {sigil: $, symbol: out}, ~, ~, GlobRef], # 3
+  [LexicalAccess, {sigil: $, symbol: out}, ~, ~, GlobRef], # 3
   [Constant, {const_type: string, value: printed}, ~, ~, Str], # 4
   [EnvRead, {key: X}, ~, ~, Str], # 5
   [Constant, {const_type: string, value: said}, ~, ~, Str], # 6
@@ -199,13 +199,13 @@ main::__PROGRAM__: {start: 0, returns: [24], nodes: [
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
   [Constant, {const_type: string, value: ">"}, ~, ~, Str], # 10
   [MemStart], # 11
-  [PadAccess, {sigil: $, symbol: buf}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: buf}, ~, ~, Unknown, 11], # 12
   [Ref, ~, [12], ~, Unknown], # 13
   [Call, {dispatch_kind: builtin, name: open, param_names: []}, [3, 10, 13], 0, "Maybe[Int]", 11, true], # 14
   [Print, {has_filehandle: true}, [3, 8, 9], 14, "Maybe[Boolean]"], # 15
   [Print, {has_filehandle: true}, [3, 4], 15, "Maybe[Boolean]"], # 16
   [Call, {dispatch_kind: builtin, name: close, param_names: []}, [3], 16, Boolean, 14, true], # 17
-  [PadAccess, {sigil: $, symbol: buf}, ~, ~, Str, 17], # 18
+  [LexicalAccess, {sigil: $, symbol: buf}, ~, ~, Str, 17], # 18
   [Coerce, {from_repr: Unknown, to_repr: Str}, [18], ~, Str], # 19
   [Concat, ~, [2, 19], ~, Str], # 20
   [Constant, {const_type: string, value: "]\n"}, ~, ~, Str], # 21
@@ -304,10 +304,10 @@ main::__PROGRAM__: {start: 0, returns: [26], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: "["}, ~, ~, Str], # 2
-  [PadAccess, {sigil: $, symbol: out}, ~, ~, GlobRef], # 3
+  [LexicalAccess, {sigil: $, symbol: out}, ~, ~, GlobRef], # 3
   [Constant, {const_type: string, value: ">"}, ~, ~, Str], # 4
   [MemStart], # 5
-  [PadAccess, {sigil: $, symbol: buf}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: buf}, ~, ~, Unknown, 5], # 6
   [Ref, ~, [6], ~, Unknown], # 7
   [Call, {dispatch_kind: builtin, name: open, param_names: []}, [3, 4, 7], 0, "Maybe[Int]", 5, true], # 8
   [Call, {dispatch_kind: builtin, name: select, param_names: []}, [3], 8, Unknown, 8], # 9
@@ -315,7 +315,7 @@ main::__PROGRAM__: {start: 0, returns: [26], nodes: [
   [Print, ~, [10], 9, "Maybe[Boolean]"], # 11
   [Call, {dispatch_kind: builtin, name: select, param_names: []}, [9], 11, Unknown, 8], # 12
   [Call, {dispatch_kind: builtin, name: close, param_names: []}, [3], 12, Boolean, 8, true], # 13
-  [PadAccess, {sigil: $, symbol: buf}, ~, ~, Str, 13], # 14
+  [LexicalAccess, {sigil: $, symbol: buf}, ~, ~, Str, 13], # 14
   [Coerce, {from_repr: Unknown, to_repr: Str}, [14], ~, Str], # 15
   [Concat, ~, [2, 15], ~, Str], # 16
   [Constant, {const_type: string, value: "]["}, ~, ~, Str], # 17

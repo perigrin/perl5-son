@@ -30,7 +30,7 @@ sub in_place_handed_on ($data) {
         my %in_place = map { $_->{id} => 1 } grep {
             $_->{op} =~ /\A(?:RegexSubst|Transliterate)\z/ && defined $_->{control_in}
                 && ( $_->{fields}{flags} // '' ) !~ /r/
-                && ( $by{ $_->{inputs}[0] }{op} // '' ) eq 'PadAccess'
+                && ( $by{ $_->{inputs}[0] }{op} // '' ) eq 'LexicalAccess'
         } $m->{nodes}->@*;
         for my $n ( $m->{nodes}->@* ) {
             next if $n->{op} =~ /\A(?:RegexSubstCount|TransliterateCount)\z/;
@@ -90,7 +90,7 @@ P
     my ($cat) = grep { $_->{op} eq 'Concat' && grep { ( $by{$_}{fields}{value} // '' ) eq '!' } $_->{inputs}->@* } @n;
     ok $cat, 'kex1: the .= is a Concat';
     is [ map { $by{ $_->{inputs}[0] }{op} } grep { $_->{op} eq 'Assign' && $cat && $_->{inputs}[1] == $cat->{id} } @n ],
-        bag { item 'PadAccess'; item 'Subscript'; end },
+        bag { item 'LexicalAccess'; item 'Subscript'; end },
         'kex1: the new string is stored into the slot and the item';
 }
 

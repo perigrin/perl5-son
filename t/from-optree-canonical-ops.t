@@ -24,10 +24,10 @@ sub canonical_translate ($code) {
 
 sub ops_of ($graph) { [ map { $_->operation } $graph->nodes->@* ] }
 
-subtest 'variable passthrough binds to the value (not a bare PadAccess)' => sub {
+subtest 'variable passthrough binds to the value (not a bare LexicalAccess)' => sub {
     my $g = canonical_translate('sub { my $x = 1; $x }');
     my @ops = ops_of($g)->@*;
-    # The returned value must be the Constant, not an unstamped PadAccess.
+    # The returned value must be the Constant, not an unstamped LexicalAccess.
     ok((grep { $_ eq 'Constant' } @ops), 'has the bound Constant');
     my ($ret) = grep { $_->operation eq 'Return' } $g->nodes->@*;
     is($ret->inputs->[-1]->operation, 'Constant',

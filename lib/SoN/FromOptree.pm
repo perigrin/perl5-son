@@ -300,13 +300,13 @@ class SoN::FromOptree 0.01 {
             # before anything stamps it is Unknown, and counted as one value
             # `sub f { my $n = () = @x; $n }` said 1 for 3.)
             elsif ($t eq 'Hash' || $op eq 'HashLiteral'
-                   || ( $op =~ /\A(?:PadAccess|EntryDef)\z/ && ( $v->sigil // '' ) eq '%' )) {
+                   || ( $op =~ /\A(?:LexicalAccess|EntryDef)\z/ && ( $v->sigil // '' ) eq '%' )) {
                 push @counts, $factory->make('Multiply',
                     inputs => [ _make_count($factory, $v, $sim, stamp => $int), $const->(2) ],
                     stamp  => $int);
             }
             elsif (_is_aggregate_node($v)
-                   || ( $op =~ /\A(?:PadAccess|EntryDef)\z/ && ( $v->sigil // '' ) eq '@' )) {
+                   || ( $op =~ /\A(?:LexicalAccess|EntryDef)\z/ && ( $v->sigil // '' ) eq '@' )) {
                 push @counts, _make_count($factory, $v, $sim, stamp => $int);
             }
             # A TERNARY WHOSE ARMS MAY BE LISTS, with no stamp to say so.
@@ -439,7 +439,7 @@ class SoN::FromOptree 0.01 {
     # Count-vs-Coerce on it.
     sub _is_array_operand ($node) {
         return true if _is_aggregate_node($node);
-        return true if defined $node && $node->isa('SoN::IR::Node::PadAccess')
+        return true if defined $node && $node->isa('SoN::IR::Node::LexicalAccess')
             && ($node->sigil // '') eq '@';
         return _is_array_merge($node);
     }
@@ -464,7 +464,7 @@ class SoN::FromOptree 0.01 {
             }
             # (an array, not a reference to one: `$c ? [1] : [2]` is a scalar)
             return false unless $n->stamp && $n->stamp->type =~ /\A(?:Array|List)\z/
-                || $n->isa('SoN::IR::Node::PadAccess') && ($n->sigil // '') eq '@';
+                || $n->isa('SoN::IR::Node::LexicalAccess') && ($n->sigil // '') eq '@';
             $array = 1;
         }
         return $array ? true : false;
@@ -731,15 +731,15 @@ class SoN::FromOptree 0.01 {
     our $EXC_EDGE = 0;
 
     # The pad slots this graph shares with a named sub (or, in a sub, with
-    # the program) -- $ctx->{shared_lexicals}, reachable from the PadAccess
+    # the program) -- $ctx->{shared_lexicals}, reachable from the LexicalAccess
     # constructors that have no $ctx. See _file_lexicals_shared.
     our $SHARED_SLOTS;
 
     # TWO LEXICAL AGGREGATES OF ONE NAME IN ONE SUB -- `my @n` in each of two
-    # ifs -- are two variables, but a PadAccess is spelled by its name, and
+    # ifs -- are two variables, but a LexicalAccess is spelled by its name, and
     # the emission declared one `@n` that the second arm pushed onto after
     # the first (`1;1 2;` for perl's `1;2;`). The second and later slots of
-    # a name are spelled `n__2`, ... (see SoN::IR::Node::PadAccess). Not a
+    # a name are spelled `n__2`, ... (see SoN::IR::Node::LexicalAccess). Not a
     # slot shared by name with another graph: a closure, a named sub, a file.
     our %PAD_SYMBOL;
     # The same for a file's shared scalars -- see _shared_scalar_renames.
@@ -755,7 +755,7 @@ class SoN::FromOptree 0.01 {
     # perl reads the magic $1 inside the substitution, after its own match.
     our %SUBST_OWN_CAPTURE;
     # TWO FILE LEXICALS OF ONE NAME, BOTH SHARED WITH SUBS, are two variables
-    # -- `{ my $c; sub a {...} } { my $c; sub b {...} }` -- and a PadAccess is
+    # -- `{ my $c; sub a {...} } { my $c; sub b {...} }` -- and a LexicalAccess is
     # spelled by its name, so both were `$c` on the wire and in the emission
     # (a() and b() counted on one: 11 12 13 for perl's 2 11 3). The second and
     # later of a name are spelled `c__2`, ..., in the program and in every sub
@@ -796,7 +796,7 @@ class SoN::FromOptree 0.01 {
     # it found pushed here
     our $STALE_ALIAS_SCAN;
     # A DEMOTED FOREACH ITERATOR'S ELEMENT, targ => [list, index], while its
-    # body is walked: SoN::IR::NodeFactory builds the iterator's PadAccess as
+    # body is walked: SoN::IR::NodeFactory builds the iterator's LexicalAccess as
     # that element (aliases-as-places). Local to each CV's walk.
     our %ITER_ELEMENT;
     # A DEMOTED FOREACH ITERATOR'S COPY (over a list that is not a place),
@@ -835,7 +835,7 @@ class SoN::FromOptree 0.01 {
     our %ARGS_COPY;
     # The main walk's closure cells, for the same walkers: a capture read in an
     # arm or loop body is a cell read, and a fresh ctx without them made it a
-    # PadAccess naming a slot the closure does not own (`$w` in a recursive
+    # LexicalAccess naming a slot the closure does not own (`$w` in a recursive
     # closure's `?:` arm). One hash each, shared, so a cell made in an arm is
     # the variable's cell after it too.
     our $CELLS;
@@ -971,7 +971,7 @@ class SoN::FromOptree 0.01 {
         # -- leaves the slot as read after it. Hooked on Assign alone, the
         # others never reached the item (audit 14, X1, X3).
         if ( %ON_SLOT_STORE && blessed( my $in0 = $node->inputs->[0] ) ) {
-            if ( $in0 isa SoN::IR::Node::PadAccess && ( my $then = $ON_SLOT_STORE{ $in0->targ // q{} } ) ) {
+            if ( $in0 isa SoN::IR::Node::LexicalAccess && ( my $then = $ON_SLOT_STORE{ $in0->targ // q{} } ) ) {
                 $then->( $sim, $node->operation eq 'Assign' ? $node->inputs->[1] : undef );
             }
         }
@@ -1045,7 +1045,7 @@ class SoN::FromOptree 0.01 {
     # write anything a later read sees; FETCHSIZE answers anew each pass).
     sub _pin_tied_read ($sim, $node) {
         return unless $node->can('inputs');
-        return if $node->operation =~ /\A(?:PadAccess|ArrayLiteral|HashLiteral|EntryDef|Constant|MemStart|Phi|Delete)\z/;   # (a delete the walk orders itself, as a store)
+        return if $node->operation =~ /\A(?:LexicalAccess|ArrayLiteral|HashLiteral|EntryDef|Constant|MemStart|Phi|Delete)\z/;   # (a delete the walk orders itself, as a store)
         return if defined $node->control_in;
         # A DIVISION THAT MAY FAULT dies where it stands (audit 2026-11-19,
         # departure 23): ordered on the control chain, and no memory version
@@ -1233,13 +1233,13 @@ class SoN::FromOptree 0.01 {
     sub _through_ref_container ($c) {
         return 0 unless blessed($c) && $c->can('operation');
         my $op = $c->operation;
-        return 0 if $op =~ /\A(?:PadAccess|EntryDef)\z/ && ( $c->sigil // '' ) =~ /\A[\@%]\z/;
+        return 0 if $op =~ /\A(?:LexicalAccess|EntryDef)\z/ && ( $c->sigil // '' ) =~ /\A[\@%]\z/;
         return 0 if $op =~ /\A(?:ArrayLiteral|HashLiteral|ArgsSource)\z/;
         return 1;
     }
     sub _names_tied ($n) {
         my $op = $n->operation;
-        return $TIED_AGG{ $n->targ } if $op eq 'PadAccess' && $n->can('targ') && defined $n->targ && ( $n->sigil // '' ) =~ /\A[\@%]\z/;
+        return $TIED_AGG{ $n->targ } if $op eq 'LexicalAccess' && $n->can('targ') && defined $n->targ && ( $n->sigil // '' ) =~ /\A[\@%]\z/;
         return $TIED_AGG{ $n->sigil . $n->package . '::' . $n->symbol } if $op eq 'EntryDef' && $n->can('package') && defined $n->package;
         return 0;
     }
@@ -1953,18 +1953,18 @@ class SoN::FromOptree 0.01 {
     sub _refuse_outer_reach ($graph, $cv, $start, $stop, $what_body, $file_shared = {}) {
         # A COMPARATOR BLOCK SHARES ITS ENCLOSING SUB'S PAD, but its body is a
         # graph of its own. A lexical the block declares is bound inside it;
-        # one declared OUTSIDE arrives as a PadAccess (or a FieldAccess) with
+        # one declared OUTSIDE arrives as a LexicalAccess (or a FieldAccess) with
         # nothing binding it -- measured, `my @k = ...; sort { $k[$a] <=>
         # $k[$b] }` gave a body reading a fresh, empty @k. Refused until a sort
         # body can capture the way an anon sub does.
         for my $n ($graph->nodes->@*) {
             # A SHARED AGGREGATE is one variable in both graphs, named.
-            next if $n->isa('SoN::IR::Node::PadAccess') && $n->shared
+            next if $n->isa('SoN::IR::Node::LexicalAccess') && $n->shared
                 && ($n->sigil // '') =~ /\A[\@%]\z/;
             # A FILE LEXICAL A CODE BLOCK SHARES is the program's, by name.
-            next if $n->isa('SoN::IR::Node::PadAccess') && $n->shared && $file_shared->{ $n->targ };
+            next if $n->isa('SoN::IR::Node::LexicalAccess') && $n->shared && $file_shared->{ $n->targ };
             my $what =
-                $n->isa('SoN::IR::Node::PadAccess')
+                $n->isa('SoN::IR::Node::LexicalAccess')
                     ? 'a lexical of its enclosing scope ('
                       . $n->sigil . $n->symbol . ')'
               : $n->isa('SoN::IR::Node::FieldAccess')
@@ -1983,10 +1983,10 @@ class SoN::FromOptree 0.01 {
         }
         # A WRITE LEAVES NO READ BEHIND: `my $n = 0; sort { $n++; ... }`
         # stores into a binding nothing in the body reads, so the graph holds
-        # no PadAccess and the check above passed while the increment
+        # no LexicalAccess and the check above passed while the increment
         # vanished. The optree still names the slot.
         my %shared = map { $_->targ => 1 } grep {
-            $_->isa('SoN::IR::Node::PadAccess') && $_->shared
+            $_->isa('SoN::IR::Node::LexicalAccess') && $_->shared
                 && ($_->sigil // '') =~ /\A[\@%]\z/
         } $graph->nodes->@*;
         $shared{$_} = 1 for keys %$file_shared;
@@ -2402,7 +2402,7 @@ class SoN::FromOptree 0.01 {
             # `("a.c" =~ tr[.][Z])`, which perl will not compile. One defect,
             # two failure modes, which is why only tr/// was visible.
             #
-            # Demoted, the slot's store is an ordinary `Assign(PadAccess, ...)`
+            # Demoted, the slot's store is an ordinary `Assign(LexicalAccess, ...)`
             # on the control chain, reads name the variable, and the declaration
             # survives -- everything the lvalue needs, from a mechanism that
             # already exists and is already tested.
@@ -2443,7 +2443,7 @@ class SoN::FromOptree 0.01 {
         }
 
         # A CLASS FIELD IS NOT A PAD SLOT. Its storage is the instance's, read
-        # and written as a FieldAccess, and a demoted slot is a PadAccess --
+        # and written as a FieldAccess, and a demoted slot is a LexicalAccess --
         # which renders as a lexical, so `method m { ok($z) }` (the call
         # argument marks $z taken) emitted `my $z;` over the field and passed
         # undef.
@@ -4835,7 +4835,7 @@ class SoN::FromOptree 0.01 {
           . "an array's start) is never used -- perl evaluates it and dies; the graph would "
           . "drop it\n"
             if grep { !$present{$_} } keys $SoN::IR::NodeFactory::MADE_MAY_DIE->%*;
-        $_->set_file(1) for grep { $_->isa('SoN::IR::Node::PadAccess') && $_->shared && $ctx->{file_slots}{ $_->targ // '' } } $graph->members->@*;
+        $_->set_file(1) for grep { $_->isa('SoN::IR::Node::LexicalAccess') && $_->shared && $ctx->{file_slots}{ $_->targ // '' } } $graph->members->@*;
         return $graph;
     }
 
@@ -6149,7 +6149,7 @@ class SoN::FromOptree 0.01 {
             return 0 if $op =~ /\A(?:ArrayLiteral|HashLiteral)\z/;
             return !$v->memory && !grep { !$one->( $_, $seen ) } grep { defined } $v->v1_inputs->@* if $op eq 'Phi';
             return $one->( $v->inputs->[1], $seen ) && $one->( $v->inputs->[2], $seen ) if $op eq 'TernaryExpr';
-            return $v->sigil eq q{$} if $op =~ /\A(?:PadAccess|EntryDef)\z/;
+            return $v->sigil eq q{$} if $op =~ /\A(?:LexicalAccess|EntryDef)\z/;
             return 1 if $op eq q{Subscript};    # (one element: a slice is a Slice)
             # (a sub's call: its graph says its count -- `return k() if $w;
             # $o->m` printed what perl prints for k's (), one and two values;
@@ -6980,9 +6980,9 @@ class SoN::FromOptree 0.01 {
     sub _alias_place ($n, $factory, %o) {
         return undef unless $n isa SoN::IR::Node::Access && !$n->place;
         my $op = $n->operation;
-        if ( $op eq 'PadAccess' ) {
+        if ( $op eq 'LexicalAccess' ) {
             return undef unless $n->sigil eq '$';
-            return $factory->make('PadAccess', targ => $n->targ, sigil => '$', symbol => $n->symbol,
+            return $factory->make('LexicalAccess', targ => $n->targ, sigil => '$', symbol => $n->symbol,
                 ( $n->shared ? ( shared => 1 ) : () ), place => 1);
         }
         if ( $op eq 'EntryDef' ) {
@@ -7041,8 +7041,8 @@ class SoN::FromOptree 0.01 {
         # (its target: a `my` kept in memory, a package scalar, a captured `my`'s cell -- an LVALUE reference's)
         die "GAP: substr of other than a scalar variable as a foreach, map or grep item is not yet lowered -- perl's alias is a"
           . " magic lvalue, and its target has no place on the wire\n"
-            unless blessed($var) && $var->operation =~ /\A(?:PadAccess|EntryDef|CellRead|MakeCell)\z/ && ( eval { $var->sigil } // '$' ) eq '$'
-                && !( $var->operation eq 'PadAccess' && !defined $var->mem_in && !$var->shared );
+            unless blessed($var) && $var->operation =~ /\A(?:LexicalAccess|EntryDef|CellRead|MakeCell)\z/ && ( eval { $var->sigil } // '$' ) eq '$'
+                && !( $var->operation eq 'LexicalAccess' && !defined $var->mem_in && !$var->shared );
         $len = undef if blessed($len) && $len->operation eq 'Constant' && !defined $len->value;
         if ($assigned) {
             # AFTER THE STORE perl's PVLV names the replacement (mg.c
@@ -7103,7 +7103,7 @@ class SoN::FromOptree 0.01 {
             die "GAP: an assignment to a `my` scalar kept in no memory, as a foreach, map or grep item, is not yet lowered\n"
                 unless $ctx->{addr_taken}{$t};
             my ( $sg, $sy ) = _padparts( $cv, $t );
-            return $factory->make('PadAccess', targ => $t, sigil => $sg, symbol => $sy,
+            return $factory->make('LexicalAccess', targ => $t, sigil => $sg, symbol => $sy,
                 ( $ctx->{shared_lexicals}{$t} ? ( shared => 1 ) : () ), place => 1);
         }
         my $lv = $d->{lv};
@@ -7413,18 +7413,18 @@ class SoN::FromOptree 0.01 {
             # AN ARRAY IN THE LIST is its elements, each aliased (audit 3, N3):
             # a copy made at the loop's entry missed an earlier pass's store
             # into a later element. Its place: the consumer aliases each.
-            if ( $n isa SoN::IR::Node::Access && !$n->place && ( $n->operation eq 'PadAccess' || $n->operation eq 'EntryDef' )
+            if ( $n isa SoN::IR::Node::Access && !$n->place && ( $n->operation eq 'LexicalAccess' || $n->operation eq 'EntryDef' )
                     && $n->sigil eq '@' ) {
                 $ALIAS_STATS{'list-place'}++;
-                push @out, $n->operation eq 'PadAccess'
-                    ? $factory->make('PadAccess', targ => $n->targ, sigil => '@', symbol => $n->symbol, ( $n->shared ? ( shared => 1 ) : () ), place => 1)
+                push @out, $n->operation eq 'LexicalAccess'
+                    ? $factory->make('LexicalAccess', targ => $n->targ, sigil => '@', symbol => $n->symbol, ( $n->shared ? ( shared => 1 ) : () ), place => 1)
                     : $factory->make('EntryDef', package => $n->package, sigil => '@', symbol => $n->symbol, place => 1);
                 next;
             }
             my $p = $n isa SoN::IR::Node::Access && !$n->place
                 && ( $n->operation eq 'EntryDef' && $n->sigil eq '$'
                      || $n->operation eq 'Subscript'
-                     || $n->operation eq 'PadAccess' && $n->sigil eq '$' && ( $n->shared || defined $n->mem_in ) )
+                     || $n->operation eq 'LexicalAccess' && $n->sigil eq '$' && ( $n->shared || defined $n->mem_in ) )
                 ? _alias_place($n, $factory, vivify => $n->operation eq 'Subscript') : undef;
             # (AN ELEMENT ALIASED IS THE AGGREGATE'S OWN: a store through the alias
             # changes it, so a later read may not flatten it as first built --
@@ -7618,9 +7618,9 @@ class SoN::FromOptree 0.01 {
                 # Said on the place, as a Ref says it -- one slot for every
                 # pass gave `3,3,3` for perl's `1,2,3`: probes x/xm24-xm31.)
                 my $pa = $args->[$i];
-                if ( @ops == $n && $pa isa SoN::IR::Node::PadAccess && $pa->place && !$pa->fresh_each_pass
+                if ( @ops == $n && $pa isa SoN::IR::Node::LexicalAccess && $pa->place && !$pa->fresh_each_pass
                     && ( my $po = _strip_null( $ops[$i] ) )->name eq 'padsv' ) {
-                    $args->[$i] = $factory->make('PadAccess', targ => $pa->targ, sigil => $pa->sigil, symbol => $pa->symbol,
+                    $args->[$i] = $factory->make('LexicalAccess', targ => $pa->targ, sigil => $pa->sigil, symbol => $pa->symbol,
                         ( $pa->shared ? ( shared => 1 ) : () ), place => 1, fresh_each_pass => 1)
                         if _renewed_per_pass( $cv, $op, 0, { name => _padname( $cv, $po->targ ), outer_idx => $po->targ } );
                 }
@@ -7639,11 +7639,11 @@ class SoN::FromOptree 0.01 {
                   . " lowered\n" unless $invocant;
                 # RESOLVE THE INVOCANT THE SAME WAY THE LITERAL PATH DOES. The
                 # pad read arrives fresh (MOD context), so without the lookup
-                # the Call named a PadAccess nothing had written and the
+                # the Call named a LexicalAccess nothing had written and the
                 # emission died "Can't call method on an undefined value" --
                 # the `bless` was in the graph for the literal spelling and
                 # absent for this one, which is what named the omission.
-                if ($invocant->isa('SoN::IR::Node::PadAccess')
+                if ($invocant->isa('SoN::IR::Node::LexicalAccess')
                     && $invocant->can('targ') && defined $invocant->targ) {
                     my $bound = $sim->lookup($invocant->targ);
                     $invocant = $bound if $bound;
@@ -7673,7 +7673,7 @@ class SoN::FromOptree 0.01 {
             # constructor Call) lets the backend infer the class.
             my $invocant = shift $args->@*;
             # The invocant pad read is in MOD (lvalue) context, so it
-            # arrives as a fresh PadAccess; resolve it to the variable's
+            # arrives as a fresh LexicalAccess; resolve it to the variable's
             # bound value (e.g. the constructor Call) so the dispatch
             # names the right class.
             # An invocant of `$self` inside a method: the class is statically the
@@ -7686,18 +7686,18 @@ class SoN::FromOptree 0.01 {
             # zhi 019f5dec.
             my $self_class;
             if ($invocant
-                && $invocant->isa('SoN::IR::Node::PadAccess')
+                && $invocant->isa('SoN::IR::Node::LexicalAccess')
                 && _padname($cv, $invocant->targ) eq '$self') {
                 $self_class = eval { $cv->GV->STASH->NAME };
                 # The self receiver is the object instance: stamp it Object so it
-                # carries a repr into the backend (which lowers a self PadAccess to
-                # the method's %self pointer). Without a repr the receiver PadAccess
+                # carries a repr into the backend (which lowers a self LexicalAccess to
+                # the method's %self pointer). Without a repr the receiver LexicalAccess
                 # GAPs before the Call is even reached.
                 $invocant->set_stamp(SoN::IR::Stamp->new(type => 'Object'))
                     if $invocant->can('set_stamp');
             }
             if ($invocant
-                && $invocant->isa('SoN::IR::Node::PadAccess')) {
+                && $invocant->isa('SoN::IR::Node::LexicalAccess')) {
                 my $bound = $sim->lookup($invocant->targ);
                 $invocant = $bound if defined $bound;
             }
@@ -7807,7 +7807,7 @@ class SoN::FromOptree 0.01 {
         my $anon_callee = $cv_node;
         $anon_callee = $sim->lookup($anon_callee->targ)
             if $anon_callee
-            && $anon_callee->isa('SoN::IR::Node::PadAccess')
+            && $anon_callee->isa('SoN::IR::Node::LexicalAccess')
             && $anon_callee->can('targ');
         if ($anon_callee && $anon_callee->isa('SoN::IR::Node::AnonSub')
             && defined $anon_callee->name) {
@@ -8380,7 +8380,7 @@ class SoN::FromOptree 0.01 {
         }
         if ( $ctx->{addr_taken}{$targ} ) {
             my ( $sg, $sy ) = _padparts( $cv, $targ );
-            my $loc = $factory->make( 'PadAccess', targ => $targ, sigil => $sg, symbol => $sy,
+            my $loc = $factory->make( 'LexicalAccess', targ => $targ, sigil => $sg, symbol => $sy,
                 ( $ctx->{shared_lexicals}{$targ} ? ( shared => 1 ) : () ), mem => $sim->memory );
             return _place( $sim, $factory->make( 'Assign', inputs => [ $loc, $node ] ) );
         }
@@ -8753,7 +8753,7 @@ class SoN::FromOptree 0.01 {
         _refuse_tie_of_a_stored_lexical($cv, $op) if $name eq 'tie';
 
         # chomp AND chop MUTATE IN PLACE, so the graph must record the store.
-        # The producer built `Call(schomp, [PadAccess])` consumed by NOBODY,
+        # The producer built `Call(schomp, [LexicalAccess])` consumed by NOBODY,
         # so the mutation was invisible and the following read still named the
         # original:
         #
@@ -8770,7 +8770,7 @@ class SoN::FromOptree 0.01 {
         #
         # THE SLOT COMES FROM THE SUBJECT NODE, not from the op: rpeep
         # suppression nulls `$op->first`, and the op's own targ is its scratch
-        # pad, not the variable's. A PadAccess carries the targ it read.
+        # pad, not the variable's. A LexicalAccess carries the targ it read.
         # NAMED EXPLICITLY, not matched by a pattern. t/every-op-has-a-
         # disposition.t scrapes this file for `name eq '...'` to prove no op
         # falls through undecided, so a regex here reads as no handler at all
@@ -8873,7 +8873,7 @@ class SoN::FromOptree 0.01 {
                 # (A DEMOTED SLOT is read at the current memory version: the
                 # binding a destructive tr/// left is its Transliterate, which a
                 # consumer reads as the count -- audit 4, X6, `22` for `2cc`)
-                $target = ( $ctx->{addr_taken}{$targ} ? undef : $sim->lookup($targ) ) // $factory->make('PadAccess',
+                $target = ( $ctx->{addr_taken}{$targ} ? undef : $sim->lookup($targ) ) // $factory->make('LexicalAccess',
                     targ => $targ,
                     do { my ($sg, $sy) = _padparts($cv, $targ);
                          (sigil => $sg, symbol => $sy) },
@@ -8909,7 +8909,7 @@ class SoN::FromOptree 0.01 {
                       . " not yet lowered -- the stack holds only the copied"
                       . " value\n";
                     $store = _field_slot( $cv, $t, $factory ) // ( $ctx->{addr_taken}{$t}
-                        ? $factory->make('PadAccess', targ => $t,
+                        ? $factory->make('LexicalAccess', targ => $t,
                             do { my ($sg, $sy) = _padparts($cv, $t);
                                  (sigil => $sg, symbol => $sy) },
                             mem => $sim->memory)
@@ -8956,7 +8956,7 @@ class SoN::FromOptree 0.01 {
             # `transr` is excluded: `/r` yields a new string and mutates
             # nothing, so a value subject is correct there.
             if ($name ne 'transr' && $op->targ && !$field) {
-                $target = $factory->make('PadAccess',
+                $target = $factory->make('LexicalAccess',
                     targ => $op->targ,
                     do { my ($sg, $sy) = _padparts($cv, $op->targ);
                          (sigil => $sg, symbol => $sy) },
@@ -8993,14 +8993,14 @@ class SoN::FromOptree 0.01 {
             # value.
             # A COPY'S tr/// IS NOT PINNED OVER A PAD READ (s///'s rule):
             # `(my $t = $s) =~ tr///` with $s in memory has the read of $s on
-            # the stack, and pinned over a PadAccess the node means "write
+            # the stack, and pinned over a LexicalAccess the node means "write
             # that slot" -- it wrote $s and $t got the count (audit 9, S2).
             # Its effect is the rebind or store of $t below.
             if ($name ne 'transr'
-                    && !($copy && $target->isa('SoN::IR::Node::PadAccess'))) {
+                    && !($copy && $target->isa('SoN::IR::Node::LexicalAccess'))) {
                 # (a counting tr/// stores nothing -- EffectTable::bound_target --
                 # so it is no write of a copied iterator's slot: _place)
-                delete local $ON_SLOT_STORE{ $target->targ // q{} } if $counts_only && $target isa SoN::IR::Node::PadAccess;
+                delete local $ON_SLOT_STORE{ $target->targ // q{} } if $counts_only && $target isa SoN::IR::Node::LexicalAccess;
                 _place($sim, $node);
             }
 
@@ -9068,7 +9068,7 @@ class SoN::FromOptree 0.01 {
                 if (my $targ = $op->targ) {
                     # (in place: _slot_now; a foreach element -- a Subscript,
                     # ITER_ELEMENT -- is no slot, and its node is the new string)
-                    $sim->define($targ, $target isa SoN::IR::Node::PadAccess ? _slot_now($sim, $factory, $target) : $node);
+                    $sim->define($targ, $target isa SoN::IR::Node::LexicalAccess ? _slot_now($sim, $factory, $target) : $node);
                 }
                 else {
                     my $key  = _stash_name_key('$', 'main', '_');
@@ -9255,7 +9255,7 @@ class SoN::FromOptree 0.01 {
             if (_is_aggregate_node($agg)
                 # (or a `my @a` / `my %h` binding with no stamp yet: `my %h; $h{x} = 1;
                 # scalar(%h)` printed the pairs, x1, where perl counts the keys)
-                || blessed($agg) && $agg->isa('SoN::IR::Node::PadAccess') && ( $agg->sigil // '' ) =~ /\A[\@%]\z/) {
+                || blessed($agg) && $agg->isa('SoN::IR::Node::LexicalAccess') && ( $agg->sigil // '' ) =~ /\A[\@%]\z/) {
                 my $stamp = _result_stamp('Count', [$agg]);
                 my %extra = defined $stamp ? (stamp => $stamp) : ();
                 $sim->push_node(_make_count($factory, $agg, $sim, %extra));
@@ -9308,7 +9308,7 @@ class SoN::FromOptree 0.01 {
             && $arylen_kid->name eq 'rv2av'
             && _deref_operand($arylen_kid)->name ne 'gv';
         # THE OPERAND IS AN ARRAY BY THE OPTREE, NOT BY ITS STAMP. The slurpy of
-        # a mixed destructure (`my ($k, @x) = @_`) reaches here as a PadAccess
+        # a mixed destructure (`my ($k, @x) = @_`) reaches here as a LexicalAccess
         # whose stamp is still Unknown -- the producer leaves pad slots unstamped
         # for backward inference -- so the stamp test declined and the op table
         # rendered `length(@x)`: 1 for g(1,2,3) where perl says 1, by accident,
@@ -9680,8 +9680,8 @@ class SoN::FromOptree 0.01 {
         # `\(LIST)` IS A REFERENCE PER ITEM. OpMap gives refgen one input, so
         # `\($x, $y)` built a single Ref over the LAST item and left the first
         # on the stack as a bare value -- `my @r = ($x, \($y))`. The items sit
-        # above refgen's mark, one stack node each (measured: two PadAccess
-        # for `\($x, $y)`, an ArrayLiteral and a PadAccess for `\(@a, $b)`).
+        # above refgen's mark, one stack node each (measured: two LexicalAccess
+        # for `\($x, $y)`, an ArrayLiteral and a LexicalAccess for `\(@a, $b)`).
         #
         # ONE PARENTHESISED AGGREGATE IS perlref's SPECIAL CASE: `\(@a)` is a
         # reference to each ELEMENT, not to the array. The op says so with
@@ -9715,7 +9715,7 @@ class SoN::FromOptree 0.01 {
                     my ( $var, $off, $len, $repl ) = @in;
                     $var = $var->inputs->[0] while blessed($var) && $var->operation eq 'Coerce';   # (`our $g`: read as a string)
                     # (the variable: a `my`, a package scalar, a captured `my`'s cell)
-                    if ( blessed($var) && $var->operation =~ /\A(?:PadAccess|EntryDef|CellRead|MakeCell)\z/ && ( eval { $var->sigil } // '$' ) eq '$'
+                    if ( blessed($var) && $var->operation =~ /\A(?:LexicalAccess|EntryDef|CellRead|MakeCell)\z/ && ( eval { $var->sigil } // '$' ) eq '$'
                          && ( $sub == 1 ? @in == 2 || @in == 3 : @in == 4 ) ) {
                         my $now = defined $sim->memory ? _at_memory( $factory, $var, $sim->memory ) // $var : $var;
                         $len = $factory->make('Length', inputs => [$repl], stamp => SoN::IR::Stamp->new(type => 'Int')) if $sub == 2;
@@ -9886,7 +9886,7 @@ class SoN::FromOptree 0.01 {
             my $v = $sim->pop_node;
             # (under a `\` the operand pushed the variable, not its value: its
             # value is what it is bound to here -- a foreach alias's element)
-            if ($v->isa('SoN::IR::Node::PadAccess') && defined $v->targ) {
+            if ($v->isa('SoN::IR::Node::LexicalAccess') && defined $v->targ) {
                 $v = $sim->lookup($v->targ) // $v;
             }
             elsif ($v->isa('SoN::IR::Node::EntryDef')) {
@@ -10295,7 +10295,7 @@ class SoN::FromOptree 0.01 {
         }
 
         # Handle padsv - lexical variable or field access. An lvalue padsv
-        # (OPf_MOD, e.g. the LHS of `$x = 2`) must push a PadAccess so the
+        # (OPf_MOD, e.g. the LHS of `$x = 2`) must push a LexicalAccess so the
         # following sassign can rebind its targ; returning the currently-bound
         # value would lose the assignment target. An rvalue padsv returns the
         # bound value (the variable's current value).
@@ -10479,7 +10479,7 @@ class SoN::FromOptree 0.01 {
 
     # THE builtin:: FUNCTIONS THAT ARE OPS mark their operand the same way --
     # measured, `builtin::blessed($o)` is `padsv sM` -- and read it: the value
-    # vanished and the arg became an unbound PadAccess. The fact is
+    # vanished and the arg became an unbound LexicalAccess. The fact is
     # EffectTable::reads_its_operands.
 
     # _operand_consumer($op) -> the name of the op that consumes $op's value,
@@ -10590,14 +10590,14 @@ class SoN::FromOptree 0.01 {
             }
             # A deref padsv ($r->[0], $r->{k}) carries OPf_MOD for
             # autovivification but is READING $r to dereference it -- resolve
-            # it to the bound value (the ref), not a fresh lvalue PadAccess, so
+            # it to the bound value (the ref), not a fresh lvalue LexicalAccess, so
             # the following rv2av/rv2hv+aelem/helem sees the aggregate.
             my $is_deref  = ($op->private & 48); # OPpDEREF (AV|HV|SV)
             # OPf_MOD MARKS A POTENTIAL LVALUE, NOT AN ACTUAL WRITE. perl leaves
             # it set on a comparison's first operand after folding a dead branch
             # arm (`if (0) {...} elsif ($x != $y)` compiles that $x as
             # `padsv sM`), and treating it as an assignment target pushes a
-            # FRESH unbound PadAccess instead of the slot's live value. Inside a
+            # FRESH unbound LexicalAccess instead of the slot's live value. Inside a
             # loop the comparison then reads a node nothing defines while the
             # real value sits in the header Phi -- two nodes for one variable.
             # A comparison operand is a READ (see _is_comparison_optree_op), so
@@ -10618,7 +10618,7 @@ class SoN::FromOptree 0.01 {
             # value, and a consumer that does not store is a read however the
             # operand is flagged.
             #
-            # Without this the read pushed a FRESH unbound PadAccess, so
+            # Without this the read pushed a FRESH unbound LexicalAccess, so
             # `my $i = 3; printf "n=%d\n", $i` emitted a program reading an
             # undeclared $i and printed `n=0`.
             my $mod_but_read = 0;
@@ -10692,7 +10692,7 @@ class SoN::FromOptree 0.01 {
             # in VOID context, with no store following -- declares a variable
             # whose value is undef. Perl is unambiguous about this, and Undef is
             # a first-class representation, so bind it to an Undef constant
-            # rather than an unstamped PadAccess.
+            # rather than an unstamped LexicalAccess.
             #
             # Leaving it untyped made `my $a; $a // 9` reach the backend with an
             # untyped DefinedOr, which looked like a defective merge: the join of
@@ -10713,7 +10713,7 @@ class SoN::FromOptree 0.01 {
                 # between went to memory: `my $s; $s = "a"; $s =~ s/a/X/`
                 # printed a.
                 if ($ctx->{addr_taken}{$targ}) {
-                    my $loc = $factory->make('PadAccess',
+                    my $loc = $factory->make('LexicalAccess',
                         targ => $targ,
                         do { my ($sg, $sy) = _padparts($cv, $targ);
                              (sigil => $sg, symbol => $sy) },
@@ -10735,7 +10735,7 @@ class SoN::FromOptree 0.01 {
             # right without aliasing and wrong the moment `\$x` exists.
             # A CAPTURED SLOT IS DEMOTED TOO, but to a CELL rather than to
             # this CV's own pad -- the storage is the caller's, reached through
-            # the CellParam, and a PadAccess here would name a slot in a pad
+            # the CellParam, and a LexicalAccess here would name a slot in a pad
             # the closure does not own.
             #
             # BOTH SIDES OF THE CAPTURE COME THROUGH HERE. Inside the closure
@@ -10757,7 +10757,7 @@ class SoN::FromOptree 0.01 {
                     # An lvalue read is the STORE's TARGET, so push the cell
                     # handle itself; the sassign/padsv_store arm recognises a
                     # CellParam target and builds the CellWrite. Same division
-                    # of labour a PadAccess lvalue already has.
+                    # of labour a LexicalAccess lvalue already has.
                     $sim->push_node($param);
                     return ($op->next, 'handled');
                 }
@@ -10773,7 +10773,7 @@ class SoN::FromOptree 0.01 {
                 # node's inputs are a construction :param, and the memory
                 # version is what makes two reads either side of a store
                 # DIFFERENT nodes rather than one hash-consed read.
-                my $read = $factory->make('PadAccess',
+                my $read = $factory->make('LexicalAccess',
                     targ     => $targ,
                     do { my ($sg, $sy) = _padparts($cv, $targ);
                          (sigil => $sg, symbol => $sy) },
@@ -10989,7 +10989,7 @@ class SoN::FromOptree 0.01 {
             # the caller: `return @p` compiles want=0, so it skipped this and
             # returned the literal -- `my @p=(); push @p,"a"; return @p` gave ().
             #
-            # NOT OVER A BARE PadAccess. That binding is the live container
+            # NOT OVER A BARE LexicalAccess. That binding is the live container
             # already, and PostfixDeref over it dereferenced an array:
             # `my @c; fill(\@c); return @c` died "Can't use an array as a
             # reference".
@@ -11001,7 +11001,7 @@ class SoN::FromOptree 0.01 {
                         || ($ref_or_mod == 32
                             && _operand_consumer($op) =~ /\A(?:grepstart|mapstart)\z/))
                     && !$is_lvintro
-                    && !$existing->isa('SoN::IR::Node::PadAccess')
+                    && !$existing->isa('SoN::IR::Node::LexicalAccess')
                     # NOR OVER A CALL: the list it made is no reference, and
                     # dereferenced (`(sort(@x))->@*`) it died (chalk's
                     # BNF::Target::C::_emit_nullable_set).
@@ -11069,14 +11069,14 @@ class SoN::FromOptree 0.01 {
                     && $ctx->{shared_lexicals} && $ctx->{shared_lexicals}{$targ}
                     && defined $sim->memory) {
                 my $slot = _make_pad_or_field($cv, $targ, $factory);
-                if ($slot->isa('SoN::IR::Node::PadAccess')) {
+                if ($slot->isa('SoN::IR::Node::LexicalAccess')) {
                     my $sigil = $slot->sigil;
                     my $empty = $factory->make(
                         ($sigil eq '@' ? 'ArrayLiteral' : 'HashLiteral'),
                         inputs => [],
                         stamp  => SoN::IR::Stamp->new(
                             type => ($sigil eq '@' ? 'Array' : 'Hash')));
-                    my $loc = $factory->make('PadAccess',
+                    my $loc = $factory->make('LexicalAccess',
                         targ => $targ, sigil => $sigil, symbol => $slot->symbol,
                         shared => 1, mem => $sim->memory);
                     my $store = $factory->make('Assign', inputs => [$loc, $empty]);
@@ -11090,7 +11090,7 @@ class SoN::FromOptree 0.01 {
             # iteration -- pinned, as the list-assign form is.
             if ($is_lvintro && !$is_assign_target && @LOOP_STACK) {
                 my $slot = _make_pad_or_field($cv, $targ, $factory);
-                if ($slot->isa('SoN::IR::Node::PadAccess')) {
+                if ($slot->isa('SoN::IR::Node::LexicalAccess')) {
                     my $sigil = $slot->sigil;
                     my $node = $factory->make(
                         ($sigil eq '@' ? 'ArrayLiteral' : 'HashLiteral'),
@@ -11116,9 +11116,9 @@ class SoN::FromOptree 0.01 {
                     && ((!$ref_or_mod && ($want == 3 || $want == 0))
                         || $read_by =~ /\A(?:keys|values)\z/)
                     && defined $sim->memory
-                    && $existing->isa('SoN::IR::Node::PadAccess') && $existing->shared
+                    && $existing->isa('SoN::IR::Node::LexicalAccess') && $existing->shared
                     && !$existing->mem_operand) {
-                $sim->push_node($factory->make('PadAccess',
+                $sim->push_node($factory->make('LexicalAccess',
                     targ => $targ, sigil => $existing->sigil,
                     symbol => $existing->symbol, shared => 1,
                     mem => $sim->memory));
@@ -11148,10 +11148,10 @@ class SoN::FromOptree 0.01 {
             # @c = @x` was made after a later push (V6, `my-aggregate`).
             if ($existing && !$is_assign_target && !$is_lvintro && !$ref_or_mod
                     && ($want == 3 || $want == 0) && defined $sim->memory
-                    && $existing->isa('SoN::IR::Node::PadAccess') && !$existing->shared
+                    && $existing->isa('SoN::IR::Node::LexicalAccess') && !$existing->shared
                     && !$existing->mem_operand && ($existing->sigil // '') =~ /\A[\@%]\z/
                     && $MUTATED_SLOTS && $MUTATED_SLOTS->{$targ}) {
-                $sim->push_node($factory->make('PadAccess',
+                $sim->push_node($factory->make('LexicalAccess',
                     targ => $targ, sigil => $existing->sigil, symbol => $existing->symbol,
                     mem => $sim->memory));
                 return ($op->next, 'handled');
@@ -11164,10 +11164,10 @@ class SoN::FromOptree 0.01 {
                 # (A SHARED AGGREGATE'S FIRST READ, read whole, is at this
                 # memory version, as its later reads are -- the branch above:
                 # `wantarray ? @a : \@a` read @a at no version)
-                $node = $factory->make('PadAccess', targ => $targ, sigil => $node->sigil,
+                $node = $factory->make('LexicalAccess', targ => $targ, sigil => $node->sigil,
                     symbol => $node->symbol, shared => 1, mem => $sim->memory)
                     if !$existing && !$is_assign_target && !$is_lvintro && !$ref_or_mod && $want != 2
-                       && defined $sim->memory && $node->isa('SoN::IR::Node::PadAccess') && $node->shared;
+                       && defined $sim->memory && $node->isa('SoN::IR::Node::LexicalAccess') && $node->shared;
                 # A FIELD AGGREGATE'S FIRST READ has no binding yet, so the
                 # count rule above (which needs one) passed it by: `method n {
                 # scalar @l }` returned the array, and a list-context caller
@@ -11180,7 +11180,7 @@ class SoN::FromOptree 0.01 {
                     if $want == 2 && !$is_ref
                        && !$is_lvintro
                        && ($node->isa('SoN::IR::Node::FieldAccess')
-                           || $node->isa('SoN::IR::Node::PadAccess'));
+                           || $node->isa('SoN::IR::Node::LexicalAccess'));
                 $sim->push_node($node);
             }
             return ($op->next, 'handled');
@@ -11823,7 +11823,7 @@ class SoN::FromOptree 0.01 {
                 # A DEMOTED SUBJECT is read at the current memory version, as
                 # padsv reads it: a binding is the version before any store
                 # since, and `$s =~ s/a/z/; $s =~ /z/` matched the old string.
-                $target = $factory->make('PadAccess',
+                $target = $factory->make('LexicalAccess',
                     targ => $targ,
                     do { my ($sg, $sy) = _padparts($cv, $targ);
                          (sigil => $sg, symbol => $sy) },
@@ -11874,7 +11874,7 @@ class SoN::FromOptree 0.01 {
             # `$s =~ m/b/g; my $a = pos($s)` lost the match entirely (189).
             # So such a match is pinned where it was written and made unique,
             # as the $@ read is -- on the main walk only, for the same reason.
-            my $demoted_subject = $target->isa('SoN::IR::Node::PadAccess')
+            my $demoted_subject = $target->isa('SoN::IR::Node::LexicalAccess')
                 && $target->can('targ') && $target->targ
                 && $ctx->{addr_taken}{ $target->targ };
             my $flags = _pmflags_to_str($op->pmflags);
@@ -12823,7 +12823,7 @@ class SoN::FromOptree 0.01 {
             my $node = _undef_constant($factory);
             if (defined $undef_targ) {
                 # A CAPTURED SLOT IS ITS CELL, as `$x = undef` writes it: a
-                # PadAccess in the closure names a slot of a pad it does not
+                # LexicalAccess in the closure names a slot of a pad it does not
                 # own, and `$_[0]` kept the old value (audit 7, V2).
                 if ( my $cell = $ctx->{cell_params}{$undef_targ} // $ctx->{cells}{$undef_targ} ) {
                     _place( $sim, $factory->make( 'CellWrite', inputs => [ $cell, $node ], mem => $sim->memory ) );
@@ -12839,7 +12839,7 @@ class SoN::FromOptree 0.01 {
                 # undef $h` reads $h from memory afterwards; a rebind alone left
                 # that read at the call's memory version, still the reference.
                 if ($ctx->{addr_taken}{$undef_targ}) {
-                    my $loc = $factory->make('PadAccess',
+                    my $loc = $factory->make('LexicalAccess',
                         targ => $undef_targ,
                         do { my ($sg, $sy) = _padparts($cv, $undef_targ);
                              (sigil => $sg, symbol => $sy) },
@@ -12868,7 +12868,7 @@ class SoN::FromOptree 0.01 {
 
         # argelem -- a DECLARED SIGNATURE PARAMETER.
         #
-        # This used to mint a PadAccess: perl's STORAGE for the parameter rather
+        # This used to mint a LexicalAccess: perl's STORAGE for the parameter rather
         # than the parameter itself, discarding both the position and the sigil
         # that the op carries. A parameter is a VALUE identified by POSITION;
         # the pad slot is how perl happens to hold it.
@@ -12880,7 +12880,7 @@ class SoN::FromOptree 0.01 {
         #
         # The Parameter is bound into the pad slot exactly as before, so every
         # later read of $a resolves through $sim->define and sees the Parameter
-        # instead of a PadAccess. Only the definition changes, not the lookup.
+        # instead of a LexicalAccess. Only the definition changes, not the lookup.
         if ($name eq 'argelem') {
             my $targ    = $op->targ;
             my $varname = _padname($cv, $targ);
@@ -13413,13 +13413,13 @@ class SoN::FromOptree 0.01 {
             $old = _pad_slot($cv, $ctx, $sim, $factory, _copy_slot_targ( $op->first, 'an increment' ))
                 if ( $op->flags & 4 ) && defined _assign_target( $op->first );
 
-            # Resolve an lvalue PadAccess to the variable's current bound value
+            # Resolve an lvalue LexicalAccess to the variable's current bound value
             # so the arithmetic carries a real (stamped) input.
             # (A BOUND READ IS A VALUE, NOT A PLACE: `my $t = $Y; $t++` binds
             # $t to the read of $Y, and the arms below took a read of a package
             # scalar or a field as the name to store into -- they wrote $Y)
             my ($targ, $bound_read);
-            if ($old->isa('SoN::IR::Node::PadAccess')) {
+            if ($old->isa('SoN::IR::Node::LexicalAccess')) {
                 $targ  = $old->targ;
                 my $bound = $sim->lookup($targ);
                 $old = $bound if defined $bound;
@@ -13653,7 +13653,7 @@ class SoN::FromOptree 0.01 {
             # location. Rebinding instead dropped the increment: `my $r=\$x;
             # $x++; print $$r` printed the old value.
             elsif (defined $targ && $ctx->{addr_taken}{$targ}
-                   && ( $old->isa('SoN::IR::Node::PadAccess') && $old->targ == $targ
+                   && ( $old->isa('SoN::IR::Node::LexicalAccess') && $old->targ == $targ
                         # (a foreach iterator kept in memory is its element)
                         || $old->isa('SoN::IR::Node::Subscript') && $ITER_ELEMENT{$targ} )) {
                 my $store = $factory->make('Assign', inputs => [$old, $new]);
@@ -13665,7 +13665,7 @@ class SoN::FromOptree 0.01 {
             # below (fifth final audit, Q11: `$i++; push @r, \$i`).
             elsif (defined $targ && $ctx->{addr_taken}{$targ} && !$ITER_ELEMENT{$targ}) {
                 my ( $sg, $sy ) = _padparts( $cv, $targ );
-                my $loc = $factory->make('PadAccess', targ => $targ, sigil => $sg, symbol => $sy,
+                my $loc = $factory->make('LexicalAccess', targ => $targ, sigil => $sg, symbol => $sy,
                     ( $ctx->{shared_lexicals}{$targ} ? ( shared => 1 ) : () ), mem => $sim->memory);
                 _place( $sim, $factory->make('Assign', inputs => [ $loc, $new ]) );
             }
@@ -13720,7 +13720,7 @@ class SoN::FromOptree 0.01 {
                     # scalar, an unshared `my`, a deref -- chalk's arg_alias)
                     && !( $consumer eq 'call' && !( $old->can('place') && $old->place )
                         && ( $old isa SoN::IR::Node::EntryDef || $old isa SoN::IR::Node::PostfixDeref
-                            || $old isa SoN::IR::Node::PadAccess && !$old->shared ) );
+                            || $old isa SoN::IR::Node::LexicalAccess && !$old->shared ) );
                 # (a pre-op through a reference hands on the scalar: its place,
                 # the deref with no version, read where the consumer reads it)
                 $new = $lvalue if !$is_post && defined $lvalue && $lvalue isa SoN::IR::Node::PostfixDeref;
@@ -13744,7 +13744,7 @@ class SoN::FromOptree 0.01 {
             # target is on top: pop it first, then the value.
             my $target = $sim->pop_node;
             my $value  = $sim->pop_node;
-            # If target is a PadAccess, update the scope binding. A sassign whose
+            # If target is a LexicalAccess, update the scope binding. A sassign whose
             # RHS is an aggregate-variable read ($n = @a) imposes scalar context:
             # yield the count, like padsv_store and the explicit `scalar`
             # handler. Keyed on the RHS OP (padav/...), NOT the value node's repr
@@ -13752,8 +13752,8 @@ class SoN::FromOptree 0.01 {
             # but is a scalar reference and must pass through.
             # A STORE INTO A CAPTURED SLOT IS A CELL WRITE. The lvalue padsv
             # pushed the CellParam (the closure's handle on the caller's
-            # storage), so the target is a CellParam rather than a PadAccess
-            # and the PadAccess arm below never sees it.
+            # storage), so the target is a CellParam rather than a LexicalAccess
+            # and the LexicalAccess arm below never sees it.
             #
             # THE SSA REBIND WOULD BE WRONG HERE even if the arm matched: the
             # variable is shared, so a sibling closure's read must observe this
@@ -13772,8 +13772,8 @@ class SoN::FromOptree 0.01 {
                 return ($op->next, 'handled');
             }
 
-            if ($target->isa('SoN::IR::Node::PadAccess')) {
-                # THE OP'S TARG, NOT THE NODE'S. `PadAccess::content_hash`
+            if ($target->isa('SoN::IR::Node::LexicalAccess')) {
+                # THE OP'S TARG, NOT THE NODE'S. `LexicalAccess::content_hash`
                 # excludes `targ` on purpose -- the pad index is CV-local, so
                 # two reads of one variable at different indices must be one
                 # node. Right across units, wrong within one: two `my $m` in
@@ -13785,7 +13785,7 @@ class SoN::FromOptree 0.01 {
                 #   { my $m = "A"; print "got $m\n" }
                 #   { my $m = "B"; print "got $m\n" }
                 # the second store rebound slot 1, slot 5 stayed empty, the read
-                # fell back to the bare PadAccess and `Constant "B"` never
+                # fell back to the bare LexicalAccess and `Constant "B"` never
                 # entered the graph: `got A` then `got `, with `$m` undeclared.
                 #
                 # `$op->last` IS the target padsv, and its targ is the slot this
@@ -13950,7 +13950,7 @@ class SoN::FromOptree 0.01 {
             elsif ($target->isa('SoN::IR::Node::EntryDef')) {
                 # An assignment is a DEFINITION, not a store into a cell: it
                 # binds a new value that later reads of this name resolve to.
-                # Identical to the PadAccess branch above -- the EntryDef was
+                # Identical to the LexicalAccess branch above -- the EntryDef was
                 # pushed as a name token and never enters the dataflow.
                 #
                 # This replaces an Assign(EntryDef-lvalue, value) into a
@@ -14312,7 +14312,7 @@ class SoN::FromOptree 0.01 {
             #   CONST RANGE   `for my $i (2..5)`: two integer-Constant bounds.
             #   RUNTIME RANGE `for my $i (0..$n)` / `(0..$#a)`: two scalar-Int
             #                 bounds where at least one is a runtime value
-            #                 (PadAccess/Length) -- the #1 lib/ blocker.
+            #                 (LexicalAccess/Length) -- the #1 lib/ blocker.
             #   ARRAY         `for my $x (@a)`: a single aggregate.
             # for/foreach are aliases (same optree).
             my $two_scalar_int = $bounds->@* == 2
@@ -14344,7 +14344,7 @@ class SoN::FromOptree 0.01 {
                     $ctx->{visited}, $bounds->[0], $iter_key);
             }
             elsif ($bounds->@* == 1
-                    && $bounds->[0]->isa('SoN::IR::Node::PadAccess')
+                    && $bounds->[0]->isa('SoN::IR::Node::LexicalAccess')
                     && $bounds->[0]->sigil eq '@') {
                 # A NAMED LEXICAL ARRAY WHOSE BINDING CARRIES NO STAMP --
                 # `my @a; push @a, ...` or a file-scoped `@F` captured by a
@@ -14360,7 +14360,7 @@ class SoN::FromOptree 0.01 {
                     $ctx->{visited}, $bounds->[0], $iter_key);
             }
             elsif ($bounds->@* == 1 && $bounds->[0]->operation eq 'Phi'
-                    && grep { defined $_ && $_->isa('SoN::IR::Node::PadAccess')
+                    && grep { defined $_ && $_->isa('SoN::IR::Node::LexicalAccess')
                                 && $_->sigil eq '@' } $bounds->[0]->v1_inputs->@*) {
                 # A MERGE OF UNSTAMPED ARRAY BINDINGS -- `@l = @n` in one arm.
                 # The array path over this Phi renders wrong rather than
@@ -14617,7 +14617,7 @@ class SoN::FromOptree 0.01 {
                     ? $factory->make('CellRead',
                         inputs => [$param], mem => $sim->memory,
                         stamp  => SoN::IR::Stamp->new(type => 'Unknown'))
-                    : $factory->make('PadAccess',
+                    : $factory->make('LexicalAccess',
                         targ => $targ,
                         do { my ($sg, $sy) = _padparts($cv, $targ);
                              (sigil => $sg, symbol => $sy) },
@@ -14741,7 +14741,7 @@ class SoN::FromOptree 0.01 {
                 return ($op->next, 'handled');
             }
             if ($ctx->{addr_taken}{$targ}) {
-                my $loc = $factory->make('PadAccess',
+                my $loc = $factory->make('LexicalAccess',
                     targ => $targ,
                     do { my ($sg, $sy) = _padparts($cv, $targ);
                          (sigil => $sg, symbol => $sy) },
@@ -14750,7 +14750,7 @@ class SoN::FromOptree 0.01 {
                 my $store = $factory->make('Assign', inputs => [$loc, $acc]);
                 _place($sim, $store);
                 # The result is the variable read after the store, as above.
-                $sim->push_node($factory->make('PadAccess',
+                $sim->push_node($factory->make('LexicalAccess',
                     targ => $targ,
                     do { my ($sg, $sy) = _padparts($cv, $targ);
                          (sigil => $sg, symbol => $sy) },
@@ -14804,7 +14804,7 @@ class SoN::FromOptree 0.01 {
             # slot from memory; a scope rebind alone left that read at the
             # slot's old memory version, and the callee wrote into undef.
             if ($ctx->{addr_taken}{$targ}) {
-                my $loc = $factory->make('PadAccess',
+                my $loc = $factory->make('LexicalAccess',
                     targ => $targ,
                     do { my ($sg, $sy) = _padparts($cv, $targ);
                          (sigil => $sg, symbol => $sy) },
@@ -14908,7 +14908,7 @@ class SoN::FromOptree 0.01 {
                 # A DEMOTED SLOT IS STORED, as sassign stores it: the target
                 # is the slot's location at the current memory version.
                 if ($ctx->{addr_taken}{ $op->targ }) {
-                    my $loc = $factory->make('PadAccess',
+                    my $loc = $factory->make('LexicalAccess',
                         targ => $op->targ,
                         do { my ($sg, $sy) = _padparts($cv, $op->targ);
                              (sigil => $sg, symbol => $sy) },
@@ -15020,20 +15020,20 @@ class SoN::FromOptree 0.01 {
             # bind it to an ArrayRef/HashRef of the RHS values so later element
             # access has a real container.
             #
-            # A LEXICAL target is a PadAccess keyed by pad index; a PACKAGE
+            # A LEXICAL target is a LexicalAccess keyed by pad index; a PACKAGE
             # target is a EntryDef keyed by its qualified name. %scope takes
             # either, which is the whole reason a package aggregate needs no
             # separate machinery -- `our` and `my` differ in visibility and
             # lifetime, not in modelling.
             #
-            # The SIGIL says which container to build. A PadAccess carries it in
+            # The SIGIL says which container to build. A LexicalAccess carries it in
             # varname ('@a'); a EntryDef does not, so it comes from the op
             # that pushed the target -- rv2av for an array, rv2hv for a hash.
             if (@$lhs == 1 && $sim->has_mark
-                && ( $lhs->[0]->isa('SoN::IR::Node::PadAccess')
+                && ( $lhs->[0]->isa('SoN::IR::Node::LexicalAccess')
                   || $lhs->[0]->isa('SoN::IR::Node::EntryDef') )) {
                 my $target = $lhs->[0];
-                my $is_pad = $target->isa('SoN::IR::Node::PadAccess');
+                my $is_pad = $target->isa('SoN::IR::Node::LexicalAccess');
 
                 my ($sigil, $key);
                 if ($is_pad) {
@@ -15110,7 +15110,7 @@ class SoN::FromOptree 0.01 {
                         # that reassigns it carried a copy on a Phi, and a
                         # closure's pushes went to the original.
                         $sim->define($key, _make_pad_or_field($cv, $target->targ, $factory));
-                        my $loc = $factory->make('PadAccess',
+                        my $loc = $factory->make('LexicalAccess',
                             targ => $target->targ, sigil => $sigil,
                             symbol => $target->symbol, shared => 1,
                             mem => $sim->memory);
@@ -15173,7 +15173,7 @@ class SoN::FromOptree 0.01 {
                         my $names_storage = $is_pad
                             && $MUTATED_SLOTS->{ $target->targ }
                             && grep { $only->isa("SoN::IR::Node::$_") }
-                                qw(ArgsSource PadAccess EntryDef FieldAccess PostfixDeref);
+                                qw(ArgsSource LexicalAccess EntryDef FieldAccess PostfixDeref);
                         # ...OR A `my` HASH: A COPY IS A NEW LOCATION (design A,
                         # docs/plans/2026-11-24-copy-and-local-unwind.md). Bound
                         # as the source's literal, the copy was the hash itself:
@@ -15299,10 +15299,10 @@ class SoN::FromOptree 0.01 {
                     #
                     # AND A COPY OF AN UNBOUND PAD AGGREGATE IS A READ AT THIS
                     # POINT. `my @a; push @a,1,2; my @b=@a` reads @a as a bare
-                    # PadAccess, which a push on the chain writes; floating,
+                    # LexicalAccess, which a push on the chain writes; floating,
                     # the copy was emitted before the push and counted 0.
                     my $copies_container = grep {
-                        $_->isa('SoN::IR::Node::PadAccess')
+                        $_->isa('SoN::IR::Node::LexicalAccess')
                             && ($_->sigil // '') =~ /\A[\@%]\z/
                     } $rhs->@*;
                     # (a `my` hash or array, copied or among other pairs: read here too;
@@ -15318,7 +15318,7 @@ class SoN::FromOptree 0.01 {
                     # that assign's, so the literal is read after it)
                     $copies_container ||= grep {
                         my $t = $_;
-                        $t isa SoN::IR::Node::PadAccess && grep {
+                        $t isa SoN::IR::Node::LexicalAccess && grep {
                             $_ isa SoN::IR::Node::Assign && defined $_->control_in && defined $_->targets
                                 && grep { $_ == $t } $_->inputs->@[ 0 .. $_->targets - 1 ]
                         } ( $t->consumers // [] )->@*
@@ -15492,7 +15492,7 @@ class SoN::FromOptree 0.01 {
             #
             # `my ($a,$b) = (1,2)` -- one statement -- was always right, and for
             # a reason that hides this: its LVINTRO padsv finds the slot UNBOUND
-            # and seeds it with the PadAccess the Assign then targets, so a later
+            # and seeds it with the LexicalAccess the Assign then targets, so a later
             # read resolves through the same node by name. Separate the
             # declaration and the slot is already bound to undef, the lvalue
             # padsv deliberately does not clobber that binding (a compound
@@ -15532,7 +15532,7 @@ class SoN::FromOptree 0.01 {
             # about the operators.
             #
             # LEAVING THEM ALONE IS WHAT sort ALREADY DOES: each slot stays
-            # bound to its own PadAccess, the Assign names them as targets,
+            # bound to its own LexicalAccess, the Assign names them as targets,
             # and perl performs the distribution at runtime. That is correct
             # for BOTH arities without knowing either.
             my @targets = $lhs->@*;
@@ -15590,7 +15590,7 @@ class SoN::FromOptree 0.01 {
             # it stands: a record took `$_[1] = 9` made after it (audit 2, K1).
             my $param_bind = $introduces && @rhs == 1
                 && $rhs[0]->isa('SoN::IR::Node::ArgsSource')
-                && !grep( { !$_->isa('SoN::IR::Node::PadAccess') } $lhs->@* )
+                && !grep( { !$_->isa('SoN::IR::Node::LexicalAccess') } $lhs->@* )
                 && !_args_may_change($cv) && !_args_change_whole($cv);
             my $stores = grep { !/\A(?:ssa|skip)\z/
                                && !( $positional && $_ eq 'package' )
@@ -15603,7 +15603,7 @@ class SoN::FromOptree 0.01 {
             # (below: its reads go through the slot), or a `my (...)` from a
             # value with no positions (below: the call's effects need a place).
             my @rebound_pad = !$positional && !$introduces ? grep {
-                $_->isa('SoN::IR::Node::PadAccess') && ($_->sigil // '') eq '$' && $_->targ
+                $_->isa('SoN::IR::Node::LexicalAccess') && ($_->sigil // '') eq '$' && $_->targ
                     && !$ctx->{addr_taken}{ $_->targ } } @targets : ();
             my $record = !( $stores || @LOOP_STACK || @rebound_pad || !$positional && $introduces && $single_call );
             my $node = $factory->make('Assign',
@@ -15613,7 +15613,7 @@ class SoN::FromOptree 0.01 {
             # (placed, it writes its `my` aggregates in memory: a later read
             # of one whole is at a version -- `my ($x, @r) = @a; ... @r`)
             $MUTATED_SLOTS->{ $_->targ } = 1 for grep {
-                $_->isa('SoN::IR::Node::PadAccess') && defined $_->targ && ( $_->sigil // '' ) =~ /\A[\@%]\z/
+                $_->isa('SoN::IR::Node::LexicalAccess') && defined $_->targ && ( $_->sigil // '' ) =~ /\A[\@%]\z/
             } ( defined $node->control_in ? $lhs->@* : () );
             # THE SUB'S VALUE, IN THE CALLER'S CONTEXT, of package scalars
             # stored by position: counted here, before the stores, and its
@@ -15643,7 +15643,7 @@ class SoN::FromOptree 0.01 {
                     }
                 }
             }
-            # ...BUT ONLY A `my` SLOT IS ITS OWN PadAccess. A scalar declared
+            # ...BUT ONLY A `my` SLOT IS ITS OWN LexicalAccess. A scalar declared
             # earlier is bound to its old value, and left alone it kept it:
             # `my ($a,$b); ($a,$b) = g(); $b += 1` read undef for $b (perl
             # 3, emitted 1). It is rebound to the target, which reads the slot
@@ -15661,13 +15661,13 @@ class SoN::FromOptree 0.01 {
                     # value made from a read after this assign was made once
                     # and read again after the next (`($x, @r) = (1, 2); print
                     # "$x|"; ($x, @r) = (4, 5); print $x` printed 1|1).
-                    $sim->define($_->targ, $factory->make('PadAccess',
+                    $sim->define($_->targ, $factory->make('LexicalAccess',
                         targ => $_->targ, sigil => '$', symbol => $_->symbol,
                         mem  => $node)) for @pad;
                 }
             }
             # A `my (...)` FROM A VALUE WITH NO POSITIONS is bound by the Assign
-            # too: each slot is its own PadAccess, which reads what the Assign
+            # too: each slot is its own LexicalAccess, which reads what the Assign
             # stored. Floating, nothing reached it -- a consumer walking the
             # chain never bound the targets, and a call's effects had no place.
             # (placed above: and the memory version a later read takes, so a
@@ -15691,7 +15691,7 @@ class SoN::FromOptree 0.01 {
             # `() = (($x, undef, $y) = (7, 8, 9))` is 3 -- audit 8, R17)
             my $undef_slot = sub ($t) { $positional && $t->isa('SoN::IR::Node::Constant') && ( $t->const_type // '' ) eq 'undef' };
             my $all_my_scalars = @targets && !grep {
-                !( $_->isa('SoN::IR::Node::PadAccess') && ($_->sigil // '') eq '$' && $_->targ || $undef_slot->($_) )
+                !( $_->isa('SoN::IR::Node::LexicalAccess') && ($_->sigil // '') eq '$' && $_->targ || $undef_slot->($_) )
             } @targets;
             # (a match is as many values as it returns, whatever its stamp:
             # Boolean, it was counted 1 -- sixth final audit, U8)
@@ -15970,7 +15970,7 @@ class SoN::FromOptree 0.01 {
                 }
 
                 # A LEXICAL HANDLE IS DEFINED BY THE OPEN ITSELF. `open(my $T,
-                # ...)` passes an unstamped PadAccess, and nothing downstream
+                # ...)` passes an unstamped LexicalAccess, and nothing downstream
                 # can type it: the slot's value is created BY this call.
                 # Measured on 5.42.0, after the open
                 #
@@ -15994,7 +15994,7 @@ class SoN::FromOptree 0.01 {
                 # that is not one.
                 if ($node_type eq 'Call' && $name eq 'open'
                     && @inputs
-                    && $inputs[0]->isa('SoN::IR::Node::PadAccess')
+                    && $inputs[0]->isa('SoN::IR::Node::LexicalAccess')
                     && (!$inputs[0]->stamp
                         || $inputs[0]->stamp->type eq 'Unknown')) {
                     $inputs[0]->set_stamp(
@@ -16157,7 +16157,7 @@ class SoN::FromOptree 0.01 {
                 }
                 # Compound assignment (`$x += 2`): a binary arithmetic op whose
                 # FIRST operand is an lvalue (OPf_MOD) pad read is a read-modify-
-                # write. The lvalue padsv pushed a fresh PadAccess (Commit A's
+                # write. The lvalue padsv pushed a fresh LexicalAccess (Commit A's
                 # rule for assignment targets), but the read half of `+=` needs
                 # the variable's CURRENT value: resolve it to the bound value so
                 # the op carries a real (stamped) input. `$y = $x + 2` does not
@@ -16180,17 +16180,17 @@ class SoN::FromOptree 0.01 {
                 # `for my $i (0..2) { ...; print $i + 1 }` printed 111 where perl
                 # prints 123. Found in perl's own t/base/translate.t.
                 # THE OPTREE DECIDES THIS, NOT THE STACK. Testing
-                # `$inputs[0]->isa('PadAccess')` asked whether the lvalue read
+                # `$inputs[0]->isa('LexicalAccess')` asked whether the lvalue read
                 # SURVIVED to the top of the stack, which is a different
                 # question from whether this op is a compound assignment -- and
                 # the two answers diverge as soon as the RHS contains a branch.
                 #
                 # `$s += ($i > 1 ? 10 : 1)` walks its ternary through
                 # _handle_cond_expr, which snapshots the sim per arm; by the
-                # time the add pops its operands, $s's PadAccess has already
+                # time the add pops its operands, $s's LexicalAccess has already
                 # been resolved to its bound value, so inputs[0] is a Constant:
                 #
-                #     $s += 1              inputs=[PadAccess, Constant]     rebound
+                #     $s += 1              inputs=[LexicalAccess, Constant]     rebound
                 #     $s += ($c ? 10 : 1)  inputs=[Constant, TernaryExpr]   NOT rebound
                 #
                 # Both optrees say the same thing -- `add` with OPf_STACKED,
@@ -16230,7 +16230,7 @@ class SoN::FromOptree 0.01 {
                 # read satisfied every other clause and was taken for a
                 # read-modify-write. `lock($n)` is exactly that shape -- its
                 # operand is `padsv sRM` -- so inputs[0] was swapped from the
-                # PadAccess to the slot's bound VALUE, and the emitted program
+                # LexicalAccess to the slot's bound VALUE, and the emitted program
                 # was `lock((7))`, which perl refuses to compile:
                 #
                 #     Can't modify constant item in lock
@@ -16258,9 +16258,9 @@ class SoN::FromOptree 0.01 {
                     && $first
                     && $first->name =~ /^padsv|^padav|^padhv/
                     && ($first->flags & 32 || $inner_target)   # OPf_MOD
-                    && ( $inputs[0]->isa('SoN::IR::Node::PadAccess')
+                    && ( $inputs[0]->isa('SoN::IR::Node::LexicalAccess')
                          # OPf_STACKED (the `op=` form) recovers the case where
-                         # the lvalue PadAccess did not survive the stack. It
+                         # the lvalue LexicalAccess did not survive the stack. It
                          # must NOT claim a class field: `$n += 1` in a method
                          # also reads an OPf_MOD padsv and is also STACKED, but
                          # its value lives in the object struct and needs the
@@ -16272,13 +16272,13 @@ class SoN::FromOptree 0.01 {
 
                 my ($lvalue_targ, $cell_compound);
                 if ($is_compound) {
-                    # The targ comes from the OPTREE when the PadAccess did not
+                    # The targ comes from the OPTREE when the LexicalAccess did not
                     # survive: $inputs[0]->targ is unavailable precisely in the
                     # branch-RHS case this fix exists for.
                     # (AN ASSIGNMENT AS THE TARGET names it: on the stack is what
                     # the assignment left, with its source in memory the read of
                     # the source -- `($x = $y) += 5` wrote $y; audit 10 T1)
-                    $lvalue_targ = !$inner_target && $inputs[0]->isa('SoN::IR::Node::PadAccess')
+                    $lvalue_targ = !$inner_target && $inputs[0]->isa('SoN::IR::Node::LexicalAccess')
                         ? $inputs[0]->targ
                         : $first->targ;
                     # A CAPTURED SLOT IS ITS CELL: the lvalue padsv pushed the
@@ -16456,9 +16456,9 @@ class SoN::FromOptree 0.01 {
                 #     readline[t5] sKS/1          OPf_STACKED
                 #     null         /0x45          the sassign, off the exec chain
                 #
-                # readline pops only its handle, so the destination PadAccess
+                # readline pops only its handle, so the destination LexicalAccess
                 # was left on the stack and the read's value reached NOTHING:
-                # the graph held a bare `PadAccess $s` with no producer and a
+                # the graph held a bare `LexicalAccess $s` with no producer and a
                 # readline Call consumed by nobody. A silent DROP -- `print
                 # "[$s]"` emitted the empty string where perl prints the line.
                 #
@@ -16501,7 +16501,7 @@ class SoN::FromOptree 0.01 {
                 #     gv[*FH]    s
                 #     readline   sKS/1               OPf_STACKED, both
                 #
-                # Requiring a PadAccess let the package form fall through: the
+                # Requiring a LexicalAccess let the package form fall through: the
                 # EntryDef stayed on the stack and the read's value reached
                 # nothing. base/rs.t reads its file this way eleven times, and
                 # every later comparison read an unassigned global -- 24 of its
@@ -16516,7 +16516,7 @@ class SoN::FromOptree 0.01 {
                     && $name ne 'sort'
                     && ($op->flags & 64)          # OPf_STACKED
                     && $sim->stack_depth
-                    && ( ( $sim->peek_node->isa('SoN::IR::Node::PadAccess')
+                    && ( ( $sim->peek_node->isa('SoN::IR::Node::LexicalAccess')
                            && defined $sim->peek_node->targ )
                       || $sim->peek_node->isa('SoN::IR::Node::EntryDef') )
                     && ($sim->peek_node->sigil // '') eq '$') {
@@ -16806,7 +16806,7 @@ class SoN::FromOptree 0.01 {
                 elsif ($node_type eq 'Call' && !$extra{mem}
                     && defined $sim->memory
                     && grep { _is_array_operand($_)
-                              || ($_->isa('SoN::IR::Node::PadAccess')
+                              || ($_->isa('SoN::IR::Node::LexicalAccess')
                                   && ($_->sigil // '') eq '%') } @inputs) {
                     $extra{mem} = $sim->memory;
                 }
@@ -16951,7 +16951,7 @@ class SoN::FromOptree 0.01 {
                     && ($ctx->{mode} // '') ne 'main'
                     && @inputs
                     && $inputs[-1]
-                    && $inputs[-1]->isa('SoN::IR::Node::PadAccess');
+                    && $inputs[-1]->isa('SoN::IR::Node::LexicalAccess');
                 if (($name eq 'sort' || $name eq 'reverse')
                         && ($op->private & 8)) {   # OPpSORT_INPLACE, OPpREVERSE_INPLACE
                     # THE FOLDED LIST'S pushmark STAYS LIVE ahead of the op (perl
@@ -17007,7 +17007,7 @@ class SoN::FromOptree 0.01 {
                     _place($sim, $write);
                 }
                 elsif ($is_compound && $ctx->{addr_taken}{$lvalue_targ}
-                    && $inputs[0]->isa('SoN::IR::Node::PadAccess') && $inputs[0]->targ == $lvalue_targ) {
+                    && $inputs[0]->isa('SoN::IR::Node::LexicalAccess') && $inputs[0]->targ == $lvalue_targ) {
                     my $store = $factory->make('Assign',
                         inputs => [$inputs[0], $node]);
                     _place($sim, $store);
@@ -17019,7 +17019,7 @@ class SoN::FromOptree 0.01 {
                 # @r, \$i` kept the pass's first value).
                 elsif ($is_compound && $ctx->{addr_taken}{$lvalue_targ}) {
                     my ( $sg, $sy ) = _padparts( $cv, $lvalue_targ );
-                    my $loc = $factory->make('PadAccess', targ => $lvalue_targ, sigil => $sg, symbol => $sy,
+                    my $loc = $factory->make('LexicalAccess', targ => $lvalue_targ, sigil => $sg, symbol => $sy,
                         ( $ctx->{shared_lexicals}{$lvalue_targ} ? ( shared => 1 ) : () ), mem => $sim->memory);
                     _place( $sim, $factory->make('Assign', inputs => [ $loc, $node ]) );
                     $sim->define($lvalue_targ, $node) if defined $sim->lookup($lvalue_targ);
@@ -17687,7 +17687,7 @@ class SoN::FromOptree 0.01 {
     # its own `@phiN`, an array reference. A list a call or an anonymous
     # literal made has no holes.
     sub _list_may_have_holes ($array) {
-        return 1 if $array->isa('SoN::IR::Node::PadAccess')
+        return 1 if $array->isa('SoN::IR::Node::LexicalAccess')
             || $array->isa('SoN::IR::Node::Phi');
         my $op = $array->can('operation') ? $array->operation : '';
         return 1 if $op eq 'PostfixDeref';
@@ -18476,7 +18476,7 @@ class SoN::FromOptree 0.01 {
         # A SHARED AGGREGATE IS BOUND TO ITS CONTAINER before the body and
         # after it, whatever the body stores there: no value to carry.
         my $container = sub ($n) {
-            blessed($n) && $n->isa('SoN::IR::Node::PadAccess') && $n->shared
+            blessed($n) && $n->isa('SoN::IR::Node::LexicalAccess') && $n->shared
                 && ($n->sigil // '') =~ /\A[\@%]\z/ && !$n->v1_inputs->@*;
         };
         my %phis;
@@ -19586,7 +19586,7 @@ class SoN::FromOptree 0.01 {
               . " yet lowered -- over a range the iterator is a fresh scalar"
               . " each pass, and the callee can return or keep a reference to it\n"
                 if _iterator_call_values($cv, $enteriter->parent, $i_targ);
-            my $slot = $factory->make('PadAccess', targ => $i_targ,
+            my $slot = $factory->make('LexicalAccess', targ => $i_targ,
                 do { my ($sg, $sy) = _padparts($cv, $i_targ);
                      (sigil => $sg, symbol => $sy) },
                 ($SHARED_SLOTS && $SHARED_SLOTS->{$i_targ} ? (shared => 1) : ()),
@@ -20082,7 +20082,7 @@ class SoN::FromOptree 0.01 {
     # $targ pushes: its cell, its read in memory (also its location), or its name.
     sub _pad_slot ($cv, $ctx, $sim, $factory, $targ) {
         return $ctx->{cell_params}{$targ} // $ctx->{cells}{$targ} // ( $ctx->{addr_taken}{$targ}
-            ? $factory->make('PadAccess', targ => $targ, do { my ($sg, $sy) = _padparts($cv, $targ); (sigil => $sg, symbol => $sy) },
+            ? $factory->make('LexicalAccess', targ => $targ, do { my ($sg, $sy) = _padparts($cv, $targ); (sigil => $sg, symbol => $sy) },
                 ( $ctx->{shared_lexicals}{$targ} ? ( shared => 1 ) : () ), mem => $sim->memory)
             : _make_pad_or_field($cv, $targ, $factory) );
     }
@@ -20161,7 +20161,7 @@ class SoN::FromOptree 0.01 {
             return $factory->make('EntryDef', package => $gv->STASH->NAME, sigil => '$', symbol => $gv->NAME, place => 1);
         }
         my ($sg, $sy) = _padparts($cv, $t->targ);
-        return $factory->make('PadAccess', targ => $t->targ, sigil => $sg, symbol => $sy,
+        return $factory->make('LexicalAccess', targ => $t->targ, sigil => $sg, symbol => $sy,
             ( $SHARED_SLOTS && $SHARED_SLOTS->{ $t->targ } ? ( shared => 1 ) : () ), place => 1);
     }
     # _scalar_gv_op($op) -> the gv op of a package scalar target (gvsv, or
@@ -20465,7 +20465,7 @@ class SoN::FromOptree 0.01 {
             my @list_ops = grep { $_->name !~ /\A(?:null|pushmark)\z/ }
                 _subtree_ops($enteriter);
             @list_ops = grep { $$_ != $$enteriter } @list_ops;
-            my $targ = $array->isa('SoN::IR::Node::PadAccess') ? $array->targ
+            my $targ = $array->isa('SoN::IR::Node::LexicalAccess') ? $array->targ
                 : @list_ops == 1 && $list_ops[0]->name eq 'padav'
                     ? $list_ops[0]->targ
                 : undef;
@@ -20483,7 +20483,7 @@ class SoN::FromOptree 0.01 {
         # the pass took -- `bb;dd;` for perl's `aa;cc;`.
         my ($alias_ref, $temp_list, $named_list);
         if (!$collect && $x_targ =~ /\A\d+\z/ && !$writes_iter) {
-            my $targ = $array->isa('SoN::IR::Node::PadAccess') ? $array->targ
+            my $targ = $array->isa('SoN::IR::Node::LexicalAccess') ? $array->targ
                 : do { my @l = grep { $_->name !~ /\A(?:null|pushmark)\z/ && $$_ != $$enteriter }
                                 _subtree_ops($enteriter);
                        @l == 1 && $l[0]->name eq 'padav' ? $l[0]->targ : undef };
@@ -20568,7 +20568,7 @@ class SoN::FromOptree 0.01 {
                } _alias_list_item_ops($enteriter);
         if ($writes_iter && !$collect) {
             my %body = _loop_body_facts($cv, $enteriter, '');
-            my $targ = $array->isa('SoN::IR::Node::PadAccess') ? $array->targ
+            my $targ = $array->isa('SoN::IR::Node::LexicalAccess') ? $array->targ
                 : do { my @l = grep { $_->name !~ /\A(?:null|pushmark)\z/ && $$_ != $$enteriter }
                                 _subtree_ops($enteriter);
                        @l == 1 && $l[0]->name eq 'padav' ? $l[0]->targ : undef };
@@ -20606,10 +20606,10 @@ class SoN::FromOptree 0.01 {
         # a foreach or grep over them the same. A body that DOES write the
         # alias keeps the slots, which its write-back needs.
         if (!$writes_iter && $array->isa('SoN::IR::Node::ArrayLiteral')
-            && grep { $_->isa('SoN::IR::Node::PadAccess') } $array->v1_inputs->@*) {
+            && grep { $_->isa('SoN::IR::Node::LexicalAccess') } $array->v1_inputs->@*) {
             my @vals = map {
                 my $v = $_;
-                ($v->isa('SoN::IR::Node::PadAccess') && defined $v->targ
+                ($v->isa('SoN::IR::Node::LexicalAccess') && defined $v->targ
                     && ($v->sigil // '$') eq '$' && !$v->place)
                     ? ($sim->lookup($v->targ) // $v) : $v
             } $array->v1_inputs->@*;
@@ -20715,7 +20715,7 @@ class SoN::FromOptree 0.01 {
             && !( $array->can('operation') && $array->operation eq 'ArrayLiteral'
                   && scalar( $array->v1_inputs->@* ) == 1
                   && $array->v1_inputs->[0]->can('operation')
-                  && $array->v1_inputs->[0]->operation eq 'PadAccess'
+                  && $array->v1_inputs->[0]->operation eq 'LexicalAccess'
                   && !$array->v1_inputs->[0]->place );
         _pin($sim, $elem) if $at_write;
         $sim->define($x_targ, $elem);
@@ -20878,7 +20878,7 @@ class SoN::FromOptree 0.01 {
             if $x_targ !~ /\A\d+\z/
             && _iterator_references($cv, $loop_root, $x_targ);
         my $iter_slot = sub {
-            $factory->make('PadAccess', targ => $x_targ,
+            $factory->make('LexicalAccess', targ => $x_targ,
                 do { my ($sg, $sy) = _padparts($cv, $x_targ);
                      (sigil => $sg, symbol => $sy) },
                 ($SHARED_SLOTS && $SHARED_SLOTS->{$x_targ} ? (shared => 1) : ()),
@@ -20947,7 +20947,7 @@ class SoN::FromOptree 0.01 {
         # reading the array mid-pass.
         my $store_item = sub ( $s, $new ) {
             # (undef: a version of the slot, _place -- its new string is the slot read after it)
-            $new //= $factory->make('PadAccess', targ => $x_targ,
+            $new //= $factory->make('LexicalAccess', targ => $x_targ,
                 do { my ($sg, $sy) = _padparts($cv, $x_targ); (sigil => $sg, symbol => $sy) },
                 ($SHARED_SLOTS && $SHARED_SLOTS->{$x_targ} ? (shared => 1) : ()),
                 mem => $s->memory);
@@ -20980,15 +20980,15 @@ class SoN::FromOptree 0.01 {
                 # just made. Every version of the slot stored its item (_place).
                 my $m = $s->memory;
                 return if $hooked && defined $m && (
-                    $new->isa('SoN::IR::Node::PadAccess') && ( $new->targ // q{} ) eq $x_targ
+                    $new->isa('SoN::IR::Node::LexicalAccess') && ( $new->targ // q{} ) eq $x_targ
                         && defined $new->mem_in && $new->mem_in->resolved == $m->resolved
                     || $m->operation eq 'Assign' && $m->inputs->[1]->resolved == $new->resolved
                         && do { my $lv = $m->inputs->[0];
-                            $lv isa SoN::IR::Node::PadAccess ? ( $lv->targ // q{} ) eq $x_targ
+                            $lv isa SoN::IR::Node::LexicalAccess ? ( $lv->targ // q{} ) eq $x_targ
                             : $lv isa SoN::IR::Node::Subscript && $lv->v1_inputs->[0] == $array && $lv->v1_inputs->[1] == $i_phi } );
                 $store_item->($s, $new);
                 if ($hooked) {
-                    my $slot = $factory->make('PadAccess', targ => $x_targ,
+                    my $slot = $factory->make('LexicalAccess', targ => $x_targ,
                         do { my ($sg, $sy) = _padparts($cv, $x_targ); (sigil => $sg, symbol => $sy) },
                         ($SHARED_SLOTS && $SHARED_SLOTS->{$x_targ} ? (shared => 1) : ()),
                         mem => $s->memory);
@@ -21096,7 +21096,7 @@ class SoN::FromOptree 0.01 {
                 && $array->operation eq 'ArrayLiteral'
                 && scalar($array->v1_inputs->@*) == 1
                 && $array->v1_inputs->[0]->can('operation')
-                && $array->v1_inputs->[0]->operation eq 'PadAccess'
+                && $array->v1_inputs->[0]->operation eq 'LexicalAccess'
                 # (a place is stored through, below: the variable itself)
                 && !$array->v1_inputs->[0]->place) {
                 # (CARRIED ROUND THE LOOP like any variable the body writes:
@@ -21158,7 +21158,7 @@ class SoN::FromOptree 0.01 {
                 my $wrapper = $array->can('operation') && $array->operation eq 'ArrayLiteral'
                     && scalar( $array->v1_inputs->@* ) == 1
                     && $array->v1_inputs->[0]->can('operation')
-                    && $array->v1_inputs->[0]->operation eq 'PadAccess'
+                    && $array->v1_inputs->[0]->operation eq 'LexicalAccess'
                     && !$array->v1_inputs->[0]->place;
                 # (A BLOCK THAT STORES NOTHING appends the value: nothing runs
                 # between the read and grep's return that could change it,
@@ -21234,7 +21234,7 @@ class SoN::FromOptree 0.01 {
                     Modulo       Multiply     Negate       Not
                     NotMatch     NumCmp       NumEq        NumGe
                     NumGt        NumLe        NumLt        NumNe
-                    Or           PadAccess    Phi          Power
+                    Or           LexicalAccess    Phi          Power
                     Ref          RefType      RegexCapture RegexMatch
                     RegexSubst   Repeat       RightShift   StrCmp
                     StrEq        StrGe        StrGt        StrLe
@@ -23253,7 +23253,7 @@ class SoN::FromOptree 0.01 {
         while (defined(my $n = shift @todo)) {
             next if $seen{refaddr $n}++;
             next if $n->isa('SoN::IR::Node::Constant');
-            next if $n->isa('SoN::IR::Node::PadAccess') && $n->sigil eq '$';
+            next if $n->isa('SoN::IR::Node::LexicalAccess') && $n->sigil eq '$';
             return 0 unless $n->isa('SoN::IR::Node::Phi')
                          || $n->isa('SoN::IR::Node::BinOp');
             push @todo, grep { defined } $n->v1_inputs->@*;
@@ -23815,7 +23815,7 @@ class SoN::FromOptree 0.01 {
                 $true_val->stamp, $false_val->stamp);
         }
         # TWO ARMS OF ONE ARRAY OR HASH, as _make_ternary joins them: a
-        # `my @e;` is a pad PadAccess whose stamp comes later, and the
+        # `my @e;` is a pad LexicalAccess whose stamp comes later, and the
         # Unknown rebind was counted -- `@e = (7, 8) if $f` printed 2 (U4).
         else {
             my %j = SoN::FromOptree::StackSim::_joined_stamp($true_val, $false_val);
@@ -23846,7 +23846,7 @@ class SoN::FromOptree 0.01 {
         $sim->define($_, _undef_constant($factory))
             for grep { /\A\d+\z/ && defined $arm->{$_} && !defined $base->{$_}
                        && !$arm->{$_}->isa('SoN::IR::Node::FieldAccess')
-                       && !($arm->{$_}->isa('SoN::IR::Node::PadAccess')
+                       && !($arm->{$_}->isa('SoN::IR::Node::LexicalAccess')
                             && !$arm->{$_}->v1_inputs->@*) }
                 sort _scope_key_order keys %$arm;
         return;
@@ -23858,7 +23858,7 @@ class SoN::FromOptree 0.01 {
     sub _arm_my_skip_value ($factory, $targ, $armv) {
         return undef unless defined $armv && $targ =~ /\A\d+\z/
             && !$armv->isa(q{SoN::IR::Node::FieldAccess})
-            && !($armv->isa(q{SoN::IR::Node::PadAccess}) && !$armv->v1_inputs->@*);
+            && !($armv->isa(q{SoN::IR::Node::LexicalAccess}) && !$armv->v1_inputs->@*);
         return _arm_intro_skip_value($factory, $targ);
     }
     $SoN::FromOptree::StackSim::ONE_SIDED = \&_arm_my_skip_value;
@@ -24541,7 +24541,7 @@ class SoN::FromOptree 0.01 {
             # A CAPTURED SCALAR HOLDING A REFERENCE is no aggregate: the
             # element is the referent's, which the closure and its maker
             # share (`$dv->{$n} //= 1`, chalk's EmitHelpers).
-            if ($root->isa('SoN::IR::Node::PadAccess') && !$root->shared
+            if ($root->isa('SoN::IR::Node::LexicalAccess') && !$root->shared
                 && $root->targ && ($root->sigil // '') ne '$') {
                 my $pn = eval { $cv->PADLIST->ARRAYelt(0)->ARRAYelt($root->targ) };
                 die "GAP: `$spelling` into an element of an aggregate an anon"
@@ -24681,7 +24681,7 @@ class SoN::FromOptree 0.01 {
             my ($set_sim, $if_node) = $branch->($test_of->($current));
             my $rhs = $walk_rhs->($set_sim);
             my $slot = sub ($s) {
-                $factory->make('PadAccess', targ => $targ,
+                $factory->make('LexicalAccess', targ => $targ,
                     do { my ($sg, $sy) = _padparts($cv, $targ);
                          (sigil => $sg, symbol => $sy) },
                     ($ctx->{shared_lexicals}{$targ} ? (shared => 1) : ()),
@@ -25528,7 +25528,7 @@ class SoN::FromOptree 0.01 {
                 # : undef)`, and a later `$f[0] = 5` stored through that.
                 my $storage = sub ($v) {
                     defined $v && ($v->isa('SoN::IR::Node::FieldAccess')
-                        || $v->isa('SoN::IR::Node::PadAccess'));
+                        || $v->isa('SoN::IR::Node::LexicalAccess'));
                 };
                 $fv //= $tv if $storage->($tv);
                 $tv //= $fv if $storage->($fv);
@@ -27362,7 +27362,7 @@ class SoN::FromOptree 0.01 {
         return 'aggregate' if $op =~ /\A(?:ArrayLiteral|HashLiteral|ArgsSource)\z/;
         return 'aggregate' if $sigil eq '@' || $sigil eq '%';
         return 'package'   if $op eq 'EntryDef';
-        if ($op eq 'PadAccess') {
+        if ($op eq 'LexicalAccess') {
             return 'memory' if $node->shared || ( $node->v1_inputs // [] )->@*;
             return 'memory' if $node->targ && $ctx->{addr_taken}{ $node->targ };
             return 'ssa';
@@ -27374,7 +27374,7 @@ class SoN::FromOptree 0.01 {
     # @a` (its pad entry, or the literal it is bound to), an `our @a`.
     sub _is_array_variable ($node) {
         my $op = $node->operation;
-        return 0 unless $op eq 'PadAccess' || $op eq 'EntryDef'
+        return 0 unless $op eq 'LexicalAccess' || $op eq 'EntryDef'
             || ( $op eq 'ArrayLiteral' && defined $node->symbol );
         return ( $node->sigil // '' ) eq '@' ? 1 : 0;
     }
@@ -27385,7 +27385,7 @@ class SoN::FromOptree 0.01 {
     sub _flattens ($node) {
         my $sigil = $node->can('sigil') ? ( $node->sigil // '' ) : '';
         return 1 if ( $sigil eq '@' || $sigil eq '%' )
-            && $node->operation =~ /\A(?:PadAccess|EntryDef|PostfixDeref)\z/;
+            && $node->operation =~ /\A(?:LexicalAccess|EntryDef|PostfixDeref)\z/;
         return _is_aggregate_node($node) ? 1 : 0;
     }
 
@@ -27393,17 +27393,17 @@ class SoN::FromOptree 0.01 {
     #
     # True when a list-assign LHS operand names ONE scalar whose new value is
     # carried by an SSA scope binding rather than by the Assign node itself.
-    # That is the pad slot (PadAccess) and the package scalar (EntryDef); an
+    # That is the pad slot (LexicalAccess) and the package scalar (EntryDef); an
     # element target is a Subscript, whose store the Assign already expresses.
     #
     # STRUCTURAL, not a name list. The sigil is the discriminator because it is
     # what decides positional correspondence: `($a,$b) = (1,2)` binds two
     # scalars one-for-one, while an `@` or `%` target flattens and has no
-    # position. A EntryDef carries its sigil for the same reason a PadAccess
+    # position. A EntryDef carries its sigil for the same reason a LexicalAccess
     # does -- one stash holds `$g` and `@g` as unrelated variables.
     sub _is_scalar_rebind_target ($node) {
         return 0 unless $node
-            && ( $node->isa('SoN::IR::Node::PadAccess')
+            && ( $node->isa('SoN::IR::Node::LexicalAccess')
               || $node->isa('SoN::IR::Node::EntryDef') );
         my $sigil = $node->can('sigil') ? $node->sigil : undef;
         return defined $sigil && $sigil eq '$' ? 1 : 0;
@@ -27432,7 +27432,7 @@ class SoN::FromOptree 0.01 {
             stamp => SoN::IR::Stamp->new(type => 'Array'));
     }
 
-    # Create PadAccess or FieldAccess depending on whether it's a class field
+    # Create LexicalAccess or FieldAccess depending on whether it's a class field
     # _declare($factory, $pad_node, $value) -- build a VarDecl, and give the
     # declaration TARGET the declared value's type.
     #
@@ -27443,7 +27443,7 @@ class SoN::FromOptree 0.01 {
     #
     #     my $f = "abc$$";
     #       Concat    stamp=Str       the value
-    #       PadAccess stamp=Unknown   the slot bound to it
+    #       LexicalAccess stamp=Unknown   the slot bound to it
     #
     # ONLY WHERE THE VALUE HAS ONE: a declaration whose value is itself untyped
     # leaves the slot untyped. Inventing a type is the change that improves a
@@ -27484,7 +27484,7 @@ class SoN::FromOptree 0.01 {
     # in-place op (s///, tr///, chop, chomp, op=, a match, an alias) whose
     # subject or target is a targ asks it first: a field is read at its
     # version (_field_now) and stored by an Assign into this place
-    # (_field_store), never a PadAccess of the targ (audit 12, V2).
+    # (_field_store), never a LexicalAccess of the targ (audit 12, V2).
     sub _field_slot ($cv, $targ, $factory) {
         my $lv = _make_pad_or_field( $cv, $targ, $factory );
         return $lv isa SoN::IR::Node::FieldAccess ? $lv : undef;
@@ -27529,7 +27529,7 @@ class SoN::FromOptree 0.01 {
     # as in the main walker's s///; bound to the node, a foreach over a list that
     # is not a place stored `1` into its iterator and item for `Xb` (audit 13, W1).
     sub _slot_now ($sim, $factory, $slot) {
-        return $factory->make('PadAccess', targ => $slot->targ, sigil => $slot->sigil, symbol => $slot->symbol,
+        return $factory->make('LexicalAccess', targ => $slot->targ, sigil => $slot->sigil, symbol => $slot->symbol,
             ( $slot->shared ? ( shared => 1 ) : () ), mem => $sim->memory);
     }
 
@@ -27562,7 +27562,7 @@ class SoN::FromOptree 0.01 {
         # Scalar -- strictly WIDER than what the body proves. Measured: it
         # broke t/wire-backward-inference.t in exactly that way.
         my ($sigil, $symbol) = _padparts($cv, $targ);
-        return $factory->make('PadAccess',
+        return $factory->make('LexicalAccess',
             targ => $targ, sigil => $sigil, symbol => $symbol,
             ($SHARED_SLOTS && $SHARED_SLOTS->{$targ} ? (shared => 1) : ()));
     }
@@ -27703,7 +27703,7 @@ class SoN::FromOptree 0.01 {
                 return _pad_scalar_now( $cv, $targ, $sim, $factory, $ctx ) // die "GAP: a chomp/chop of an assignment to a"
                     . " demoted scalar with no memory here is not yet lowered\n" if $ctx->{addr_taken}{$targ};
                 my ( $sg, $sy ) = _padparts( $cv, $targ );
-                return $factory->make( 'PadAccess', targ => $targ, sigil => $sg, symbol => $sy,
+                return $factory->make( 'LexicalAccess', targ => $targ, sigil => $sg, symbol => $sy,
                     ( $ctx->{shared_lexicals}{$targ} ? ( shared => 1 ) : () ) );
             }
         }
@@ -27733,7 +27733,7 @@ class SoN::FromOptree 0.01 {
             return $node;
         }
 
-        if ($subject->isa('SoN::IR::Node::PadAccess')
+        if ($subject->isa('SoN::IR::Node::LexicalAccess')
                 && $ADDR_TAKEN && $ADDR_TAKEN->{ $subject->targ }) {
             # A DEMOTED SLOT IS STORED, not bound -- sassign's rule. Its reads
             # go through memory, so a bound trim reached none of them and
@@ -27741,7 +27741,7 @@ class SoN::FromOptree 0.01 {
             # call printed abcabc for perl's abcab. The subject is the read
             # at the current memory version; the trim is stored back there.
             my $node = $make->($subject);
-            my $loc  = $factory->make('PadAccess',
+            my $loc  = $factory->make('LexicalAccess',
                 targ   => $subject->targ,
                 sigil  => $subject->sigil,
                 symbol => $subject->symbol,
@@ -27752,11 +27752,11 @@ class SoN::FromOptree 0.01 {
             return $node;
         }
 
-        if ($subject->isa('SoN::IR::Node::PadAccess')) {
+        if ($subject->isa('SoN::IR::Node::LexicalAccess')) {
             # THE SUBJECT IS THE SLOT'S LIVE VALUE, NOT A FRESH READ. chomp's
             # operand carries OPf_MOD (`padsv sRM`) -- genuinely, since chomp
             # does write -- and the padsv handler answers that by pushing an
-            # UNBOUND PadAccess. So the Chomp read a node nothing defines, and
+            # UNBOUND LexicalAccess. So the Chomp read a node nothing defines, and
             # `my $s = "ab\n"` vanished from the graph: the emitted program
             # chomped an undeclared variable and printed the empty string.
             my $bound = $sim->lookup($subject->targ);
@@ -28146,7 +28146,7 @@ class SoN::FromOptree 0.01 {
         # gv), and searching every kid substituted into $x instead of $_.
         # A CLASS FIELD IS THE INSTANCE'S STORAGE, not a pad slot: its subject
         # is the field read now and the new string is stored into the field
-        # (_field_slot). As a PadAccess of its targ the field was never written
+        # (_field_slot). As a LexicalAccess of its targ the field was never written
         # (audit 12, V2: `$n =~ s/a/A/; $n` was `ab`).
         my $field_targ = $targ
             || ( $op->flags & B::OPf_STACKED() ) && _assigned_my_targ( $op->first );
@@ -28250,16 +28250,16 @@ class SoN::FromOptree 0.01 {
             # every other read of one. `_address_taken` demotes a destructive
             # s///'s targ, so `$sim->lookup` is empty here by design -- the
             # slot's value lives in memory, not in a binding -- and a bare
-            # PadAccess would be a location node with no version, which is not
+            # LexicalAccess would be a location node with no version, which is not
             # the shape the rest of the demotion path builds:
             #
-            #     my $x=5; my $r=\$x; $$r=9   every PadAccess in=[memory-or-store]
+            #     my $x=5; my $r=\$x; $$r=9   every LexicalAccess in=[memory-or-store]
             #
             # Without the memory input two reads either side of a store
             # hash-cons into ONE node, which is the defect the version exists to
             # prevent.
             $target = $targ
-                ? $factory->make('PadAccess',
+                ? $factory->make('LexicalAccess',
                     targ => $targ,
                     do { my ($sg, $sy) = _padparts($cv, $targ);
                          (sigil => $sg, symbol => $sy) },
@@ -28565,7 +28565,7 @@ class SoN::FromOptree 0.01 {
             # otherwise absent, which is the pad case.
             # THE SLOT ITSELF, not a pad read that is merely its value:
             # `(my $t = $s) =~ s///` reads $s and writes $t.
-            my $in_place = $target->isa('SoN::IR::Node::PadAccess')
+            my $in_place = $target->isa('SoN::IR::Node::LexicalAccess')
                 && ($target->targ // q{}) eq $scope_key;
             if ($in_place) {
                 _place($sim, $node);
@@ -28851,7 +28851,7 @@ class SoN::FromOptree 0.01 {
         # _reread_alias_lists)
         # (a `my` one a sub reaches is read with no version, live: made at
         # one, after the later items)
-        if ( $n =~ /\A(?:pad|rv2)[ah]v\z/ && ( defined $top->mem_in || $top->operation eq 'PadAccess' && $top->shared ) && $top->operation =~ /\A(?:EntryDef|PadAccess|PostfixDeref|CellRead|FieldAccess)\z/
+        if ( $n =~ /\A(?:pad|rv2)[ah]v\z/ && ( defined $top->mem_in || $top->operation eq 'LexicalAccess' && $top->shared ) && $top->operation =~ /\A(?:EntryDef|LexicalAccess|PostfixDeref|CellRead|FieldAccess)\z/
              || $n eq 'values' && $top->operation eq 'Call' && ( $top->name // '' ) eq 'values' && defined $top->mem_in ) {
             $AGG_OPERAND{$$op} = { %d };   # (its own note: the others' rules re-read what $ALIAS_OPERAND names)
             return;
@@ -28883,8 +28883,8 @@ class SoN::FromOptree 0.01 {
         my @st = $n->stamp ? ( stamp => $n->stamp ) : ();
         my $op = $n->operation;
         return $factory->make('EntryDef', package => $n->package, sigil => $n->sigil, symbol => $n->symbol, mem => $mem, @st) if $op eq 'EntryDef';
-        return $factory->make('PadAccess', targ => $n->targ, sigil => $n->sigil, symbol => $n->symbol,
-            ( $n->shared ? ( shared => 1 ) : () ), mem => $mem) if $op eq 'PadAccess';
+        return $factory->make('LexicalAccess', targ => $n->targ, sigil => $n->sigil, symbol => $n->symbol,
+            ( $n->shared ? ( shared => 1 ) : () ), mem => $mem) if $op eq 'LexicalAccess';
         return $factory->make('Subscript', kind => $n->kind, inputs => [ $n->v1_inputs->@[ 0, 1 ] ], mem => $mem, @st) if $op eq 'Subscript';
         return $factory->make('PostfixDeref', sigil => $n->sigil, inputs => [ $n->v1_inputs->[0] ], mem => $mem, @st) if $op eq 'PostfixDeref';
         return $factory->make('FieldAccess', field_index => $n->field_index, field_stash => $n->field_stash, mem => $mem) if $op eq 'FieldAccess';
@@ -28899,7 +28899,7 @@ class SoN::FromOptree 0.01 {
     sub _stored_since ($mem, $since) {
         for ( my ( $m, $n ) = ( $mem, 0 ); blessed($m) && $n < 10000; $m = $m->can('mem_in') ? $m->mem_in : undef, $n++ ) {
             return 0 if blessed($since) && refaddr($m) == refaddr($since);
-            return 1 unless $m->operation =~ /\A(?:Subscript|Exists|PostfixDeref|Count|RefType|EntryDef|PadAccess|FieldAccess|CellRead|Slice)\z/;
+            return 1 unless $m->operation =~ /\A(?:Subscript|Exists|PostfixDeref|Count|RefType|EntryDef|LexicalAccess|FieldAccess|CellRead|Slice)\z/;
         }
         return 1;
     }
@@ -28929,7 +28929,7 @@ class SoN::FromOptree 0.01 {
         if ( $ctx->{addr_taken}{$targ} ) {
             return undef unless defined $mem;
             my ( $sg, $sy ) = _padparts( $cv, $targ );
-            return $factory->make('PadAccess', targ => $targ, sigil => $sg, symbol => $sy,
+            return $factory->make('LexicalAccess', targ => $targ, sigil => $sg, symbol => $sy,
                 ( $ctx->{shared_lexicals}{$targ} ? ( shared => 1 ) : () ), mem => $mem);
         }
         my $slot = _make_pad_or_field( $cv, $targ, $factory );
@@ -29009,7 +29009,7 @@ class SoN::FromOptree 0.01 {
                 # where the list is used: a call's new key there is a key the
                 # list never held -- its reshape counts too)
                 my $live = $s->name eq 'padhv' && ( $AGG_OPERAND{ ${ _strip_null($k) } } // {} )->{node}
-                    && $AGG_OPERAND{ ${ _strip_null($k) } }{node} isa SoN::IR::Node::PadAccess && $AGG_OPERAND{ ${ _strip_null($k) } }{node}->shared;
+                    && $AGG_OPERAND{ ${ _strip_null($k) } }{node} isa SoN::IR::Node::LexicalAccess && $AGG_OPERAND{ ${ _strip_null($k) } }{node}->shared;
                 my @use = $s->name =~ /hv\z/ && _strip_null($k)->name =~ /\A(?:pad|rv2)hv\z/
                     ? ( $live ? @call_all : @call_eff ) : @eff;
                 my $new_key = 0;
@@ -29105,7 +29105,7 @@ class SoN::FromOptree 0.01 {
                         my $then = $old->mem_in // $d->{mem};
                         my $keys = $factory->make('Call', inputs => [$old], dispatch_kind => 'builtin', name => 'keys', want => 'list',
                             stamp => SoN::IR::Stamp->new(type => 'List'), ( defined $then ? ( mem => $then ) : () ));
-                        my $hn = _at_memory( $factory, $old, $mem ) // ( $old->operation eq 'PadAccess' && $old->shared ? $old : undef );
+                        my $hn = _at_memory( $factory, $old, $mem ) // ( $old->operation eq 'LexicalAccess' && $old->shared ? $old : undef );
                         $now = $hn ? $factory->make('Slice', inputs => [ $keys, $hn ], mem => $mem, kind => 'kvhash',
                             stamp => SoN::IR::Stamp->new(type => 'List')) : undef;
                     }
@@ -29854,7 +29854,7 @@ class SoN::FromOptree 0.01 {
     sub _array_copy_here ( $factory, $n ) {
         # (a package or `my` array read whole at a version is a copy already:
         # chalk makes it a new array there)
-        return $n if blessed($n) && ( $n isa SoN::IR::Node::EntryDef || $n isa SoN::IR::Node::PadAccess )
+        return $n if blessed($n) && ( $n isa SoN::IR::Node::EntryDef || $n isa SoN::IR::Node::LexicalAccess )
             && ( $n->sigil // '' ) eq '@' && $n->can('mem_in') && defined $n->mem_in;
         return undef unless blessed($n) && $n isa SoN::IR::Node::PostfixDeref && ( $n->sigil // '' ) eq '@' && $n->mem_operand;
         return $n if $n->copy;
@@ -30563,8 +30563,8 @@ class SoN::FromOptree 0.01 {
     # Get the variable name for a pad index.
     #
     # When a usable pad name is unavailable (anonymous/temporary slots), the
-    # fallback name is suffixed with the targ. PadAccess identity is keyed on
-    # varname (not targ -- see PadAccess::content_hash), so the suffix keeps
+    # fallback name is suffixed with the targ. LexicalAccess identity is keyed on
+    # varname (not targ -- see LexicalAccess::content_hash), so the suffix keeps
     # distinct unnamed slots distinct rather than collapsing them all to '$?'.
     # _reads_memory_cone($node) -- may the value of $node change when memory
     # does? True unless its cone is constants, literals and pure operators.
@@ -30580,7 +30580,7 @@ class SoN::FromOptree 0.01 {
                 || $n->isa('SoN::IR::Node::HashLiteral')
                 || $n->isa('SoN::IR::Node::BinOp')
                 || $n->isa('SoN::IR::Node::Phi')
-                || ( $n->isa('SoN::IR::Node::PadAccess') && !$n->v1_inputs->@* );
+                || ( $n->isa('SoN::IR::Node::LexicalAccess') && !$n->v1_inputs->@* );
             push @todo, grep { defined } $n->v1_inputs->@*;
         }
         return 0;
@@ -30615,7 +30615,7 @@ class SoN::FromOptree 0.01 {
                 || $n->isa('SoN::IR::Node::Coerce')
                 || $n->isa('SoN::IR::Node::TernaryExpr')
                 || $n->isa('SoN::IR::Node::Phi')
-                || ( $n->isa('SoN::IR::Node::PadAccess') && !$n->v1_inputs->@* );
+                || ( $n->isa('SoN::IR::Node::LexicalAccess') && !$n->v1_inputs->@* );
             push @todo, grep { defined } $n->v1_inputs->@*;
         }
         return 1;
@@ -30646,7 +30646,7 @@ class SoN::FromOptree 0.01 {
         # slot empty: `sub g ($v) { defined($v) ? f($v) : 'u' }` answered
         # 'u' for every argument.
         if ($ctx->{addr_taken}{$targ}) {
-            my $loc = $factory->make('PadAccess',
+            my $loc = $factory->make('LexicalAccess',
                 targ => $targ,
                 do { my ($sg, $sy) = _padparts($cv, $targ);
                      (sigil => $sg, symbol => $sy) },
@@ -30749,7 +30749,7 @@ class SoN::FromOptree 0.01 {
 
         # A PAD NAME WITH NO RECOGNISABLE SIGIL. Measured across base+comp:
         # zero of 424 named nodes reach this, so it is a hole rather than a
-        # live case -- but PadAccess now REQUIRES a sigil (the node is
+        # live case -- but LexicalAccess now REQUIRES a sigil (the node is
         # hash-consed by content, and `$_` and `@_` would otherwise merge), so
         # falling through would raise an internal error inside the node
         # constructor instead of a named refusal here.

@@ -31,9 +31,9 @@ Output:
 
 ```
 %0 = Start
-%1 = PadAccess(targ: 1, name: '$x')
+%1 = LexicalAccess(targ: 1, name: '$x')
 %2 = Multiply(%1, %1)
-%3 = PadAccess(targ: 2, name: '$y')
+%3 = LexicalAccess(targ: 2, name: '$y')
 %4 = Multiply(%3, %3)
 %5 = Add(%2, %4)
 %6 = Return(%0, %5)

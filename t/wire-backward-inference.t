@@ -40,7 +40,7 @@ sub node_in ($wire, $graph, $op, %match) {
 subtest 'a parameter is typed by what its body does with it' => sub {
     my $wire = wire_for('sub add1 { my ($x) = @_; return $x + 1 } print add1(5), "\n";',
                         'param_num');
-    my $pad = node_in($wire, 'main::add1', 'PadAccess', symbol => 'x');
+    my $pad = node_in($wire, 'main::add1', 'LexicalAccess', symbol => 'x');
     ok defined $pad, 'the $x read exists' or return;
     is $pad->{stamp}, 'Num', '`$x + 1` types $x as Num';
 };
@@ -50,7 +50,7 @@ subtest 'a parameter is typed by what its body does with it' => sub {
 subtest 'numeric context gives Num, not Int' => sub {
     my $wire = wire_for('sub add1 { my ($x) = @_; return $x + 1 } print add1(5), "\n";',
                         'param_notint');
-    my $pad = node_in($wire, 'main::add1', 'PadAccess', symbol => 'x');
+    my $pad = node_in($wire, 'main::add1', 'LexicalAccess', symbol => 'x');
     ok defined $pad, 'the $x read exists' or return;
     isnt $pad->{stamp}, 'Int', 'not narrowed to Int -- add1(0.5) is legal';
 };
@@ -59,7 +59,7 @@ subtest 'numeric context gives Num, not Int' => sub {
 subtest 'string context types the parameter Str' => sub {
     my $wire = wire_for('sub tag { my ($s) = @_; return $s . "!" } print tag("a"), "\n";',
                         'param_str');
-    my $pad = node_in($wire, 'main::tag', 'PadAccess', symbol => 's');
+    my $pad = node_in($wire, 'main::tag', 'LexicalAccess', symbol => 's');
     ok defined $pad, 'the $s read exists' or return;
     is $pad->{stamp}, 'Str', '`$s . "!"` types $s as Str';
 };
@@ -93,7 +93,7 @@ my $a = Adder->new(n => 1); print $a->inc, "\n";';
 subtest 'an unconstrained parameter stays Unknown' => sub {
     my $wire = wire_for('sub id { my ($x) = @_; return $x } print id(5), "\n";',
                         'unconstrained');
-    my $pad = node_in($wire, 'main::id', 'PadAccess', symbol => 'x');
+    my $pad = node_in($wire, 'main::id', 'LexicalAccess', symbol => 'x');
     ok defined $pad, 'the $x read exists' or return;
     is $pad->{stamp}, 'Unknown',
         'a parameter nothing constrains is still Unknown';
@@ -150,7 +150,7 @@ subtest 'requirements from several uses are met, not raced' => sub {
     ) {
         my $wire = wire_for($src, 'ord' . length($src));
         my ($sub) = grep { !/__PROGRAM__/ } keys $wire->{methods}->%*;
-        my $pad = node_in($wire, $sub, 'PadAccess', symbol => 'x');
+        my $pad = node_in($wire, $sub, 'LexicalAccess', symbol => 'x');
         ok defined $pad, 'the $x read exists' or next;
         is $pad->{stamp}, 'Num',
             'meet(Str, Num) = Num regardless of which use comes first';
@@ -179,7 +179,7 @@ subtest 'requirements from several uses are met, not raced' => sub {
 # The two ASSIGNMENT forms are what copy.
 #
 # So the reassignment rebinds the slot to the shift result, later reads resolve
-# to THAT value, and the PadAccess left over from the first declaration has no
+# to THAT value, and the LexicalAccess left over from the first declaration has no
 # consumer but its own Assign. Backward inference correctly does not type it:
 # there is no use to infer from. The sub still returns Add stamped Num, which
 # matches perl's 6.
@@ -195,7 +195,7 @@ subtest 'a slot with no reader is left untyped, and that is correct' => sub {
     my @nodes = $wire->{methods}{$sub}{nodes}->@*;
     my %by    = map { $_->{id} => $_ } @nodes;
 
-    my ($pad) = grep { $_->{op} eq 'PadAccess' } @nodes;
+    my ($pad) = grep { $_->{op} eq 'LexicalAccess' } @nodes;
     ok $pad, 'the leftover declaration slot exists' or return;
     my @consumers = grep { grep { $_ == $pad->{id} } ($_->{inputs} // [])->@* }
                     @nodes;

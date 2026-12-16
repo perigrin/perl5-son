@@ -1,4 +1,4 @@
-# ABOUTME: Tests the PadAccess cross-graph identity contract (Phase 4b-2).
+# ABOUTME: Tests the LexicalAccess cross-graph identity contract (Phase 4b-2).
 # ABOUTME: A pad slot's identity must be its variable name, not the CV-local pad index.
 
 use v5.42.0;
@@ -18,11 +18,11 @@ use SoN::FromOptree;
 # Decision (4b-2): identity = varname + inputs; targ is NOT identity-bearing.
 # ---------------------------------------------------------------------------
 
-# Helper: pull the PadAccess node for a given varname out of a translated graph.
-sub padaccess_for ($coderef, $varname) {
+# Helper: pull the LexicalAccess node for a given varname out of a translated graph.
+sub lexical_access_for ($coderef, $varname) {
     my $graph = SoN::FromOptree->translate($coderef);
     my @hits  = grep {
-        $_->operation eq 'PadAccess' && ( $_->sigil // '' ) . ( $_->symbol // '' ) eq $varname
+        $_->operation eq 'LexicalAccess' && ( $_->sigil // '' ) . ( $_->symbol // '' ) eq $varname
     } $graph->nodes->@*;
     return @hits ? $hits[0] : undef;
 }
@@ -33,11 +33,11 @@ subtest 'identical reads at different pad indices share identity' => sub {
     my $plain   = sub { my $x = 5; return $x + 1; };
     my $shifted = sub { my $junk = 9; my $x = 5; return $x + 1; };
 
-    my $p = padaccess_for($plain,   '$x');
-    my $s = padaccess_for($shifted, '$x');
+    my $p = lexical_access_for($plain,   '$x');
+    my $s = lexical_access_for($shifted, '$x');
 
-    ok(defined $p, 'plain has a PadAccess for $x');
-    ok(defined $s, 'shifted has a PadAccess for $x');
+    ok(defined $p, 'plain has a LexicalAccess for $x');
+    ok(defined $s, 'shifted has a LexicalAccess for $x');
 
     isnt($p && $p->targ, $s && $s->targ,
         'the two reads DO have different pad indices (the instability)');
@@ -51,11 +51,11 @@ subtest 'distinctly named lexicals keep distinct identity' => sub {
     # variables. $a and $b are distinct slots with distinct names.
     my $two = sub { my $a = 2; my $b = 3; return $a * $b; };
 
-    my $na = padaccess_for($two, '$a');
-    my $nb = padaccess_for($two, '$b');
+    my $na = lexical_access_for($two, '$a');
+    my $nb = lexical_access_for($two, '$b');
 
-    ok(defined $na, 'has a PadAccess for $a');
-    ok(defined $nb, 'has a PadAccess for $b');
+    ok(defined $na, 'has a LexicalAccess for $a');
+    ok(defined $nb, 'has a LexicalAccess for $b');
 
     isnt($na && $na->content_hash, $nb && $nb->content_hash,
         'different variable names produce different identity');

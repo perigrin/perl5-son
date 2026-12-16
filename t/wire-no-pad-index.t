@@ -26,18 +26,18 @@ sub nodes ( $w ) {
 
 # `targ` IS PERL'S SCRATCHPAD INDEX -- which pad slot a lexical occupies in one
 # CV. It is an artifact of how perl stores locals, says nothing about what a
-# program means, and PadAccess::content_hash deliberately excludes it: pad
+# program means, and LexicalAccess::content_hash deliberately excludes it: pad
 # indices are CV-local and unstable across compilation units, so two
 # semantically identical reads at different indices MUST hash-cons together.
 #
 # Shipping it invited a consumer to key on a number the producer itself calls
 # unstable. Nothing behavioral read it -- measured, the only node-level readers
 # were the text renderer (diagnostics) and the serializer.
-subtest 'a PadAccess does not ship its pad index' => sub {
+subtest 'a LexicalAccess does not ship its pad index' => sub {
     my $w = wire( 'my $r; { my $x = 5; $r = \$x; $x = 9; print $x; }', 'noindex' );
-    my @pads = grep { ( $_->{op} // '' ) eq 'PadAccess' } nodes($w)->@*;
+    my @pads = grep { ( $_->{op} // '' ) eq 'LexicalAccess' } nodes($w)->@*;
 
-    ok scalar(@pads), 'the graph has PadAccess nodes' or return;
+    ok scalar(@pads), 'the graph has LexicalAccess nodes' or return;
     is scalar( grep { exists $_->{fields}{targ} } @pads ), 0,
         'none of them carry a targ';
     is scalar( grep { defined $_->{fields}{symbol} } @pads ), scalar(@pads),
@@ -53,8 +53,8 @@ subtest 'shadowed lexicals stay distinct without the index' => sub {
 { my $x = 5; $r1 = \$x; $x = 9; print $x; }
 { my $x = 7; $r2 = \$x; $x = 3; print $x; }', 'shadow' );
 
-    my @pads = grep { ( $_->{op} // '' ) eq 'PadAccess' } nodes($w)->@*;
-    ok scalar(@pads) > 1, 'several PadAccess nodes' or return;
+    my @pads = grep { ( $_->{op} // '' ) eq 'LexicalAccess' } nodes($w)->@*;
+    ok scalar(@pads) > 1, 'several LexicalAccess nodes' or return;
 
     my %ids = map { $_->{id} => 1 } @pads;
     is scalar( keys %ids ), scalar(@pads),

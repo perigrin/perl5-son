@@ -77,7 +77,7 @@ SRC
 # show as the wrong content rather than as a syntax error.
 #
 # LIST CONTEXT, NOT SCALAR. `my $r = <FH>` loses its binding entirely in the
-# producer -- measured, the graph holds an unbound `PadAccess $s` and the
+# producer -- measured, the graph holds an unbound `LexicalAccess $s` and the
 # readline's value reaches nothing -- which is a separate defect with its own
 # test (t/from-optree-scalar-readline-binds.t). A case that fails for two
 # reasons proves neither.

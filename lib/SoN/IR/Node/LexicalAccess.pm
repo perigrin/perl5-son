@@ -6,7 +6,7 @@ use experimental 'class';
 
 use SoN::IR::Node::Access;
 
-class SoN::IR::Node::PadAccess :isa(SoN::IR::Node::Access) {
+class SoN::IR::Node::LexicalAccess :isa(SoN::IR::Node::Access) {
     field $targ    :param :reader;
     # THE PARTS, NOT THE BLOB. This carried the whole spelling as one string
     # ('@a'), which forced every consumer to re-parse it -- two hand-rolled
@@ -34,7 +34,7 @@ class SoN::IR::Node::PadAccess :isa(SoN::IR::Node::Access) {
     field $fresh_each_pass :param :reader = 0;
 
     # BOTH REQUIRED, and the sigil is the load-bearing half. This node is
-    # hash-consed by content, so two PadAccess nodes with the same symbol and
+    # hash-consed by content, so two LexicalAccess nodes with the same symbol and
     # no sigil ARE THE SAME NODE -- `$_` and `@_` would silently become one.
     # That is the collision the stash-key work hit from the other direction:
     # one stash holds `$x` and `@x` as unrelated variables.
@@ -42,7 +42,7 @@ class SoN::IR::Node::PadAccess :isa(SoN::IR::Node::Access) {
     # EntryDef has required its sigil since it was written. This did not, and
     # a guarantee enforced at only one end of a wire is a convention rather
     # than a contract -- the chalk deserializer dies on a sigil-less
-    # PadAccess, so the producer should not be able to emit one.
+    # LexicalAccess, so the producer should not be able to emit one.
     ADJUST {
         # EVERY ACCESS TO A SHARED SLOT IS SHARED, by rule here and not per
         # builder: the s///r and tr///r subject was built without it, so one
@@ -62,14 +62,14 @@ class SoN::IR::Node::PadAccess :isa(SoN::IR::Node::Access) {
         $symbol = $SoN::FromOptree::SHARED_SYMBOL{$targ}
             if $shared && defined $targ && defined $sigil && $sigil eq '$'
             && defined $SoN::FromOptree::SHARED_SYMBOL{$targ};
-        die "PadAccess: a sigil is required (\$_ and \@_ are different"
+        die "LexicalAccess: a sigil is required (\$_ and \@_ are different"
           . " variables, and this node is hash-consed by content)\n"
             unless defined $sigil && length $sigil;
-        die "PadAccess: a symbol is required\n"
+        die "LexicalAccess: a symbol is required\n"
             unless defined $symbol && length $symbol;
     }
 
-    method operation() { 'PadAccess' }
+    method operation() { 'LexicalAccess' }
 
     method content_hash() {
         # Identity is the variable name plus inputs. `targ` (the pad-slot index)
@@ -77,8 +77,8 @@ class SoN::IR::Node::PadAccess :isa(SoN::IR::Node::Access) {
         # identity-bearing: two semantically identical reads at different pad
         # indices must hash-cons together. `targ` is retained as a field for
         # diagnostics / round-trip only (no consumer reads it behaviorally;
-        # PadAccess resolves to its VarDecl via inputs[0]).
-        return join('|', 'PadAccess', "sigil=$sigil", "symbol=$symbol",
+        # LexicalAccess resolves to its VarDecl via inputs[0]).
+        return join('|', 'LexicalAccess', "sigil=$sigil", "symbol=$symbol",
             ($shared ? 'shared' : ()), ($fresh_each_pass ? 'fresh' : ()), $self->_serialize_inputs());
     }
 }

@@ -31,7 +31,7 @@ for my $c (
     [ 'my $top = 5; class P { field $v; ADJUST { $v = $top } method v { $v } } say P->new->v;', 'top' ],
     [ 'class P { my $next = 1; field $id; ADJUST { $id = $next++ } method id { $id } } say P->new->id;', 'next' ],
 ) {
-    ok( ( grep { $_->{op} eq 'PadAccess' && $_->{fields}{symbol} eq $c->[1] && $_->{fields}{shared} } nodes( $c->[0] ) ),
+    ok( ( grep { $_->{op} eq 'LexicalAccess' && $_->{fields}{symbol} eq $c->[1] && $_->{fields}{shared} } nodes( $c->[0] ) ),
         "\$$c->[1] is shared: $c->[0]" );
 }
 

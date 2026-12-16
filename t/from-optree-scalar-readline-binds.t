@@ -33,7 +33,7 @@ sub ops_of ($g) { return join ' ', map { $_->operation } $g->nodes->@* }
 #     readline[t5] sKS/1           OPf_STACKED -- the destination is stacked
 #     null       /0x45             the sassign, NULLED and off the chain
 #
-# readline pops only its handle, so the destination PadAccess was left on the
+# readline pops only its handle, so the destination LexicalAccess was left on the
 # stack and the read's value reached nothing. The contrast that places the
 # defect: `my $e = eof($fh)` gets a real padsv_store and binds correctly, and
 # `my @l = <$fh>` gets a real aassign and binds correctly. Only the
@@ -47,7 +47,7 @@ subtest 'scalar readline binds its value to the pad slot' => sub {
     ok(defined $ret, 'the sub has a Return') or return;
 
     is($ret->inputs->[0], $rl,
-        'the returned value IS the readline result, not an unbound PadAccess')
+        'the returned value IS the readline result, not an unbound LexicalAccess')
         or diag('ops = [' . ops_of($g) . ']');
 };
 
@@ -77,7 +77,7 @@ subtest 'while-loop readline binds the loop variable' => sub {
     ok(defined $len, 'the Length node is present') or return;
 
     is($len->inputs->[0], $rl,
-        'length() reads the readline result, not an unbound PadAccess')
+        'length() reads the readline result, not an unbound LexicalAccess')
         or diag('ops = [' . ops_of($g) . ']');
 };
 
@@ -121,9 +121,9 @@ subtest 'a scalar readline binding matches its siblings node-for-node' => sub {
         'readline emits the same number of VarDecls as eof (both zero)')
         or diag('readline ops = [' . ops_of($rl) . ']');
 
-    ok(!grep({ $_->operation eq 'PadAccess' && ($_->symbol // '') eq 's' }
+    ok(!grep({ $_->operation eq 'LexicalAccess' && ($_->symbol // '') eq 's' }
              $rl->nodes->@*),
-        'no unbound PadAccess for $s is left in the graph')
+        'no unbound LexicalAccess for $s is left in the graph')
         or diag('readline ops = [' . ops_of($rl) . ']');
 };
 

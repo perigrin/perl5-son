@@ -181,14 +181,14 @@ main::__PROGRAM__: {start: 0, returns: [27], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
   [EnvRead, {key: X}, ~, ~, Str], # 4
   [Constant, {const_type: string, value: abcabc}, ~, ~, Str], # 5
   [DefinedOr, ~, [4, 5], ~, Str], # 6
   [Assign, ~, [3, 6], 0, Str, 2, true], # 7
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 7], # 8
   [RegexMatch, {flags: g, pattern: b}, [8], 7, Boolean, 7, true], # 9
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 9], # 10
   [Call, {dispatch_kind: builtin, name: pos, param_names: []}, [10], 9, Scalar, 9], # 11
   [Coerce, {from_repr: Scalar, to_repr: Str}, [11], ~, Str], # 12
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 13
@@ -196,9 +196,9 @@ main::__PROGRAM__: {start: 0, returns: [27], nodes: [
   [Call, {dispatch_kind: builtin, name: pos, param_names: []}, [10], ~, Scalar], # 15
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 16
   [Assign, ~, [15, 16], 11, Int, 9, true], # 17
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 17], # 18
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 17], # 18
   [RegexMatch, {flags: g, pattern: b}, [18], 17, Boolean, 17, true], # 19
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 19], # 20
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 19], # 20
   [Call, {dispatch_kind: builtin, name: pos, param_names: []}, [20], 19, Scalar, 19], # 21
   [Coerce, {from_repr: Scalar, to_repr: Str}, [21], ~, Str], # 22
   [Concat, ~, [14, 22], ~, Str], # 23

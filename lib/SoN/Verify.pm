@@ -71,7 +71,7 @@ sub _alias_private ( $wire, $res ) {
         my ( $op, $f ) = ( $n->{op}, _fields($n) );
         return '$' . ( $f->{package} // 'main' ) . "::$f->{symbol}" if $op eq 'EntryDef' && ( $f->{sigil} // '' ) eq '$';
         return 'agg:' . ( $f->{sigil} // '' ) . ( $f->{package} ? "$f->{package}::" : '' ) . $f->{symbol} if $op eq 'EntryDef';
-        return 'my:' . ( $f->{sigil} // '' ) . $f->{symbol} if $op eq 'PadAccess' && $f->{shared};
+        return 'my:' . ( $f->{sigil} // '' ) . $f->{symbol} if $op eq 'LexicalAccess' && $f->{shared};
         return 'agg:' . ( $f->{sigil} // '' ) . $f->{symbol} if $op =~ /\A(?:ArrayLiteral|HashLiteral)\z/ && defined $f->{symbol};
         if ( $op eq 'Subscript' ) { my $c = __SUB__->( $g, $by{$g}{ $n->{inputs}[0] // '' } ); return defined $c ? "elem:$c" : undef }
         return undef;
@@ -313,7 +313,7 @@ sub _target_class ($t) {
     my ( $op, $f ) = ( $t->{op}, _fields($t) );
     return 'element' if $op eq 'Subscript';
     return 'slice'   if $op eq 'Slice';
-    if ( $op eq 'PadAccess' ) {
+    if ( $op eq 'LexicalAccess' ) {
         return 'my-aggregate' if ( $f->{sigil} // '$' ) ne '$';
         # (on v2 one kept in memory follows it: a mem_in, here or on another
         # read of it -- a record flag is B::SoN's claim, checked here, not trusted)
@@ -428,7 +428,7 @@ sub _graph_v2 ( $name, $g, $res ) {
     my %bound = map { my $n = $_; map { ( '$' . ( _fields( $by{$_} // {} )->{symbol} // '' ) => 1 ) } grep { defined && !ref } ( $n->{inputs} // [] )->@[ 0 .. ( _fields($n)->{targets} // 1 ) - 1 ] }
         grep { $record->($_) } @nodes;
     my %in_memory = map { ( '$' . _fields($_)->{symbol} => 1 ) }
-        grep { $_->{op} eq 'PadAccess' && ( _fields($_)->{sigil} // '$' ) eq '$' && defined $_->{mem_in} && defined _fields($_)->{symbol} && !$bound{ '$' . _fields($_)->{symbol} } } @nodes;
+        grep { $_->{op} eq 'LexicalAccess' && ( _fields($_)->{sigil} // '$' ) eq '$' && defined $_->{mem_in} && defined _fields($_)->{symbol} && !$bound{ '$' . _fields($_)->{symbol} } } @nodes;
 
     # (V9) ONE CONTROL SUCCESSOR, except for the two kinds that branch.
     for my $n (@nodes) {
@@ -493,7 +493,7 @@ sub _graph_v2 ( $name, $g, $res ) {
     for my $n ( grep { $_->{op} eq 'Assign' } @nodes ) {
         for my $t ( grep { defined && !ref } ( $n->{inputs} // [] )->@[ 0 .. ( _fields($n)->{targets} // 1 ) - 1 ] ) {
             my $x = $by{$t} or next;
-            next if $x->{op} =~ /\A(?:PadAccess|EntryDef|FieldAccess|MakeCell|CellParam|CellRead|Subscript|Slice|ArrayLiteral|HashLiteral|ArgsSource|PostfixDeref|Call|TernaryExpr|Phi|Coerce)\z/;
+            next if $x->{op} =~ /\A(?:LexicalAccess|EntryDef|FieldAccess|MakeCell|CellParam|CellRead|Subscript|Slice|ArrayLiteral|HashLiteral|ArgsSource|PostfixDeref|Call|TernaryExpr|Phi|Coerce)\z/;
             next if $x->{op} eq 'Constant' && ( _fields($x)->{const_type} // '' ) eq 'undef';
             $bad->( $n, 'store-into-value', "its target is a $x->{op}" );
         }
@@ -567,7 +567,7 @@ sub _graph_v2 ( $name, $g, $res ) {
 
     # (V6) READS NAME A VERSION, unless every use is a place use.
     my $name_of = sub ($n) {
-        return undef unless $n && $n->{op} =~ /^(?:PadAccess|ArrayLiteral|HashLiteral)$/;
+        return undef unless $n && $n->{op} =~ /^(?:LexicalAccess|ArrayLiteral|HashLiteral)$/;
         my $f = _fields($n);
         return defined $f->{symbol} ? ( $f->{sigil} // '' ) . $f->{symbol} : undef;
     };
@@ -663,20 +663,20 @@ sub _graph_v2 ( $name, $g, $res ) {
         return 'cell'        if $op =~ /^(?:CellRead|CellParam|MakeCell)$/;
         return 'through-ref' if $op eq 'PostfixDeref';
         return 'args'        if $op eq 'ArgsSource';
-        if ( $op eq 'PadAccess' && ( $f->{sigil} // '$' ) eq '$' ) {
+        if ( $op eq 'LexicalAccess' && ( $f->{sigil} // '$' ) eq '$' ) {
             return 'my-shared' if $f->{shared};
             # (a `my` scalar another read of names a version is kept in memory)
             return $in_memory{ '$' . ( $f->{symbol} // '' ) } ? 'my-in-memory' : undef;
         }
         if ( defined( my $k = $name_of->($n) ) ) {
-            return 'package' if $op ne 'PadAccess' && $f->{symbol} =~ /::/;
+            return 'package' if $op ne 'LexicalAccess' && $f->{symbol} =~ /::/;
             return $mutated{$k} ? 'my-aggregate' : undef;
         }
         return undef if $op =~ /^(?:ArrayLiteral|HashLiteral|Constant|Range)$/;
         if ( $op =~ /^(?:Subscript|Slice|Count)$/ ) {
             my $c = $container->($n) or return undef;
             return 'through-ref' if $c->{op} =~ /^(?:Subscript|Slice)$/;
-            return 'through-ref' if $c->{op} eq 'PadAccess' && ( _fields($c)->{sigil} // '$' ) eq '$';
+            return 'through-ref' if $c->{op} eq 'LexicalAccess' && ( _fields($c)->{sigil} // '$' ) eq '$';
             return __SUB__->($c);
         }
         return ( $n->{stamp} // '' ) =~ /^(?:Array|List|Hash)$/ ? undef : 'through-ref';
@@ -688,7 +688,7 @@ sub _graph_v2 ( $name, $g, $res ) {
         my $class;
         # (a list slice, `(f())[0]`, picks from values: index_count says so)
         next if $op eq 'Slice' && defined $f->{index_count};
-        if    ( $op =~ /^(?:Subscript|Slice|Count|PostfixDeref|CellRead|EntryDef|PadAccess|FieldAccess)$/ ) { $class = $place_class->($n) }
+        if    ( $op =~ /^(?:Subscript|Slice|Count|PostfixDeref|CellRead|EntryDef|LexicalAccess|FieldAccess)$/ ) { $class = $place_class->($n) }
         elsif ( $op eq 'RefType' ) { $class = 'object-class' }
         # (@_ WHOLE, COPIED BY A RECORD: the record has no version, so its
         # targets take @_ whenever they are first read -- audit 2, K1. Other
@@ -783,7 +783,7 @@ sub _graph_v2 ( $name, $g, $res ) {
         $bad->( $n, 'lvalue-ref', 'an LVALUE reference of ' . ( $c ? "$c->{op}#$c->{id}" : scalar(@in) . ' inputs' ) )
             unless ( _fields($n)->{lvalue} // '' ) eq 'substr' && $c && $c->{op} eq 'Call' && ( _fields($c)->{name} // '' ) eq 'substr'
                 && ( _fields($c)->{dispatch_kind} // '' ) eq 'builtin' && scalar( ( $c->{inputs} // [] )->@* ) == 3
-                && $v && $v->{op} =~ /\A(?:PadAccess|EntryDef|CellRead|MakeCell)\z/ && ( _fields($v)->{sigil} // '$' ) eq '$';
+                && $v && $v->{op} =~ /\A(?:LexicalAccess|EntryDef|CellRead|MakeCell)\z/ && ( _fields($v)->{sigil} // '$' ) eq '$';
     }
 
     # (V17) A MAGIC LVALUE PLACE (docs/research/2026-12-06-a-magic-lvalue-place.md)
@@ -795,8 +795,8 @@ sub _graph_v2 ( $name, $g, $res ) {
         $v = $by{ ( $v->{inputs} // [] )->[0] // '' } while $v && $v->{op} eq 'Coerce';
         my $k = $f->{kind} // '';
         my $ok = $f->{place} && !defined $n->{mem_in} && $v && (
-            $k eq 'substr' ? @in == 3 && $v->{op} =~ /\A(?:PadAccess|EntryDef|CellRead|MakeCell)\z/ && ( _fields($v)->{sigil} // '$' ) eq '$'
-          : $k eq 'arylen' ? @in == 1 && ( $v->{op} =~ /\A(?:ArrayLiteral|PostfixDeref)\z/ || $v->{op} =~ /\A(?:PadAccess|EntryDef)\z/ && ( _fields($v)->{sigil} // '' ) eq '@' )
+            $k eq 'substr' ? @in == 3 && $v->{op} =~ /\A(?:LexicalAccess|EntryDef|CellRead|MakeCell)\z/ && ( _fields($v)->{sigil} // '$' ) eq '$'
+          : $k eq 'arylen' ? @in == 1 && ( $v->{op} =~ /\A(?:ArrayLiteral|PostfixDeref)\z/ || $v->{op} =~ /\A(?:LexicalAccess|EntryDef)\z/ && ( _fields($v)->{sigil} // '' ) eq '@' )
           : 0 );
         $bad->( $n, 'lvalue-place', "an Lvalue of kind '$k' of " . ( $v ? "$v->{op}#$v->{id}" : scalar(@in) . ' inputs' ) ) unless $ok;
     }

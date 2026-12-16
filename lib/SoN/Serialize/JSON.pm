@@ -249,13 +249,13 @@ sub _extract_fields ($node, $id_remap) {
     }
     # NO PAD INDEX. `targ` is perl's scratchpad slot -- an artifact of how perl
     # stores a lexical in one CV, meaningless to a consumer, and unstable across
-    # compilation units by the producer's own account (PadAccess::content_hash
+    # compilation units by the producer's own account (LexicalAccess::content_hash
     # excludes it for exactly that reason). Shipping it invited a consumer to
     # key on a number we tell them not to trust.
     #
     # Identity does not need it: two shadowed `my $x` stay distinct on the wire
     # because their MEMORY inputs differ, not because of the slot number.
-    if ($op eq 'PadAccess') {
+    if ($op eq 'LexicalAccess') {
         return {
             ( defined $node->sigil  ? ( sigil  => $node->sigil )  : () ),
             ( defined $node->symbol ? ( symbol => $node->symbol ) : () ),
@@ -700,7 +700,7 @@ sub _serialize_graph ($graph) {
         if ( $node isa SoN::IR::Node::Access && $node->place ) {
             $fields = { ( $fields // {} )->%*, place => JSON::PP::true,
                 ( $node->vivify ? ( vivify => JSON::PP::true ) : () ),
-                ( $node isa SoN::IR::Node::PadAccess && $node->fresh_each_pass ? ( fresh_each_pass => JSON::PP::true ) : () ) };
+                ( $node isa SoN::IR::Node::LexicalAccess && $node->fresh_each_pass ? ( fresh_each_pass => JSON::PP::true ) : () ) };
         }
 
         my %entry = (

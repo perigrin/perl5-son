@@ -1,5 +1,5 @@
 # ABOUTME: a fused store's destination can be a package scalar, not only a pad slot.
-# ABOUTME: `$bar = <FH>` carries its target on the op; a PadAccess-only guard drops it.
+# ABOUTME: `$bar = <FH>` carries its target on the op; a LexicalAccess-only guard drops it.
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempdir);
@@ -31,7 +31,7 @@ sub nodes ( $wire ) {
 #     gv[*FH]      s
 #     readline[t3] sKS/1         OPf_STACKED
 #
-# The guard that claims that destination required a PadAccess, so a package
+# The guard that claims that destination required a LexicalAccess, so a package
 # scalar fell through it: the EntryDef was left on the stack and the read's
 # value reached nothing. base/rs.t reads its whole file this way
 # (`$bar = <FH>` eleven times) and every comparison against $bar then read an

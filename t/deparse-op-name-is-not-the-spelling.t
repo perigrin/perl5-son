@@ -56,7 +56,7 @@ subtest 'a filetest is an operator' => sub {
 # perl sets OPf_MOD on a plain pad READ passed to sprintf/printf, although
 # neither writes it -- measured, `join`, `pack`, `push`, `print` and `substr`
 # all leave the same read as plain `s`. Treating the flag as a write pushed a
-# FRESH unbound PadAccess, so the emitted program read an undeclared variable:
+# FRESH unbound LexicalAccess, so the emitted program read an undeclared variable:
 #
 #     my $i = 3; printf "n=%d\n", $i;
 #       perl : n=3
@@ -84,7 +84,7 @@ subtest 'an unspellable builtin refuses' => sub {
     my $d = SoN::Deparse->new;
     my $out = $d->render({ methods => { 'main::__PROGRAM__' => { nodes => [
         { id => 0, op => 'Start',  inputs => [] },
-        { id => 1, op => 'PadAccess', inputs => [], fields => { sigil => '$', symbol => 's' } },
+        { id => 1, op => 'LexicalAccess', inputs => [], fields => { sigil => '$', symbol => 's' } },
         { id => 2, op => 'Call', inputs => [1], control_in => 0,
           fields => { dispatch_kind => 'builtin', name => 'schomp' } },
         { id => 3, op => 'Return', inputs => [], control_in => 2 },

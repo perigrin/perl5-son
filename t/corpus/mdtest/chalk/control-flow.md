@@ -44,7 +44,7 @@ context: scalar
 %tern = TernaryExpr(%cmp, %c1, %c2) :Int
 %xn   = Constant("$x") :Str
 %vx   = VarDecl(%xn, %tern) :Int
-%rx   = PadAccess(%vx, "$x") :Int
+%rx   = LexicalAccess(%vx, "$x") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%rx : Int -> Str) :Str
 %p  = Print(%co_p, %nl)
@@ -115,15 +115,15 @@ context: scalar
 %vx    = VarDecl(%xn) :Int
 %c1    = Constant(1) :Int
 %c2    = Constant(2) :Int
-%lhs1  = PadAccess(%vx, "$x") :Int
+%lhs1  = LexicalAccess(%vx, "$x") :Int
 %as1   = Assign(%lhs1, %c1) :Int
-%lhs2  = PadAccess(%vx, "$x") :Int
+%lhs2  = LexicalAccess(%vx, "$x") :Int
 %as2   = Assign(%lhs2, %c2) :Int
 %if    = If(%vx, %cmp)
 %proj0 = Proj(%if, index: 0)
 %proj1 = Proj(%if, index: 1)
 %region = Region(%proj0, %proj1)
-%rx    = PadAccess(%vx, "$x") :Int
+%rx    = LexicalAccess(%vx, "$x") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%rx : Int -> Str) :Str
 %p  = Print(%co_p, %nl)
@@ -1208,8 +1208,8 @@ context: scalar
 %sn    = Constant("$s") :Str
 %vn    = VarDecl(%nn, %c3) :Int
 %vs    = VarDecl(%sn, %c0a) :Int
-%rn0   = PadAccess(%vn, "$n") :Int
-%rs0   = PadAccess(%vs, "$s") :Int
+%rn0   = LexicalAccess(%vn, "$n") :Int
+%rs0   = LexicalAccess(%vs, "$s") :Int
 %loop  = Loop(%vs)
 %n_phi = Phi(%rn0, region: %loop) :Int
 %s_phi = Phi(%rs0, region: %loop) :Int
@@ -1304,8 +1304,8 @@ context: scalar
 %sn    = Constant("$s") :Str
 %vn    = VarDecl(%nn, %c3) :Int
 %vs    = VarDecl(%sn, %c0a) :Int
-%rn0   = PadAccess(%vn, "$n") :Int
-%rs0   = PadAccess(%vs, "$s") :Int
+%rn0   = LexicalAccess(%vn, "$n") :Int
+%rs0   = LexicalAccess(%vs, "$s") :Int
 %loop  = Loop(%vs)
 %n_phi = Phi(%rn0, region: %loop) :Int
 %s_phi = Phi(%rs0, region: %loop) :Int
@@ -1404,8 +1404,8 @@ context: scalar
 %sn    = Constant("$s") :Str
 %vn    = VarDecl(%nn, %c3) :Int
 %vs    = VarDecl(%sn, %c0a) :Int
-%rn0   = PadAccess(%vn, "$n") :Int
-%rs0   = PadAccess(%vs, "$s") :Int
+%rn0   = LexicalAccess(%vn, "$n") :Int
+%rs0   = LexicalAccess(%vs, "$s") :Int
 %loop  = Loop(%vs)
 %n_phi = Phi(%rn0, region: %loop) :Int
 %s_phi = Phi(%rs0, region: %loop) :Int
@@ -1500,7 +1500,7 @@ context: scalar
 %one   = Constant(1) :Int
 %in    = Constant("$i") :Str
 %vi    = VarDecl(%in, %c3) :Int
-%ri0   = PadAccess(%vi, "$i") :Int
+%ri0   = LexicalAccess(%vi, "$i") :Int
 %loop  = Loop(%vi)
 %i_phi = Phi(%ri0, region: %loop) :Int
 %cmp   = NumGt(%i_phi, %zero) :Boolean
@@ -1591,8 +1591,8 @@ context: scalar
 %tn    = Constant("$t") :Str
 %vn    = VarDecl(%nn, %c3) :Int
 %vt    = VarDecl(%tn, %c0) :Int
-%rn0   = PadAccess(%vn, "$n") :Int
-%rt0   = PadAccess(%vt, "$t") :Int
+%rn0   = LexicalAccess(%vn, "$n") :Int
+%rt0   = LexicalAccess(%vt, "$t") :Int
 %loop  = Loop(%vt)
 %n_phi = Phi(%rn0, region: %loop) :Int
 %t_phi = Phi(%rt0, region: %loop) :Int
@@ -1680,7 +1680,7 @@ context: scalar
 %c4    = Constant(4) :Int
 %sn    = Constant("$s") :Str
 %vs    = VarDecl(%sn, %c0) :Int
-%rs0   = PadAccess(%vs, "$s") :Int
+%rs0   = LexicalAccess(%vs, "$s") :Int
 %loop  = Loop(%vs)
 %i_phi = Phi(%c1, region: %loop) :Int
 %s_phi = Phi(%rs0, region: %loop) :Int
@@ -2286,13 +2286,13 @@ context: scalar
 %xn    = Constant("$x") :Str
 %vx    = VarDecl(%xn, %c0) :Int
 %cmp   = NumGt(%n, %zero) :Boolean
-%lhs   = PadAccess(%vx, "$x") :Int
+%lhs   = LexicalAccess(%vx, "$x") :Int
 %as    = Assign(%lhs, %c1) :Int
 %if    = If(%vx, %cmp)
 %proj0 = Proj(%if, index: 0)
 %proj1 = Proj(%if, index: 1)
 %region = Region(%proj0, %proj1)
-%rx    = PadAccess(%vx, "$x") :Int
+%rx    = LexicalAccess(%vx, "$x") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%rx : Int -> Str) :Str
 %p  = Print(%co_p, %nl)
@@ -2367,8 +2367,8 @@ context: scalar
 %sn    = Constant("$s") :Str
 %vn    = VarDecl(%nn, %c3) :Int
 %vs    = VarDecl(%sn, %c0a) :Int
-%rn0   = PadAccess(%vn, "$n") :Int
-%rs0   = PadAccess(%vs, "$s") :Int
+%rn0   = LexicalAccess(%vn, "$n") :Int
+%rs0   = LexicalAccess(%vs, "$s") :Int
 %loop  = Loop(%vs)
 %n_phi = Phi(%rn0, region: %loop) :Int
 %s_phi = Phi(%rs0, region: %loop) :Int
@@ -2462,11 +2462,11 @@ context: scalar
 %vx       = VarDecl(%xn) :Int
 %cmp_out  = NumGt(%n, %zero) :Boolean
 %cmp_in   = NumGt(%n, %three) :Boolean
-%lhs3     = PadAccess(%vx, "$x") :Int
+%lhs3     = LexicalAccess(%vx, "$x") :Int
 %as3      = Assign(%lhs3, %c3val) :Int
-%lhs1     = PadAccess(%vx, "$x") :Int
+%lhs1     = LexicalAccess(%vx, "$x") :Int
 %as1      = Assign(%lhs1, %c1val) :Int
-%lhs0     = PadAccess(%vx, "$x") :Int
+%lhs0     = LexicalAccess(%vx, "$x") :Int
 %as0      = Assign(%lhs0, %c0val) :Int
 %inner_if    = If(%vx, %cmp_in)
 %inner_p0    = Proj(%inner_if, index: 0)
@@ -2476,7 +2476,7 @@ context: scalar
 %outer_p0    = Proj(%outer_if, index: 0)
 %outer_p1    = Proj(%outer_if, index: 1)
 %outer_reg   = Region(%outer_p0, %outer_p1)
-%rx          = PadAccess(%vx, "$x") :Int
+%rx          = LexicalAccess(%vx, "$x") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%rx : Int -> Str) :Str
 %p  = Print(%co_p, %nl)
@@ -2560,16 +2560,16 @@ context: scalar
 %c3v  = Constant(3) :Int
 %nn   = Constant("$n") :Str
 %vn   = VarDecl(%nn, %cn) :Int
-%rn   = PadAccess(%vn, "$n") :Int
+%rn   = LexicalAccess(%vn, "$n") :Int
 %xn   = Constant("$x") :Str
 %vx   = VarDecl(%xn, %c0) :Int
 %cmp_out = NumGt(%rn, %zero) :Boolean
 %cmp_in  = NumGt(%rn, %c3) :Boolean
-%lhs3 = PadAccess(%vx, "$x") :Int
+%lhs3 = LexicalAccess(%vx, "$x") :Int
 %as3  = Assign(%lhs3, %c3v) :Int
-%lhs1 = PadAccess(%vx, "$x") :Int
+%lhs1 = LexicalAccess(%vx, "$x") :Int
 %as1  = Assign(%lhs1, %c1) :Int
-%lhs0 = PadAccess(%vx, "$x") :Int
+%lhs0 = LexicalAccess(%vx, "$x") :Int
 %as0  = Assign(%lhs0, %c0) :Int
 %inner_if  = If(%vx, %cmp_in)
 %inner_p0  = Proj(%inner_if, index: 0)
@@ -2579,7 +2579,7 @@ context: scalar
 %outer_p0  = Proj(%outer_if, index: 0)
 %outer_p1  = Proj(%outer_if, index: 1)
 %outer_reg = Region(%outer_p0, %outer_p1)
-%rx   = PadAccess(%vx, "$x") :Int
+%rx   = LexicalAccess(%vx, "$x") :Int
 %nl = Constant("\n") :Str
 %co_p  = Coerce(%rx : Int -> Str) :Str
 %p  = Print(%co_p, %nl)
@@ -2660,11 +2660,11 @@ main::corpus_case: {start: 0, returns: [25], nodes: [
   [Start], # 0
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 4
   [Assign, ~, [3, 4], 0, Int, 2, true], # 5
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 5], # 6
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 5], # 7
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 5], # 7
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 8
   [Assign, ~, [7, 8], 5, Int, 5, true], # 9
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 9], # 10
@@ -2673,7 +2673,7 @@ main::corpus_case: {start: 0, returns: [25], nodes: [
   [Region, {eval_entry: 5, eval_id: 1}, [12]], # 13
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, 13, Scalar, 12], # 14
   [EntryWrite, ~, [1, 6], 14, Unknown, 12, true], # 15
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 15], # 16
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 15], # 16
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 17
   [If, ~, [15, 8], 15], # 18
   [Proj, {index: 1}, [18]], # 19
@@ -2681,7 +2681,7 @@ main::corpus_case: {start: 0, returns: [25], nodes: [
   [Proj, {index: 0}, [18]], # 21
   [Region, {head: 18}, [21, 20]], # 22
   [Phi, {memory: true, predecessors: [21, 19], region: 22}, [15, 20], ~, Unknown], # 23
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 23], # 24
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 23], # 24
   [Return, {implicit: true}, [24], 22, ~, 23], # 25
   [Phi, {predecessors: [21, 19], region: 22}, [8, 17], ~, Int]]} # 26
 "BEGIN 1": {start: 0, returns: [4], nodes: [
@@ -2763,11 +2763,11 @@ main::corpus_case: {start: 0, returns: [27], nodes: [
   [Start], # 0
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 4
   [Assign, ~, [3, 4], 0, Int, 2, true], # 5
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 5], # 6
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 5], # 7
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 5], # 7
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 8
   [Constant, {const_type: string, value: "in\n"}, ~, ~, Str], # 9
   [Print, ~, [9], 5, "Maybe[Boolean]"], # 10
@@ -2778,7 +2778,7 @@ main::corpus_case: {start: 0, returns: [27], nodes: [
   [Region, {eval_entry: 5, eval_id: 1}, [14]], # 15
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, 15, Scalar, 14], # 16
   [EntryWrite, ~, [1, 6], 16, Unknown, 14, true], # 17
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 17], # 18
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 17], # 18
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 19
   [If, ~, [17, 8], 17], # 20
   [Proj, {index: 1}, [20]], # 21
@@ -2786,7 +2786,7 @@ main::corpus_case: {start: 0, returns: [27], nodes: [
   [Proj, {index: 0}, [20]], # 23
   [Region, {head: 20}, [23, 22]], # 24
   [Phi, {memory: true, predecessors: [23, 21], region: 24}, [17, 22], ~, Unknown], # 25
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 25], # 26
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 25], # 26
   [Return, {implicit: true}, [26], 24, ~, 25], # 27
   [Phi, {predecessors: [23, 21], region: 24}, [8, 19], ~, Int]]} # 28
 "BEGIN 1": {start: 0, returns: [4], nodes: [
@@ -3193,8 +3193,8 @@ context: scalar
 %sn    = Constant("$s") :Str
 %vi    = VarDecl(%in, %c0i) :Int
 %vs    = VarDecl(%sn, %c0s) :Int
-%ri0   = PadAccess(%vi, "$i") :Int
-%rs0   = PadAccess(%vs, "$s") :Int
+%ri0   = LexicalAccess(%vi, "$i") :Int
+%rs0   = LexicalAccess(%vs, "$s") :Int
 %loop  = Loop(%vs)
 %i_phi = Phi(%ri0, region: %loop) :Int
 %s_phi = Phi(%rs0, region: %loop) :Int

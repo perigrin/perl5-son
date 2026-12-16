@@ -23,7 +23,7 @@ use SoN::IR::NodeFactory;
 #     a        symbol    perl's word for the bare identifier
 #     main     package   perl's word; `stash` is the C-level name for it
 #
-# WHY IT MATTERS rather than being tidiness: PadAccess carried the whole thing
+# WHY IT MATTERS rather than being tidiness: LexicalAccess carried the whole thing
 # as one blob (`varname` => '@a'), which forced every consumer to re-parse it.
 # Two hand-rolled parsers of the same string existed in different modules --
 # `substr($target->varname, 0, 1)` in the producer to get the sigil, and
@@ -33,7 +33,7 @@ use SoN::IR::NodeFactory;
 my $f = SoN::IR::NodeFactory->new;
 
 subtest 'a lexical names its parts' => sub {
-    my $n = $f->make('PadAccess', targ => 1, sigil => '@', symbol => 'a');
+    my $n = $f->make('LexicalAccess', targ => 1, sigil => '@', symbol => 'a');
     is $n->sigil,  '@', 'sigil';
     is $n->symbol, 'a', 'symbol -- the bare identifier, no sigil';
 };

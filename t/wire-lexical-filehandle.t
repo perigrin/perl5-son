@@ -1,5 +1,5 @@
 # ABOUTME: A lexical filehandle is a GlobRef, not a hole -- open defines it as one.
-# ABOUTME: `open(my $T, ...)` then <$T>/close($T) left $T's PadAccess Unknown.
+# ABOUTME: `open(my $T, ...)` then <$T>/close($T) left $T's LexicalAccess Unknown.
 use 5.42.0;
 use utf8;
 use Test::More;
@@ -39,7 +39,7 @@ my $SRC = 'open(my $T, "<", "/dev/null") or die; my $l = <$T>; close($T);';
 # open's own boolean says.
 subtest 'a lexical filehandle is a GlobRef, not a hole' => sub {
     my $nodes = nodes_of($SRC, 'lexfh');
-    my ($pad) = grep { $_->{op} eq 'PadAccess'
+    my ($pad) = grep { $_->{op} eq 'LexicalAccess'
         && (($_->{fields} // {})->{sigil}  // '') eq '$'
         && (($_->{fields} // {})->{symbol} // '') eq 'T' } $nodes->@*;
     ok defined $pad, 'the $T pad access exists' or return;

@@ -1,4 +1,4 @@
-# If, Proj, Region, Phi, Loop, Not, NumEq..NumNe, NumCmp, PadAccess
+# If, Proj, Region, Phi, Loop, Not, NumEq..NumNe, NumCmp, LexicalAccess
 my $n = 0;
 my $total = 0;
 while ($n < 5) {

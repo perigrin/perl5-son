@@ -37,7 +37,7 @@ main::__PROGRAM__: {start: 0, returns: [20], nodes: [
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: P}, ~, ~, Str], # 2
   [MemStart], # 3
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: cache}, ~, ~, Hash, 3], # 4
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: cache}, ~, ~, Hash, 3], # 4
   [Constant, {const_type: string, value: hb}, ~, ~, Str], # 5
   [Constant, {const_type: string, value: cached}, ~, ~, Str], # 6
   [HashLiteral, {sigil: "%", symbol: cache}, [5, 6], 0, Hash], # 7
@@ -57,9 +57,9 @@ main::__PROGRAM__: {start: 0, returns: [20], nodes: [
 main::make: {start: 0, returns: [30], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: phi}, ~, ~, Str], # 1
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: cache}, ~, ~, Hash], # 2
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: cache}, ~, ~, Hash], # 2
   [Constant, {const_type: string, value: h}, ~, ~, Str], # 3
-  [PadAccess, {sigil: $, symbol: op}, ~, ~, Str], # 4
+  [LexicalAccess, {sigil: $, symbol: op}, ~, ~, Str], # 4
   [Coerce, {from_repr: Unknown, to_repr: Str}, [4], ~, Str], # 5
   [Concat, ~, [3, 5], ~, Str], # 6
   [MemStart], # 7
@@ -225,9 +225,9 @@ Node::name: {start: 0, returns: [7], nodes: [
   [Return, {implicit: true}, [6], 6, ~, 6]]} # 7
 Node::new: {start: 0, returns: [6], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: "%", symbol: a}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: "%", symbol: a}, ~, ~, Unknown], # 1
   [HashLiteral, ~, [1], 0, HashRef], # 2
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 3
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 3
   [MemStart], # 4
   [Call, {dispatch_kind: builtin, name: bless, param_names: []}, [2, 3], 2, Unknown, 4, true], # 5
   [Return, {implicit: true}, [5], 5, ~, 5], # 6
@@ -255,18 +255,18 @@ main::__PROGRAM__: {start: 0, returns: [30], nodes: [
   [Constant, {const_type: string, value: L}, ~, ~, Str], # 9
   [MemStart], # 10
   [Call, {class_name: Node, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 17, name: new, package: main, param_names: [], want: scalar}, [2, 6, 9], 0, Object, 10, true], # 11
-  [PadAccess, {sigil: $, symbol: loop}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: loop}, ~, ~, Unknown, 11], # 12
   [Assign, ~, [12, 11], 11, Object, 11, true], # 13
-  [PadAccess, {sigil: $, symbol: loop}, ~, ~, Unknown, 13], # 14
+  [LexicalAccess, {sigil: $, symbol: loop}, ~, ~, Unknown, 13], # 14
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 15
   [Call, {class_name: Node, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 18, name: new, package: main, param_names: [], want: list}, [2, 3, 4, 5, 14, 6, 15], 13, Object, 13, true], # 16
   [Call, {class_name: Node, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 18, name: new, package: main, param_names: [], want: list}, [2, 3, 8], 16, Object, 16, true], # 17
   [Call, {class_name: Node, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 18, name: new, package: main, param_names: [], want: list}, [2, 6, 7], 17, Object, 17, true], # 18
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 19
   [Call, {class_name: Node, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 18, name: new, package: main, param_names: [], want: list}, [2, 3, 4, 5, 18, 6, 19], 18, Object, 18, true], # 20
-  [PadAccess, {sigil: $, symbol: loop}, ~, ~, Unknown, 20], # 21
+  [LexicalAccess, {sigil: $, symbol: loop}, ~, ~, Unknown, 20], # 21
   [Call, {class_name: Node, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 18, name: new, package: main, param_names: [], want: list}, [2, 3, 4, 5, 21], 20, Object, 20, true], # 22
-  [PadAccess, {sigil: $, symbol: loop}, ~, ~, Unknown, 22], # 23
+  [LexicalAccess, {sigil: $, symbol: loop}, ~, ~, Unknown, 22], # 23
   [ArrayLiteral, {sigil: "@", symbol: nodes}, [16, 1, 17, 20, 22], ~, Array], # 24
   [Ref, ~, [24], ~, ArrayRef], # 25
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 21, name: main::matching, package: main, param_names: [], want: list}, [23, 25], 22, Str, 22, true], # 26
@@ -283,10 +283,10 @@ main::matching: {start: 0, returns: [10], nodes: [
   [Proj, {index: 1}, [3]], # 5
   [Region, {head: 3}, [5]], # 6
   [Phi, {memory: true, region: 6}, [4], ~, Unknown], # 7
-  [PadAccess, {sigil: "@", symbol: found}, ~, ~, Array, 7], # 8
+  [LexicalAccess, {sigil: "@", symbol: found}, ~, ~, Array, 7], # 8
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [1, 8], ~, Str, 7], # 9
   [Return, ~, [9], 6, ~, 7], # 10
-  [PadAccess, {sigil: $, symbol: nodes}, ~, ~, Unknown], # 11
+  [LexicalAccess, {sigil: $, symbol: nodes}, ~, ~, Unknown], # 11
   [PostfixDeref, {sigil: "@"}, [11], ~, Array, 2], # 12
   [Count, ~, [12], ~, Int, 4], # 13
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 14
@@ -312,7 +312,7 @@ main::matching: {start: 0, returns: [10], nodes: [
   [Proj, {index: 1}, [31]], # 34
   [Region, {head: 31}, [33, 34]], # 35
   [Phi, {memory: true, predecessors: [32, 34], region: 35}, [33, 4], ~, Unknown], # 36
-  [PadAccess, {sigil: $, symbol: loop}, ~, ~, Unknown], # 37
+  [LexicalAccess, {sigil: $, symbol: loop}, ~, ~, Unknown], # 37
   [PostfixDeref, {sigil: $}, [22], ~, Scalar, 36], # 38
   [Subscript, {kind: array}, [12, 15], ~, Scalar, 36], # 39
   [TernaryExpr, ~, [18, 38, 39], ~, Scalar], # 40
@@ -347,7 +347,7 @@ main::matching: {start: 0, returns: [10], nodes: [
   [If, ~, [60, 68], 60], # 69
   [Proj, {index: 0}, [69]], # 70
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 10, name: name, package: main, param_names: [], want: scalar}, [64], 70, Unknown, 61, true], # 71
-  [PadAccess, {sigil: "@", symbol: found}, ~, ~, Array], # 72
+  [LexicalAccess, {sigil: "@", symbol: found}, ~, ~, Array], # 72
   [Defined, ~, [71], ~, Boolean], # 73
   [If, ~, [71, 73], 71], # 74
   [Proj, {index: 0}, [74]], # 75
@@ -425,8 +425,8 @@ main::__PROGRAM__: {start: 0, returns: [22], nodes: [
 main::walk: {start: 0, returns: [37], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "stopped at "}, ~, ~, Str], # 1
-  [PadAccess, {sigil: "@", symbol: chain}, ~, ~, Array], # 2
-  [PadAccess, {sigil: $, symbol: op}, ~, ~, Unknown], # 3
+  [LexicalAccess, {sigil: "@", symbol: chain}, ~, ~, Array], # 2
+  [LexicalAccess, {sigil: $, symbol: op}, ~, ~, Unknown], # 3
   [Coerce, {from_repr: Unknown, to_repr: Str}, [3], ~, Str], # 4
   [Constant, {const_type: string, value: If}, ~, ~, Str], # 5
   [StrEq, ~, [4, 5], ~, Boolean], # 6
@@ -439,7 +439,7 @@ main::walk: {start: 0, returns: [37], nodes: [
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [2, 3], 11, Int, 12, true], # 13
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 13], # 14
   [Coerce, {from_repr: Scalar, to_repr: Str}, [14], ~, Str], # 15
-  [PadAccess, {sigil: "@", symbol: chain}, ~, ~, Array, 13], # 16
+  [LexicalAccess, {sigil: "@", symbol: chain}, ~, ~, Array, 13], # 16
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [15, 16], ~, Str, 13], # 17
   [Concat, ~, [1, 17], ~, Str], # 18
   [Proj, {index: 1}, [10]], # 19
@@ -454,14 +454,14 @@ main::walk: {start: 0, returns: [37], nodes: [
   [Phi, {memory: true, region: 27}, [25], ~, Unknown], # 28
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 28], # 29
   [Coerce, {from_repr: Scalar, to_repr: Str}, [29], ~, Str], # 30
-  [PadAccess, {sigil: "@", symbol: chain}, ~, ~, Array, 28], # 31
+  [LexicalAccess, {sigil: "@", symbol: chain}, ~, ~, Array, 28], # 31
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [30, 31], ~, Str, 28], # 32
   [Proj, {index: 0}, [20]], # 33
   [Region, ~, [33, 27]], # 34
   [Phi, {predecessors: [33, 27], region: 34}, [18, 32], ~, Str], # 35
   [Phi, {exits: true, memory: true, predecessors: [33, 27], region: 34}, [13, 28], ~, Unknown], # 36
   [Return, ~, [35], 34, ~, 36], # 37
-  [PadAccess, {sigil: $, symbol: items}, ~, ~, Unknown], # 38
+  [LexicalAccess, {sigil: $, symbol: items}, ~, ~, Unknown], # 38
   [PostfixDeref, {sigil: "@"}, [38], ~, Array, 23], # 39
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 40
   [Phi, {region: 24}, [40, 58], ~, Int], # 41
@@ -532,9 +532,9 @@ main::build: {start: 0, returns: [18], nodes: [
   [Constant, {const_type: string, value: values}, ~, ~, Str], # 4
   [MemStart], # 5
   [Delete, {kind: hash}, [3, 4], 0, Scalar, 5, true], # 6
-  [PadAccess, {sigil: $, symbol: values}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: values}, ~, ~, Unknown, 6], # 7
   [Assign, ~, [7, 6], 6, Scalar, 6, true], # 8
-  [PadAccess, {sigil: $, symbol: values}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: values}, ~, ~, Unknown, 8], # 9
   [Defined, ~, [9], ~, Boolean], # 10
   [If, ~, [8, 10], 8], # 11
   [Proj, {index: 1}, [11]], # 12
@@ -546,11 +546,11 @@ main::build: {start: 0, returns: [18], nodes: [
   [Return, ~, [17], 17, ~, 17]]} # 18
 main::count_of: {start: 0, returns: [10], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: label}, ~, ~, Str], # 1
+  [LexicalAccess, {sigil: $, symbol: label}, ~, ~, Str], # 1
   [Coerce, {from_repr: Unknown, to_repr: Str}, [1], ~, Str], # 2
   [Constant, {const_type: string, value: "="}, ~, ~, Str], # 3
   [Concat, ~, [2, 3], ~, Str], # 4
-  [PadAccess, {sigil: $, symbol: list}, ~, ~, Unknown], # 5
+  [LexicalAccess, {sigil: $, symbol: list}, ~, ~, Unknown], # 5
   [MemStart], # 6
   [PostfixDeref, {eval_id: ~, file: "/tmp/ucZOh245UI/case.pl", line: 1, package: main, sigil: "@", strict: false}, [5], 0, Array, 6, true], # 7
   [Count, ~, [7], ~, Int, 7], # 8
@@ -602,7 +602,7 @@ main::__PROGRAM__: {start: 0, returns: [18], nodes: [
 main::big: {start: 0, returns: [11], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: big}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: k}, ~, ~, Num], # 2
+  [LexicalAccess, {sigil: $, symbol: k}, ~, ~, Num], # 2
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
   [NumGt, ~, [2, 3], ~, Boolean], # 4
   [If, ~, [0, 4], 0], # 5
@@ -617,7 +617,7 @@ main::big: {start: 0, returns: [11], nodes: [
 main::truthy: {start: 0, returns: [10], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: none}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: k}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: k}, ~, ~, Unknown], # 2
   [Not, ~, [2], ~, Boolean], # 3
   [If, ~, [0, 3], 0], # 4
   [Proj, {index: 0}, [4]], # 5
@@ -667,7 +667,7 @@ main::__PROGRAM__: {start: 0, returns: [16], nodes: [
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 6
   [EntryDef, {package: main, sigil: $, symbol: total}, ~, ~, Scalar], # 7
   [MemStart], # 8
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: seen}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: seen}, ~, ~, Unknown, 8], # 9
   [Assign, ~, [9, 4], 0, Int, 8, true], # 10
   [EntryWrite, ~, [7, 4], 10, Unknown, 10, true], # 11
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 11, name: main::tally, package: main, param_names: [], want: list}, [2, 3, 4, 5, 6], 11, Str, 11, true], # 12
@@ -683,7 +683,7 @@ main::tally: {start: 0, returns: [14], nodes: [
   [Proj, {index: 1}, [2]], # 4
   [Region, {head: 2}, [4]], # 5
   [Phi, {memory: true, region: 5}, [3], ~, Unknown], # 6
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: seen}, ~, ~, Str, 6], # 7
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: seen}, ~, ~, Str, 6], # 7
   [Coerce, {from_repr: Unknown, to_repr: Str}, [7], ~, Str], # 8
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 9
   [Concat, ~, [8, 9], ~, Str], # 10
@@ -702,7 +702,7 @@ main::tally: {start: 0, returns: [14], nodes: [
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 23
   [NumGt, ~, [22, 23], ~, Boolean], # 24
   [If, ~, [20, 24], 20], # 25
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: seen}, ~, ~, Unknown, 3], # 26
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: seen}, ~, ~, Unknown, 3], # 26
   [Increment, ~, [26], ~, Scalar], # 27
   [Proj, {index: 0}, [25]], # 28
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 29
@@ -801,7 +801,7 @@ main::__PROGRAM__: {start: 0, returns: [11], nodes: [
 main::by_dor: {start: 0, returns: [24], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "ref("}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: v}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: v}, ~, ~, Unknown], # 2
   [Defined, ~, [2], ~, Boolean], # 3
   [If, ~, [0, 3], 0], # 4
   [Proj, {index: 1}, [4]], # 5
@@ -829,7 +829,7 @@ main::by_dor: {start: 0, returns: [24], nodes: [
 main::by_ternary: {start: 0, returns: [24], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "ref("}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: v}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: v}, ~, ~, Unknown], # 2
   [Defined, ~, [2], ~, Boolean], # 3
   [If, ~, [0, 3], 0], # 4
   [Proj, {index: 1}, [4]], # 5
@@ -882,10 +882,10 @@ main::__PROGRAM__: {start: 0, returns: [41], nodes: [
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: "dor: "}, ~, ~, Str], # 2
   [MemStart], # 3
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: fetches}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: fetches}, ~, ~, Unknown, 3], # 4
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 5
   [Assign, ~, [4, 5], 0, Int, 3, true], # 6
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: fetches}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: fetches}, ~, ~, Unknown, 6], # 7
   [Assign, ~, [7, 5], 6, Int, 6, true], # 8
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::next_value, package: main, param_names: [], want: scalar}, ~, 8, Str, 8, true], # 9
   [Defined, ~, [9], ~, Boolean], # 10
@@ -895,7 +895,7 @@ main::__PROGRAM__: {start: 0, returns: [41], nodes: [
   [Proj, {index: 1}, [11]], # 14
   [Region, {head: 11}, [13, 14]], # 15
   [Phi, {memory: true, predecessors: [12, 14], region: 15}, [13, 9], ~, Str], # 16
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: fetches}, ~, ~, Str, 16], # 17
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: fetches}, ~, ~, Str, 16], # 17
   [Constant, {const_type: string, value: "ternary: "}, ~, ~, Str], # 18
   [Constant, {const_type: string, value: none}, ~, ~, Str], # 19
   [Phi, {predecessors: [12, 14], region: 15}, [13, 19], ~, Str], # 20
@@ -914,7 +914,7 @@ main::__PROGRAM__: {start: 0, returns: [41], nodes: [
   [Coerce, {from_repr: Unknown, to_repr: Str}, [32], ~, Str], # 33
   [Concat, ~, [2, 33], ~, Str], # 34
   [Concat, ~, [34, 23], ~, Str], # 35
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: fetches}, ~, ~, Str, 31], # 36
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: fetches}, ~, ~, Str, 31], # 36
   [Coerce, {from_repr: Unknown, to_repr: Str}, [36], ~, Str], # 37
   [Concat, ~, [35, 37], ~, Str], # 38
   [Concat, ~, [38, 27], ~, Str], # 39
@@ -923,10 +923,10 @@ main::__PROGRAM__: {start: 0, returns: [41], nodes: [
 main::next_value: {start: 0, returns: [11], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: fetches}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: fetches}, ~, ~, Unknown, 1], # 2
   [Increment, ~, [2], ~, Scalar], # 3
   [Assign, ~, [2, 3], 0, Scalar, 1, true], # 4
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: fetches}, ~, ~, Num, 4], # 5
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: fetches}, ~, ~, Num, 4], # 5
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 6
   [NumGt, ~, [5, 6], ~, Boolean], # 7
   [Constant, {const_type: string, value: second}, ~, ~, Str], # 8
@@ -986,7 +986,7 @@ main::collect: {start: 0, returns: [21], nodes: [
   [Start], # 0
   [ArrayLiteral, ~, ~, ~, List], # 1
   [ArrayLiteral, ~, ~, ~, Array], # 2
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 3
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 3
   [Defined, ~, [3], ~, Boolean], # 4
   [Not, ~, [4], ~, Boolean], # 5
   [If, ~, [0, 5], 0], # 6
@@ -1023,7 +1023,7 @@ main::collect: {start: 0, returns: [21], nodes: [
 main::pair: {start: 0, returns: [16], nodes: [
   [Start], # 0
   [ArrayLiteral, ~, ~, ~, List], # 1
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 2
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
   [Add, ~, [2, 3], ~, Unknown], # 4
   [ArrayLiteral, ~, [2, 4], ~, List], # 5
@@ -1078,7 +1078,7 @@ main::range_of: {start: 0, returns: [14], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 1
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Int], # 3
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Int], # 3
   [Range, ~, [2, 3], ~, List], # 4
   [ArrayLiteral, {sigil: "@", symbol: c}, [4], ~, Array], # 5
   [MemStart], # 6
@@ -1128,7 +1128,7 @@ main::__PROGRAM__: {start: 0, returns: [11], nodes: [
   [Return, {implicit: true}, [1], 10, ~, 7]]} # 11
 main::pick: {start: 0, returns: [14], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: p}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: p}, ~, ~, Unknown], # 1
   [Defined, ~, [1], ~, Boolean], # 2
   [If, ~, [0, 2], 0], # 3
   [Proj, {index: 0}, [3]], # 4
@@ -1189,7 +1189,7 @@ main::__PROGRAM__: {start: 0, returns: [10], nodes: [
 main::add_key: {start: 0, returns: [7], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
-  [PadAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 2
   [Constant, {const_type: string, value: added}, ~, ~, Str], # 3
   [Subscript, {kind: hash}, [2, 3], ~, Scalar], # 4
   [MemStart], # 5
@@ -1200,7 +1200,7 @@ main::add_key: {start: 0, returns: [7], nodes: [
 main::branch: {start: 0, returns: [18], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: src}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: src}, ~, ~, Unknown], # 2
   [MemStart], # 3
   [PostfixDeref, {copy: 1, eval_id: ~, file: "/tmp/ucZOh245UI/case.pl", line: 2, package: main, sigil: "%", strict: false}, [2], ~, Hash, 3], # 4
   [HashLiteral, {sigil: "%", symbol: then}, [4], ~, Hash], # 5
@@ -1257,19 +1257,19 @@ main::__PROGRAM__: {start: 0, returns: [12], nodes: [
 main::find: {start: 0, returns: [16], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {sigil: $, symbol: found}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {sigil: $, symbol: found}, ~, ~, Unknown, 1], # 2
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 3
   [Assign, ~, [2, 3], 0, Undef, 1, true], # 4
-  [PadAccess, {sigil: $, symbol: found}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: found}, ~, ~, Unknown, 4], # 5
   [Constant, {const_type: string, value: it}, ~, ~, Str], # 6
-  [PadAccess, {sigil: $, symbol: want}, ~, ~, Unknown], # 7
+  [LexicalAccess, {sigil: $, symbol: want}, ~, ~, Unknown], # 7
   [If, ~, [4, 7], 4], # 8
   [Proj, {index: 0}, [8]], # 9
   [Assign, ~, [5, 6], 9, Str, 4, true], # 10
   [Proj, {index: 1}, [8]], # 11
   [Region, {head: 8}, [11, 10]], # 12
   [Phi, {memory: true, predecessors: [11, 9], region: 12}, [4, 10], ~, "Maybe[Str]"], # 13
-  [PadAccess, {sigil: $, symbol: found}, ~, ~, Unknown, 13], # 14
+  [LexicalAccess, {sigil: $, symbol: found}, ~, ~, Unknown, 13], # 14
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::load, package: main, param_names: []}, [14], 12, Str, 13, true], # 15
   [Return, ~, [15], 15, ~, 15], # 16
   [ArgsSource, ~, ~, ~, Array], # 17
@@ -1337,12 +1337,12 @@ main::load: {start: 0, returns: [10], nodes: [
 main::search: {start: 0, returns: [24], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {sigil: $, symbol: found}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {sigil: $, symbol: found}, ~, ~, Unknown, 1], # 2
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 3
   [Assign, ~, [2, 3], 0, Undef, 1, true], # 4
   [Loop, {bound: entry}, [4], 4], # 5
   [Phi, {memory: true, region: 5}, [4, 6], ~, Unknown], # 6
-  [PadAccess, {sigil: $, symbol: found}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: found}, ~, ~, Unknown, 6], # 7
   [ArgsSource, ~, ~, ~, Array], # 8
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 9
   [Phi, {region: 5}, [9, 29], ~, Int], # 10
@@ -1357,7 +1357,7 @@ main::search: {start: 0, returns: [24], nodes: [
   [Proj, {index: 1}, [5]], # 19
   [Region, {head: 5}, [19, 18]], # 20
   [Phi, {memory: true, region: 20}, [6, 18], ~, Unknown], # 21
-  [PadAccess, {sigil: $, symbol: found}, ~, ~, Unknown, 21], # 22
+  [LexicalAccess, {sigil: $, symbol: found}, ~, ~, Unknown, 21], # 22
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::load, package: main, param_names: []}, [22], 20, Str, 21, true], # 23
   [Return, ~, [23], 23, ~, 23], # 24
   [Count, ~, [8], ~, Int, 4], # 25
@@ -1467,12 +1467,12 @@ main::__PROGRAM__: {start: 0, returns: [18], nodes: [
   [Return, {implicit: true}, [1], 17, ~, 14]]} # 18
 main::describe: {start: 0, returns: [17], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: value}, ~, ~, Str], # 1
+  [LexicalAccess, {sigil: $, symbol: value}, ~, ~, Str], # 1
   [Constant, {const_type: string, value: m}, ~, ~, Str], # 2
   [StrGt, ~, [1, 2], ~, Boolean], # 3
   [Constant, {const_type: string, value: "+"}, ~, ~, Str], # 4
   [Constant, {const_type: string, value: "-"}, ~, ~, Str], # 5
-  [PadAccess, {sigil: $, symbol: quantifier}, ~, ~, Unknown], # 6
+  [LexicalAccess, {sigil: $, symbol: quantifier}, ~, ~, Unknown], # 6
   [Defined, ~, [6], ~, Boolean], # 7
   [MemStart], # 8
   [RefType, ~, [1], ~, Str, 8], # 9
@@ -1983,11 +1983,11 @@ parses: yes
 main::__PROGRAM__: {start: 0, returns: [25], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Str], # 2
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Str], # 2
   [Coerce, {from_repr: Unknown, to_repr: Str}, [2], ~, Str], # 3
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 4
   [Concat, ~, [3, 4], ~, Str], # 5
-  [PadAccess, {sigil: $, symbol: "y"}, ~, ~, Str], # 6
+  [LexicalAccess, {sigil: $, symbol: "y"}, ~, ~, Str], # 6
   [Coerce, {from_repr: Unknown, to_repr: Str}, [6], ~, Str], # 7
   [Concat, ~, [5, 7], ~, Str], # 8
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
@@ -2306,9 +2306,9 @@ main::__PROGRAM__: {start: 0, returns: [19], nodes: [
 main::repr: {start: 0, returns: [25], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: none}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: sig}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: sig}, ~, ~, Unknown], # 2
   [Constant, {const_type: string, value: args}, ~, ~, Str], # 3
-  [PadAccess, {sigil: $, symbol: want}, ~, ~, Unknown], # 4
+  [LexicalAccess, {sigil: $, symbol: want}, ~, ~, Unknown], # 4
   [If, ~, [0, 4], 0], # 5
   [Proj, {index: 0}, [5]], # 6
   [MemStart], # 7
@@ -2379,7 +2379,7 @@ main::count: {start: 0, returns: [30], nodes: [
   [Loop, {bound: entry}, [0], 0], # 2
   [Phi, {region: 2}, [1, 33], ~, Int], # 3
   [Proj, {index: 1}, [2]], # 4
-  [PadAccess, {sigil: "%", symbol: seen}, ~, ~, Hash], # 5
+  [LexicalAccess, {sigil: "%", symbol: seen}, ~, ~, Hash], # 5
   [ArgsSource, ~, ~, ~, Array], # 6
   [Phi, {region: 2}, [1, 34], ~, Int], # 7
   [MemStart], # 8
@@ -2607,7 +2607,7 @@ main::pairs: {start: 0, returns: [10], nodes: [
   [Proj, {index: 1}, [3]], # 5
   [Region, {head: 3}, [5]], # 6
   [Phi, {memory: true, region: 6}, [4], ~, Unknown], # 7
-  [PadAccess, {sigil: "@", symbol: o}, ~, ~, Array, 7], # 8
+  [LexicalAccess, {sigil: "@", symbol: o}, ~, ~, Array, 7], # 8
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [1, 8], ~, Str, 7], # 9
   [Return, ~, [9], 6, ~, 7], # 10
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 11
@@ -2622,7 +2622,7 @@ main::pairs: {start: 0, returns: [10], nodes: [
   [RegexMatch, {flags: "", pattern: "^%(\\w+)$"}, [19], ~, Boolean], # 20
   [And, ~, [18, 20], ~, Boolean], # 21
   [If, ~, [16, 21], 16], # 22
-  [PadAccess, {sigil: "@", symbol: o}, ~, ~, Array], # 23
+  [LexicalAccess, {sigil: "@", symbol: o}, ~, ~, Array], # 23
   [Coerce, {from_repr: Unknown, to_repr: Str}, [17], ~, Str], # 24
   [Constant, {const_type: string, value: "="}, ~, ~, Str], # 25
   [Concat, ~, [24, 25], ~, Str], # 26
@@ -2677,7 +2677,7 @@ main::__PROGRAM__: {start: 0, returns: [13], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 2
-  [PadAccess, {sigil: "%", symbol: h}, ~, ~, Hash], # 3
+  [LexicalAccess, {sigil: "%", symbol: h}, ~, ~, Hash], # 3
   [Ref, ~, [3], ~, HashRef], # 4
   [Constant, {const_type: string, value: "+"}, ~, ~, Str], # 5
   [MemStart], # 6
@@ -2691,13 +2691,13 @@ main::__PROGRAM__: {start: 0, returns: [13], nodes: [
 main::helpers: {start: 0, returns: [26], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
-  [PadAccess, {sigil: $, symbol: q}, ~, ~, Str], # 2
+  [LexicalAccess, {sigil: $, symbol: q}, ~, ~, Str], # 2
   [Coerce, {from_repr: Unknown, to_repr: Str}, [2], ~, Str], # 3
   [Constant, {const_type: string, value: "+"}, ~, ~, Str], # 4
   [StrEq, ~, [3, 4], ~, Boolean], # 5
   [If, ~, [0, 5], 0], # 6
   [Proj, {index: 1}, [6]], # 7
-  [PadAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 8
+  [LexicalAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 8
   [Constant, {const_type: string, value: seen}, ~, ~, Str], # 9
   [Subscript, {kind: hash}, [8, 9], ~, Scalar], # 10
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 11
@@ -2742,9 +2742,9 @@ main::__PROGRAM__: {start: 0, returns: [77], nodes: [
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 2
   [ArrayLiteral, ~, ~, ~, Array], # 3
-  [PadAccess, {sigil: "@", symbol: a}, ~, ~, Array], # 4
+  [LexicalAccess, {sigil: "@", symbol: a}, ~, ~, Array], # 4
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 5
-  [PadAccess, {sigil: "%", symbol: h}, ~, ~, Hash], # 6
+  [LexicalAccess, {sigil: "%", symbol: h}, ~, ~, Hash], # 6
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 7
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 8
   [MemStart], # 9
@@ -3052,10 +3052,10 @@ main::__PROGRAM__: {start: 0, returns: [12], nodes: [
 main::__PROGRAM__::__ANON__:1:2: {start: 0, returns: [9], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 1], # 2
   [Parameter, {index: 0, name: $x, sigil: $}, ~, ~, Unknown], # 3
   [Assign, ~, [2, 3], 0, Unknown, 1, true], # 4
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 4], # 5
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: main::b::__ANON__:1:2, package: main, param_names: [], want: scalar}, [5], 4, Num, 4, true], # 6
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 7
   [Multiply, ~, [6, 7], ~, Num], # 8
@@ -3238,7 +3238,7 @@ main::__PROGRAM__: {start: 0, returns: [4], nodes: [
 main::f: {start: 0, returns: [23], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {sigil: "@", symbol: a}, ~, ~, Array], # 2
+  [LexicalAccess, {sigil: "@", symbol: a}, ~, ~, Array], # 2
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 4
   [MemStart], # 5
@@ -3296,7 +3296,7 @@ main::__PROGRAM__: {start: 0, returns: [12], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {file: 1, shared: 1, sigil: "@", symbol: arr}, ~, ~, Array, 2], # 3
+  [LexicalAccess, {file: 1, shared: 1, sigil: "@", symbol: arr}, ~, ~, Array, 2], # 3
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 4
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 5
   [ArrayLiteral, {sigil: "@", symbol: arr}, [4, 5], 0, Array], # 6
@@ -3308,7 +3308,7 @@ main::__PROGRAM__: {start: 0, returns: [12], nodes: [
   [Return, {implicit: true}, [1], 11, ~, 8]]} # 12
 main::__PROGRAM__::__ANON__:1:3: {start: 0, returns: [4], nodes: [
   [Start], # 0
-  [PadAccess, {file: 1, shared: 1, sigil: "@", symbol: arr}, ~, ~, Array], # 1
+  [LexicalAccess, {file: 1, shared: 1, sigil: "@", symbol: arr}, ~, ~, Array], # 1
   [MemStart], # 2
   [Count, ~, [1], ~, Int, 2], # 3
   [Return, {implicit: true}, [3], 0, ~, 2]]} # 4
@@ -3410,7 +3410,7 @@ main::__PROGRAM__: {start: 0, returns: [15], nodes: [
   [Phi, {memory: true, region: 6}, [4], ~, Unknown], # 7
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 7], # 8
   [Coerce, {from_repr: Scalar, to_repr: Str}, [8], ~, Str], # 9
-  [PadAccess, {sigil: "@", symbol: r}, ~, ~, Array, 7], # 10
+  [LexicalAccess, {sigil: "@", symbol: r}, ~, ~, Array, 7], # 10
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [9, 10], ~, Str, 7], # 11
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 12
   [Concat, ~, [11, 12], ~, Str], # 13
@@ -3424,7 +3424,7 @@ main::__PROGRAM__: {start: 0, returns: [15], nodes: [
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 21
   [Modulo, ~, [18, 21], ~, Int], # 22
   [If, ~, [20, 22], 20], # 23
-  [PadAccess, {sigil: "@", symbol: r}, ~, ~, Array], # 24
+  [LexicalAccess, {sigil: "@", symbol: r}, ~, ~, Array], # 24
   [Constant, {const_type: string, value: x}, ~, ~, Str], # 25
   [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 26
   [Multiply, ~, [18, 26], ~, Int], # 27
@@ -3458,12 +3458,12 @@ main::__PROGRAM__: {start: 0, returns: [13], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: string, value: a1b2c}, ~, ~, Str], # 4
   [Assign, ~, [3, 4], 0, Str, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 5], # 6
   [RegexSubst, {flags: g, pattern: "(\\d)", replacement: "", replacement_body: main::__PROGRAM__::__SUBSTREPL__:1}, [6], 5, Str, 5, true], # 7
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 7], # 8
   [Coerce, {from_repr: Unknown, to_repr: Str}, [8], ~, Str], # 9
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 10
   [Concat, ~, [9, 10], ~, Str], # 11
@@ -3548,12 +3548,12 @@ main::e::__ANON__:1:1: {start: 0, returns: [13], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "["}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
   [Parameter, {index: 0, name: $s, sigil: $}, ~, ~, Unknown], # 4
   [Assign, ~, [3, 4], 0, Unknown, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 5], # 6
   [RegexSubst, {flags: u, pattern: "1", replacement: "9"}, [6], 5, Str, 5, true], # 7
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 7], # 8
   [Coerce, {from_repr: Unknown, to_repr: Str}, [8], ~, Str], # 9
   [Concat, ~, [1, 9], ~, Str], # 10
   [Constant, {const_type: string, value: "]"}, ~, ~, Str], # 11
@@ -3601,7 +3601,7 @@ main::f: {start: 0, returns: [24], nodes: [
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 3], # 4
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 5
   [EntryWrite, ~, [4, 5], 0, Unknown, 3, true], # 6
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 6], # 7
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 8
   [Assign, ~, [7, 8], 6, Int, 6, true], # 9
   [Loop, {bound: each}, [9], 9], # 10
@@ -3619,13 +3619,13 @@ main::f: {start: 0, returns: [24], nodes: [
   [Concat, ~, [20, 21], ~, Str], # 22
   [Print, ~, [22], 17, "Maybe[Boolean]"], # 23
   [Return, {implicit: true}, [23], 23, ~, 16], # 24
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Num, 11], # 25
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Num, 11], # 25
   [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 26
   [NumLt, ~, [25, 26], 10, Boolean], # 27
   [Proj, {index: 0}, [10]], # 28
   [Increment, ~, [25], ~, Scalar], # 29
   [Assign, ~, [25, 29], 28, Scalar, 11, true], # 30
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Str, 30], # 31
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Str, 30], # 31
   [Coerce, {from_repr: Unknown, to_repr: Str}, [31], ~, Str], # 32
   [Concat, ~, [32, 21], ~, Str], # 33
   [Print, ~, [33], 30, "Maybe[Boolean]"]]} # 34
@@ -3848,8 +3848,8 @@ main::__PROGRAM__: {start: 0, returns: [17], nodes: [
   [If, ~, [21, 25], 21], # 26
   [Proj, {index: 0}, [26]], # 27
   [Proj, {index: 1}, [26]], # 28
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown], # 29
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 30
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown], # 29
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 30
   [Assign, {record: true, targets: 2}, [29, 30, 2, 7], ~, List], # 31
   [Constant, {const_type: integer, value: "4"}, ~, ~, Int], # 32
   [NumEq, ~, [23, 32], ~, Boolean], # 33
@@ -3906,10 +3906,10 @@ Box::new: {start: 0, returns: [10], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "n"}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: made}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: made}, ~, ~, Unknown, 2], # 3
   [Increment, ~, [3], ~, Scalar], # 4
   [Assign, ~, [3, 4], 0, Scalar, 2, true], # 5
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: made}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: made}, ~, ~, Unknown, 5], # 6
   [HashLiteral, ~, [1, 6], 5, HashRef], # 7
   [Parameter, {index: 0, name: $c, sigil: $}, ~, ~, Unknown], # 8
   [Call, {dispatch_kind: builtin, name: bless, param_names: []}, [7, 8], 7, Unknown, 5, true], # 9
@@ -3929,7 +3929,7 @@ main::__PROGRAM__: {start: 0, returns: [32], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: made}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: made}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 4
   [Assign, ~, [3, 4], 0, Int, 2, true], # 5
   [PackageMark, {package: K}, ~, 5], # 6
@@ -3952,7 +3952,7 @@ main::__PROGRAM__: {start: 0, returns: [32], nodes: [
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 8, name: "n", package: main, param_names: [], want: list}, [22], 22, Unknown, 22, true], # 23
   [Coerce, {from_repr: Unknown, to_repr: Str}, [23], ~, Str], # 24
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 25
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: made}, ~, ~, Str, 23], # 26
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: made}, ~, ~, Str, 23], # 26
   [Coerce, {from_repr: Unknown, to_repr: Str}, [26], ~, Str], # 27
   [Concat, ~, [25, 27], ~, Str], # 28
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 29
@@ -4383,7 +4383,7 @@ main::__PROGRAM__: {start: 0, returns: [39], nodes: [
   [Phi, {memory: true, region: 20}, [18], ~, Unknown], # 21
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 21], # 22
   [Coerce, {from_repr: Scalar, to_repr: Str}, [22], ~, Str], # 23
-  [PadAccess, {sigil: "@", symbol: got}, ~, ~, Array, 21], # 24
+  [LexicalAccess, {sigil: "@", symbol: got}, ~, ~, Array, 21], # 24
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [23, 24], ~, Str, 21], # 25
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 26
   [Concat, ~, [25, 26], ~, Str], # 27
@@ -4399,20 +4399,20 @@ main::__PROGRAM__: {start: 0, returns: [39], nodes: [
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 37
   [Print, ~, [27, 36, 37], 33, "Maybe[Boolean]"], # 38
   [Return, {implicit: true}, [1], 38, ~, 33], # 39
-  [PadAccess, {sigil: $, symbol: d}, ~, ~, Unknown, 18], # 40
-  [PadAccess, {sigil: "@", symbol: dead}, ~, ~, Array], # 41
+  [LexicalAccess, {sigil: $, symbol: d}, ~, ~, Unknown, 18], # 40
+  [LexicalAccess, {sigil: "@", symbol: dead}, ~, ~, Array], # 41
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 42
   [Phi, {region: 17}, [42, 82], ~, Int], # 43
   [Subscript, {kind: array}, [41, 43], ~, Scalar, 18], # 44
   [Proj, {index: 0}, [17]], # 45
   [Assign, ~, [40, 44], 45, Scalar, 18, true], # 46
-  [PadAccess, {sigil: $, symbol: d}, ~, ~, Unknown, 46], # 47
+  [LexicalAccess, {sigil: $, symbol: d}, ~, ~, Unknown, 46], # 47
   [Call, {class_name: F, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 9, name: get, package: main, param_names: [], want: list}, [4, 47], 46, Scalar, 46, true], # 48
-  [PadAccess, {sigil: "@", symbol: got}, ~, ~, Array], # 49
+  [LexicalAccess, {sigil: "@", symbol: got}, ~, ~, Array], # 49
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [49, 48], 48, Int, 48, true], # 50
-  [PadAccess, {sigil: $, symbol: d}, ~, ~, Unknown, 50], # 51
+  [LexicalAccess, {sigil: $, symbol: d}, ~, ~, Unknown, 50], # 51
   [Call, {class_name: F, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 9, name: drop, package: main, param_names: [], want: void}, [4, 51], 50, Scalar, 50, true], # 52
-  [PadAccess, {sigil: $, symbol: d}, ~, ~, Unknown, 52], # 53
+  [LexicalAccess, {sigil: $, symbol: d}, ~, ~, Unknown, 52], # 53
   [Subscript, {kind: array}, [41, 43], ~, Scalar], # 54
   [Assign, {if_changed: true}, [54, 53], 52, Unknown, 52, true], # 55
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [11], ~, List, 11], # 56
@@ -4474,7 +4474,7 @@ a1 a2 a3 b4
 main::__PROGRAM__: {start: 0, returns: [26], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [PadAccess, {sigil: "@", symbol: dead}, ~, ~, Array], # 2
+  [LexicalAccess, {sigil: "@", symbol: dead}, ~, ~, Array], # 2
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 3
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 4
   [Constant, {const_type: integer, value: "4"}, ~, ~, Int], # 5
@@ -4493,7 +4493,7 @@ main::__PROGRAM__: {start: 0, returns: [26], nodes: [
   [Phi, {memory: true, region: 17}, [15], ~, Unknown], # 18
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 18], # 19
   [Coerce, {from_repr: Scalar, to_repr: Str}, [19], ~, Str], # 20
-  [PadAccess, {sigil: "@", symbol: seen}, ~, ~, Array, 18], # 21
+  [LexicalAccess, {sigil: "@", symbol: seen}, ~, ~, Array, 18], # 21
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [20, 21], ~, Str, 18], # 22
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 23
   [Concat, ~, [22, 23], ~, Str], # 24
@@ -4552,7 +4552,7 @@ main::__PROGRAM__: {start: 0, returns: [26], nodes: [
   [Coerce, {from_repr: Scalar, to_repr: Str}, [30], ~, Str], # 77
   [Coerce, {from_repr: Scalar, to_repr: Str}, [70], ~, Str], # 78
   [Concat, ~, [77, 78], ~, Str], # 79
-  [PadAccess, {sigil: "@", symbol: seen}, ~, ~, Array], # 80
+  [LexicalAccess, {sigil: "@", symbol: seen}, ~, ~, Array], # 80
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [80, 79], 70, Int, 59, true], # 81
   [Count, ~, [2], ~, Int, 13], # 82
   [NumGt, ~, [74, 29], 14, Boolean], # 83
@@ -4598,7 +4598,7 @@ main::__PROGRAM__: {start: 0, returns: [22], nodes: [
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 2
   [ArrayLiteral, ~, ~, ~, Array], # 3
-  [PadAccess, {sigil: "@", symbol: k}, ~, ~, Array], # 4
+  [LexicalAccess, {sigil: "@", symbol: k}, ~, ~, Array], # 4
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 5
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 6
   [Constant, {const_type: string, value: c}, ~, ~, Str], # 7
@@ -4706,7 +4706,7 @@ C::children: {start: 0, returns: [3], nodes: [
   [Return, {implicit: true}, [2], 0, ~, 1]]} # 3
 C::leaves: {start: 0, returns: [5], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Object], # 1
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Object], # 1
   [AnonSub, {name: C::leaves::__ANON__:10:2}, ~, ~, CodeRef], # 2
   [MemStart], # 3
   [Call, {class_name: C, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 10, name: walk_all, package: C, param_names: []}, [1, 2], 0, Array, 3, true], # 4
@@ -4724,23 +4724,23 @@ C::walk_all: {start: 0, returns: [8], nodes: [
   [Proj, {index: 1}, [2]], # 4
   [Region, {head: 2}, [4]], # 5
   [Phi, {memory: true, region: 5}, [3], ~, Unknown], # 6
-  [PadAccess, {sigil: "@", symbol: results}, ~, ~, Array, 6], # 7
+  [LexicalAccess, {sigil: "@", symbol: results}, ~, ~, Array, 6], # 7
   [Return, ~, [7], 5, ~, 6], # 8
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 9
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 9
   [ArrayLiteral, {sigil: "@", symbol: stack}, [9], ~, Array], # 10
   [Count, ~, [10], ~, Int, 3], # 11
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 12
   [NumNe, ~, [11, 12], 2, Boolean], # 13
   [Proj, {index: 0}, [2]], # 14
   [Call, {dispatch_kind: builtin, name: pop, param_names: []}, [10], 14, Scalar, 3, true], # 15
-  [PadAccess, {sigil: "@", symbol: results}, ~, ~, Array], # 16
+  [LexicalAccess, {sigil: "@", symbol: results}, ~, ~, Array], # 16
   [Parameter, {index: 0, name: $cb, sigil: $}, ~, ~, Unknown], # 17
-  [PadAccess, {sigil: $, symbol: node}, ~, ~, Unknown, 15], # 18
+  [LexicalAccess, {sigil: $, symbol: node}, ~, ~, Unknown, 15], # 18
   [Assign, ~, [18, 15], 15, Scalar, 15, true], # 19
-  [PadAccess, {sigil: $, symbol: node}, ~, ~, Unknown, 19], # 20
+  [LexicalAccess, {sigil: $, symbol: node}, ~, ~, Unknown, 19], # 20
   [Call, {dispatch_kind: indirect, file: "/tmp/ucZOh245UI/case.pl", line: 7, name: "", package: C, param_names: [], want: list}, [17, 20], 19, Unknown, 19, true], # 21
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [16, 21], 21, Int, 21, true], # 22
-  [PadAccess, {sigil: $, symbol: node}, ~, ~, Unknown, 22], # 23
+  [LexicalAccess, {sigil: $, symbol: node}, ~, ~, Unknown, 22], # 23
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 7, name: children, package: C, param_names: [], want: scalar}, [23], 22, Unknown, 22, true], # 24
   [PostfixDeref, {eval_id: ~, file: "/tmp/ucZOh245UI/case.pl", line: 7, package: C, sigil: "@", strict: true}, [24], 24, Array, 24, true], # 25
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [10, 25], 25, Int, 25, true]]} # 26
@@ -4811,7 +4811,7 @@ main::__PROGRAM__: {start: 0, returns: [21], nodes: [
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 5
   [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 6
   [ArrayLiteral, {sigil: "@", symbol: a}, [4, 5, 6], ~, Array], # 7
-  [PadAccess, {sigil: "@", symbol: b}, ~, ~, Array], # 8
+  [LexicalAccess, {sigil: "@", symbol: b}, ~, ~, Array], # 8
   [Constant, {const_type: integer, value: "4"}, ~, ~, Int], # 9
   [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 10
   [MemStart], # 11
@@ -4827,12 +4827,12 @@ main::__PROGRAM__: {start: 0, returns: [21], nodes: [
   [Return, {implicit: true}, [1], 20, ~, 17]]} # 21
 main::new: {start: 0, returns: [5], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: "%", symbol: o}, ~, ~, Hash], # 1
+  [LexicalAccess, {sigil: "%", symbol: o}, ~, ~, Hash], # 1
   [Constant, {const_type: string, value: ix}, ~, ~, Str], # 2
   [MemStart], # 3
   [Subscript, {kind: hash}, [1, 2], ~, Scalar, 3], # 4
   [Return, ~, [4], 0, ~, 3], # 5
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 6
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 6
   [ArgsSource, ~, ~, ~, Array], # 7
   [Assign, {record: true, targets: 2}, [6, 1, 7], ~, List]]} # 8
 ```
@@ -4874,7 +4874,7 @@ main::only: {start: 0, returns: [9], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: want}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: want}, ~, ~, Unknown, 2], # 3
   [Parameter, {index: 0, name: $want, sigil: $}, ~, ~, Unknown], # 4
   [Assign, ~, [3, 4], 0, Unknown, 2, true], # 5
   [MakeCell, {captured_written: false, cell_name: $want}, [1], 5, Ref, 5, true], # 6
@@ -4988,7 +4988,7 @@ main::__PROGRAM__: {start: 0, returns: [15], nodes: [
   [Return, {implicit: true}, [1], 14, ~, 8]]} # 15
 main::f: {start: 0, returns: [11], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown], # 1
   [If, ~, [0, 1], 0], # 2
   [Proj, {index: 0}, [2]], # 3
   [MemStart], # 4
@@ -5045,9 +5045,9 @@ main::__PROGRAM__: {start: 0, returns: [7], nodes: [
 main::f: {start: 0, returns: [14], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {shared: 1, sigil: "@", symbol: pending}, ~, ~, Array], # 2
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: pending}, ~, ~, Array], # 2
   [MemStart], # 3
-  [PadAccess, {shared: 1, sigil: "@", symbol: pending}, ~, ~, Array, 3], # 4
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: pending}, ~, ~, Array, 3], # 4
   [ArrayLiteral, ~, ~, ~, Array], # 5
   [Assign, ~, [4, 5], 0, List, 3, true], # 6
   [MakeCell, {captured_written: false, cell_name: "@pending"}, [2], 6, Ref, 6, true], # 7
@@ -5058,14 +5058,14 @@ main::f: {start: 0, returns: [14], nodes: [
   [Phi, {memory: true, region: 8}, [7, 57], ~, List], # 12
   [Phi, {memory: true, region: 11}, [12], ~, List], # 13
   [Return, ~, [9], 11, ~, 13], # 14
-  [PadAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 12], # 15
+  [LexicalAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 12], # 15
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 16
   [Phi, {region: 8}, [16, 66], ~, Int], # 17
   [Proj, {index: 0}, [8]], # 18
   [Assign, ~, [15, 17], 18, Int, 12, true], # 19
-  [PadAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 19], # 20
+  [LexicalAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 19], # 20
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::f::__ANON__:1:3, package: main, param_names: [], want: void}, [20], 19, Int, 19, true], # 21
-  [PadAccess, {sigil: $, symbol: pos}, ~, ~, Num, 21], # 22
+  [LexicalAccess, {sigil: $, symbol: pos}, ~, ~, Num, 21], # 22
   [Constant, {const_type: integer, value: "10"}, ~, ~, Int], # 23
   [Multiply, ~, [22, 23], ~, Num], # 24
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 25
@@ -5081,7 +5081,7 @@ main::f: {start: 0, returns: [14], nodes: [
   [Proj, {index: 0}, [34]], # 35
   [Loop, {bound: entry}, [35], 35], # 36
   [Phi, {region: 36}, [9, 56], ~, Str], # 37
-  [PadAccess, {shared: 1, sigil: "@", symbol: pending}, ~, ~, Array, 32], # 38
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: pending}, ~, ~, Array, 32], # 38
   [Proj, {index: 1}, [36]], # 39
   [Region, {head: 36}, [39]], # 40
   [ArrayLiteral, {sigil: "@", symbol: pending}, ~, 40, Array], # 41
@@ -5119,7 +5119,7 @@ main::f: {start: 0, returns: [14], nodes: [
   [Region, {head: 50}, [72]]]} # 73
 main::f::__ANON__:1:3: {start: 0, returns: [7], nodes: [
   [Start], # 0
-  [PadAccess, {shared: 1, sigil: "@", symbol: pending}, ~, ~, Array], # 1
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: pending}, ~, ~, Array], # 1
   [ArgsSource, ~, ~, ~, Array], # 2
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 3
   [MemStart], # 4
@@ -5159,9 +5159,9 @@ main::f: {start: 0, returns: [25], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 1
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 3
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 3
   [MemStart], # 4
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 4], # 5
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 4], # 5
   [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 6
   [ArrayLiteral, {sigil: "@", symbol: p}, [6], 0, Array], # 7
   [Assign, ~, [5, 7], 7, List, 4, true], # 8
@@ -5170,7 +5170,7 @@ main::f: {start: 0, returns: [25], nodes: [
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: main::f::__ANON__:1:4, package: main, param_names: [], want: void}, [1], 10, Int, 10, true], # 11
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 11], # 12
   [Coerce, {from_repr: Scalar, to_repr: Str}, [12], ~, Str], # 13
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 11], # 14
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 11], # 14
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [13, 14], ~, Str, 11], # 15
   [Constant, {const_type: string, value: "/"}, ~, ~, Str], # 16
   [Concat, ~, [15, 16], ~, Str], # 17
@@ -5178,14 +5178,14 @@ main::f: {start: 0, returns: [25], nodes: [
   [ArrayLiteral, {sigil: "@", symbol: p}, ~, 11, Array], # 19
   [Assign, ~, [14, 19], 19, List, 11, true], # 20
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: main::f::__ANON__:1:4, package: main, param_names: [], want: void}, [18], 20, Int, 20, true], # 21
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 21], # 22
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 21], # 22
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [13, 22], ~, Str, 21], # 23
   [Concat, ~, [17, 23], ~, Str], # 24
   [Return, ~, [24], 21, ~, 21], # 25
   [AnonSub, {captures: ["@p"], name: main::f::__ANON__:1:4}, [9], ~, CodeRef]]} # 26
 main::f::__ANON__:1:4: {start: 0, returns: [7], nodes: [
   [Start], # 0
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 1
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 1
   [ArgsSource, ~, ~, ~, Array], # 2
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 3
   [MemStart], # 4
@@ -5224,9 +5224,9 @@ main::__PROGRAM__: {start: 0, returns: [7], nodes: [
 main::f: {start: 0, returns: [15], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 2
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 2
   [MemStart], # 3
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 3], # 4
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 3], # 4
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 5
   [ArrayLiteral, {sigil: "@", symbol: p}, [5], 0, Array], # 6
   [Assign, ~, [4, 6], 6, List, 3, true], # 7
@@ -5238,15 +5238,15 @@ main::f: {start: 0, returns: [15], nodes: [
   [Phi, {memory: true, region: 9}, [8, 29], ~, Scalar], # 13
   [Phi, {memory: true, region: 12}, [13], ~, Scalar], # 14
   [Return, ~, [10], 12, ~, 14], # 15
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 13], # 16
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 13], # 16
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 17
   [Phi, {region: 9}, [17, 27], ~, Int], # 18
   [Subscript, {kind: array}, [2, 18], ~, Scalar, 13], # 19
   [Proj, {index: 0}, [9]], # 20
   [Assign, ~, [16, 19], 20, Scalar, 13, true], # 21
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 21], # 22
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 21], # 22
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: main::f::__ANON__:1:4, package: main, param_names: [], want: void}, [22], 21, Scalar, 21, true], # 23
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Str, 23], # 24
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Str, 23], # 24
   [Coerce, {from_repr: Unknown, to_repr: Str}, [24], ~, Str], # 25
   [Concat, ~, [10, 25], ~, Str], # 26
   [Add, ~, [18, 5], ~, Int], # 27
@@ -5265,7 +5265,7 @@ main::f::__ANON__:1:4: {start: 0, returns: [18], nodes: [
   [Coerce, {from_repr: Scalar, to_repr: Num}, [4], ~, Num], # 5
   [Constant, {const_type: integer, value: "4"}, ~, ~, Int], # 6
   [NumLt, ~, [5, 6], ~, Boolean], # 7
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 8
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 8
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 9
   [Add, ~, [5, 9], ~, Num], # 10
   [If, ~, [0, 7], 0], # 11
@@ -5310,9 +5310,9 @@ main::g: {start: 0, returns: [17], nodes: [
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 1
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 2
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
-  [PadAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 4
+  [LexicalAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 4
   [MemStart], # 5
-  [PadAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash, 5], # 6
+  [LexicalAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash, 5], # 6
   [HashLiteral, ~, ~, ~, Hash], # 7
   [Assign, ~, [6, 7], 0, List, 5, true], # 8
   [MakeCell, {captured_written: false, cell_name: "%h"}, [4], 8, Ref, 8, true], # 9
@@ -5327,7 +5327,7 @@ main::g: {start: 0, returns: [17], nodes: [
   [AnonSub, {captures: ["%h"], name: main::g::__ANON__:1:3}, [9], ~, CodeRef]]} # 18
 main::g::__ANON__:1:3: {start: 0, returns: [20], nodes: [
   [Start], # 0
-  [PadAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 1
+  [LexicalAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 1
   [ArgsSource, ~, ~, ~, Array], # 2
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 3
   [MemStart], # 4
@@ -5380,7 +5380,7 @@ main::f: {start: 0, returns: [11], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: w}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: w}, ~, ~, Unknown, 2], # 3
   [Assign, ~, [3, 1], 0, Undef, 2, true], # 4
   [MakeCell, {captured_written: false, cell_name: $w}, [1], 4, Ref, 4, true], # 5
   [AnonSub, {captures: [$w], name: main::f::__ANON__:1:2}, [5], ~, CodeRef], # 6
@@ -5459,20 +5459,20 @@ main::collect: {start: 0, returns: [24], nodes: [
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 1
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 2
   [MemStart], # 3
-  [PadAccess, {sigil: $, symbol: tree}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: tree}, ~, ~, Unknown, 3], # 4
   [Parameter, {index: 0, name: $tree, sigil: $}, ~, ~, Unknown], # 5
   [Assign, ~, [4, 5], 0, Unknown, 3, true], # 6
-  [PadAccess, {sigil: $, symbol: dv}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: dv}, ~, ~, Unknown, 6], # 7
   [Parameter, {index: 1, name: $dv, sigil: $}, ~, ~, Unknown], # 8
   [Assign, ~, [7, 8], 6, Unknown, 6, true], # 9
-  [PadAccess, {sigil: $, symbol: walk}, ~, ~, Unknown, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: walk}, ~, ~, Unknown, 9], # 10
   [Assign, ~, [10, 2], 9, Undef, 9, true], # 11
   [MakeCell, {captured_written: true, cell_name: $dv}, [2], 11, Ref, 11, true], # 12
   [MakeCell, {captured_written: false, cell_name: $walk}, [2], 12, Ref, 12, true], # 13
   [AnonSub, {captures: [$dv, $walk], name: main::collect::__ANON__:1:4}, [12, 13], ~, CodeRef], # 14
   [CellWrite, ~, [13, 14], 13, Scalar, 13, true], # 15
   [CellRead, ~, [13], ~, Unknown, 15], # 16
-  [PadAccess, {sigil: $, symbol: tree}, ~, ~, Unknown, 15], # 17
+  [LexicalAccess, {sigil: $, symbol: tree}, ~, ~, Unknown, 15], # 17
   [Call, {dispatch_kind: indirect, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: "", package: main, param_names: [], want: void}, [16, 17], 15, Unknown, 15, true], # 18
   [CellRead, ~, [12], ~, Unknown, 18], # 19
   [PostfixDeref, {sigil: "%"}, [19], 18, Hash, 18, true], # 20
@@ -5586,8 +5586,8 @@ ab none died: Ambiguity for 'a': clash
 ```ir
 S::add: {start: 0, returns: [14], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: a}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Str], # 2
+  [LexicalAccess, {sigil: $, symbol: a}, ~, ~, Str], # 1
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Str], # 2
   [Concat, ~, [1, 2], ~, Str], # 3
   [Coerce, {from_repr: Unknown, to_repr: Str}, [1], ~, Str], # 4
   [Coerce, {from_repr: Unknown, to_repr: Str}, [2], ~, Str], # 5
@@ -5600,7 +5600,7 @@ S::add: {start: 0, returns: [14], nodes: [
   [Unwind, {file: "/tmp/ucZOh245UI/case.pl", line: 2}, [9], 10, ~, 11], # 12
   [Region, {head: 7}, [8, 12]], # 13
   [Return, ~, [3], 13, ~, 11], # 14
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown], # 15
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown], # 15
   [ArgsSource, ~, ~, ~, Array], # 16
   [Assign, {record: true, targets: 3}, [15, 1, 2, 16], ~, List]]} # 17
 S::new: {start: 0, returns: [6], nodes: [
@@ -5617,21 +5617,21 @@ main::__PROGRAM__: {start: 0, returns: [36], nodes: [
   [Constant, {const_type: string, value: S}, ~, ~, Str], # 2
   [MemStart], # 3
   [Call, {class_name: S, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 12, name: new, package: main, param_names: [], want: scalar}, [2], 0, Object, 3, true], # 4
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 4], # 5
   [Assign, ~, [5, 4], 4, Object, 4, true], # 6
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 6], # 7
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 8
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 9
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 13, name: main::merge, package: main, param_names: [], want: list}, [7, 8, 9], 6, Unknown, 6, true], # 10
   [Coerce, {from_repr: Unknown, to_repr: Str}, [10], ~, Str], # 11
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 12
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 10], # 13
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 10], # 13
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 13, name: main::merge, package: main, param_names: [], want: list}, [13, 1, 9], 10, Unknown, 10, true], # 14
   [Coerce, {from_repr: Unknown, to_repr: Str}, [14], ~, Str], # 15
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 14], # 16
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 17
   [EntryWrite, ~, [16, 17], 14, Unknown, 14, true], # 18
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 18], # 19
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 18], # 19
   [Call, {dispatch_kind: direct, eval_id: 2, file: "/tmp/ucZOh245UI/case.pl", line: 13, name: main::merge, package: main, param_names: [], want: scalar}, [19, 8, 8], 18, Unknown, 18, true], # 20
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 20], # 21
   [EntryWrite, ~, [21, 17], 20, Unknown, 20, true], # 22
@@ -5656,28 +5656,28 @@ main::merge: {start: 0, returns: [47], nodes: [
   [Constant, {const_type: string, value: none}, ~, ~, Str], # 1
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar], # 2
   [MemStart], # 3
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 3], # 4
   [Parameter, {index: 0, name: $s, sigil: $}, ~, ~, Unknown], # 5
   [Assign, ~, [4, 5], 0, Unknown, 3, true], # 6
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 6], # 7
   [Parameter, {index: 1, name: $x, sigil: $}, ~, ~, Unknown], # 8
   [Assign, ~, [7, 8], 6, Unknown, 6, true], # 9
-  [PadAccess, {sigil: $, symbol: "y"}, ~, ~, Unknown, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: "y"}, ~, ~, Unknown, 9], # 10
   [Parameter, {index: 2, name: $y, sigil: $}, ~, ~, Unknown], # 11
   [Assign, ~, [10, 11], 9, Unknown, 9, true], # 12
-  [PadAccess, {sigil: $, symbol: merged}, ~, ~, Unknown, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: merged}, ~, ~, Unknown, 12], # 13
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 14
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 12], # 15
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 12], # 15
   [Defined, ~, [15], ~, Boolean], # 16
   [If, ~, [12, 16], 12], # 17
   [Proj, {index: 0}, [17]], # 18
   [Assign, ~, [13, 14], 18, Undef, 12, true], # 19
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 19], # 20
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 19], # 21
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 19], # 22
-  [PadAccess, {sigil: $, symbol: "y"}, ~, ~, Unknown, 19], # 23
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 19], # 21
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 19], # 22
+  [LexicalAccess, {sigil: $, symbol: "y"}, ~, ~, Unknown, 19], # 23
   [Call, {dispatch_kind: method, eval_id: 1, file: "/tmp/ucZOh245UI/case.pl", line: 7, name: add, package: main, param_names: [], want: scalar}, [21, 22, 23], 19, Unknown, 19, true], # 24
-  [PadAccess, {sigil: $, symbol: merged}, ~, ~, Unknown, 24], # 25
+  [LexicalAccess, {sigil: $, symbol: merged}, ~, ~, Unknown, 24], # 25
   [Assign, ~, [25, 24], 24, Unknown, 24, true], # 26
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 26], # 27
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 28
@@ -5690,7 +5690,7 @@ main::merge: {start: 0, returns: [47], nodes: [
   [Phi, {memory: true, region: 34}, [29, 33], ~, Unknown], # 35
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, 34, Scalar, 35], # 36
   [EntryWrite, ~, [2, 20], 36, Unknown, 35, true], # 37
-  [PadAccess, {sigil: $, symbol: merged}, ~, ~, Unknown, 37], # 38
+  [LexicalAccess, {sigil: $, symbol: merged}, ~, ~, Unknown, 37], # 38
   [Proj, {index: 1}, [17]], # 39
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 40
   [Phi, {region: 34}, [40, 14], ~, "Maybe[Int]"], # 41
@@ -5700,7 +5700,7 @@ main::merge: {start: 0, returns: [47], nodes: [
   [Phi, {predecessors: [39, 43], region: 44}, [1, 38], ~, Unknown], # 45
   [Phi, {memory: true, predecessors: [39, 43], region: 44}, [12, 37], ~, Unknown], # 46
   [Return, ~, [45], 44, ~, 46], # 47
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Str, 37], # 48
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Str, 37], # 48
   [Proj, {index: 1}, [42]], # 49
   [Coerce, {from_repr: Unknown, to_repr: Str}, [48], ~, Str], # 50
   [Coerce, {from_repr: Unknown, to_repr: Str}, [36], ~, Str], # 51
@@ -5790,10 +5790,10 @@ main::h: {start: 0, returns: [31], nodes: [
   [Constant, {const_type: string, value: "n"}, ~, ~, Str], # 1
   [Constant, {const_type: string, value: "c:"}, ~, ~, Str], # 2
   [MemStart], # 3
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 3], # 4
   [Parameter, {index: 0, name: $x, sigil: $}, ~, ~, Unknown], # 5
   [Assign, ~, [4, 5], 0, Unknown, 3, true], # 6
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 6], # 7
   [Call, {dispatch_kind: direct, eval_id: 1, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::g, package: main, param_names: []}, [7], 6, Unknown, 6, true], # 8
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 8], # 9
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 10
@@ -5959,7 +5959,7 @@ main::__PROGRAM__: {start: 0, returns: [27], nodes: [
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 2
   [Constant, {const_type: string, value: c}, ~, ~, Str], # 3
   [MemStart], # 4
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: PARENT}, ~, ~, Hash, 4], # 5
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: PARENT}, ~, ~, Hash, 4], # 5
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 6
   [Constant, {const_type: string, value: d}, ~, ~, Str], # 7
   [HashLiteral, {sigil: "%", symbol: PARENT}, [2, 6, 6, 3, 3, 7], 0, Hash], # 8
@@ -5982,14 +5982,14 @@ main::__PROGRAM__: {start: 0, returns: [27], nodes: [
   [Region, {head: 20}, [24]], # 25
   [Print, ~, [11, 14, 16, 17, 22, 23], 25, "Maybe[Boolean]"], # 26
   [Return, {implicit: true}, [1], 26, ~, 15], # 27
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: cache}, ~, ~, Hash, 15], # 28
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: cache}, ~, ~, Hash, 15], # 28
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [28], ~, List, 15], # 29
   [Call, {dispatch_kind: builtin, name: sort, param_names: [], sort_cmp: string, sort_order: ascending}, [29], ~, List, 15], # 30
   [Count, ~, [30], ~, Int, 15], # 31
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 32
   [Phi, {region: 20}, [32, 46], ~, Int], # 33
   [Subscript, {kind: array}, [30, 33], ~, Scalar, 15], # 34
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: cache}, ~, ~, Hash], # 35
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: cache}, ~, ~, Hash], # 35
   [Subscript, {kind: hash}, [35, 34], ~, Scalar, 15], # 36
   [NumGt, ~, [31, 33], 20, Boolean], # 37
   [Proj, {index: 0}, [20]], # 38
@@ -6005,14 +6005,14 @@ main::is_sub: {start: 0, returns: [28], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 2
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: cache}, ~, ~, Hash], # 3
-  [PadAccess, {sigil: $, symbol: child}, ~, ~, Unknown], # 4
-  [PadAccess, {sigil: $, symbol: parent}, ~, ~, Str], # 5
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: cache}, ~, ~, Hash], # 3
+  [LexicalAccess, {sigil: $, symbol: child}, ~, ~, Unknown], # 4
+  [LexicalAccess, {sigil: $, symbol: parent}, ~, ~, Str], # 5
   [Concat, ~, [4, 5], ~, Str], # 6
   [Subscript, {kind: hash}, [3, 6], ~, Scalar], # 7
   [Loop, {bound: each}, [0], 0], # 8
   [Proj, {index: 0}, [8]], # 9
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: PARENT}, ~, ~, Hash], # 10
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: PARENT}, ~, ~, Hash], # 10
   [Phi, {region: 8}, [4, 14], ~, Unknown], # 11
   [MemStart], # 12
   [Phi, {memory: true, region: 8}, [12, 13], ~, Unknown], # 13
@@ -6079,7 +6079,7 @@ main::f: {start: 0, returns: [18], nodes: [
   [Phi, {memory: true, region: 9}, [7], ~, Unknown], # 10
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 10], # 11
   [Coerce, {from_repr: Scalar, to_repr: Str}, [11], ~, Str], # 12
-  [PadAccess, {sigil: "@", symbol: p}, ~, ~, Array], # 13
+  [LexicalAccess, {sigil: "@", symbol: p}, ~, ~, Array], # 13
   [Phi, {region: 2}, [13, 50], ~, Array], # 14
   [PostfixDeref, {sigil: "@"}, [14], ~, Array, 10], # 15
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [12, 15], ~, Str, 10], # 16
@@ -6260,7 +6260,7 @@ main::__PROGRAM__: {start: 0, returns: [20], nodes: [
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 4, name: main::g, package: main, param_names: [], want: list}, [7, 8], 5, Int, 5, true], # 9
   [Coerce, {from_repr: Unknown, to_repr: Str}, [9], ~, Str], # 10
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 11
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 12
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 12
   [Constant, {const_type: string, value: "0"}, ~, ~, Str], # 13
   [Subscript, {kind: hash}, [12, 13], ~, Scalar, 9], # 14
   [Coerce, {from_repr: Unknown, to_repr: Str}, [14], ~, Str], # 15
@@ -6276,7 +6276,7 @@ main::g: {start: 0, returns: [15], nodes: [
   [Parameter, {index: 0, name: $k, sigil: $}, ~, ~, Unknown], # 3
   [If, ~, [0, 3], 0], # 4
   [Proj, {index: 0}, [4]], # 5
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 6
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 6
   [Subscript, {kind: hash}, [6, 3], ~, Scalar], # 7
   [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 8
   [Proj, {index: 1}, [4]], # 9
@@ -6334,7 +6334,7 @@ main::__PROGRAM__: {start: 0, returns: [30], nodes: [
   [Constant, {const_type: string, value: c}, ~, ~, Str], # 4
   [Constant, {const_type: string, value: w}, ~, ~, Str], # 5
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 6
-  [PadAccess, {sigil: "@", symbol: ag}, ~, ~, Array], # 7
+  [LexicalAccess, {sigil: "@", symbol: ag}, ~, ~, Array], # 7
   [Ref, ~, [7], ~, ArrayRef], # 8
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 9
   [Constant, {const_type: string, value: "y"}, ~, ~, Str], # 10
@@ -6348,7 +6348,7 @@ main::__PROGRAM__: {start: 0, returns: [30], nodes: [
   [Phi, {region: 17}, [3, 43], ~, Array], # 18
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [2, 18], ~, Str, 16], # 19
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 20
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: c}, ~, ~, Hash], # 21
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: c}, ~, ~, Hash], # 21
   [Subscript, {kind: hash}, [21, 9], ~, Scalar, 16], # 22
   [Coerce, {from_repr: Unknown, to_repr: Str}, [22], ~, Str], # 23
   [Concat, ~, [20, 23], ~, Str], # 24
@@ -6375,7 +6375,7 @@ main::__PROGRAM__: {start: 0, returns: [30], nodes: [
 main::g: {start: 0, returns: [41], nodes: [
   [Start], # 0
   [Parameter, {index: 4, name: $ag, sigil: $}, ~, ~, Unknown], # 1
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: c}, ~, ~, Hash], # 2
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: c}, ~, ~, Hash], # 2
   [Parameter, {index: 0, name: $k, sigil: $}, ~, ~, Unknown], # 3
   [Subscript, {kind: hash}, [2, 3], ~, Scalar], # 4
   [MemStart], # 5
@@ -6456,7 +6456,7 @@ main::__PROGRAM__: {start: 0, returns: [21], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 2
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: c}, ~, ~, Hash], # 3
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: c}, ~, ~, Hash], # 3
   [Subscript, {kind: hash}, [3, 2], ~, Scalar], # 4
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 5
   [MemStart], # 6
@@ -6494,7 +6494,7 @@ main::g: {start: 0, returns: [41], nodes: [
   [StrEq, ~, [8, 9], ~, Boolean], # 10
   [If, ~, [0, 10], 0], # 11
   [Proj, {index: 1}, [11]], # 12
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: c}, ~, ~, Hash], # 13
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: c}, ~, ~, Hash], # 13
   [Exists, {kind: hash}, [13, 7], ~, Boolean, 5], # 14
   [If, ~, [12, 14], 12], # 15
   [Proj, {index: 0}, [15]], # 16
@@ -6569,23 +6569,23 @@ main::__PROGRAM__: {start: 0, returns: [26], nodes: [
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
   [MemStart], # 3
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 3], # 4
   [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 5
   [Assign, ~, [4, 5], 0, Int, 3, true], # 6
-  [PadAccess, {sigil: $, symbol: t}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: t}, ~, ~, Unknown, 6], # 7
   [Constant, {const_type: integer, value: "6"}, ~, ~, Int], # 8
   [Assign, ~, [7, 8], 6, Int, 6, true], # 9
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 9], # 10
-  [PadAccess, {sigil: $, symbol: t}, ~, ~, Unknown, 9], # 11
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: t}, ~, ~, Unknown, 9], # 11
   [ArrayLiteral, ~, [10, 11], ~, Array], # 12
   [ArrayLiteral, ~, ~, ~, Array], # 13
   [TernaryExpr, ~, [2, 12, 13], ~, Array], # 14
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::g, package: main, param_names: [], want: void}, [14], 9, Int, 9, true], # 15
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 15], # 16
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 15], # 16
   [Coerce, {from_repr: Unknown, to_repr: Str}, [16], ~, Str], # 17
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 18
   [Concat, ~, [17, 18], ~, Str], # 19
-  [PadAccess, {sigil: $, symbol: t}, ~, ~, Str, 15], # 20
+  [LexicalAccess, {sigil: $, symbol: t}, ~, ~, Str, 15], # 20
   [Coerce, {from_repr: Unknown, to_repr: Str}, [20], ~, Str], # 21
   [Concat, ~, [19, 21], ~, Str], # 22
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 23
@@ -6653,12 +6653,12 @@ main::f: {start: 0, returns: [10], nodes: [
   [Constant, {const_type: string, value: O}, ~, ~, Str], # 1
   [MemStart], # 2
   [Call, {class_name: O, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: new, package: main, param_names: [], want: scalar}, [1], 0, Object, 2, true], # 3
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 3], # 4
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 5
   [Assign, ~, [4, 5], 3, Int, 3, true], # 6
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 6], # 7
   [Call, {class_name: O, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: m, package: main, param_names: [], want: void}, [3, 7], 6, Int, 6, true], # 8
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 8], # 9
   [Return, ~, [9], 8, ~, 8]]} # 10
 ```
 
@@ -6712,17 +6712,17 @@ main::f: {start: 0, returns: [32], nodes: [
   [Constant, {const_type: string, value: name}, ~, ~, Str], # 4
   [Constant, {const_type: string, value: "n"}, ~, ~, Str], # 5
   [MemStart], # 6
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 6], # 7
-  [PadAccess, {sigil: $, symbol: p}, ~, ~, Unknown, 6], # 8
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: p}, ~, ~, Unknown, 6], # 8
   [ArgsSource, ~, ~, ~, Array], # 9
   [Assign, {targets: 2}, [7, 8, 9], 0, List, 6, true], # 10
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 10], # 11
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 10], # 11
   [Defined, ~, [11], ~, Boolean], # 12
   [Constant, {const_type: string, value: superclass}, ~, ~, Str], # 13
   [ArrayLiteral, ~, [13, 11], ~, Array], # 14
   [ArrayLiteral, ~, ~, ~, Array], # 15
   [TernaryExpr, ~, [12, 14, 15], ~, Array], # 16
-  [PadAccess, {sigil: $, symbol: p}, ~, ~, Unknown, 10], # 17
+  [LexicalAccess, {sigil: $, symbol: p}, ~, ~, Unknown, 10], # 17
   [Defined, ~, [17], ~, Boolean], # 18
   [Constant, {const_type: string, value: parent}, ~, ~, Str], # 19
   [ArrayLiteral, ~, [19, 17], ~, Array], # 20
@@ -6789,9 +6789,9 @@ main::f: {start: 0, returns: [25], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 1
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 3
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 3
   [MemStart], # 4
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 4], # 5
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 4], # 5
   [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 6
   [ArrayLiteral, {sigil: "@", symbol: p}, [6], 0, Array], # 7
   [Assign, ~, [5, 7], 7, List, 4, true], # 8
@@ -6800,7 +6800,7 @@ main::f: {start: 0, returns: [25], nodes: [
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: main::f::__ANON__:1:4, package: main, param_names: [], want: void}, [1], 10, Int, 10, true], # 11
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 11], # 12
   [Coerce, {from_repr: Scalar, to_repr: Str}, [12], ~, Str], # 13
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 11], # 14
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 11], # 14
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [13, 14], ~, Str, 11], # 15
   [Constant, {const_type: string, value: "/"}, ~, ~, Str], # 16
   [Concat, ~, [15, 16], ~, Str], # 17
@@ -6808,14 +6808,14 @@ main::f: {start: 0, returns: [25], nodes: [
   [ArrayLiteral, {sigil: "@", symbol: p}, ~, 11, Array], # 19
   [Assign, ~, [14, 19], 19, List, 11, true], # 20
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: main::f::__ANON__:1:4, package: main, param_names: [], want: void}, [18], 20, Int, 20, true], # 21
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 21], # 22
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 21], # 22
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [13, 22], ~, Str, 21], # 23
   [Concat, ~, [17, 23], ~, Str], # 24
   [Return, ~, [24], 21, ~, 21], # 25
   [AnonSub, {captures: ["@p"], name: main::f::__ANON__:1:4}, [9], ~, CodeRef]]} # 26
 main::f::__ANON__:1:4: {start: 0, returns: [7], nodes: [
   [Start], # 0
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 1
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 1
   [ArgsSource, ~, ~, ~, Array], # 2
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 3
   [MemStart], # 4
@@ -6854,28 +6854,28 @@ main::__PROGRAM__: {start: 0, returns: [7], nodes: [
 main::f: {start: 0, returns: [27], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 1
-  [PadAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 2
+  [LexicalAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 2
   [MemStart], # 3
-  [PadAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash, 3], # 4
+  [LexicalAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash, 3], # 4
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 5
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 6
   [HashLiteral, {sigil: "%", symbol: h}, [5, 6], 0, Hash], # 7
   [Assign, ~, [4, 7], 7, List, 3, true], # 8
   [MakeCell, {captured_written: false, cell_name: "%h"}, [2], 8, Ref, 8, true], # 9
-  [PadAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash, 9], # 10
+  [LexicalAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash, 9], # 10
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [10], ~, List, 9], # 11
   [Call, {dispatch_kind: builtin, name: sort, param_names: [], sort_cmp: string, sort_order: ascending}, [11], ~, List, 9], # 12
   [Constant, {const_type: string, value: "|"}, ~, ~, Str], # 13
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 14
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: main::f::__ANON__:1:4, package: main, param_names: [], want: void}, [14], 9, Int, 9, true], # 15
-  [PadAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash, 15], # 16
+  [LexicalAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash, 15], # 16
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [16], ~, List, 15], # 17
   [Call, {dispatch_kind: builtin, name: sort, param_names: [], sort_cmp: string, sort_order: ascending}, [17], ~, List, 15], # 18
   [Constant, {const_type: string, value: c}, ~, ~, Str], # 19
   [HashLiteral, {sigil: "%", symbol: h}, ~, 15, Hash], # 20
   [Assign, ~, [16, 20], 20, List, 15, true], # 21
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: main::f::__ANON__:1:4, package: main, param_names: [], want: void}, [19], 21, Int, 21, true], # 22
-  [PadAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash, 22], # 23
+  [LexicalAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash, 22], # 23
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [23], ~, List, 22], # 24
   [Call, {dispatch_kind: builtin, name: sort, param_names: [], sort_cmp: string, sort_order: ascending}, [24], ~, List, 22], # 25
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [1, 12, 13, 18, 13, 25], ~, Str, 22], # 26
@@ -6884,7 +6884,7 @@ main::f: {start: 0, returns: [27], nodes: [
 main::f::__ANON__:1:4: {start: 0, returns: [9], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
-  [PadAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 2
+  [LexicalAccess, {shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 2
   [ArgsSource, ~, ~, ~, Array], # 3
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 4
   [MemStart], # 5
@@ -6934,7 +6934,7 @@ main::__PROGRAM__: {start: 0, returns: [23], nodes: [
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [9, 13], ~, Str, 7], # 14
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 15
   [Concat, ~, [14, 15], ~, Str], # 16
-  [PadAccess, {sigil: "@", symbol: r}, ~, ~, Array, 7], # 17
+  [LexicalAccess, {sigil: "@", symbol: r}, ~, ~, Array, 7], # 17
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [9, 17], ~, Str, 7], # 18
   [Concat, ~, [16, 18], ~, Str], # 19
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 20
@@ -6946,15 +6946,15 @@ main::__PROGRAM__: {start: 0, returns: [23], nodes: [
   [Phi, {region: 3}, [25, 39], ~, Int], # 26
   [NumGt, ~, [24, 26], 3, Boolean], # 27
   [Proj, {index: 0}, [3]], # 28
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 4], # 29
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 4], # 29
   [Subscript, {kind: array}, [12, 26], ~, Int, 4], # 30
   [Assign, ~, [29, 30], 28, Int, 4, true], # 31
   [Subscript, {kind: array}, [12, 26], ~, Scalar], # 32
-  [PadAccess, {sigil: "@", symbol: r}, ~, ~, Array], # 33
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 31], # 34
+  [LexicalAccess, {sigil: "@", symbol: r}, ~, ~, Array], # 33
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 31], # 34
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 5, name: main::__PROGRAM__::__ANON__:3:17, package: main, param_names: [], want: scalar}, [34, 10], 31, Num, 31, true], # 35
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [33, 35], 35, Int, 35, true], # 36
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 36], # 37
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 36], # 37
   [Assign, {if_changed: true}, [32, 37], 36, Unknown, 36, true], # 38
   [Add, ~, [26, 10], ~, Int], # 39
   [Count, ~, [12], ~, Int, 2]]} # 40
@@ -7019,9 +7019,9 @@ main::f: {start: 0, returns: [9], nodes: [
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 14
   [NumNe, ~, [13, 14], 2, Boolean], # 15
   [Proj, {index: 0}, [2]], # 16
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 13], # 17
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 13], # 17
   [Assign, ~, [17, 13], 13, Int, 13, true], # 18
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 18], # 19
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 18], # 19
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::g, package: main, param_names: [], want: scalar}, [19], 16, Str, 18, true], # 20
   [Coerce, {from_repr: Unknown, to_repr: Str}, [20], ~, Str], # 21
   [Concat, ~, [3, 21], ~, Str]]} # 22
@@ -7064,7 +7064,7 @@ main::__PROGRAM__: {start: 0, returns: [21], nodes: [
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 2
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
   [MemStart], # 4
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: h}, ~, ~, Hash, 4], # 5
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: h}, ~, ~, Hash, 4], # 5
   [Constant, {const_type: string, value: v}, ~, ~, Str], # 6
   [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 7
   [HashLiteral, ~, [6, 7], 0, HashRef], # 8
@@ -7084,9 +7084,9 @@ main::__PROGRAM__: {start: 0, returns: [21], nodes: [
 main::f: {start: 0, returns: [18], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: none}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: "on"}, ~, ~, Unknown], # 2
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 3
-  [PadAccess, {sigil: $, symbol: k}, ~, ~, Unknown], # 4
+  [LexicalAccess, {sigil: $, symbol: "on"}, ~, ~, Unknown], # 2
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: h}, ~, ~, Hash], # 3
+  [LexicalAccess, {sigil: $, symbol: k}, ~, ~, Unknown], # 4
   [MemStart], # 5
   [Subscript, {kind: hash}, [3, 4], ~, Scalar, 5], # 6
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 7
@@ -7231,10 +7231,10 @@ main::run: {start: 0, returns: [15], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: in}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: in}, ~, ~, Unknown, 2], # 3
   [ArgsSource, ~, ~, ~, Array], # 4
   [Assign, {targets: 1}, [3, 4], 0, List, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 5], # 6
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 7
   [Assign, ~, [6, 7], 5, Int, 5, true], # 8
   [Loop, {bound: each}, [8], 8], # 9
@@ -7244,8 +7244,8 @@ main::run: {start: 0, returns: [15], nodes: [
   [Phi, {memory: true, region: 9}, [8, 34], ~, Scalar], # 13
   [Phi, {memory: true, region: 12}, [13], ~, Scalar], # 14
   [Return, ~, [10], 12, ~, 14], # 15
-  [PadAccess, {sigil: $, symbol: in}, ~, ~, Unknown, 13], # 16
-  [PadAccess, {sigil: $, symbol: pos}, ~, ~, Num, 13], # 17
+  [LexicalAccess, {sigil: $, symbol: in}, ~, ~, Unknown, 13], # 16
+  [LexicalAccess, {sigil: $, symbol: pos}, ~, ~, Num, 13], # 17
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 18
   [Call, {dispatch_kind: builtin, name: substr, param_names: []}, [16, 17, 18], ~, Str], # 19
   [Concat, ~, [10, 19], ~, Str], # 20
@@ -7258,7 +7258,7 @@ main::run: {start: 0, returns: [15], nodes: [
   [Assign, ~, [17, 21], 26, Scalar, 13, true], # 27
   [Proj, {index: 0}, [25]], # 28
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::g, package: main, param_names: [], want: scalar}, [16, 17], 28, Num, 13, true], # 29
-  [PadAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 29], # 30
+  [LexicalAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 29], # 30
   [Assign, ~, [30, 29], 29, Num, 29, true], # 31
   [Region, {head: 9}, [27, 31]], # 32
   [Phi, {predecessors: [26, 28], region: 32}, [20, 10], ~, Str], # 33
@@ -7317,11 +7317,11 @@ main::run: {start: 0, returns: [42], nodes: [
   [Concat, ~, [3, 4], ~, Str], # 5
   [MemStart], # 6
   [Phi, {memory: true, region: 2}, [6, 50], ~, Unknown], # 7
-  [PadAccess, {sigil: "@", symbol: err}, ~, ~, Array], # 8
+  [LexicalAccess, {sigil: "@", symbol: err}, ~, ~, Array], # 8
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 9
   [Phi, {region: 2}, [9, 52], ~, Int], # 10
   [Proj, {index: 0}, [2]], # 11
-  [PadAccess, {sigil: $, symbol: in}, ~, ~, Str], # 12
+  [LexicalAccess, {sigil: $, symbol: in}, ~, ~, Str], # 12
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 13
   [Call, {dispatch_kind: builtin, name: substr, param_names: []}, [12, 10, 13], ~, Str], # 14
   [Constant, {const_type: string, value: "@"}, ~, ~, Str], # 15
@@ -7348,7 +7348,7 @@ main::run: {start: 0, returns: [42], nodes: [
   [Phi, {memory: true, region: 35}, [7, 33], ~, Unknown], # 36
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 36], # 37
   [Coerce, {from_repr: Scalar, to_repr: Str}, [37], ~, Str], # 38
-  [PadAccess, {sigil: "@", symbol: err}, ~, ~, Array, 36], # 39
+  [LexicalAccess, {sigil: "@", symbol: err}, ~, ~, Array, 36], # 39
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [38, 39], ~, Str, 36], # 40
   [Concat, ~, [5, 40], ~, Str], # 41
   [Return, ~, [41], 35, ~, 36], # 42
@@ -7413,7 +7413,7 @@ main::__PROGRAM__: {start: 0, returns: [10], nodes: [
 main::f: {start: 0, returns: [35], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 1], # 2
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 3
   [Assign, ~, [2, 3], 0, Int, 1, true], # 4
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 4], # 5
@@ -7426,7 +7426,7 @@ main::f: {start: 0, returns: [35], nodes: [
   [Phi, {memory: true, region: 11}, [9], ~, Unknown], # 12
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 12], # 13
   [EntryWrite, ~, [13, 6], 11, Unknown, 12, true], # 14
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 9], # 15
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 9], # 15
   [ArgsSource, ~, ~, ~, Array], # 16
   [Phi, {region: 8}, [3, 38], ~, Int], # 17
   [Subscript, {kind: array}, [16, 17], ~, Scalar, 9], # 18
@@ -7445,7 +7445,7 @@ main::f: {start: 0, returns: [35], nodes: [
   [EntryWrite, ~, [21, 29], 30, Unknown, 20, true], # 31
   [Region, {eval_entry: 4, eval_id: 1}, [14, 31]], # 32
   [Phi, {memory: true, region: 32}, [14, 31], ~, Unknown], # 33
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 33], # 34
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown, 33], # 34
   [Return, ~, [34], 32, ~, 33], # 35
   [Count, ~, [16], ~, Int, 7], # 36
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 37
@@ -7492,14 +7492,14 @@ main::f: {start: 0, returns: [40], nodes: [
   [Start], # 0
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 4
   [Assign, ~, [3, 4], 0, Int, 2, true], # 5
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 5], # 6
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 5], # 7
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 5], # 7
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 8
   [Assign, ~, [7, 8], 5, Int, 5, true], # 9
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 9], # 10
   [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 11
   [Parameter, {index: 0, name: $d, sigil: $}, ~, ~, Unknown], # 12
   [If, ~, [9, 12], 9], # 13
@@ -7520,7 +7520,7 @@ main::f: {start: 0, returns: [40], nodes: [
   [Phi, {memory: true, region: 27}, [22, 26], ~, Unknown], # 28
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, 27, Scalar, 28], # 29
   [EntryWrite, ~, [1, 6], 29, Unknown, 28, true], # 30
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 30], # 31
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 30], # 31
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 32
   [Phi, {region: 27}, [8, 32], ~, "Maybe[Int]"], # 33
   [If, ~, [30, 33], 30], # 34
@@ -7611,14 +7611,14 @@ main::__PROGRAM__: {start: 0, returns: [20], nodes: [
   [Phi, {region: 3}, [22, 36], ~, Int], # 23
   [NumGt, ~, [21, 23], 3, Boolean], # 24
   [Proj, {index: 0}, [3]], # 25
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 4], # 26
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 4], # 26
   [Subscript, {kind: array}, [14, 23], ~, Scalar, 4], # 27
   [Assign, ~, [26, 27], 25, Scalar, 4, true], # 28
   [Subscript, {kind: array}, [14, 23], ~, Scalar], # 29
   [Constant, {const_type: string, value: O}, ~, ~, Str], # 30
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 28], # 31
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 28], # 31
   [Call, {class_name: O, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: m, package: main, param_names: [], want: void}, [30, 31], 28, Scalar, 28, true], # 32
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 32], # 33
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 32], # 33
   [Assign, {if_changed: true}, [29, 33], 32, Unknown, 32, true], # 34
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 35
   [Add, ~, [23, 35], ~, Int], # 36
@@ -7899,7 +7899,7 @@ main::order: {start: 0, returns: [14], nodes: [
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 1
   [ArgsSource, ~, ~, ~, Array], # 2
   [MemStart], # 3
-  [PadAccess, {shared: 1, sigil: "%", symbol: rpo}, ~, ~, Hash, 3], # 4
+  [LexicalAccess, {shared: 1, sigil: "%", symbol: rpo}, ~, ~, Hash, 3], # 4
   [HashLiteral, ~, ~, ~, Hash], # 5
   [Assign, ~, [4, 5], 0, List, 3, true], # 6
   [Loop, {bound: entry}, [6], 6], # 7
@@ -7918,7 +7918,7 @@ main::order: {start: 0, returns: [14], nodes: [
   [Phi, {region: 7}, [19, 29], ~, Int], # 20
   [NumGt, ~, [18, 20], 7, Boolean], # 21
   [Proj, {index: 0}, [7]], # 22
-  [PadAccess, {shared: 1, sigil: "%", symbol: rpo}, ~, ~, Hash], # 23
+  [LexicalAccess, {shared: 1, sigil: "%", symbol: rpo}, ~, ~, Hash], # 23
   [Subscript, {kind: array}, [16, 20], ~, Scalar, 10], # 24
   [Subscript, {kind: hash}, [23, 24], ~, Scalar], # 25
   [Phi, {region: 7}, [19, 30], ~, Int], # 26
@@ -7928,7 +7928,7 @@ main::order: {start: 0, returns: [14], nodes: [
   [Add, ~, [26, 28], ~, Int]]} # 30
 main::order::__SORTCMP__:1: {start: 0, returns: [10], nodes: [
   [Start], # 0
-  [PadAccess, {shared: 1, sigil: "%", symbol: rpo}, ~, ~, Hash], # 1
+  [LexicalAccess, {shared: 1, sigil: "%", symbol: rpo}, ~, ~, Hash], # 1
   [MemStart], # 2
   [EntryDef, {package: main, sigil: $, symbol: a}, ~, ~, Scalar, 2], # 3
   [Subscript, {kind: hash}, [1, 3], ~, Scalar, 2], # 4
@@ -7973,9 +7973,9 @@ main::f: {start: 0, returns: [22], nodes: [
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 2
   [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 3
-  [PadAccess, {shared: 1, sigil: "@", symbol: seen}, ~, ~, Array], # 4
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: seen}, ~, ~, Array], # 4
   [MemStart], # 5
-  [PadAccess, {shared: 1, sigil: "@", symbol: seen}, ~, ~, Array, 5], # 6
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: seen}, ~, ~, Array, 5], # 6
   [ArrayLiteral, ~, ~, ~, Array], # 7
   [Assign, ~, [6, 7], 0, List, 5, true], # 8
   [MakeCell, {captured_written: false, cell_name: "@seen"}, [4], 8, Ref, 8, true], # 9
@@ -7988,7 +7988,7 @@ main::f: {start: 0, returns: [22], nodes: [
   [Concat, ~, [14, 15], ~, Str], # 16
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 12], # 17
   [Coerce, {from_repr: Scalar, to_repr: Str}, [17], ~, Str], # 18
-  [PadAccess, {shared: 1, sigil: "@", symbol: seen}, ~, ~, Array, 12], # 19
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: seen}, ~, ~, Array, 12], # 19
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [18, 19], ~, Str, 12], # 20
   [Concat, ~, [16, 20], ~, Str], # 21
   [Return, ~, [21], 12, ~, 12], # 22
@@ -7996,7 +7996,7 @@ main::f: {start: 0, returns: [22], nodes: [
 main::f::__ANON__:2:3: {start: 0, returns: [14], nodes: [
   [Start], # 0
   [Parameter, {index: 1, name: "@rest", sigil: "@"}, ~, ~, Array], # 1
-  [PadAccess, {shared: 1, sigil: "@", symbol: seen}, ~, ~, Array], # 2
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: seen}, ~, ~, Array], # 2
   [Parameter, {index: 0, name: $id, sigil: $}, ~, ~, Str], # 3
   [Coerce, {from_repr: Unknown, to_repr: Str}, [3], ~, Str], # 4
   [Constant, {const_type: string, value: ":"}, ~, ~, Str], # 5
@@ -8149,25 +8149,25 @@ main::f: {start: 0, returns: [40], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: O}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 2], # 3
   [Parameter, {index: 0, name: $l, sigil: $}, ~, ~, Unknown], # 4
   [Assign, ~, [3, 4], 0, Unknown, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: r}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: r}, ~, ~, Unknown, 5], # 6
   [Parameter, {index: 1, name: $r, sigil: $}, ~, ~, Unknown], # 7
   [Assign, ~, [6, 7], 5, Unknown, 5, true], # 8
-  [PadAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 8], # 9
   [Call, {class_name: O, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: m, package: main, param_names: [], want: void}, [1, 9], 8, Scalar, 8, true], # 10
-  [PadAccess, {sigil: $, symbol: r}, ~, ~, Unknown, 10], # 11
+  [LexicalAccess, {sigil: $, symbol: r}, ~, ~, Unknown, 10], # 11
   [Call, {class_name: O, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: m, package: main, param_names: [], want: void}, [1, 11], 10, Scalar, 10, true], # 12
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 12], # 13
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 14
   [Assign, ~, [13, 14], 12, Undef, 12, true], # 15
-  [PadAccess, {sigil: $, symbol: j}, ~, ~, Unknown, 15], # 16
+  [LexicalAccess, {sigil: $, symbol: j}, ~, ~, Unknown, 15], # 16
   [Assign, ~, [16, 14], 15, Undef, 15, true], # 17
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 17], # 18
-  [PadAccess, {sigil: $, symbol: j}, ~, ~, Unknown, 17], # 19
-  [PadAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 17], # 20
-  [PadAccess, {sigil: $, symbol: r}, ~, ~, Unknown, 17], # 21
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 17], # 18
+  [LexicalAccess, {sigil: $, symbol: j}, ~, ~, Unknown, 17], # 19
+  [LexicalAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 17], # 20
+  [LexicalAccess, {sigil: $, symbol: r}, ~, ~, Unknown, 17], # 21
   [Parameter, {index: 2, name: $v, sigil: $}, ~, ~, Unknown], # 22
   [If, ~, [17, 22], 17], # 23
   [Proj, {index: 0}, [23]], # 24
@@ -8176,14 +8176,14 @@ main::f: {start: 0, returns: [40], nodes: [
   [Assign, {targets: 2}, [18, 19, 21, 20], 26, List, 17, true], # 27
   [Region, {head: 23}, [25, 27]], # 28
   [Phi, {memory: true, predecessors: [24, 26], region: 28}, [25, 27], ~, List], # 29
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 29], # 30
-  [PadAccess, {sigil: $, symbol: j}, ~, ~, Unknown, 29], # 31
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 29], # 30
+  [LexicalAccess, {sigil: $, symbol: j}, ~, ~, Unknown, 29], # 31
   [Call, {class_name: O, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: m, package: main, param_names: [], want: void}, [1, 30, 31], 28, Scalar, 29, true], # 32
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Str, 32], # 33
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Str, 32], # 33
   [Coerce, {from_repr: Unknown, to_repr: Str}, [33], ~, Str], # 34
   [Constant, {const_type: string, value: ">"}, ~, ~, Str], # 35
   [Concat, ~, [34, 35], ~, Str], # 36
-  [PadAccess, {sigil: $, symbol: j}, ~, ~, Str, 32], # 37
+  [LexicalAccess, {sigil: $, symbol: j}, ~, ~, Str, 32], # 37
   [Coerce, {from_repr: Unknown, to_repr: Str}, [37], ~, Str], # 38
   [Concat, ~, [36, 38], ~, Str], # 39
   [Return, ~, [39], 32, ~, 32], # 40
@@ -8252,8 +8252,8 @@ main::f: {start: 0, returns: [26], nodes: [
   [Coerce, {from_repr: Unknown, to_repr: Str}, [23], ~, Str], # 24
   [Concat, ~, [15, 24], ~, Str], # 25
   [Return, ~, [25], 23, ~, 23], # 26
-  [PadAccess, {sigil: $, symbol: lv}, ~, ~, Unknown], # 27
-  [PadAccess, {sigil: $, symbol: val}, ~, ~, Unknown], # 28
+  [LexicalAccess, {sigil: $, symbol: lv}, ~, ~, Unknown], # 27
+  [LexicalAccess, {sigil: $, symbol: val}, ~, ~, Unknown], # 28
   [Assign, {record: true, targets: 2}, [27, 28, 8, 12], ~, List]]} # 29
 ```
 
@@ -8287,16 +8287,16 @@ main::__PROGRAM__: {start: 0, returns: [7], nodes: [
   [Return, {implicit: true}, [1], 6, ~, 3]]} # 7
 main::f: {start: 0, returns: [15], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: lo}, ~, ~, Unknown], # 1
-  [PadAccess, {sigil: $, symbol: used}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: lo}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: used}, ~, ~, Unknown], # 2
   [MemStart], # 3
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::g, package: main, param_names: [], want: list}, ~, 0, List, 3, true], # 4
   [Assign, {targets: 2}, [1, 2, 4], 4, List, 4, true], # 5
-  [PadAccess, {sigil: $, symbol: lo}, ~, ~, Str, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: lo}, ~, ~, Str, 5], # 6
   [Coerce, {from_repr: Unknown, to_repr: Str}, [6], ~, Str], # 7
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 8
   [Concat, ~, [7, 8], ~, Str], # 9
-  [PadAccess, {sigil: $, symbol: used}, ~, ~, Num, 5], # 10
+  [LexicalAccess, {sigil: $, symbol: used}, ~, ~, Num, 5], # 10
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 11
   [Add, ~, [10, 11], ~, Num], # 12
   [Coerce, {from_repr: Unknown, to_repr: Str}, [12], ~, Str], # 13
@@ -8347,7 +8347,7 @@ main::__PROGRAM__: {start: 0, returns: [11], nodes: [
 main::f: {start: 0, returns: [16], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 1
-  [PadAccess, {sigil: $, symbol: lo}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: lo}, ~, ~, Unknown], # 2
   [ArgsSource, ~, ~, ~, Array], # 3
   [MemStart], # 4
   [Subscript, {kind: array}, [3, 1], ~, Scalar, 4], # 5
@@ -8355,7 +8355,7 @@ main::f: {start: 0, returns: [16], nodes: [
   [Proj, {index: 0}, [6]], # 7
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::g, package: main, param_names: [], want: list}, ~, 7, List, 4, true], # 8
   [Assign, {targets: 1}, [2, 8], 8, List, 8, true], # 9
-  [PadAccess, {sigil: $, symbol: lo}, ~, ~, Unknown, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: lo}, ~, ~, Unknown, 9], # 10
   [Proj, {index: 1}, [6]], # 11
   [Region, {head: 6}, [11, 9]], # 12
   [Phi, {predecessors: [11, 7], region: 12}, [1, 10], ~, Unknown], # 13
@@ -8455,13 +8455,13 @@ main::f: {start: 0, returns: [25], nodes: [
   [Phi, {memory: true, region: 19}, [9, 9], ~, Unknown], # 20
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 20], # 21
   [Coerce, {from_repr: Scalar, to_repr: Str}, [21], ~, Str], # 22
-  [PadAccess, {sigil: "@", symbol: ranges}, ~, ~, Array, 20], # 23
+  [LexicalAccess, {sigil: "@", symbol: ranges}, ~, ~, Array, 20], # 23
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [22, 23], ~, Str, 20], # 24
   [Return, ~, [24], 19, ~, 20], # 25
   [Count, ~, [7], ~, Int, 9], # 26
   [Ref, ~, [7], ~, ArrayRef], # 27
-  [PadAccess, {sigil: $, symbol: lo}, ~, ~, Unknown], # 28
-  [PadAccess, {sigil: $, symbol: lo_used}, ~, ~, Unknown], # 29
+  [LexicalAccess, {sigil: $, symbol: lo}, ~, ~, Unknown], # 28
+  [LexicalAccess, {sigil: $, symbol: lo_used}, ~, ~, Unknown], # 29
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 30
   [Add, ~, [12, 30], ~, Unknown], # 31
   [Proj, {index: 1}, [17]], # 32
@@ -8471,12 +8471,12 @@ main::f: {start: 0, returns: [25], nodes: [
   [Proj, {index: 0}, [35]], # 36
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 9, name: main::esc, package: main, param_names: [], want: list}, [27, 31], 36, List, 9, true], # 37
   [Assign, {targets: 2}, [28, 29, 37], 37, List, 37, true], # 38
-  [PadAccess, {sigil: $, symbol: lo_used}, ~, ~, Num, 38], # 39
+  [LexicalAccess, {sigil: $, symbol: lo_used}, ~, ~, Num, 38], # 39
   [Add, ~, [39, 30], ~, Num], # 40
   [Call, {dispatch_kind: builtin, name: ord, param_names: []}, [13], ~, Int], # 41
   [Proj, {index: 1}, [35]], # 42
   [Assign, {targets: 2}, [28, 29, 41, 30], 42, List, 9, true], # 43
-  [PadAccess, {sigil: $, symbol: lo_used}, ~, ~, Unknown, 43], # 44
+  [LexicalAccess, {sigil: $, symbol: lo_used}, ~, ~, Unknown, 43], # 44
   [Region, {head: 35}, [38, 43]], # 45
   [Phi, {predecessors: [36, 42], region: 45}, [40, 44], ~, Unknown], # 46
   [Add, ~, [12, 46], ~, Unknown], # 47
@@ -8489,9 +8489,9 @@ main::f: {start: 0, returns: [25], nodes: [
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 54
   [DefinedOr, ~, [49, 54], ~, Scalar], # 55
   [Call, {dispatch_kind: builtin, name: ord, param_names: []}, [51], ~, Int], # 56
-  [PadAccess, {sigil: "@", symbol: ranges}, ~, ~, Array], # 57
-  [PadAccess, {sigil: $, symbol: lo}, ~, ~, Unknown, 38], # 58
-  [PadAccess, {sigil: $, symbol: lo}, ~, ~, Unknown, 43], # 59
+  [LexicalAccess, {sigil: "@", symbol: ranges}, ~, ~, Array], # 57
+  [LexicalAccess, {sigil: $, symbol: lo}, ~, ~, Unknown, 38], # 58
+  [LexicalAccess, {sigil: $, symbol: lo}, ~, ~, Unknown, 43], # 59
   [Phi, {predecessors: [36, 42], region: 45}, [58, 59], ~, Unknown], # 60
   [Coerce, {from_repr: Unknown, to_repr: Str}, [55], ~, Str], # 61
   [Constant, {const_type: string, value: "-"}, ~, ~, Str], # 62
@@ -8618,7 +8618,7 @@ main::f: {start: 0, returns: [50], nodes: [
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar], # 5
   [MemStart], # 6
   [Phi, {memory: true, region: 3}, [6, 56], ~, Unknown], # 7
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 7], # 8
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 9
   [ArgsSource, ~, ~, ~, Array], # 10
   [Phi, {region: 3}, [2, 57], ~, Int], # 11
@@ -8633,7 +8633,7 @@ main::f: {start: 0, returns: [50], nodes: [
   [Subscript, {kind: array}, [10, 11], ~, Scalar, 17], # 20
   [TernaryExpr, ~, [13, 19, 20], ~, Scalar], # 21
   [Call, {dispatch_kind: direct, eval_id: 3, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::g, package: main, param_names: [], want: scalar}, [21], 17, Num, 17, true], # 22
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 22], # 23
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 22], # 23
   [Assign, ~, [23, 22], 22, Num, 22, true], # 24
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 24], # 25
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 26
@@ -8657,14 +8657,14 @@ main::f: {start: 0, returns: [50], nodes: [
   [Phi, {memory: true, region: 39}, [7, 35], ~, Unknown], # 44
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 44], # 45
   [Coerce, {from_repr: Scalar, to_repr: Str}, [45], ~, Str], # 46
-  [PadAccess, {sigil: "@", symbol: out}, ~, ~, Array, 44], # 47
+  [LexicalAccess, {sigil: "@", symbol: out}, ~, ~, Array, 44], # 47
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [46, 47], ~, Str, 44], # 48
   [Concat, ~, [43, 48], ~, Str], # 49
   [Return, ~, [49], 39, ~, 44], # 50
   [Count, ~, [10], ~, Int, 7], # 51
   [NumGt, ~, [51, 11], 3, Boolean], # 52
-  [PadAccess, {sigil: "@", symbol: out}, ~, ~, Array], # 53
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 35], # 54
+  [LexicalAccess, {sigil: "@", symbol: out}, ~, ~, Array], # 53
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 35], # 54
   [Proj, {index: 0}, [37]], # 55
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [53, 54], 55, Int, 35, true], # 56
   [Add, ~, [11, 1], ~, Int], # 57
@@ -8751,7 +8751,7 @@ main::f: {start: 0, returns: [17], nodes: [
   [Phi, {memory: true, region: 10}, [8], ~, Unknown], # 11
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 11], # 12
   [Coerce, {from_repr: Scalar, to_repr: Str}, [12], ~, Str], # 13
-  [PadAccess, {sigil: "@", symbol: out}, ~, ~, Array, 11], # 14
+  [LexicalAccess, {sigil: "@", symbol: out}, ~, ~, Array, 11], # 14
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [13, 14], ~, Str, 11], # 15
   [Concat, ~, [6, 15], ~, Str], # 16
   [Return, ~, [16], 10, ~, 11], # 17
@@ -8761,9 +8761,9 @@ main::f: {start: 0, returns: [17], nodes: [
   [NumGt, ~, [19, 20], 2, Boolean], # 21
   [Proj, {index: 0}, [2]], # 22
   [Exists, {kind: array}, [18, 20], 22, Boolean, 8], # 23
-  [PadAccess, {sigil: "@", symbol: out}, ~, ~, Array], # 24
+  [LexicalAccess, {sigil: "@", symbol: out}, ~, ~, Array], # 24
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar], # 25
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 8], # 26
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 8], # 26
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 27
   [Subscript, {kind: array}, [18, 20], ~, Scalar], # 28
   [Ref, ~, [28], ~, ScalarRef], # 29
@@ -8774,7 +8774,7 @@ main::f: {start: 0, returns: [17], nodes: [
   [Subscript, {kind: array}, [18, 20], ~, Scalar, 31], # 34
   [TernaryExpr, ~, [23, 33, 34], ~, Scalar], # 35
   [Call, {dispatch_kind: direct, eval_id: 3, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::g, package: main, param_names: [], want: scalar}, [35], 31, Num, 31, true], # 36
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 36], # 37
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 36], # 37
   [Assign, ~, [37, 36], 36, Num, 36, true], # 38
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 38], # 39
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 40
@@ -8787,7 +8787,7 @@ main::f: {start: 0, returns: [17], nodes: [
   [Phi, {memory: true, region: 46}, [41, 45], ~, Unknown], # 47
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, 46, Scalar, 47], # 48
   [EntryWrite, ~, [25, 32], 48, Unknown, 47, true], # 49
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 49], # 50
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 49], # 50
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 51
   [Phi, {region: 46}, [51, 27], ~, "Maybe[Int]"], # 52
   [If, ~, [49, 52], 49], # 53
@@ -8877,7 +8877,7 @@ main::f: {start: 0, returns: [54], nodes: [
   [MemStart], # 3
   [Loop, {bound: entry}, [0], 0], # 4
   [Phi, {memory: true, region: 4}, [3, 60], ~, Unknown], # 5
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 5], # 6
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 7
   [ArgsSource, ~, ~, ~, Array], # 8
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 9
@@ -8893,7 +8893,7 @@ main::f: {start: 0, returns: [54], nodes: [
   [Subscript, {kind: array}, [8, 10], ~, Scalar, 16], # 19
   [TernaryExpr, ~, [12, 18, 19], ~, Scalar], # 20
   [Call, {dispatch_kind: direct, eval_id: 3, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::g, package: main, param_names: [], want: scalar}, [20], 16, Num, 16, true], # 21
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 21], # 22
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 21], # 22
   [Assign, ~, [22, 21], 21, Num, 21, true], # 23
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 23], # 24
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 25
@@ -8908,7 +8908,7 @@ main::f: {start: 0, returns: [54], nodes: [
   [EntryWrite, ~, [2, 17], 33, Unknown, 32, true], # 34
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 34], # 35
   [Coerce, {from_repr: Scalar, to_repr: Str}, [35], ~, Str], # 36
-  [PadAccess, {sigil: "@", symbol: out}, ~, ~, Array, 34], # 37
+  [LexicalAccess, {sigil: "@", symbol: out}, ~, ~, Array, 34], # 37
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [36, 37], ~, Str, 34], # 38
   [Concat, ~, [1, 38], ~, Str], # 39
   [Proj, {index: 1}, [4]], # 40
@@ -8916,7 +8916,7 @@ main::f: {start: 0, returns: [54], nodes: [
   [Phi, {memory: true, region: 41}, [5], ~, Unknown], # 42
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 42], # 43
   [Coerce, {from_repr: Scalar, to_repr: Str}, [43], ~, Str], # 44
-  [PadAccess, {sigil: "@", symbol: out}, ~, ~, Array, 42], # 45
+  [LexicalAccess, {sigil: "@", symbol: out}, ~, ~, Array, 42], # 45
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [44, 45], ~, Str, 42], # 46
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 47
   [Phi, {region: 31}, [47, 7], ~, "Maybe[Int]"], # 48
@@ -8928,8 +8928,8 @@ main::f: {start: 0, returns: [54], nodes: [
   [Return, ~, [52], 51, ~, 53], # 54
   [Count, ~, [8], ~, Int, 5], # 55
   [NumGt, ~, [55, 10], 4, Boolean], # 56
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 34], # 57
-  [PadAccess, {sigil: "@", symbol: out}, ~, ~, Array], # 58
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 34], # 57
+  [LexicalAccess, {sigil: "@", symbol: out}, ~, ~, Array], # 58
   [Proj, {index: 0}, [49]], # 59
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [58, 57], 59, Int, 34, true], # 60
   [Add, ~, [10, 47], ~, Int], # 61
@@ -9031,13 +9031,13 @@ main::__PROGRAM__: {start: 0, returns: [39], nodes: [
   [Print, ~, [26, 29, 25, 34, 35], 37, "Maybe[Boolean]"], # 38
   [Return, {implicit: true}, [1], 38, ~, 19], # 39
   [ArrayLiteral, ~, [9, 10, 11, 12], ~, List], # 40
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: t}, ~, ~, Hash, 19], # 41
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: t}, ~, ~, Hash, 19], # 41
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [41], ~, List, 19], # 42
   [Call, {dispatch_kind: builtin, name: sort, param_names: [], sort_cmp: string, sort_order: ascending}, [42], ~, List, 19], # 43
   [Count, ~, [43], ~, Int, 19], # 44
   [Phi, {region: 32}, [4, 51], ~, Int], # 45
   [Subscript, {kind: array}, [43, 45], ~, Scalar, 19], # 46
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: t}, ~, ~, Hash], # 47
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: t}, ~, ~, Hash], # 47
   [Subscript, {kind: hash}, [47, 46], ~, Scalar, 19], # 48
   [Phi, {region: 13}, [4, 50], ~, Int], # 49
   [Add, ~, [49, 2], ~, Int], # 50
@@ -9066,12 +9066,12 @@ main::__PROGRAM__: {start: 0, returns: [39], nodes: [
 main::f: {start: 0, returns: [23], nodes: [
   [Start], # 0
   [ArrayLiteral, ~, ~, ~, List], # 1
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 2
-  [PadAccess, {sigil: $, symbol: a}, ~, ~, Unknown], # 3
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Unknown], # 4
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: a}, ~, ~, Unknown], # 3
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Unknown], # 4
   [And, ~, [3, 4], ~, Unknown], # 5
   [And, ~, [2, 5], ~, Unknown], # 6
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: t}, ~, ~, Hash], # 7
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: t}, ~, ~, Hash], # 7
   [Subscript, {kind: hash}, [7, 4], ~, Scalar], # 8
   [If, ~, [0, 2], 0], # 9
   [Proj, {index: 0}, [9]], # 10
@@ -9099,8 +9099,8 @@ Early returns guard a method-call chain; the last if stores into nested hashes a
 ```perl
 package N { sub new { bless { o => $_[1], i => $_[2], id => $_[3] }, $_[0] } sub operation { $_[0]{o} } sub inputs { $_[0]{i} } sub id { $_[0]{id} } }
 sub upd { my ($self, $phi, $ref) = @_; my $inputs = $phi->inputs; return unless defined $inputs && @$inputs; my $init = $inputs->[0]; return unless defined $init;
-  if ($init->operation eq 'PadAccess') { my $vd = $init->inputs->[0]; if (defined $vd && $vd->operation eq 'VarDecl') { $self->{t}{ $vd->id } = $ref; $self->{p}{ $phi->id } = $vd->id; return } } }
-my $s = {}; upd($s, N->new("Phi", [N->new("PadAccess", [N->new("VarDecl", [], 5)])], 9), "R"); upd($s, N->new("Phi", [N->new("PadAccess", [undef])], 3), "Q"); upd($s, N->new("Phi", [], 4), "Z");
+  if ($init->operation eq 'LexicalAccess') { my $vd = $init->inputs->[0]; if (defined $vd && $vd->operation eq 'VarDecl') { $self->{t}{ $vd->id } = $ref; $self->{p}{ $phi->id } = $vd->id; return } } }
+my $s = {}; upd($s, N->new("Phi", [N->new("LexicalAccess", [N->new("VarDecl", [], 5)])], 9), "R"); upd($s, N->new("Phi", [N->new("LexicalAccess", [undef])], 3), "Q"); upd($s, N->new("Phi", [], 4), "Z");
 print join(",", map { "$_=$s->{t}{$_}" } sort keys %{$s->{t}}), " ", join(",", %{$s->{p}}), "\n";
 ```
 
@@ -9164,13 +9164,13 @@ main::__PROGRAM__: {start: 0, returns: [60], nodes: [
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 2
   [ArrayLiteral, ~, ~, ~, Array], # 3
   [MemStart], # 4
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 4], # 5
   [HashLiteral, ~, ~, 0, HashRef], # 6
   [Assign, ~, [5, 6], 6, HashRef, 4, true], # 7
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 7], # 8
   [Constant, {const_type: string, value: "N"}, ~, ~, Str], # 9
   [Constant, {const_type: string, value: Phi}, ~, ~, Str], # 10
-  [Constant, {const_type: string, value: PadAccess}, ~, ~, Str], # 11
+  [Constant, {const_type: string, value: LexicalAccess}, ~, ~, Str], # 11
   [Constant, {const_type: string, value: VarDecl}, ~, ~, Str], # 12
   [ArrayLiteral, ~, ~, 7, ArrayRef], # 13
   [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 14
@@ -9182,7 +9182,7 @@ main::__PROGRAM__: {start: 0, returns: [60], nodes: [
   [Call, {class_name: "N", dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 4, name: new, package: main, param_names: [], want: list}, [9, 10, 18, 19], 18, Object, 17, true], # 20
   [Constant, {const_type: string, value: R}, ~, ~, Str], # 21
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 4, name: main::upd, package: main, param_names: [], want: void}, [8, 20, 21], 20, List, 20, true], # 22
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 22], # 23
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 22], # 23
   [ArrayLiteral, ~, [1], 22, ArrayRef], # 24
   [Call, {class_name: "N", dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 4, name: new, package: main, param_names: [], want: list}, [9, 11, 24], 24, Object, 22, true], # 25
   [ArrayLiteral, ~, [25], 25, ArrayRef], # 26
@@ -9190,13 +9190,13 @@ main::__PROGRAM__: {start: 0, returns: [60], nodes: [
   [Call, {class_name: "N", dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 4, name: new, package: main, param_names: [], want: list}, [9, 10, 26, 27], 26, Object, 25, true], # 28
   [Constant, {const_type: string, value: Q}, ~, ~, Str], # 29
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 4, name: main::upd, package: main, param_names: [], want: void}, [23, 28, 29], 28, List, 28, true], # 30
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 30], # 31
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 30], # 31
   [ArrayLiteral, ~, ~, 30, ArrayRef], # 32
   [Constant, {const_type: integer, value: "4"}, ~, ~, Int], # 33
   [Call, {class_name: "N", dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 4, name: new, package: main, param_names: [], want: list}, [9, 10, 32, 33], 32, Object, 30, true], # 34
   [Constant, {const_type: string, value: Z}, ~, ~, Str], # 35
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 4, name: main::upd, package: main, param_names: [], want: void}, [31, 34, 35], 34, List, 34, true], # 36
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 36], # 37
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 36], # 37
   [Constant, {const_type: string, value: t}, ~, ~, Str], # 38
   [Subscript, {kind: hash}, [37, 38], 36, Scalar, 36], # 39
   [HashLiteral, ~, ~, 39, HashRef], # 40
@@ -9212,7 +9212,7 @@ main::__PROGRAM__: {start: 0, returns: [60], nodes: [
   [Phi, {memory: true, region: 49}, [47], ~, List], # 50
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [2, 46], ~, Str, 50], # 51
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 52
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 50], # 53
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 50], # 53
   [Constant, {const_type: string, value: p}, ~, ~, Str], # 54
   [Subscript, {kind: hash}, [53, 54], 49, Scalar, 50, true], # 55
   [PostfixDeref, {eval_id: ~, file: "/tmp/ucZOh245UI/case.pl", line: 5, package: main, sigil: "%", strict: false}, [55], 55, Hash, 55, true], # 56
@@ -9228,7 +9228,7 @@ main::__PROGRAM__: {start: 0, returns: [60], nodes: [
   [Coerce, {from_repr: Unknown, to_repr: Str}, [65], ~, Str], # 66
   [Constant, {const_type: string, value: "="}, ~, ~, Str], # 67
   [Concat, ~, [66, 67], ~, Str], # 68
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 47], # 69
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 47], # 69
   [Subscript, {kind: hash}, [69, 38], ~, Scalar], # 70
   [Proj, {index: 0}, [45]], # 71
   [Subscript, {kind: hash}, [70, 65], 71, Scalar, 47, true], # 72
@@ -9244,7 +9244,7 @@ main::upd: {start: 0, returns: [87], nodes: [
   [Start], # 0
   [ArrayLiteral, ~, ~, ~, List], # 1
   [ArrayLiteral, ~, ~, ~, List], # 2
-  [PadAccess, {sigil: $, symbol: phi}, ~, ~, Unknown], # 3
+  [LexicalAccess, {sigil: $, symbol: phi}, ~, ~, Unknown], # 3
   [MemStart], # 4
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: inputs, package: main, param_names: [], want: scalar}, [3], 0, Unknown, 4, true], # 5
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 6
@@ -9267,7 +9267,7 @@ main::upd: {start: 0, returns: [87], nodes: [
   [Proj, {index: 1}, [22]], # 23
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: operation, package: main, param_names: [], want: scalar}, [19], 23, Unknown, 19, true], # 24
   [Coerce, {from_repr: Unknown, to_repr: Str}, [24], ~, Str], # 25
-  [Constant, {const_type: string, value: PadAccess}, ~, ~, Str], # 26
+  [Constant, {const_type: string, value: LexicalAccess}, ~, ~, Str], # 26
   [StrEq, ~, [25, 26], ~, Boolean], # 27
   [If, ~, [24, 27], 24], # 28
   [Proj, {index: 0}, [28]], # 29
@@ -9295,7 +9295,7 @@ main::upd: {start: 0, returns: [87], nodes: [
   [Region, {head: 16}, [50, 48]], # 51
   [Phi, {predecessors: [50, 17], region: 51}, [1, 49], ~, List], # 52
   [ArrayLiteral, ~, ~, ~, List], # 53
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 54
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 54
   [Constant, {const_type: string, value: p}, ~, ~, Str], # 55
   [Constant, {const_type: string, value: t}, ~, ~, Str], # 56
   [Proj, {index: 0}, [43]], # 57
@@ -9307,7 +9307,7 @@ main::upd: {start: 0, returns: [87], nodes: [
   [Assign, ~, [62, 61], 60, Scalar, 58, true], # 63
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: id, package: main, param_names: [], want: scalar}, [31], 63, Unknown, 63, true], # 64
   [Subscript, {kind: hash}, [61, 64], ~, Scalar], # 65
-  [PadAccess, {sigil: $, symbol: ref}, ~, ~, Unknown], # 66
+  [LexicalAccess, {sigil: $, symbol: ref}, ~, ~, Unknown], # 66
   [Assign, ~, [65, 66], 64, Unknown, 64, true], # 67
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: id, package: main, param_names: [], want: scalar}, [31], 67, Unknown, 67, true], # 68
   [Subscript, {kind: hash}, [54, 55], 68, Scalar, 68], # 69
@@ -9357,17 +9357,17 @@ main::__PROGRAM__: {start: 0, returns: [18], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 4
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 5
   [HashLiteral, ~, [4, 5], 0, HashRef], # 6
   [Assign, ~, [3, 6], 6, HashRef, 2, true], # 7
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 7], # 8
   [Constant, {const_type: string, value: x}, ~, ~, Str], # 9
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::f, package: main, param_names: [], want: list}, [8, 9], 7, Str, 7, true], # 10
   [Coerce, {from_repr: Unknown, to_repr: Str}, [10], ~, Str], # 11
   [Constant, {const_type: string, value: " | "}, ~, ~, Str], # 12
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 10], # 13
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 10], # 13
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::h, package: main, param_names: [], want: list}, [13], 10, Str, 10, true], # 14
   [Coerce, {from_repr: Unknown, to_repr: Str}, [14], ~, Str], # 15
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 16
@@ -9376,11 +9376,11 @@ main::__PROGRAM__: {start: 0, returns: [18], nodes: [
 main::f: {start: 0, returns: [27], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 1], # 2
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 3
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 3
   [ArgsSource, ~, ~, ~, Array], # 4
   [Assign, {targets: 2}, [2, 3, 4], 0, List, 1, true], # 5
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 5], # 6
   [Constant, {const_type: string, value: c}, ~, ~, Str], # 7
   [Subscript, {kind: hash}, [6, 7], 5, Scalar, 5, true], # 8
   [Defined, ~, [8], ~, Boolean], # 9
@@ -9391,12 +9391,12 @@ main::f: {start: 0, returns: [27], nodes: [
   [Proj, {index: 0}, [10]], # 14
   [Region, {head: 10}, [14, 12]], # 15
   [PostfixDeref, {eval_id: ~, file: "/tmp/ucZOh245UI/case.pl", line: 2, package: main, sigil: "%", strict: false}, [13], 15, Hash, 8, true], # 16
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 16], # 17
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 16], # 17
   [Subscript, {kind: hash}, [17, 7], ~, Scalar], # 18
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 19
   [HashLiteral, ~, [16, 3, 19], 16, HashRef], # 20
   [Assign, {local: true}, [18, 20], 20, HashRef, 16, true], # 21
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 21], # 22
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 21], # 22
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::h, package: main, param_names: []}, [22], 21, Str, 21, true], # 23
   [Subscript, {kind: hash}, [17, 7], ~, Scalar, 16], # 24
   [Exists, {kind: hash}, [17, 7], ~, Boolean, 16], # 25
@@ -9485,23 +9485,23 @@ main::__PROGRAM__: {start: 0, returns: [24], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 4
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 5
   [Constant, {const_type: string, value: c}, ~, ~, Str], # 6
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 7
   [HashLiteral, ~, [4, 5, 6, 7], 0, HashRef], # 8
   [Assign, ~, [3, 8], 8, HashRef, 2, true], # 9
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 9], # 10
   [Constant, {const_type: string, value: x}, ~, ~, Str], # 11
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::f, package: main, param_names: [], want: list}, [10, 11], 9, Str, 9, true], # 12
   [Coerce, {from_repr: Unknown, to_repr: Str}, [12], ~, Str], # 13
   [Constant, {const_type: string, value: " | "}, ~, ~, Str], # 14
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 12], # 15
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 12], # 15
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 16
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::f, package: main, param_names: [], want: list}, [15, 16], 12, Str, 12, true], # 17
   [Coerce, {from_repr: Unknown, to_repr: Str}, [17], ~, Str], # 18
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 17], # 19
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 17], # 19
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::h, package: main, param_names: [], want: list}, [19], 17, Str, 17, true], # 20
   [Coerce, {from_repr: Unknown, to_repr: Str}, [20], ~, Str], # 21
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 22
@@ -9511,17 +9511,17 @@ main::f: {start: 0, returns: [28], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 2], # 3
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 4
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 4
   [ArgsSource, ~, ~, ~, Array], # 5
   [Assign, {targets: 2}, [3, 4, 5], 0, List, 2, true], # 6
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 6], # 7
   [Constant, {const_type: string, value: c}, ~, ~, Str], # 8
   [Subscript, {kind: hash}, [7, 8], ~, Scalar], # 9
   [If, ~, [6, 4], 6], # 10
   [Proj, {index: 0}, [10]], # 11
   [Assign, {local: true}, [9, 4], 11, Unknown, 6, true], # 12
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 12], # 13
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::h, package: main, param_names: [], want: scalar}, [13], 12, Str, 12, true], # 14
   [Proj, {index: 1}, [10]], # 15
   [Subscript, {kind: hash}, [7, 8], ~, Scalar, 6], # 16
@@ -9533,7 +9533,7 @@ main::f: {start: 0, returns: [28], nodes: [
   [Constant, {const_type: string, value: " / "}, ~, ~, Str], # 22
   [Concat, ~, [21, 22], ~, Str], # 23
   [Phi, {memory: true, predecessors: [15, 11], region: 19}, [6, 18], ~, Unknown], # 24
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 24], # 25
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown, 24], # 25
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::h, package: main, param_names: [], want: scalar}, [25], 19, Str, 24, true], # 26
   [Concat, ~, [23, 26], ~, Str], # 27
   [Return, ~, [27], 26, ~, 26]]} # 28
@@ -9608,7 +9608,7 @@ main::__PROGRAM__: {start: 0, returns: [10], nodes: [
 main::f: {start: 0, returns: [22], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 2
   [Constant, {const_type: string, value: k}, ~, ~, Str], # 3
   [Subscript, {kind: hash}, [2, 3], ~, Scalar], # 4
   [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 5
@@ -9775,12 +9775,12 @@ Scalar::Util::export_fail: {start: 0, returns: [18], nodes: [
 Scalar::Util::set_prototype: {start: 0, returns: [9], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {sigil: $, symbol: code}, ~, ~, Unknown, 1], # 2
-  [PadAccess, {sigil: $, symbol: proto}, ~, ~, Unknown, 1], # 3
+  [LexicalAccess, {sigil: $, symbol: code}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {sigil: $, symbol: proto}, ~, ~, Unknown, 1], # 3
   [ArgsSource, ~, ~, ~, Array], # 4
   [Assign, {targets: 2}, [2, 3, 4], 0, List, 1, true], # 5
-  [PadAccess, {sigil: $, symbol: proto}, ~, ~, Unknown, 5], # 6
-  [PadAccess, {sigil: $, symbol: code}, ~, ~, Unknown, 5], # 7
+  [LexicalAccess, {sigil: $, symbol: proto}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: code}, ~, ~, Unknown, 5], # 7
   [Call, {dispatch_kind: direct, external: true, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/Scalar/Util.pm", line: 53, name: Sub::Util::set_prototype, package: Scalar::Util, param_names: [], xs: true}, [6, 7], 5, Unknown, 5, true], # 8
   [Return, ~, [8], 8, ~, 8]]} # 9
 main::__PROGRAM__: {start: 0, returns: [17], nodes: [
@@ -9879,7 +9879,7 @@ main::__PROGRAM__: {start: 0, returns: [15], nodes: [
 main::f: {start: 0, returns: [40], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {sigil: "@", symbol: lines}, ~, ~, Array], # 2
+  [LexicalAccess, {sigil: "@", symbol: lines}, ~, ~, Array], # 2
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 3
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 4
   [MemStart], # 5
@@ -9895,7 +9895,7 @@ main::f: {start: 0, returns: [40], nodes: [
   [Proj, {index: 1}, [13]], # 15
   [Region, {head: 13}, [15]], # 16
   [Phi, {memory: true, region: 16}, [14], ~, Int], # 17
-  [PadAccess, {sigil: "@", symbol: "n"}, ~, ~, Array, 17], # 18
+  [LexicalAccess, {sigil: "@", symbol: "n"}, ~, ~, Array, 17], # 18
   [ArrayLiteral, {rebinds: true, sigil: "@", symbol: lines}, [18], 16, Array], # 19
   [Region, {head: 10}, [11, 19]], # 20
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 21
@@ -9909,7 +9909,7 @@ main::f: {start: 0, returns: [40], nodes: [
   [Proj, {index: 1}, [27]], # 29
   [Region, {head: 27}, [29]], # 30
   [Phi, {memory: true, region: 30}, [28], ~, Int], # 31
-  [PadAccess, {sigil: "@", symbol: n__2}, ~, ~, Array, 31], # 32
+  [LexicalAccess, {sigil: "@", symbol: n__2}, ~, ~, Array, 31], # 32
   [ArrayLiteral, {rebinds: true, sigil: "@", symbol: lines}, [32], 30, Array], # 33
   [Region, {head: 24}, [25, 33]], # 34
   [Loop, {bound: entry}, [34], 34], # 35
@@ -9929,7 +9929,7 @@ main::f: {start: 0, returns: [40], nodes: [
   [Count, ~, [2], ~, Int, 14], # 49
   [Phi, {region: 13}, [8, 69], ~, Int], # 50
   [Subscript, {kind: array}, [2, 50], ~, Scalar, 14], # 51
-  [PadAccess, {sigil: "@", symbol: "n"}, ~, ~, Array], # 52
+  [LexicalAccess, {sigil: "@", symbol: "n"}, ~, ~, Array], # 52
   [Call, {dispatch_kind: builtin, name: uc, param_names: []}, [51], ~, Str], # 53
   [Proj, {index: 0}, [13]], # 54
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [52, 53], 54, Int, 14, true], # 55
@@ -9939,7 +9939,7 @@ main::f: {start: 0, returns: [40], nodes: [
   [Count, ~, [42], ~, Int, 28], # 59
   [Phi, {region: 27}, [8, 71], ~, Int], # 60
   [Subscript, {kind: array}, [42, 60], ~, Scalar, 28], # 61
-  [PadAccess, {sigil: "@", symbol: n__2}, ~, ~, Array], # 62
+  [LexicalAccess, {sigil: "@", symbol: n__2}, ~, ~, Array], # 62
   [Coerce, {from_repr: Scalar, to_repr: Str}, [61], ~, Str], # 63
   [Concat, ~, [63, 63], ~, Str], # 64
   [Proj, {index: 0}, [27]], # 65
@@ -9985,7 +9985,7 @@ main::__PROGRAM__: {start: 0, returns: [11], nodes: [
 main::f: {start: 0, returns: [38], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {sigil: "@", symbol: "n"}, ~, ~, Array], # 2
+  [LexicalAccess, {sigil: "@", symbol: "n"}, ~, ~, Array], # 2
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
   [ArgsSource, ~, ~, ~, Array], # 4
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 5
@@ -9996,7 +9996,7 @@ main::f: {start: 0, returns: [38], nodes: [
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [2, 3], 9, Int, 6, true], # 10
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 10], # 11
   [Coerce, {from_repr: Scalar, to_repr: Str}, [11], ~, Str], # 12
-  [PadAccess, {sigil: "@", symbol: "n"}, ~, ~, Array, 10], # 13
+  [LexicalAccess, {sigil: "@", symbol: "n"}, ~, ~, Array, 10], # 13
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [12, 13], ~, Str, 10], # 14
   [Concat, ~, [1, 14], ~, Str], # 15
   [Constant, {const_type: string, value: ";"}, ~, ~, Str], # 16
@@ -10004,7 +10004,7 @@ main::f: {start: 0, returns: [38], nodes: [
   [Proj, {index: 1}, [8]], # 18
   [Region, {head: 8}, [18, 10]], # 19
   [Phi, {predecessors: [18, 9], region: 19}, [1, 17], ~, Str], # 20
-  [PadAccess, {sigil: "@", symbol: n__2}, ~, ~, Array], # 21
+  [LexicalAccess, {sigil: "@", symbol: n__2}, ~, ~, Array], # 21
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 22
   [Phi, {memory: true, predecessors: [18, 9], region: 19}, [6, 10], ~, Unknown], # 23
   [Subscript, {kind: array}, [4, 3], ~, Scalar, 23], # 24
@@ -10013,7 +10013,7 @@ main::f: {start: 0, returns: [38], nodes: [
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [21, 22], 26, Int, 23, true], # 27
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 27], # 28
   [Coerce, {from_repr: Scalar, to_repr: Str}, [28], ~, Str], # 29
-  [PadAccess, {sigil: "@", symbol: n__2}, ~, ~, Array, 27], # 30
+  [LexicalAccess, {sigil: "@", symbol: n__2}, ~, ~, Array, 27], # 30
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [29, 30], ~, Str, 27], # 31
   [Concat, ~, [20, 31], ~, Str], # 32
   [Concat, ~, [32, 16], ~, Str], # 33
@@ -10058,9 +10058,9 @@ main::mk: {start: 0, returns: [15], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 1
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 3
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 3
   [MemStart], # 4
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 4], # 5
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 4], # 5
   [ArrayLiteral, ~, ~, ~, Array], # 6
   [Assign, ~, [5, 6], 0, List, 4, true], # 7
   [MakeCell, {captured_written: false, cell_name: "@p"}, [3], 7, Ref, 7, true], # 8
@@ -10068,13 +10068,13 @@ main::mk: {start: 0, returns: [15], nodes: [
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: main::mk::__ANON__:1:3, package: main, param_names: [], want: void}, [1], 9, Int, 9, true], # 10
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 10], # 11
   [Coerce, {from_repr: Scalar, to_repr: Str}, [11], ~, Str], # 12
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 10], # 13
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array, 10], # 13
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [12, 13], ~, Str, 10], # 14
   [Return, ~, [14], 10, ~, 10], # 15
   [AnonSub, {captures: ["@p"], name: main::mk::__ANON__:1:3}, [8], ~, CodeRef]]} # 16
 main::mk::__ANON__:1:3: {start: 0, returns: [7], nodes: [
   [Start], # 0
-  [PadAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 1
+  [LexicalAccess, {shared: 1, sigil: "@", symbol: p}, ~, ~, Array], # 1
   [ArgsSource, ~, ~, ~, Array], # 2
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 3
   [MemStart], # 4
@@ -10115,7 +10115,7 @@ main::f: {start: 0, returns: [23], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 4
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 5
   [Constant, {const_type: string, value: c}, ~, ~, Str], # 6
@@ -10131,12 +10131,12 @@ main::f: {start: 0, returns: [23], nodes: [
   [Phi, {memory: true, region: 15}, [13], ~, Scalar], # 16
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 16], # 17
   [Coerce, {from_repr: Scalar, to_repr: Str}, [17], ~, Str], # 18
-  [PadAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 16], # 19
+  [LexicalAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 16], # 19
   [PostfixDeref, {eval_id: ~, file: "/tmp/ucZOh245UI/case.pl", line: 2, package: main, sigil: "@", strict: false}, [19], 15, Array, 16, true], # 20
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [18, 20], ~, Str, 20], # 21
   [Concat, ~, [12, 21], ~, Str], # 22
   [Return, {implicit: true}, [22], 20, ~, 20], # 23
-  [PadAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 8], # 24
+  [LexicalAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 8], # 24
   [PostfixDeref, {sigil: "@"}, [24], ~, Array, 8], # 25
   [Count, ~, [25], ~, Int, 8], # 26
   [Count, ~, [25], ~, Int, 13], # 27
@@ -10145,7 +10145,7 @@ main::f: {start: 0, returns: [23], nodes: [
   [Proj, {index: 0}, [9]], # 30
   [Exists, {kind: array}, [25, 29], 30, Boolean, 13], # 31
   [Subscript, {kind: array}, [25, 29], ~, Scalar], # 32
-  [PadAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 13], # 33
+  [LexicalAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 13], # 33
   [Phi, {region: 9}, [28, 47], ~, Int], # 34
   [Ref, ~, [32], ~, ScalarRef], # 35
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 36
@@ -10210,7 +10210,7 @@ main::f: {start: 0, returns: [24], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 4
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 5
   [Constant, {const_type: string, value: c}, ~, ~, Str], # 6
@@ -10227,12 +10227,12 @@ main::f: {start: 0, returns: [24], nodes: [
   [Phi, {memory: true, region: 16}, [14], ~, Scalar], # 17
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 17], # 18
   [Coerce, {from_repr: Scalar, to_repr: Str}, [18], ~, Str], # 19
-  [PadAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 17], # 20
+  [LexicalAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 17], # 20
   [PostfixDeref, {eval_id: ~, file: "/tmp/ucZOh245UI/case.pl", line: 2, package: main, sigil: "@", strict: false}, [20], 16, Array, 17, true], # 21
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [19, 21], ~, Str, 21], # 22
   [Concat, ~, [13, 22], ~, Str], # 23
   [Return, {implicit: true}, [23], 21, ~, 21], # 24
-  [PadAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 9], # 25
+  [LexicalAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 9], # 25
   [PostfixDeref, {sigil: "@"}, [25], ~, Array, 9], # 26
   [Count, ~, [26], ~, Int, 9], # 27
   [Count, ~, [26], ~, Int, 14], # 28
@@ -10242,7 +10242,7 @@ main::f: {start: 0, returns: [24], nodes: [
   [Exists, {kind: array}, [26, 30], 31, Boolean, 14], # 32
   [Subscript, {kind: array}, [26, 30], ~, Scalar], # 33
   [Subscript, {kind: array}, [26, 30], ~, Scalar, 14], # 34
-  [PadAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 14], # 35
+  [LexicalAccess, {sigil: $, symbol: l}, ~, ~, Unknown, 14], # 35
   [Ref, ~, [33], ~, ScalarRef], # 36
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 37
   [TernaryExpr, ~, [32, 36, 37], 32, "Maybe[ScalarRef]"], # 38
@@ -10382,7 +10382,7 @@ main::__PROGRAM__: {start: 0, returns: [4], nodes: [
 main::f: {start: 0, returns: [20], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {sigil: "@", symbol: a}, ~, ~, Array], # 2
+  [LexicalAccess, {sigil: "@", symbol: a}, ~, ~, Array], # 2
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
   [Subscript, {kind: array}, [2, 3], ~, Scalar], # 4
   [MemStart], # 5
@@ -10507,7 +10507,7 @@ main::f: {start: 0, returns: [26], nodes: [
   [ArrayLiteral, ~, ~, 0, ArrayRef], # 4
   [HashLiteral, ~, [3, 4], 4, HashRef], # 5
   [Subscript, {kind: hash}, [5, 3], ~, ArrayRef], # 6
-  [PadAccess, {sigil: $, symbol: cls}, ~, ~, Unknown], # 7
+  [LexicalAccess, {sigil: $, symbol: cls}, ~, ~, Unknown], # 7
   [MemStart], # 8
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 5, name: subs, package: main, param_names: [], want: list}, [7], 5, Unknown, 8, true], # 9
   [Loop, {bound: entry}, [9], 9], # 10
@@ -10618,7 +10618,7 @@ main::root: {start: 0, returns: [6], nodes: [
   [MemStart], # 4
   [Ref, ~, [3], 0, ScalarRef, 4, true], # 5
   [Return, ~, [5], 5, ~, 5], # 6
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown], # 7
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown], # 7
   [Assign, {record: true, targets: 1}, [7, 1], ~, List]]} # 8
 ```
 
@@ -10699,7 +10699,7 @@ main::__PROGRAM__: {start: 0, returns: [7], nodes: [
 main::f: {start: 0, returns: [20], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {sigil: "@", symbol: a}, ~, ~, Array], # 2
+  [LexicalAccess, {sigil: "@", symbol: a}, ~, ~, Array], # 2
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 4
   [MemStart], # 5
@@ -10714,7 +10714,7 @@ main::f: {start: 0, returns: [20], nodes: [
   [Phi, {memory: true, region: 13}, [11], ~, Unknown], # 14
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 14], # 15
   [Coerce, {from_repr: Scalar, to_repr: Str}, [15], ~, Str], # 16
-  [PadAccess, {sigil: "@", symbol: a}, ~, ~, Array, 14], # 17
+  [LexicalAccess, {sigil: "@", symbol: a}, ~, ~, Array, 14], # 17
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [16, 17], ~, Str, 14], # 18
   [Concat, ~, [10, 18], ~, Str], # 19
   [Return, ~, [19], 13, ~, 14], # 20
@@ -11037,13 +11037,13 @@ main::f: {start: 0, returns: [14], nodes: [
   [ArrayLiteral, ~, ~, ~, Array], # 23
   [Phi, {region: 2}, [23, 66], ~, Array], # 24
   [Ref, ~, [24], ~, ArrayRef], # 25
-  [PadAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 12], # 26
+  [LexicalAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 12], # 26
   [Phi, {region: 5}, [1, 67], ~, Int], # 27
   [Proj, {index: 0}, [5]], # 28
   [Assign, ~, [26, 27], 28, Int, 12, true], # 29
-  [PadAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 29], # 30
+  [LexicalAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 29], # 30
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::set, package: main, param_names: [], want: void}, [25, 30], 29, Int, 29, true], # 31
-  [PadAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 31], # 32
+  [LexicalAccess, {sigil: $, symbol: pos}, ~, ~, Unknown, 31], # 32
   [Subscript, {kind: array}, [24, 32], ~, Scalar], # 33
   [EnvRead, {key: P}, ~, ~, Str], # 34
   [DefinedOr, ~, [34, 15], ~, Str], # 35
@@ -11064,7 +11064,7 @@ main::f: {start: 0, returns: [14], nodes: [
   [Phi, {region: 42}, [1, 70], ~, Int], # 50
   [Add, ~, [43, 15], ~, Int], # 51
   [Phi, {memory: true, predecessors: [37, 46], region: 47}, [41, 31], ~, Scalar], # 52
-  [PadAccess, {sigil: $, symbol: pos}, ~, ~, Num, 52], # 53
+  [LexicalAccess, {sigil: $, symbol: pos}, ~, ~, Num, 52], # 53
   [Subtract, ~, [53, 15], ~, Num], # 54
   [Subscript, {kind: array}, [24, 54], ~, Scalar], # 55
   [NumGt, ~, [53, 15], ~, Boolean], # 56
@@ -11089,8 +11089,8 @@ main::f: {start: 0, returns: [14], nodes: [
   [Proj, {index: 0}, [42]]]} # 75
 main::set: {start: 0, returns: [15], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 1
-  [PadAccess, {sigil: $, symbol: p}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: p}, ~, ~, Unknown], # 2
   [MemStart], # 3
   [Subscript, {kind: array}, [1, 2], 0, Scalar, 3], # 4
   [ArrayLiteral, ~, ~, 4, ArrayRef], # 5
@@ -11154,12 +11154,12 @@ N::n: {start: 0, returns: [7], nodes: [
 N::new: {start: 0, returns: [10], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "n"}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 2
   [Constant, {const_type: string, value: k}, ~, ~, Str], # 3
-  [PadAccess, {sigil: "@", symbol: k}, ~, ~, Unknown], # 4
+  [LexicalAccess, {sigil: "@", symbol: k}, ~, ~, Unknown], # 4
   [ArrayLiteral, ~, [4], 0, ArrayRef], # 5
   [HashLiteral, ~, [1, 2, 3, 5], 5, HashRef], # 6
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 7
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 7
   [MemStart], # 8
   [Call, {dispatch_kind: builtin, name: bless, param_names: []}, [6, 7], 6, Unknown, 8, true], # 9
   [Return, {implicit: true}, [9], 9, ~, 9], # 10
@@ -11183,17 +11183,17 @@ main::f: {start: 0, returns: [22], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: ctx}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: ctx}, ~, ~, Unknown, 2], # 3
   [ArgsSource, ~, ~, ~, Array], # 4
   [Assign, {targets: 1}, [3, 4], 0, List, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: ctx}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: ctx}, ~, ~, Unknown, 5], # 6
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 4, name: main::vals, package: main, param_names: [], want: list}, [6], 5, List, 5, true], # 7
   [Loop, {bound: entry}, [7], 7], # 8
   [Proj, {index: 1}, [8]], # 9
   [Region, {head: 8}, [9]], # 10
   [Loop, {bound: each}, [10], 10], # 11
   [Phi, {region: 11}, [1, 31], ~, Str], # 12
-  [PadAccess, {sigil: "@", symbol: stmts}, ~, ~, Array], # 13
+  [LexicalAccess, {sigil: "@", symbol: stmts}, ~, ~, Array], # 13
   [Phi, {memory: true, region: 8}, [7, 74], ~, Unknown], # 14
   [Phi, {memory: true, region: 10}, [14], ~, Unknown], # 15
   [Phi, {memory: true, region: 11}, [15, 34], ~, Unknown], # 16
@@ -11205,7 +11205,7 @@ main::f: {start: 0, returns: [22], nodes: [
   [Return, ~, [21], 18, ~, 19], # 22
   [ArrayLiteral, ~, [7], ~, Array], # 23
   [Count, ~, [23], ~, Int, 7], # 24
-  [PadAccess, {sigil: $, symbol: ctx}, ~, ~, Unknown, 15], # 25
+  [LexicalAccess, {sigil: $, symbol: ctx}, ~, ~, Unknown, 15], # 25
   [ArrayLiteral, {sigil: "@", symbol: walk}, [25], ~, Array], # 26
   [Call, {dispatch_kind: builtin, name: pop, param_names: []}, [26], 11, Scalar, 16, true], # 27
   [Proj, {index: 0}, [11]], # 28
@@ -11528,7 +11528,7 @@ main::f: {start: 0, returns: [23], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 1
   [ArrayLiteral, ~, ~, ~, Array], # 2
-  [PadAccess, {sigil: "@", symbol: stale}, ~, ~, Array], # 3
+  [LexicalAccess, {sigil: "@", symbol: stale}, ~, ~, Array], # 3
   [Constant, {const_type: string, value: "N"}, ~, ~, Str], # 4
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 5
   [MemStart], # 6
@@ -11643,8 +11643,8 @@ main::f: {start: 0, returns: [35], nodes: [
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [6, 11], ~, Str, 16], # 17
   [Concat, ~, [5, 17], ~, Str], # 18
   [Concat, ~, [18, 4], ~, Str], # 19
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 20
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown], # 21
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 20
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown], # 21
   [PostfixDeref, {sigil: "@"}, [21], ~, Array, 16], # 22
   [ArrayLiteral, ~, [22], ~, Array], # 23
   [ArrayLiteral, ~, ~, ~, Array], # 24
@@ -11744,37 +11744,37 @@ main::__PROGRAM__: {start: 0, returns: [8], nodes: [
 main::f: {start: 0, returns: [35], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {sigil: $, symbol: u}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {sigil: $, symbol: u}, ~, ~, Unknown, 1], # 2
   [Constant, {const_type: string, value: ab}, ~, ~, Str], # 3
   [Assign, ~, [2, 3], 0, Str, 1, true], # 4
-  [PadAccess, {sigil: $, symbol: u}, ~, ~, Unknown, 4], # 5
-  [PadAccess, {sigil: $, symbol: "y"}, ~, ~, Unknown], # 6
+  [LexicalAccess, {sigil: $, symbol: u}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: "y"}, ~, ~, Unknown], # 6
   [RegexSubst, {flags: "", pattern: a, replacement: ""}, [5, 6], 4, Str, 4, true], # 7
-  [PadAccess, {sigil: $, symbol: w}, ~, ~, Unknown, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: w}, ~, ~, Unknown, 7], # 8
   [Constant, {const_type: string, value: ayb}, ~, ~, Str], # 9
   [Constant, {const_type: string, value: QQ}, ~, ~, Str], # 10
   [RegexMatch, {flags: "", pattern: "(Q)"}, [10], 7, Boolean], # 11
   [Assign, ~, [8, 9], 11, Str, 7, true], # 12
-  [PadAccess, {sigil: $, symbol: w}, ~, ~, Str, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: w}, ~, ~, Str, 12], # 13
   [RegexMatch, {flags: "", pattern: "(y)"}, [13], ~, Boolean], # 14
   [RegexCapture, {"n": 1}, [14], ~, Str], # 15
   [RegexSubst, {flags: "", pattern: "(y)", replacement: ""}, [13, 15], 12, Str, 12, true], # 16
-  [PadAccess, {sigil: $, symbol: v}, ~, ~, Unknown, 16], # 17
+  [LexicalAccess, {sigil: $, symbol: v}, ~, ~, Unknown, 16], # 17
   [Constant, {const_type: string, value: "sv_2mortal(x)"}, ~, ~, Str], # 18
   [Assign, ~, [17, 18], 16, Str, 16, true], # 19
-  [PadAccess, {sigil: $, symbol: v}, ~, ~, Str, 19], # 20
+  [LexicalAccess, {sigil: $, symbol: v}, ~, ~, Str, 19], # 20
   [RegexMatch, {flags: "", pattern: "^sv_2mortal\\((.+)\\)$"}, [20], ~, Boolean], # 21
   [RegexCapture, {"n": 1}, [21], ~, Str], # 22
   [RegexSubst, {flags: "", pattern: "^sv_2mortal\\((.+)\\)$", replacement: ""}, [20, 22], 19, Str, 19, true], # 23
-  [PadAccess, {sigil: $, symbol: u}, ~, ~, Str, 23], # 24
+  [LexicalAccess, {sigil: $, symbol: u}, ~, ~, Str, 23], # 24
   [Coerce, {from_repr: Unknown, to_repr: Str}, [24], ~, Str], # 25
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 26
   [Concat, ~, [25, 26], ~, Str], # 27
-  [PadAccess, {sigil: $, symbol: w}, ~, ~, Str, 23], # 28
+  [LexicalAccess, {sigil: $, symbol: w}, ~, ~, Str, 23], # 28
   [Coerce, {from_repr: Unknown, to_repr: Str}, [28], ~, Str], # 29
   [Concat, ~, [27, 29], ~, Str], # 30
   [Concat, ~, [30, 26], ~, Str], # 31
-  [PadAccess, {sigil: $, symbol: v}, ~, ~, Str, 23], # 32
+  [LexicalAccess, {sigil: $, symbol: v}, ~, ~, Str, 23], # 32
   [Coerce, {from_repr: Unknown, to_repr: Str}, [32], ~, Str], # 33
   [Concat, ~, [31, 33], ~, Str], # 34
   [Return, ~, [34], 23, ~, 23], # 35
@@ -11817,7 +11817,7 @@ main::__PROGRAM__: {start: 0, returns: [13], nodes: [
   [Return, {implicit: true}, [1], 12, ~, 9]]} # 13
 main::f: {start: 0, returns: [13], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: v}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: v}, ~, ~, Unknown], # 1
   [RegexMatch, {flags: "", pattern: "^%\\$(\\w+)$"}, [1], ~, Boolean], # 2
   [RegexCapture, {"n": 1}, [2], ~, Str], # 3
   [Constant, {const_type: string, value: "-"}, ~, ~, Str], # 4
@@ -11908,7 +11908,7 @@ main::f: {start: 0, returns: [19], nodes: [
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 20
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 21
   [HashLiteral, {sigil: "%", symbol: c}, [20, 6, 21, 7], ~, Hash], # 22
-  [PadAccess, {sigil: "%", symbol: m}, ~, ~, Hash], # 23
+  [LexicalAccess, {sigil: "%", symbol: m}, ~, ~, Hash], # 23
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [23], ~, List, 16], # 24
   [Call, {dispatch_kind: builtin, name: sort, param_names: [], sort_cmp: string, sort_order: ascending}, [24], ~, List, 16], # 25
   [ArrayLiteral, ~, [25], ~, Array], # 26
@@ -12044,14 +12044,14 @@ main::f: {start: 0, returns: [39], nodes: [
   [Exists, {kind: array}, [36, 63], 64, Boolean, 25], # 65
   [Subscript, {kind: array}, [36, 63], ~, Scalar], # 66
   [Subscript, {kind: array}, [36, 63], ~, Scalar, 25], # 67
-  [PadAccess, {sigil: $, symbol: q}, ~, ~, Unknown], # 68
+  [LexicalAccess, {sigil: $, symbol: q}, ~, ~, Unknown], # 68
   [Ref, ~, [66], ~, ScalarRef], # 69
   [TernaryExpr, ~, [65, 69, 1], 65, "Maybe[ScalarRef]"], # 70
   [PostfixDeref, {sigil: $}, [70], ~, Scalar, 25], # 71
   [TernaryExpr, ~, [65, 71, 67], ~, Scalar], # 72
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::k, package: main, param_names: [], want: list}, [72], 70, ScalarRef, 25, true], # 73
   [Assign, {targets: 1}, [68, 73], 73, ScalarRef, 73, true], # 74
-  [PadAccess, {sigil: $, symbol: q}, ~, ~, Unknown, 74], # 75
+  [LexicalAccess, {sigil: $, symbol: q}, ~, ~, Unknown, 74], # 75
   [Add, ~, [43, 58], ~, Int], # 76
   [NumGt, ~, [62, 63], 17, Boolean], # 77
   [Add, ~, [63, 58], ~, Int], # 78
@@ -12156,7 +12156,7 @@ main::__PROGRAM__: {start: 0, returns: [16], nodes: [
   [Return, {implicit: true}, [1], 15, ~, 12]]} # 16
 main::f: {start: 0, returns: [24], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: ret}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: ret}, ~, ~, Unknown], # 1
   [MemStart], # 2
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: prev, package: main, param_names: [], want: list}, [1], 0, Unknown, 2, true], # 3
   [Loop, {bound: entry}, [3], 3], # 4
@@ -12171,7 +12171,7 @@ main::f: {start: 0, returns: [24], nodes: [
   [Phi, {memory: true, region: 12}, [10], ~, Unknown], # 13
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 13], # 14
   [Coerce, {from_repr: Scalar, to_repr: Str}, [14], ~, Str], # 15
-  [PadAccess, {sigil: "@", symbol: chain}, ~, ~, Array, 13], # 16
+  [LexicalAccess, {sigil: "@", symbol: chain}, ~, ~, Array, 13], # 16
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [15, 16], ~, Str, 13], # 17
   [Constant, {const_type: string, value: "|"}, ~, ~, Str], # 18
   [Concat, ~, [17, 18], ~, Str], # 19
@@ -12198,7 +12198,7 @@ main::f: {start: 0, returns: [24], nodes: [
   [Loop, {bound: each}, [39], 39], # 40
   [Phi, {region: 40}, [38, 68], ~, Unknown], # 41
   [Proj, {index: 1}, [40]], # 42
-  [PadAccess, {sigil: "%", symbol: seen}, ~, ~, Hash], # 43
+  [LexicalAccess, {sigil: "%", symbol: seen}, ~, ~, Hash], # 43
   [Proj, {index: 0}, [40]], # 44
   [Phi, {memory: true, region: 40}, [10, 68], ~, Unknown], # 45
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: id, package: main, param_names: [], want: scalar}, [41], 44, Unknown, 45, true], # 46
@@ -12219,7 +12219,7 @@ main::f: {start: 0, returns: [24], nodes: [
   [LocalAlias, {name: _}, [60], 35, Unknown, 5], # 61
   [Count, ~, [21], ~, Int, 8], # 62
   [NumGt, ~, [57, 36], 9, Boolean], # 63
-  [PadAccess, {sigil: "@", symbol: chain}, ~, ~, Array], # 64
+  [LexicalAccess, {sigil: "@", symbol: chain}, ~, ~, Array], # 64
   [Proj, {index: 1}, [52]], # 65
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: id, package: main, param_names: [], want: list}, [41], 65, Unknown, 50, true], # 66
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [64, 66], 66, Int, 66, true], # 67
@@ -12282,7 +12282,7 @@ main::f: {start: 0, returns: [11], nodes: [
   [Phi, {memory: true, region: 5}, [3], ~, Unknown], # 6
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 6], # 7
   [Coerce, {from_repr: Scalar, to_repr: Str}, [7], ~, Str], # 8
-  [PadAccess, {sigil: "@", symbol: o}, ~, ~, Array, 6], # 9
+  [LexicalAccess, {sigil: "@", symbol: o}, ~, ~, Array, 6], # 9
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [8, 9], ~, Str, 6], # 10
   [Return, ~, [10], 5, ~, 6], # 11
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 12
@@ -12298,7 +12298,7 @@ main::f: {start: 0, returns: [11], nodes: [
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 22
   [StrEq, ~, [21, 22], ~, Boolean], # 23
   [If, ~, [19, 23], 19], # 24
-  [PadAccess, {sigil: "@", symbol: o}, ~, ~, Array], # 25
+  [LexicalAccess, {sigil: "@", symbol: o}, ~, ~, Array], # 25
   [Proj, {index: 1}, [24]], # 26
   [Constant, {const_type: string, value: "."}, ~, ~, Str], # 27
   [StrEq, ~, [21, 27], ~, Boolean], # 28
@@ -12578,7 +12578,7 @@ C::f: {start: 0, returns: [9], nodes: [
   [Phi, {memory: true, region: 2}, [6, 34], ~, Unknown], # 7
   [Phi, {memory: true, region: 5}, [7], ~, Unknown], # 8
   [Return, ~, [3], 5, ~, 8], # 9
-  [PadAccess, {sigil: "@", symbol: r}, ~, ~, Array], # 10
+  [LexicalAccess, {sigil: "@", symbol: r}, ~, ~, Array], # 10
   [Count, ~, [10], ~, Int, 6], # 11
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 12
   [Subtract, ~, [11, 12], ~, Int], # 13
@@ -12587,13 +12587,13 @@ C::f: {start: 0, returns: [9], nodes: [
   [Phi, {region: 2}, [15, 35], ~, Int], # 16
   [NumGt, ~, [14, 16], 2, Boolean], # 17
   [Proj, {index: 0}, [2]], # 18
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Object], # 19
-  [PadAccess, {sigil: $, symbol: repr}, ~, ~, Unknown, 7], # 20
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Object], # 19
+  [LexicalAccess, {sigil: $, symbol: repr}, ~, ~, Unknown, 7], # 20
   [Subscript, {kind: array}, [10, 16], ~, Scalar, 7], # 21
   [Assign, ~, [20, 21], 18, Scalar, 7, true], # 22
-  [PadAccess, {sigil: $, symbol: repr}, ~, ~, Str, 22], # 23
+  [LexicalAccess, {sigil: $, symbol: repr}, ~, ~, Str, 22], # 23
   [Coerce, {from_repr: Unknown, to_repr: Str}, [23], ~, Str], # 24
-  [PadAccess, {sigil: $, symbol: to}, ~, ~, Str], # 25
+  [LexicalAccess, {sigil: $, symbol: to}, ~, ~, Str], # 25
   [Coerce, {from_repr: Unknown, to_repr: Str}, [25], ~, Str], # 26
   [StrNe, ~, [24, 26], ~, Boolean], # 27
   [If, ~, [22, 27], 22], # 28
@@ -12799,9 +12799,9 @@ main::__PROGRAM__: {start: 0, returns: [21], nodes: [
 main::f: {start: 0, returns: [22], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: r}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: r}, ~, ~, Unknown], # 2
   [Constant, {const_type: string, value: s}, ~, ~, Str], # 3
-  [PadAccess, {sigil: $, symbol: e}, ~, ~, Unknown], # 4
+  [LexicalAccess, {sigil: $, symbol: e}, ~, ~, Unknown], # 4
   [If, ~, [0, 4], 0], # 5
   [Proj, {index: 0}, [5]], # 6
   [MemStart], # 7
@@ -12905,12 +12905,12 @@ main::__PROGRAM__: {start: 0, returns: [20], nodes: [
 main::f: {start: 0, returns: [15], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "v="}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 2
   [MemStart], # 3
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: val, package: main, param_names: [], want: scalar}, [2], 0, Unknown, 3, true], # 4
-  [PadAccess, {sigil: $, symbol: v}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: v}, ~, ~, Unknown, 4], # 5
   [Assign, ~, [5, 4], 4, Unknown, 4, true], # 6
-  [PadAccess, {sigil: $, symbol: v}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: v}, ~, ~, Unknown, 6], # 7
   [Defined, ~, [7], ~, Boolean], # 8
   [Constant, {const_type: string, value: u}, ~, ~, Str], # 9
   [TernaryExpr, ~, [8, 7, 9], ~, Unknown], # 10
@@ -12924,11 +12924,11 @@ main::f: {start: 0, returns: [15], nodes: [
 main::g: {start: 0, returns: [51], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {sigil: $, symbol: v}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {sigil: $, symbol: v}, ~, ~, Unknown, 1], # 2
   [Constant, {const_type: integer, value: "7"}, ~, ~, Int], # 3
   [Assign, ~, [2, 3], 0, Int, 1, true], # 4
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 5
-  [PadAccess, {sigil: $, symbol: v}, ~, ~, Unknown, 4], # 6
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 5
+  [LexicalAccess, {sigil: $, symbol: v}, ~, ~, Unknown, 4], # 6
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 7
   [TernaryExpr, ~, [5, 6, 7], ~, Unknown], # 8
   [Ref, ~, [8], ~, Unknown], # 9
@@ -12940,14 +12940,14 @@ main::g: {start: 0, returns: [51], nodes: [
   [Proj, {index: 1}, [12]], # 15
   [Region, {head: 12}, [15, 14]], # 16
   [Phi, {memory: true, predecessors: [15, 13], region: 16}, [4, 14], ~, Int], # 17
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 17], # 18
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 17], # 18
   [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 19
   [Assign, ~, [18, 19], 16, Int, 17, true], # 20
-  [PadAccess, {sigil: $, symbol: t}, ~, ~, Unknown, 20], # 21
+  [LexicalAccess, {sigil: $, symbol: t}, ~, ~, Unknown, 20], # 21
   [Constant, {const_type: integer, value: "6"}, ~, ~, Int], # 22
   [Assign, ~, [21, 22], 20, Int, 20, true], # 23
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 23], # 24
-  [PadAccess, {sigil: $, symbol: t}, ~, ~, Unknown, 23], # 25
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 23], # 24
+  [LexicalAccess, {sigil: $, symbol: t}, ~, ~, Unknown, 23], # 25
   [ArrayLiteral, ~, [24, 25], ~, Array], # 26
   [ArrayLiteral, ~, ~, ~, Array], # 27
   [TernaryExpr, ~, [5, 26, 27], ~, Array], # 28
@@ -12962,15 +12962,15 @@ main::g: {start: 0, returns: [51], nodes: [
   [Proj, {index: 1}, [34]], # 37
   [Region, {head: 34}, [37, 36]], # 38
   [Phi, {memory: true, predecessors: [37, 35], region: 38}, [23, 36], ~, Int], # 39
-  [PadAccess, {sigil: $, symbol: v}, ~, ~, Str, 39], # 40
+  [LexicalAccess, {sigil: $, symbol: v}, ~, ~, Str, 39], # 40
   [Coerce, {from_repr: Unknown, to_repr: Str}, [40], ~, Str], # 41
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 42
   [Concat, ~, [41, 42], ~, Str], # 43
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 39], # 44
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 39], # 44
   [Coerce, {from_repr: Unknown, to_repr: Str}, [44], ~, Str], # 45
   [Concat, ~, [43, 45], ~, Str], # 46
   [Concat, ~, [46, 42], ~, Str], # 47
-  [PadAccess, {sigil: $, symbol: t}, ~, ~, Str, 39], # 48
+  [LexicalAccess, {sigil: $, symbol: t}, ~, ~, Str, 39], # 48
   [Coerce, {from_repr: Unknown, to_repr: Str}, [48], ~, Str], # 49
   [Concat, ~, [47, 49], ~, Str], # 50
   [Return, ~, [50], 38, ~, 39], # 51
@@ -13017,7 +13017,7 @@ main::__PROGRAM__: {start: 0, returns: [17], nodes: [
   [Return, {implicit: true}, [1], 16, ~, 13]]} # 17
 main::f: {start: 0, returns: [27], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 1
   [Constant, {const_type: string, value: in}, ~, ~, Str], # 2
   [MemStart], # 3
   [Subscript, {kind: hash}, [1, 2], 0, Scalar, 3, true], # 4
@@ -13090,29 +13090,29 @@ main::__PROGRAM__: {start: 0, returns: [9], nodes: [
   [Return, {implicit: true}, [1], 8, ~, 5]]} # 9
 main::f: {start: 0, returns: [41], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: bp}, ~, ~, Unknown], # 1
-  [PadAccess, {sigil: $, symbol: bl}, ~, ~, Unknown], # 2
-  [PadAccess, {sigil: $, symbol: ap}, ~, ~, Unknown], # 3
-  [PadAccess, {sigil: $, symbol: al}, ~, ~, Unknown], # 4
+  [LexicalAccess, {sigil: $, symbol: bp}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: bl}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: ap}, ~, ~, Unknown], # 3
+  [LexicalAccess, {sigil: $, symbol: al}, ~, ~, Unknown], # 4
   [MemStart], # 5
-  [PadAccess, {sigil: $, symbol: a}, ~, ~, Unknown, 5], # 6
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 5], # 7
+  [LexicalAccess, {sigil: $, symbol: a}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 5], # 7
   [ArgsSource, ~, ~, ~, Array], # 8
   [Assign, {targets: 2}, [6, 7, 8], 0, List, 5, true], # 9
-  [PadAccess, {sigil: $, symbol: a}, ~, ~, Unknown, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: a}, ~, ~, Unknown, 9], # 10
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::p, package: main, param_names: [], want: list}, [10], 9, List, 9, true], # 11
   [Assign, {targets: 2}, [3, 4, 11], 11, List, 11, true], # 12
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 12], # 13
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::p, package: main, param_names: [], want: list}, [13], 12, List, 12, true], # 14
   [Assign, {targets: 2}, [1, 2, 14], 14, List, 14, true], # 15
-  [PadAccess, {sigil: $, symbol: a}, ~, ~, Unknown, 15], # 16
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 15], # 17
+  [LexicalAccess, {sigil: $, symbol: a}, ~, ~, Unknown, 15], # 16
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Unknown, 15], # 17
   [Assign, {targets: 2}, [16, 17, 3, 1], 15, List, 15, true], # 18
-  [PadAccess, {sigil: $, symbol: a}, ~, ~, Str, 18], # 19
+  [LexicalAccess, {sigil: $, symbol: a}, ~, ~, Str, 18], # 19
   [Coerce, {from_repr: Unknown, to_repr: Str}, [19], ~, Str], # 20
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 21
   [Concat, ~, [20, 21], ~, Str], # 22
-  [PadAccess, {sigil: $, symbol: b}, ~, ~, Str, 18], # 23
+  [LexicalAccess, {sigil: $, symbol: b}, ~, ~, Str, 18], # 23
   [Coerce, {from_repr: Unknown, to_repr: Str}, [23], ~, Str], # 24
   [Concat, ~, [22, 24], ~, Str], # 25
   [Concat, ~, [25, 21], ~, Str], # 26
@@ -13201,12 +13201,12 @@ main::f: {start: 0, returns: [21], nodes: [
   [MemStart], # 7
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 7], # 8
   [Coerce, {from_repr: Scalar, to_repr: Str}, [8], ~, Str], # 9
-  [PadAccess, {sigil: "@", symbol: params}, ~, ~, Array], # 10
+  [LexicalAccess, {sigil: "@", symbol: params}, ~, ~, Array], # 10
   [Phi, {region: 2}, [10, 81], ~, Array], # 11
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [9, 11], ~, Str, 7], # 12
   [Concat, ~, [6, 12], ~, Str], # 13
   [Concat, ~, [13, 5], ~, Str], # 14
-  [PadAccess, {sigil: "@", symbol: body}, ~, ~, Array], # 15
+  [LexicalAccess, {sigil: "@", symbol: body}, ~, ~, Array], # 15
   [Phi, {region: 2}, [15, 77], ~, Array], # 16
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [9, 16], ~, Str, 7], # 17
   [Concat, ~, [14, 17], ~, Str], # 18
@@ -13314,9 +13314,9 @@ main::f: {start: 0, returns: [35], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
   [ArrayLiteral, {sigil: "@", symbol: l}, [1], ~, Array], # 2
-  [PadAccess, {sigil: "@", symbol: x}, ~, ~, Array], # 3
-  [PadAccess, {sigil: "@", symbol: "n"}, ~, ~, Unknown], # 4
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 5
+  [LexicalAccess, {sigil: "@", symbol: x}, ~, ~, Array], # 3
+  [LexicalAccess, {sigil: "@", symbol: "n"}, ~, ~, Unknown], # 4
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 5
   [If, ~, [0, 5], 0], # 6
   [Proj, {index: 0}, [6]], # 7
   [MemStart], # 8
@@ -13330,7 +13330,7 @@ main::f: {start: 0, returns: [35], nodes: [
   [If, ~, [7, 15], 7], # 16
   [Proj, {index: 0}, [16]], # 17
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [3, 4], 17, Int, 8, true], # 18
-  [PadAccess, {sigil: "@", symbol: x}, ~, ~, Array, 18], # 19
+  [LexicalAccess, {sigil: "@", symbol: x}, ~, ~, Array, 18], # 19
   [ArrayLiteral, {rebinds: true, sigil: "@", symbol: l}, [19], 18, Array], # 20
   [Proj, {index: 1}, [16]], # 21
   [Region, {head: 16}, [21, 20]], # 22
@@ -13398,7 +13398,7 @@ main::__PROGRAM__: {start: 0, returns: [21], nodes: [
   [Return, {implicit: true}, [1], 20, ~, 17]]} # 21
 main::f: {start: 0, returns: [13], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: registry}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: registry}, ~, ~, Unknown], # 1
   [MemStart], # 2
   [PostfixDeref, {sigil: "%"}, [1], 0, Hash, 2, true], # 3
   [Loop, {bound: entry}, [3], 3], # 4
@@ -13408,7 +13408,7 @@ main::f: {start: 0, returns: [13], nodes: [
   [Phi, {memory: true, region: 7}, [5], ~, List], # 8
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 8], # 9
   [Coerce, {from_repr: Scalar, to_repr: Str}, [9], ~, Str], # 10
-  [PadAccess, {sigil: "@", symbol: lines}, ~, ~, Array, 8], # 11
+  [LexicalAccess, {sigil: "@", symbol: lines}, ~, ~, Array, 8], # 11
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [10, 11], ~, Str, 8], # 12
   [Return, ~, [12], 7, ~, 8], # 13
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [3], ~, List, 3], # 14
@@ -13426,7 +13426,7 @@ main::f: {start: 0, returns: [13], nodes: [
   [Subscript, {kind: hash}, [1, 25], 25, Scalar, 5, true], # 26
   [Count, ~, [16], ~, Int, 5], # 27
   [NumGt, ~, [27, 21], 4, Boolean], # 28
-  [PadAccess, {sigil: "@", symbol: lines}, ~, ~, Array], # 29
+  [LexicalAccess, {sigil: "@", symbol: lines}, ~, ~, Array], # 29
   [Constant, {const_type: string, value: fields}, ~, ~, Str], # 30
   [Subscript, {kind: hash}, [26, 30], 26, Scalar, 26, true], # 31
   [Defined, ~, [31], ~, Boolean], # 32
@@ -13528,7 +13528,7 @@ main::__PROGRAM__: {start: 0, returns: [15], nodes: [
 main::f: {start: 0, returns: [40], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {sigil: "@", symbol: lines}, ~, ~, Array], # 2
+  [LexicalAccess, {sigil: "@", symbol: lines}, ~, ~, Array], # 2
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 3
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 4
   [MemStart], # 5
@@ -13544,7 +13544,7 @@ main::f: {start: 0, returns: [40], nodes: [
   [Proj, {index: 1}, [13]], # 15
   [Region, {head: 13}, [15]], # 16
   [Phi, {memory: true, region: 16}, [14], ~, Int], # 17
-  [PadAccess, {sigil: "@", symbol: "n"}, ~, ~, Array, 17], # 18
+  [LexicalAccess, {sigil: "@", symbol: "n"}, ~, ~, Array, 17], # 18
   [ArrayLiteral, {rebinds: true, sigil: "@", symbol: lines}, [18], 16, Array], # 19
   [Region, {head: 10}, [11, 19]], # 20
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 21
@@ -13558,7 +13558,7 @@ main::f: {start: 0, returns: [40], nodes: [
   [Proj, {index: 1}, [27]], # 29
   [Region, {head: 27}, [29]], # 30
   [Phi, {memory: true, region: 30}, [28], ~, Int], # 31
-  [PadAccess, {sigil: "@", symbol: n__2}, ~, ~, Array, 31], # 32
+  [LexicalAccess, {sigil: "@", symbol: n__2}, ~, ~, Array, 31], # 32
   [ArrayLiteral, {rebinds: true, sigil: "@", symbol: lines}, [32], 30, Array], # 33
   [Region, {head: 24}, [25, 33]], # 34
   [Loop, {bound: entry}, [34], 34], # 35
@@ -13578,7 +13578,7 @@ main::f: {start: 0, returns: [40], nodes: [
   [Count, ~, [2], ~, Int, 14], # 49
   [Phi, {region: 13}, [8, 69], ~, Int], # 50
   [Subscript, {kind: array}, [2, 50], ~, Scalar, 14], # 51
-  [PadAccess, {sigil: "@", symbol: "n"}, ~, ~, Array], # 52
+  [LexicalAccess, {sigil: "@", symbol: "n"}, ~, ~, Array], # 52
   [Call, {dispatch_kind: builtin, name: uc, param_names: []}, [51], ~, Str], # 53
   [Proj, {index: 0}, [13]], # 54
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [52, 53], 54, Int, 14, true], # 55
@@ -13588,7 +13588,7 @@ main::f: {start: 0, returns: [40], nodes: [
   [Count, ~, [42], ~, Int, 28], # 59
   [Phi, {region: 27}, [8, 71], ~, Int], # 60
   [Subscript, {kind: array}, [42, 60], ~, Scalar, 28], # 61
-  [PadAccess, {sigil: "@", symbol: n__2}, ~, ~, Array], # 62
+  [LexicalAccess, {sigil: "@", symbol: n__2}, ~, ~, Array], # 62
   [Coerce, {from_repr: Scalar, to_repr: Str}, [61], ~, Str], # 63
   [Concat, ~, [63, 63], ~, Str], # 64
   [Proj, {index: 0}, [27]], # 65
@@ -13636,14 +13636,14 @@ main::__PROGRAM__: {start: 0, returns: [12], nodes: [
 main::f: {start: 0, returns: [11], nodes: [
   [Start], # 0
   [MemStart], # 1
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 1], # 2
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 1], # 2
   [Parameter, {index: 0, name: $c, sigil: $}, ~, ~, Unknown], # 3
   [Assign, ~, [2, 3], 0, Unknown, 1, true], # 4
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 4], # 5
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: main::g, package: main, param_names: [], want: scalar}, [5], 4, Str, 4, true], # 6
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 6], # 7
   [Assign, ~, [7, 6], 6, Str, 6, true], # 8
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 8], # 9
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: main::g, package: main, param_names: []}, [9], 8, Str, 8, true], # 10
   [Return, ~, [10], 10, ~, 10]]} # 11
 main::g: {start: 0, returns: [6], nodes: [
@@ -13658,10 +13658,10 @@ main::h: {start: 0, returns: [25], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 2], # 3
   [Parameter, {index: 0, name: $x, sigil: $}, ~, ~, Unknown], # 4
   [Assign, ~, [3, 4], 0, Unknown, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 5], # 6
   [Ref, ~, [6], ~, Unknown], # 7
   [PostfixDeref, {eval_id: ~, file: "/tmp/ucZOh245UI/case.pl", line: 2, package: main, sigil: $, strict: true}, [7], ~, Scalar], # 8
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 9
@@ -13671,7 +13671,7 @@ main::h: {start: 0, returns: [25], nodes: [
   [Phi, {memory: true, region: 10}, [5, 36], ~, Unknown], # 13
   [Phi, {memory: true, region: 12}, [13], ~, Unknown], # 14
   [Assign, ~, [8, 9], 12, Int, 14, true], # 15
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 15], # 16
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown, 15], # 16
   [ArrayLiteral, ~, ~, ~, Array], # 17
   [Loop, {bound: entry}, [15], 15], # 18
   [Phi, {region: 18}, [17, 42], ~, Array], # 19
@@ -13686,10 +13686,10 @@ main::h: {start: 0, returns: [25], nodes: [
   [Phi, {region: 10}, [27, 46], ~, Int], # 28
   [NumGt, ~, [26, 28], 10, Boolean], # 29
   [Proj, {index: 0}, [10]], # 30
-  [PadAccess, {sigil: "@", symbol: l}, ~, ~, Array], # 31
-  [PadAccess, {sigil: $, symbol: x__2}, ~, ~, Unknown, 13], # 32
+  [LexicalAccess, {sigil: "@", symbol: l}, ~, ~, Array], # 31
+  [LexicalAccess, {sigil: $, symbol: x__2}, ~, ~, Unknown, 13], # 32
   [Assign, ~, [32, 28], 30, Int, 13, true], # 33
-  [PadAccess, {sigil: $, symbol: x__2}, ~, ~, Unknown, 33], # 34
+  [LexicalAccess, {sigil: $, symbol: x__2}, ~, ~, Unknown, 33], # 34
   [Ref, {fresh_each_pass: true}, [34], ~, Unknown], # 35
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [31, 35], 33, Int, 33, true], # 36
   [ArrayLiteral, ~, [31], ~, List], # 37
@@ -13760,12 +13760,12 @@ main::f: {start: 0, returns: [37], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: u}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 2], # 3
   [ArgsSource, ~, ~, ~, Array], # 4
   [Assign, {targets: 1}, [3, 4], 0, List, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 5], # 6
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::operation, package: main, param_names: [], want: scalar}, [6], 5, Scalar, 5, true], # 7
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 7], # 8
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::inputs, package: main, param_names: [], want: scalar}, [8], 7, Scalar, 7, true], # 9
   [PostfixDeref, {eval_id: ~, file: "/tmp/ucZOh245UI/case.pl", line: 2, package: main, sigil: "@", strict: false}, [9], 9, Array, 9, true], # 10
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 10], # 11
@@ -13822,9 +13822,9 @@ main::inputs: {start: 0, returns: [7], nodes: [
 main::mk: {start: 0, returns: [8], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: op}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: op}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: op}, ~, ~, Unknown], # 2
   [Constant, {const_type: string, value: in}, ~, ~, Str], # 3
-  [PadAccess, {sigil: "@", symbol: in}, ~, ~, Unknown], # 4
+  [LexicalAccess, {sigil: "@", symbol: in}, ~, ~, Unknown], # 4
   [ArrayLiteral, ~, [4], 0, ArrayRef], # 5
   [HashLiteral, ~, [1, 2, 3, 5], 5, HashRef], # 6
   [MemStart], # 7
@@ -13883,7 +13883,7 @@ main::__PROGRAM__: {start: 0, returns: [16], nodes: [
 main::f: {start: 0, returns: [38], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 2
   [Loop, {bound: each}, [0], 0], # 3
   [Phi, {region: 3}, [2, 47], ~, Unknown], # 4
   [Constant, {const_type: string, value: "n"}, ~, ~, Str], # 5
@@ -13964,7 +13964,7 @@ main::__PROGRAM__: {start: 0, returns: [7], nodes: [
 main::add: {start: 0, returns: [7], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 1
-  [PadAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 2
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 3
   [Subscript, {kind: hash}, [2, 3], ~, Scalar], # 4
   [MemStart], # 5
@@ -14045,12 +14045,12 @@ main::f: {start: 0, returns: [9], nodes: [
   [Proj, {index: 1}, [3]], # 7
   [Region, {head: 3}, [7]], # 8
   [Return, ~, [6], 8, ~, 5], # 9
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Num], # 10
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Num], # 10
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 11
   [Add, ~, [10, 11], ~, Num], # 12
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 13
   [Add, ~, [10, 13], ~, Num], # 14
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 15
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 15
   [Slice, {kind: array}, [12, 14, 15], ~, List], # 16
   [Count, ~, [16], ~, Int, 5], # 17
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 18
@@ -14068,7 +14068,7 @@ main::g: {start: 0, returns: [8], nodes: [
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 1
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 2
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 3
-  [PadAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 4
+  [LexicalAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 4
   [MemStart], # 5
   [Slice, {kind: hash}, [2, 3, 4], ~, List, 5], # 6
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [1, 6], ~, Str, 5], # 7
@@ -14103,8 +14103,8 @@ parses: yes
 ```ir
 C::f: {start: 0, returns: [49], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Object], # 1
-  [PadAccess, {sigil: "@", symbol: args}, ~, ~, Array], # 2
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Object], # 1
+  [LexicalAccess, {sigil: "@", symbol: args}, ~, ~, Array], # 2
   [MemStart], # 3
   [Count, ~, [2], ~, Int, 3], # 4
   [If, ~, [0, 4], 0], # 5
@@ -14172,7 +14172,7 @@ C::f: {start: 0, returns: [49], nodes: [
 C::inner: {start: 0, returns: [17], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ","}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 2
   [Constant, {const_type: string, value: bind}, ~, ~, Str], # 3
   [MemStart], # 4
   [Subscript, {kind: hash}, [2, 3], 0, Scalar, 4, true], # 5
@@ -14249,8 +14249,8 @@ C::f: {start: 0, returns: [68], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 1
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [PadAccess, {sigil: $, symbol: node}, ~, ~, Unknown], # 3
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Object], # 4
+  [LexicalAccess, {sigil: $, symbol: node}, ~, ~, Unknown], # 3
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Object], # 4
   [Constant, {const_type: string, value: memo}, ~, ~, Str], # 5
   [MemStart], # 6
   [Subscript, {kind: hash}, [4, 5], 0, Scalar, 6], # 7
@@ -14290,12 +14290,12 @@ C::f: {start: 0, returns: [68], nodes: [
   [ArrayLiteral, {sigil: "@", symbol: flat}, [40], 29, Array], # 41
   [Loop, {bound: entry}, [41], 41], # 42
   [Phi, {memory: true, region: 42}, [18, 88], ~, Unknown], # 43
-  [PadAccess, {sigil: $, symbol: el}, ~, ~, Unknown, 43], # 44
+  [LexicalAccess, {sigil: $, symbol: el}, ~, ~, Unknown, 43], # 44
   [Phi, {region: 42}, [1, 71], ~, Int], # 45
   [Subscript, {kind: array}, [41, 45], ~, Scalar, 43], # 46
   [Proj, {index: 0}, [42]], # 47
   [Assign, ~, [44, 46], 47, Scalar, 43, true], # 48
-  [PadAccess, {sigil: $, symbol: el}, ~, ~, Unknown, 48], # 49
+  [LexicalAccess, {sigil: $, symbol: el}, ~, ~, Unknown, 48], # 49
   [Defined, ~, [49], ~, Boolean], # 50
   [RefType, ~, [49], ~, Str, 48], # 51
   [And, ~, [50, 51], ~, Scalar], # 52
@@ -14323,7 +14323,7 @@ C::f: {start: 0, returns: [68], nodes: [
   [Proj, {index: 1}, [56]], # 74
   [Region, {head: 53}, [73, 74]], # 75
   [Phi, {memory: true, predecessors: [73, 54], region: 75}, [48, 55], ~, Scalar], # 76
-  [PadAccess, {sigil: $, symbol: el}, ~, ~, Unknown, 76], # 77
+  [LexicalAccess, {sigil: $, symbol: el}, ~, ~, Unknown, 76], # 77
   [Count, ~, [19], ~, Int, 18], # 78
   [NumGt, ~, [78, 20], 16, Boolean], # 79
   [Count, ~, [41], ~, Int, 43], # 80
@@ -14357,10 +14357,10 @@ N::inputs: {start: 0, returns: [7], nodes: [
 N::new: {start: 0, returns: [8], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: in}, ~, ~, Str], # 1
-  [PadAccess, {sigil: "@", symbol: in}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: "@", symbol: in}, ~, ~, Unknown], # 2
   [ArrayLiteral, ~, [2], 0, ArrayRef], # 3
   [HashLiteral, ~, [1, 3], 3, HashRef], # 4
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 5
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown], # 5
   [MemStart], # 6
   [Call, {dispatch_kind: builtin, name: bless, param_names: []}, [4, 5], 4, Unknown, 6, true], # 7
   [Return, {implicit: true}, [7], 7, ~, 7], # 8
@@ -14414,10 +14414,10 @@ main::__PROGRAM__: {start: 0, returns: [24], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: A::b}, ~, ~, Str], # 2
-  [PadAccess, {sigil: $, symbol: x}, ~, ~, Unknown], # 3
+  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown], # 3
   [Constant, {const_type: string, value: abc}, ~, ~, Str], # 4
   [RegexMatch, {flags: "", pattern: z}, [4], ~, Boolean], # 5
-  [PadAccess, {sigil: $, symbol: w}, ~, ~, Str], # 6
+  [LexicalAccess, {sigil: $, symbol: w}, ~, ~, Str], # 6
   [RegexMatch, {flags: "", pattern: b}, [4], ~, Boolean], # 7
   [MemStart], # 8
   [Assign, {targets: 1}, [6, 7], 0, Boolean, 8, true], # 9
@@ -14438,17 +14438,17 @@ main::__PROGRAM__: {start: 0, returns: [24], nodes: [
   [Return, {implicit: true}, [1], 23, ~, 15]]} # 24
 main::f: {start: 0, returns: [17], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Str], # 1
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Str], # 1
   [Defined, ~, [1], ~, Boolean], # 2
   [Coerce, {from_repr: Unknown, to_repr: Str}, [1], ~, Str], # 3
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 4
   [Concat, ~, [3, 4], ~, Str], # 5
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str], # 6
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str], # 6
   [Coerce, {from_repr: Unknown, to_repr: Str}, [6], ~, Str], # 7
   [Concat, ~, [5, 7], ~, Str], # 8
   [Constant, {const_type: string, value: none}, ~, ~, Str], # 9
   [TernaryExpr, ~, [2, 8, 9], ~, Str], # 10
-  [PadAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 11
+  [LexicalAccess, {sigil: $, symbol: "n"}, ~, ~, Unknown], # 11
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 12
   [DefinedOr, ~, [11, 12], ~, Unknown], # 13
   [RegexMatch, {flags: "", pattern: "^(.*)::([^:]+)$"}, [13], ~, Boolean], # 14
@@ -14530,7 +14530,7 @@ main::__PROGRAM__: {start: 0, returns: [29], nodes: [
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 2
   [MemStart], # 3
-  [PadAccess, {file: 1, shared: 1, sigil: "@", symbol: F}, ~, ~, Array, 3], # 4
+  [LexicalAccess, {file: 1, shared: 1, sigil: "@", symbol: F}, ~, ~, Array, 3], # 4
   [Constant, {const_type: string, value: name}, ~, ~, Str], # 5
   [HashLiteral, ~, [5, 2], 0, HashRef], # 6
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 7
@@ -14542,7 +14542,7 @@ main::__PROGRAM__: {start: 0, returns: [29], nodes: [
   [Proj, {index: 1}, [11]], # 13
   [Region, {head: 11}, [13]], # 14
   [Phi, {memory: true, region: 14}, [12], ~, List], # 15
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: I}, ~, ~, Hash, 15], # 16
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: I}, ~, ~, Hash, 15], # 16
   [ArrayLiteral, ~, ~, ~, Array], # 17
   [Phi, {region: 11}, [17, 38], ~, Array], # 18
   [HashLiteral, {sigil: "%", symbol: I}, [18], 14, Hash], # 19
@@ -14556,7 +14556,7 @@ main::__PROGRAM__: {start: 0, returns: [29], nodes: [
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 27
   [Print, ~, [22, 24, 26, 27], 25, "Maybe[Boolean]"], # 28
   [Return, {implicit: true}, [1], 28, ~, 25], # 29
-  [PadAccess, {file: 1, shared: 1, sigil: "@", symbol: F}, ~, ~, Array], # 30
+  [LexicalAccess, {file: 1, shared: 1, sigil: "@", symbol: F}, ~, ~, Array], # 30
   [ArrayLiteral, ~, [30], ~, List], # 31
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 32
   [Phi, {region: 11}, [32, 43], ~, Int], # 33
@@ -14574,12 +14574,12 @@ main::__PROGRAM__: {start: 0, returns: [29], nodes: [
   [ArrayLiteral, ~, [30], ~, List]]} # 45
 main::ff: {start: 0, returns: [3], nodes: [
   [Start], # 0
-  [PadAccess, {file: 1, shared: 1, sigil: "@", symbol: F}, ~, ~, Array], # 1
+  [LexicalAccess, {file: 1, shared: 1, sigil: "@", symbol: F}, ~, ~, Array], # 1
   [MemStart], # 2
   [Return, ~, [1], 0, ~, 2]]} # 3
 main::ix: {start: 0, returns: [7], nodes: [
   [Start], # 0
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: I}, ~, ~, Hash], # 1
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: I}, ~, ~, Hash], # 1
   [ArgsSource, ~, ~, ~, Array], # 2
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 3
   [MemStart], # 4
@@ -14610,12 +14610,12 @@ main::__PROGRAM__: {start: 0, returns: [16], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: string, value: "\u00e9"}, ~, ~, Str], # 4
   [Assign, ~, [3, 4], 0, Str, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 5], # 6
   [Call, {dispatch_kind: direct, external: true, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: utf8::upgrade, package: main, param_names: [], want: void, xs: true}, [6], 5, Unknown, 5, true], # 7
-  [PadAccess, {sigil: $, symbol: s}, ~, ~, Str, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 7], # 8
   [Length, ~, [8], ~, Int], # 9
   [Coerce, {from_repr: Int, to_repr: Str}, [9], ~, Str], # 10
   [Constant, {const_type: string, value: " "}, ~, ~, Str], # 11
@@ -14656,16 +14656,16 @@ main::__PROGRAM__: {start: 0, returns: [18], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: o}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: o}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: string, value: s}, ~, ~, Str], # 4
   [ArrayLiteral, ~, ~, 0, ArrayRef], # 5
   [HashLiteral, ~, [4, 5], 5, HashRef], # 6
   [Assign, ~, [3, 6], 6, HashRef, 2, true], # 7
-  [PadAccess, {sigil: $, symbol: o}, ~, ~, Unknown, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: o}, ~, ~, Unknown, 7], # 8
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 9
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::f, package: main, param_names: [], want: list}, [8, 9], 7, Str, 7, true], # 10
   [Coerce, {from_repr: Unknown, to_repr: Str}, [10], ~, Str], # 11
-  [PadAccess, {sigil: $, symbol: o}, ~, ~, Unknown, 10], # 12
+  [LexicalAccess, {sigil: $, symbol: o}, ~, ~, Unknown, 10], # 12
   [Constant, {const_type: string, value: b}, ~, ~, Str], # 13
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::f, package: main, param_names: [], want: list}, [12, 13], 10, Str, 10, true], # 14
   [Coerce, {from_repr: Unknown, to_repr: Str}, [14], ~, Str], # 15
@@ -14675,7 +14675,7 @@ main::__PROGRAM__: {start: 0, returns: [18], nodes: [
 main::f: {start: 0, returns: [18], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: x}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Unknown], # 2
   [Constant, {const_type: string, value: s}, ~, ~, Str], # 3
   [MemStart], # 4
   [Subscript, {kind: hash}, [2, 3], 0, Scalar, 4, true], # 5
@@ -14689,7 +14689,7 @@ main::f: {start: 0, returns: [18], nodes: [
   [Subscript, {kind: hash}, [2, 3], ~, Scalar], # 13
   [Assign, ~, [13, 12], 11, Scalar, 6, true], # 14
   [PostfixDeref, {sigil: "@"}, [12], ~, Array, 14], # 15
-  [PadAccess, {sigil: $, symbol: t}, ~, ~, Unknown], # 16
+  [LexicalAccess, {sigil: $, symbol: t}, ~, ~, Unknown], # 16
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [15, 16], 14, Int, 14, true], # 17
   [Return, ~, [9], 17, ~, 17], # 18
   [ArgsSource, ~, ~, ~, Array], # 19
@@ -14741,7 +14741,7 @@ K::f: {start: 0, returns: [12], nodes: [
   [Ref, ~, [20], ~, ScalarRef], # 21
   [LocalAlias, {name: _}, [21], 19, Unknown, 3], # 22
   [Subscript, {kind: array}, [14, 17], ~, Scalar, 3], # 23
-  [PadAccess, {sigil: $, symbol: self}, ~, ~, Object], # 24
+  [LexicalAccess, {sigil: $, symbol: self}, ~, ~, Object], # 24
   [Call, {class_name: K, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: isn, package: K, param_names: [], want: scalar}, [24, 23], 22, Boolean, 3, true], # 25
   [ListAppend, {collector: grep}, [10, 23, 25], ~, Array], # 26
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 27
@@ -14806,7 +14806,7 @@ main::__PROGRAM__: {start: 0, returns: [17], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: v}, ~, ~, Hash, 2], # 3
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: v}, ~, ~, Hash, 2], # 3
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 4
   [Constant, {const_type: string, value: "n"}, ~, ~, Str], # 5
   [Constant, {const_type: string, value: x}, ~, ~, Str], # 6
@@ -14845,14 +14845,14 @@ main::f: {start: 0, returns: [13], nodes: [
   [Phi, {memory: true, region: 7}, [5], ~, List], # 8
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 8], # 9
   [Coerce, {from_repr: Scalar, to_repr: Str}, [9], ~, Str], # 10
-  [PadAccess, {sigil: "@", symbol: l}, ~, ~, Array, 8], # 11
+  [LexicalAccess, {sigil: "@", symbol: l}, ~, ~, Array, 8], # 11
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [10, 11], ~, Str, 8], # 12
   [Return, {implicit: true}, [12], 7, ~, 8], # 13
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [3], ~, List, 3], # 14
   [Call, {dispatch_kind: builtin, name: sort, param_names: [], sort_cmp: string, sort_order: ascending}, [14], ~, List, 3], # 15
   [ArrayLiteral, ~, [15], ~, Array], # 16
   [Count, ~, [16], ~, Int, 3], # 17
-  [PadAccess, {sigil: "@", symbol: l}, ~, ~, Array], # 18
+  [LexicalAccess, {sigil: "@", symbol: l}, ~, ~, Array], # 18
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 19
   [Phi, {region: 4}, [19, 44], ~, Int], # 20
   [Subscript, {kind: array}, [16, 20], ~, Scalar], # 21
@@ -14861,15 +14861,15 @@ main::f: {start: 0, returns: [13], nodes: [
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::vars, package: main, param_names: [], want: scalar}, ~, 23, HashRef, 5, true], # 24
   [PostfixDeref, {sigil: $}, [23], 24, Scalar, 24], # 25
   [Subscript, {kind: hash}, [24, 25], 25, Scalar, 24, true], # 26
-  [PadAccess, {sigil: $, symbol: info}, ~, ~, Unknown, 26], # 27
+  [LexicalAccess, {sigil: $, symbol: info}, ~, ~, Unknown, 26], # 27
   [Assign, ~, [27, 26], 26, Scalar, 26, true], # 28
-  [PadAccess, {sigil: $, symbol: info}, ~, ~, Unknown, 28], # 29
+  [LexicalAccess, {sigil: $, symbol: info}, ~, ~, Unknown, 28], # 29
   [Constant, {const_type: string, value: "n"}, ~, ~, Str], # 30
   [Subscript, {kind: hash}, [29, 30], 28, Scalar, 28, true], # 31
   [Coerce, {from_repr: Unknown, to_repr: Str}, [31], ~, Str], # 32
   [Constant, {const_type: string, value: "="}, ~, ~, Str], # 33
   [Concat, ~, [32, 33], ~, Str], # 34
-  [PadAccess, {sigil: $, symbol: info}, ~, ~, Unknown, 31], # 35
+  [LexicalAccess, {sigil: $, symbol: info}, ~, ~, Unknown, 31], # 35
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::emit, package: main, param_names: [], want: scalar}, [35], 31, Str, 31, true], # 36
   [Coerce, {from_repr: Unknown, to_repr: Str}, [36], ~, Str], # 37
   [Concat, ~, [34, 37], ~, Str], # 38
@@ -14881,7 +14881,7 @@ main::f: {start: 0, returns: [13], nodes: [
   [Add, ~, [20, 43], ~, Int]]} # 44
 main::vars: {start: 0, returns: [4], nodes: [
   [Start], # 0
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: v}, ~, ~, Hash], # 1
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: v}, ~, ~, Hash], # 1
   [Ref, ~, [1], ~, HashRef], # 2
   [MemStart], # 3
   [Return, {implicit: true}, [2], 0, ~, 3]]} # 4
@@ -14910,7 +14910,7 @@ main::__PROGRAM__: {start: 0, returns: [17], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: v}, ~, ~, Hash, 2], # 3
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: v}, ~, ~, Hash, 2], # 3
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 4
   [Constant, {const_type: string, value: "n"}, ~, ~, Str], # 5
   [Constant, {const_type: string, value: x}, ~, ~, Str], # 6
@@ -14950,14 +14950,14 @@ main::f: {start: 0, returns: [13], nodes: [
   [Phi, {memory: true, region: 7}, [5], ~, List], # 8
   [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 8], # 9
   [Coerce, {from_repr: Scalar, to_repr: Str}, [9], ~, Str], # 10
-  [PadAccess, {sigil: "@", symbol: l}, ~, ~, Array, 8], # 11
+  [LexicalAccess, {sigil: "@", symbol: l}, ~, ~, Array, 8], # 11
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [10, 11], ~, Str, 8], # 12
   [Return, {implicit: true}, [12], 7, ~, 8], # 13
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [3], ~, List, 3], # 14
   [Call, {dispatch_kind: builtin, name: sort, param_names: [], sort_cmp: string, sort_order: ascending}, [14], ~, List, 3], # 15
   [ArrayLiteral, ~, [15], ~, Array], # 16
   [Count, ~, [16], ~, Int, 3], # 17
-  [PadAccess, {sigil: "@", symbol: l}, ~, ~, Array], # 18
+  [LexicalAccess, {sigil: "@", symbol: l}, ~, ~, Array], # 18
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 19
   [Phi, {region: 4}, [19, 57], ~, Int], # 20
   [Subscript, {kind: array}, [16, 20], ~, Scalar], # 21
@@ -14966,15 +14966,15 @@ main::f: {start: 0, returns: [13], nodes: [
   [Call, {dispatch_kind: direct, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::vars, package: main, param_names: [], want: scalar}, ~, 23, HashRef, 5, true], # 24
   [PostfixDeref, {sigil: $}, [23], 24, Scalar, 24], # 25
   [Subscript, {kind: hash}, [24, 25], 25, Scalar, 24, true], # 26
-  [PadAccess, {sigil: $, symbol: info}, ~, ~, Unknown, 26], # 27
+  [LexicalAccess, {sigil: $, symbol: info}, ~, ~, Unknown, 26], # 27
   [Assign, ~, [27, 26], 26, Scalar, 26, true], # 28
-  [PadAccess, {sigil: $, symbol: info}, ~, ~, Unknown, 28], # 29
+  [LexicalAccess, {sigil: $, symbol: info}, ~, ~, Unknown, 28], # 29
   [Constant, {const_type: string, value: "n"}, ~, ~, Str], # 30
   [Subscript, {kind: hash}, [29, 30], 28, Scalar, 28, true], # 31
   [Coerce, {from_repr: Unknown, to_repr: Str}, [31], ~, Str], # 32
   [Constant, {const_type: string, value: "="}, ~, ~, Str], # 33
   [Concat, ~, [32, 33], ~, Str], # 34
-  [PadAccess, {sigil: $, symbol: info}, ~, ~, Unknown, 31], # 35
+  [LexicalAccess, {sigil: $, symbol: info}, ~, ~, Unknown, 31], # 35
   [PostfixDeref, {sigil: $}, [23], 31, Scalar, 31], # 36
   [Coerce, {from_repr: Scalar, to_repr: Str}, [36], ~, Str], # 37
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 38
@@ -14999,7 +14999,7 @@ main::f: {start: 0, returns: [13], nodes: [
   [Add, ~, [20, 40], ~, Int]]} # 57
 main::vars: {start: 0, returns: [4], nodes: [
   [Start], # 0
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: v}, ~, ~, Hash], # 1
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: v}, ~, ~, Hash], # 1
   [Ref, ~, [1], ~, HashRef], # 2
   [MemStart], # 3
   [Return, {implicit: true}, [2], 0, ~, 3]]} # 4
@@ -15116,7 +15116,7 @@ main::__PROGRAM__: {start: 0, returns: [10], nodes: [
   [Return, {implicit: true}, [1], 9, ~, 6]]} # 10
 main::f: {start: 0, returns: [16], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 1
   [MemStart], # 2
   [PostfixDeref, {copy: 1, eval_id: ~, file: "/tmp/ucZOh245UI/case.pl", line: 1, package: main, sigil: "%", strict: false}, [1], ~, Hash, 2], # 3
   [Constant, {const_type: string, value: a}, ~, ~, Str], # 4
@@ -15166,7 +15166,7 @@ main::__PROGRAM__: {start: 0, returns: [9], nodes: [
   [Return, {implicit: true}, [1], 8, ~, 5]]} # 9
 main::f: {start: 0, returns: [16], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 1
   [MemStart], # 2
   [PostfixDeref, {copy: 1, eval_id: ~, file: "/tmp/ucZOh245UI/case.pl", line: 1, package: main, sigil: "@", strict: false}, [1], ~, Array, 2], # 3
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 4
@@ -15220,7 +15220,7 @@ main::__PROGRAM__: {start: 0, returns: [12], nodes: [
 main::f: {start: 0, returns: [10], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: h}, ~, ~, Unknown], # 2
   [MemStart], # 3
   [PostfixDeref, {eval_id: ~, file: "/tmp/ucZOh245UI/case.pl", line: 1, package: main, sigil: "%", strict: false}, [2], 0, Hash, 3, true], # 4
   [Loop, {bound: entry}, [4], 4], # 5

@@ -1,5 +1,5 @@
 # ABOUTME: A `my` made anew each pass of a loop, handed to a call, is passed as a place that says so
-# ABOUTME: (PadAccess fresh_each_pass): a consumer gives each pass its own scalar, as perl does.
+# ABOUTME: (LexicalAccess fresh_each_pass): a consumer gives each pass its own scalar, as perl does.
 use v5.42.0;
 use Test2::V0;
 use JSON::PP;
@@ -29,14 +29,14 @@ for my $src (
 ) {
     my ( $w, $err ) = produce($src);
     is $err, '', "translates: $src";
-    my @fresh = grep { $_->{op} eq 'PadAccess' && ( $_->{fields}{symbol} // '' ) eq 'x' && $_->{fields}{place} && $_->{fields}{fresh_each_pass} }
+    my @fresh = grep { $_->{op} eq 'LexicalAccess' && ( $_->{fields}{symbol} // '' ) eq 'x' && $_->{fields}{place} && $_->{fields}{fresh_each_pass} }
         map { $_->{nodes}->@* } values( ( $w // {} )->{methods}->%* );
     ok scalar(@fresh), "the argument is a place made anew each pass: $src";
 }
 # (a `my` outside the loop is one scalar: no mark)
 {
     my ( $w ) = produce('sub k { \$_[0] } my @r; my $x; for my $i (1..3) { $x = $i; push @r, k($x) } print join(",", map { $$_ } @r), "\n";');
-    ok !( grep { $_->{op} eq 'PadAccess' && $_->{fields}{fresh_each_pass} } map { $_->{nodes}->@* } values $w->{methods}->%* ),
+    ok !( grep { $_->{op} eq 'LexicalAccess' && $_->{fields}{fresh_each_pass} } map { $_->{nodes}->@* } values $w->{methods}->%* ),
         'a `my` declared before the loop is not made anew';
 }
 done_testing;

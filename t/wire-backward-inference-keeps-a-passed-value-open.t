@@ -18,7 +18,7 @@ sub nodes_of ($src, $graph) {
 
 sub stamps_of_v ($src) {
     return join ',', sort map { $_->{stamp} // '' }
-        grep { $_->{op} eq 'PadAccess' && ( $_->{fields}{symbol} // '' ) eq 'v' } nodes_of($src, 'main::f')->@*;
+        grep { $_->{op} eq 'LexicalAccess' && ( $_->{fields}{symbol} // '' ) eq 'v' } nodes_of($src, 'main::f')->@*;
 }
 
 # `$v =~ /x/` typed $v Str; the same read was g's argument, and the undef the

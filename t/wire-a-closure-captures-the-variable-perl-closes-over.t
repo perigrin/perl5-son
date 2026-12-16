@@ -33,7 +33,7 @@ my $two = q{my $x = 1; my $g = sub { $x }; { my $x = 2; my $f = sub { $x }; prin
     my @cells = sort map { $_->{fields}{cell_name} } grep { $_->{op} eq 'MakeCell' } values %$n;
     is(scalar @cells, 2, 'two closures over two `$x`s: two cells');
     isnt($cells[0], $cells[1], 'named apart, as the program spells the two variables');
-    my %spelled = map { ( $_->{fields}{symbol} => 1 ) } grep { $_->{op} eq 'PadAccess' && $_->{fields}{sigil} eq '$' } values %$n;
+    my %spelled = map { ( $_->{fields}{symbol} => 1 ) } grep { $_->{op} eq 'LexicalAccess' && $_->{fields}{sigil} eq '$' } values %$n;
     ok(!grep({ !$spelled{ substr($_, 1) } } @cells), 'each named as its variable is');
     my @params = sort map { $_->{fields}{name} } grep { $_->{op} eq 'CellParam' } map { values %{ nodes($j, $_) } } grep { /__ANON__/ } keys %{ $j->{methods} };
     is_deeply(\@params, \@cells, "and each body's cell parameter so");

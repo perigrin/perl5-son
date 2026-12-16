@@ -502,9 +502,9 @@ main::__PROGRAM__: {start: 0, returns: [17], nodes: [
   [DefinedOr, ~, [3, 4], ~, Str], # 5
   [MemStart], # 6
   [Call, {dispatch_kind: builtin, name: bless, param_names: []}, [2, 5], 2, Unknown, 6, true], # 7
-  [PadAccess, {sigil: $, symbol: o}, ~, ~, Unknown, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: o}, ~, ~, Unknown, 7], # 8
   [Assign, ~, [8, 7], 7, Unknown, 7, true], # 9
-  [PadAccess, {sigil: $, symbol: o}, ~, ~, Unknown, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: o}, ~, ~, Unknown, 9], # 10
   [Constant, {const_type: string, value: hi}, ~, ~, Str], # 11
   [Call, {dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 5, name: can, package: main, param_names: [], want: scalar}, [10, 11], 9, Unknown, 9, true], # 12
   [Call, {dispatch_kind: indirect, file: "/tmp/ucZOh245UI/case.pl", line: 5, name: "", package: main, param_names: [], want: list}, [12, 10], 12, Unknown, 12, true], # 13

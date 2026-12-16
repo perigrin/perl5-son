@@ -137,7 +137,7 @@ Carp::_fetch_sub: {start: 0, returns: [64], nodes: [
   [ArrayLiteral, ~, ~, ~, List], # 1
   [Constant, {const_type: boolean, value: ""}, ~, ~, Boolean], # 2
   [EntryDef, {package: main, sigil: "%", symbol: "main::"}, ~, ~, Hash], # 3
-  [PadAccess, {sigil: $, symbol: pack}, ~, ~, Str], # 4
+  [LexicalAccess, {sigil: $, symbol: pack}, ~, ~, Str], # 4
   [Constant, {const_type: string, value: "::"}, ~, ~, Str], # 5
   [Concat, ~, [4, 5], ~, Str], # 6
   [MemStart], # 7
@@ -162,7 +162,7 @@ Carp::_fetch_sub: {start: 0, returns: [64], nodes: [
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 26
   [Phi, {region: 15}, [26, 73], ~, Int], # 27
   [Subscript, {kind: array}, [25, 27], ~, Scalar, 18], # 28
-  [PadAccess, {sigil: $, symbol: sub}, ~, ~, Unknown], # 29
+  [LexicalAccess, {sigil: $, symbol: sub}, ~, ~, Unknown], # 29
   [Subscript, {kind: hash}, [28, 29], ~, Scalar], # 30
   [ArrayLiteral, ~, [30], ~, Array], # 31
   [Proj, {index: 0}, [15]], # 32
@@ -325,7 +325,7 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [Start], # 0
   [ArrayLiteral, ~, ~, ~, List], # 1
   [Wantarray, ~, ~, ~, Scalar], # 2
-  [PadAccess, {sigil: "%", symbol: call_info}, ~, ~, Hash], # 3
+  [LexicalAccess, {sigil: "%", symbol: call_info}, ~, ~, Hash], # 3
   [Constant, {const_type: string, value: sub_name}, ~, ~, Str], # 4
   [Subscript, {kind: hash}, [3, 4], ~, Scalar], # 5
   [Ref, ~, [3], ~, HashRef], # 6
@@ -341,18 +341,18 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [ArgsSource, ~, ~, ~, Array], # 16
   [MemStart], # 17
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [16], 0, Scalar, 17, true], # 18
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 18], # 19
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 18], # 19
   [Coerce, {from_repr: Scalar, to_repr: Num}, [18], ~, Num], # 20
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 21
   [Add, ~, [20, 21], ~, Num], # 22
   [Assign, ~, [19, 22], 18, Num, 18, true], # 23
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 308, name: Carp::_cgc, package: Carp, param_names: [], want: scalar}, ~, 23, List, 23, true], # 24
   [EntryDef, {package: DB, sigil: "@", symbol: args}, ~, ~, Array], # 25
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 24], # 26
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 24], # 26
   [Ref, ~, [26], ~, Unknown], # 27
   [ArrayLiteral, {sigil: "@", symbol: "@DB::args"}, [27], ~, Array], # 28
   [EntryWrite, ~, [25, 28], 24, Unknown, 24, true], # 29
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 29], # 30
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 29], # 30
   [If, ~, [29, 24], 29], # 31
   [Proj, {index: 0}, [31]], # 32
   [Call, {dispatch_kind: indirect, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 320, name: "", package: DB, param_names: [], want: list}, [24, 30], 32, Unknown, 29, true], # 33
@@ -393,7 +393,7 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 68
   [Subscript, {kind: array}, [65, 68], ~, Scalar, 61], # 69
   [RefType, ~, [69], ~, Str, 61], # 70
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 61], # 71
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 61], # 71
   [Call, {dispatch_kind: builtin, name: reftype_of_ref, param_names: []}, [71], ~, Str, 61], # 72
   [StrEq, ~, [70, 72], ~, Boolean], # 73
   [And, ~, [67, 73], ~, Boolean], # 74
@@ -404,27 +404,27 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [If, ~, [60, 78], 60], # 79
   [Proj, {index: 0}, [79]], # 80
   [EntryWrite, ~, [62, 63], 80, Unknown, 61, true], # 81
-  [PadAccess, {sigil: $, symbol: func}, ~, ~, Unknown, 81], # 82
+  [LexicalAccess, {sigil: $, symbol: func}, ~, ~, Unknown, 81], # 82
   [Assign, ~, [82, 24], 81, List, 81, true], # 83
   [If, ~, [83, 24], 83], # 84
   [Proj, {index: 0}, [84]], # 85
   [Call, {dispatch_kind: direct, eval_id: 4, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 360, name: Carp::_fetch_sub, package: Carp, param_names: [], want: scalar}, [52, 53], 85, Unknown, 83, true], # 86
-  [PadAccess, {sigil: $, symbol: func}, ~, ~, Unknown, 86], # 87
+  [LexicalAccess, {sigil: $, symbol: func}, ~, ~, Unknown, 86], # 87
   [Not, ~, [86], ~, Boolean], # 88
   [If, ~, [86, 88], 86], # 89
   [Proj, {index: 1}, [89]], # 90
   [Call, {dispatch_kind: indirect, eval_id: 4, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 360, name: "", package: Carp, param_names: [], want: scalar}, [86, 87], 90, Unknown, 86, true], # 91
   [Call, {dispatch_kind: method, eval_id: 4, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 360, name: GV, package: Carp, param_names: [], want: scalar}, [91], 91, Unknown, 91, true], # 92
-  [PadAccess, {sigil: $, symbol: gv}, ~, ~, Unknown, 92], # 93
+  [LexicalAccess, {sigil: $, symbol: gv}, ~, ~, Unknown, 92], # 93
   [Assign, ~, [93, 92], 92, Unknown, 92, true], # 94
-  [PadAccess, {sigil: $, symbol: gv}, ~, ~, Unknown, 94], # 95
+  [LexicalAccess, {sigil: $, symbol: gv}, ~, ~, Unknown, 94], # 95
   [Call, {dispatch_kind: method, eval_id: 4, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 363, name: STASH, package: Carp, param_names: [], want: scalar}, [95], 94, Unknown, 94, true], # 96
   [Call, {dispatch_kind: method, eval_id: 4, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 363, name: NAME, package: Carp, param_names: [], want: scalar}, [96], 96, Unknown, 96, true], # 97
   [Coerce, {from_repr: Unknown, to_repr: Str}, [97], ~, Str], # 98
   [Concat, ~, [51, 98], ~, Str], # 99
   [Constant, {const_type: string, value: "::"}, ~, ~, Str], # 100
   [Concat, ~, [99, 100], ~, Str], # 101
-  [PadAccess, {sigil: $, symbol: gv}, ~, ~, Unknown, 97], # 102
+  [LexicalAccess, {sigil: $, symbol: gv}, ~, ~, Unknown, 97], # 102
   [Call, {dispatch_kind: method, eval_id: 4, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 364, name: NAME, package: Carp, param_names: [], want: scalar}, [102], 97, Unknown, 97, true], # 103
   [Coerce, {from_repr: Unknown, to_repr: Str}, [103], ~, Str], # 104
   [Concat, ~, [101, 104], ~, Str], # 105
@@ -509,7 +509,7 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [Phi, {predecessors: [182, 56], region: 183}, [45, 181], ~, Scalar], # 184
   [Phi, {memory: true, predecessors: [182, 56], region: 183}, [45, 176], ~, Unknown], # 185
   [Assign, ~, [5, 184], 183, Scalar, 185, true], # 186
-  [PadAccess, {sigil: "%", symbol: call_info}, ~, ~, Hash, 186], # 187
+  [LexicalAccess, {sigil: "%", symbol: call_info}, ~, ~, Hash, 186], # 187
   [TernaryExpr, ~, [2, 187, 6], ~, Unknown], # 188
   [Proj, {index: 0}, [43]], # 189
   [Region, {head: 43}, [189, 186]], # 190
@@ -517,7 +517,7 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [Phi, {predecessors: [189, 44], region: 190}, [106, 188], ~, Unknown], # 192
   [Phi, {exits: true, memory: true, predecessors: [189, 44], region: 190}, [39, 186], ~, Unknown], # 193
   [Return, ~, [191, 192], 190, ~, 193], # 194
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 58], # 195
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 58], # 195
   [Proj, {index: 0}, [57]], # 196
   [Assign, ~, [195, 106], 196, Undef, 58, true], # 197
   [Phi, {region: 156}, [68, 217], ~, Int], # 198
@@ -530,7 +530,7 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [EntryWrite, ~, [158, 204], 197, Unknown, 197, true], # 205
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 205], # 206
   [EntryWrite, ~, [206, 63], 205, Unknown, 205, true], # 207
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 207], # 208
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 207], # 208
   [Phi, {region: 57}, [68, 216], ~, Int], # 209
   [Subscript, {kind: array}, [25, 209], ~, Scalar, 58], # 210
   [Assign, ~, [208, 210], 207, Scalar, 207, true], # 211
@@ -542,10 +542,10 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [Add, ~, [198, 21], ~, Int], # 217
   [LocalAlias, {name: _}, [203], 200, Unknown, 169], # 218
   [If, ~, [214, 215], 214], # 219
-  [PadAccess, {sigil: $, symbol: func}, ~, ~, Unknown, 83], # 220
+  [LexicalAccess, {sigil: $, symbol: func}, ~, ~, Unknown, 83], # 220
   [Count, ~, [25], ~, Int, 45], # 221
   [Proj, {index: 0}, [219]], # 222
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 213], # 223
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 213], # 223
   [Constant, {const_type: string, value: "** argument not available anymore **"}, ~, ~, Str], # 224
   [Proj, {index: 1}, [219]], # 225
   [Assign, ~, [223, 224], 225, Str, 213, true], # 226
@@ -559,7 +559,7 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [NumGt, ~, [231, 209], 57, Boolean], # 234
   [Count, ~, [65], ~, Int, 169], # 235
   [NumGt, ~, [235, 198], 156, Boolean], # 236
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 228], # 237
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 228], # 237
   [ListAppend, {collector: map}, [65, 237], ~, Array], # 238
   [Call, {dispatch_kind: builtin, name: arylen, param_names: []}, [65], ~, Int], # 239
   [Count, ~, [65], ~, Int, 168], # 240
@@ -619,9 +619,9 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [ArgsSource, ~, ~, ~, Array], # 2
   [MemStart], # 3
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [2], 0, Scalar, 3, true], # 4
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 4], # 5
   [Assign, ~, [5, 4], 4, Scalar, 4, true], # 6
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 6], # 7
   [Constant, {const_type: string, value: UNIVERSAL}, ~, ~, Str], # 8
   [RefType, ~, [7], ~, Str, 6], # 9
   [If, ~, [6, 9], 6], # 10
@@ -652,7 +652,7 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 34], # 35
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 36
   [EntryWrite, ~, [35, 36], 34, Unknown, 34, true], # 37
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 37], # 38
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 37], # 38
   [Constant, {const_type: string, value: CARP_TRACE}, ~, ~, Str], # 39
   [Call, {dispatch_kind: method, eval_id: 5, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 409, name: can, package: Carp, param_names: [], want: scalar}, [38, 39], 37, Unknown, 37, true], # 40
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 40], # 41
@@ -689,9 +689,9 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 71], # 72
   [EntryWrite, ~, [72, 36], 71, Unknown, 71, true], # 73
   [EntryDef, {package: Carp, sigil: $, symbol: RefArgFormatter}, ~, ~, Scalar, 73], # 74
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 73], # 75
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 73], # 75
   [Call, {dispatch_kind: indirect, eval_id: 6, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 420, name: "", package: Carp, param_names: [], want: scalar}, [74, 75], 73, Unknown, 73, true], # 76
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 76], # 77
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 76], # 77
   [Assign, ~, [77, 76], 76, Unknown, 76, true], # 78
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 78], # 79
   [EntryWrite, ~, [79, 36], 78, Unknown, 78, true], # 80
@@ -707,7 +707,7 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [Proj, {index: 1}, [65]], # 90
   [Region, {head: 65}, [89, 90]], # 91
   [Phi, {memory: true, region: 91}, [89, 53], ~, Unknown], # 92
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 92], # 93
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 92], # 93
   [Phi, {region: 85}, [25, 56], ~, "Maybe[Int]"], # 94
   [Phi, {region: 91}, [94, 64], ~, Scalar], # 95
   [If, ~, [91, 95], 91], # 96
@@ -716,7 +716,7 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [Proj, {index: 0}, [96]], # 99
   [Region, {head: 96}, [98, 99]], # 100
   [Phi, {predecessors: [97, 99], region: 100}, [98, 93], ~, Unknown], # 101
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 53], # 102
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 53], # 102
   [Proj, {index: 0}, [59]], # 103
   [Call, {dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 431, name: CARP_TRACE, package: Carp, param_names: []}, [102], 103, Unknown, 53, true], # 104
   [Region, {head: 59}, [100, 104]], # 105
@@ -728,7 +728,7 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [If, ~, [108, 110], 108], # 111
   [Proj, {index: 1}, [111]], # 112
   [Call, {dispatch_kind: direct, external: true, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 435, name: Carp::downgrade, package: Carp, param_names: [], want: void, xs: true}, [7, 25], 112, Unknown, 6, true], # 113
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 113], # 114
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 113], # 114
   [Constant, {const_type: string, value: "\""}, ~, ~, Str], # 115
   [EntryDef, {package: Carp, sigil: $, symbol: MaxArgLen}, ~, ~, Scalar, 113], # 116
   [Coerce, {from_repr: Scalar, to_repr: Num}, [116], ~, Num], # 117
@@ -748,7 +748,7 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [Proj, {index: 1}, [128]], # 131
   [Region, {head: 128}, [131, 130]], # 132
   [Phi, {memory: true, predecessors: [131, 129], region: 132}, [113, 130], ~, Unknown], # 133
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Str, 133], # 134
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Str, 133], # 134
   [Constant, {const_type: string, value: "\\"}, ~, ~, Str], # 135
   [RegexMatch, {flags: g, pattern: "([\\\"\\\\\\$\\@])"}, [134], ~, Boolean], # 136
   [RegexCapture, {"n": 1}, [136], ~, Str], # 137
@@ -759,11 +759,11 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [Region, {head: 139}, [140, 141]], # 142
   [Phi, {predecessors: [140, 141], region: 142}, [138, 56], ~, "Maybe[Str]"], # 143
   [RegexSubst, {flags: g, pattern: "([\\\"\\\\\\$\\@])", replacement: ""}, [134, 143], 142, Str, 133, true], # 144
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 144], # 145
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 144], # 145
   [RegexSubst, {flags: g, pattern: "([^ !\"#\\$\\%\\&'()*+,\\-./0123456789:;<=>?\\@ABCDEFGHIJKLMNOPQRSTUVWXYZ\\[\\\\\\]^_`abcdefghijklmnopqrstuvwxyz\\{|}~])", replacement: "", replacement_body: Carp::format_arg::__SUBSTREPL__:1}, [145], 144, Str, 144, true], # 146
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 146], # 147
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 146], # 147
   [Call, {dispatch_kind: direct, external: true, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 462, name: Carp::downgrade, package: Carp, param_names: [], want: void, xs: true}, [147, 25], 146, Unknown, 146, true], # 148
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Str, 148], # 149
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Str, 148], # 149
   [Coerce, {from_repr: Unknown, to_repr: Str}, [149], ~, Str], # 150
   [Concat, ~, [115, 150], ~, Str], # 151
   [Concat, ~, [151, 115], ~, Str], # 152
@@ -813,9 +813,9 @@ Carp::get_status: {start: 0, returns: [35], nodes: [
   [MemStart], # 2
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [1], 0, Scalar, 2, true], # 3
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [1], 3, Scalar, 3, true], # 4
-  [PadAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 4], # 5
   [Assign, ~, [5, 4], 4, Scalar, 4, true], # 6
-  [PadAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 6], # 7
   [Subscript, {kind: hash}, [3, 7], ~, Scalar], # 8
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 9
   [Subscript, {kind: hash}, [3, 7], 6, Scalar, 6], # 10
@@ -826,7 +826,7 @@ Carp::get_status: {start: 0, returns: [35], nodes: [
   [Proj, {index: 0}, [12]], # 15
   [Region, {head: 12}, [15, 14]], # 16
   [Phi, {memory: true, predecessors: [15, 13], region: 16}, [6, 14], ~, Scalar], # 17
-  [PadAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 17], # 18
+  [LexicalAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 17], # 18
   [If, ~, [16, 10], 16], # 19
   [Proj, {index: 1}, [19]], # 20
   [HashLiteral, ~, [18, 18], 20, HashRef], # 21
@@ -837,7 +837,7 @@ Carp::get_status: {start: 0, returns: [35], nodes: [
   [Proj, {index: 0}, [19]], # 26
   [Region, {head: 19}, [26, 25]], # 27
   [Phi, {memory: true, predecessors: [26, 20], region: 27}, [17, 25], ~, Scalar], # 28
-  [PadAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 28], # 29
+  [LexicalAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 28], # 29
   [Subscript, {kind: hash}, [3, 29], 27, Scalar, 28, true], # 30
   [PostfixDeref, {eval_id: ~, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 500, package: Carp, sigil: "@", strict: true}, [30], 30, Array, 30, true], # 31
   [ArrayLiteral, ~, [31], ~, List], # 32
@@ -857,10 +857,10 @@ Carp::get_subname: {start: 0, returns: [70], nodes: [
   [If, ~, [7, 8], 7], # 9
   [Proj, {index: 0}, [9]], # 10
   [Subscript, {kind: hash}, [4, 6], 10, Scalar, 7, true], # 11
-  [PadAccess, {sigil: $, symbol: eval}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: eval}, ~, ~, Unknown, 11], # 12
   [Assign, ~, [12, 11], 11, Scalar, 11, true], # 13
   [Subscript, {kind: hash}, [4, 5], 13, Scalar, 13, true], # 14
-  [PadAccess, {sigil: $, symbol: eval}, ~, ~, Str, 14], # 15
+  [LexicalAccess, {sigil: $, symbol: eval}, ~, ~, Str, 14], # 15
   [Constant, {const_type: string, value: "\\"}, ~, ~, Str], # 16
   [RegexMatch, {flags: g, pattern: "([\\\\\\'])"}, [15], ~, Boolean], # 17
   [RegexCapture, {"n": 1}, [17], ~, Str], # 18
@@ -874,7 +874,7 @@ Carp::get_subname: {start: 0, returns: [70], nodes: [
   [Region, {head: 23}, [24, 25]], # 26
   [Phi, {predecessors: [24, 25], region: 26}, [19, 20], ~, "Maybe[Str]"], # 27
   [RegexSubst, {flags: g, pattern: "([\\\\\\'])", replacement: ""}, [15, 27], 26, Str, 14, true], # 28
-  [PadAccess, {sigil: $, symbol: eval}, ~, ~, Unknown, 28], # 29
+  [LexicalAccess, {sigil: $, symbol: eval}, ~, ~, Unknown, 28], # 29
   [EntryDef, {package: Carp, sigil: $, symbol: MaxEvalLen}, ~, ~, Scalar, 28], # 30
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 514, name: Carp::str_len_trim, package: Carp, param_names: [], want: scalar}, [29, 30], 28, Unknown, 28, true], # 31
   [Coerce, {from_repr: Unknown, to_repr: Str}, [31], ~, Str], # 32
@@ -920,16 +920,16 @@ Carp::long_error_loc: {start: 0, returns: [69], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 4
   [Assign, ~, [3, 4], 0, Undef, 2, true], # 5
   [Loop, {bound: each}, [5], 5], # 6
   [Phi, {memory: true, region: 6}, [5, 19], ~, Unknown], # 7
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 7], # 8
   [Increment, ~, [8], ~, Scalar], # 9
   [Assign, ~, [8, 9], 6, Scalar, 7, true], # 10
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 534, name: Carp::_cgc, package: Carp, param_names: [], want: scalar}, ~, 10, List, 10, true], # 11
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 11], # 12
   [If, ~, [11, 11], 11], # 13
   [Proj, {index: 0}, [13]], # 14
   [Call, {dispatch_kind: indirect, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 535, name: "", package: Carp, param_names: [], want: list}, [11, 12], 14, Unknown, 11, true], # 15
@@ -953,7 +953,7 @@ Carp::long_error_loc: {start: 0, returns: [69], nodes: [
   [Proj, {index: 0}, [32]], # 33
   [EntryWrite, {binds: true}, [20, 23], 33, Unknown, 19, true], # 34
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 542, name: Carp::long_error_loc, package: Carp, param_names: [], want: scalar}, ~, 34, Num, 34, true], # 35
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 35], # 36
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 35], # 36
   [Assign, ~, [36, 35], 35, Num, 35, true], # 37
   [EntryWrite, {binds: true}, [20, 22], 37, Unknown, 37, true], # 38
   [Proj, {index: 1}, [32]], # 39
@@ -980,7 +980,7 @@ Carp::long_error_loc: {start: 0, returns: [69], nodes: [
   [Proj, {index: 1}, [59]], # 60
   [Region, {head: 6}, [50, 38, 60]], # 61
   [Phi, {memory: true, region: 61}, [19, 38, 19], ~, Unknown], # 62
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Num, 62], # 63
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Num, 62], # 63
   [Subtract, ~, [63, 46], ~, Num], # 64
   [Proj, {index: 1}, [42]], # 65
   [Region, ~, [65, 61]], # 66
@@ -1053,9 +1053,9 @@ Carp::longmess_heavy: {start: 0, returns: [19], nodes: [
   [If, ~, [0, 7], 0], # 8
   [Proj, {index: 1}, [8]], # 9
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 570, name: Carp::long_error_loc, package: Carp, param_names: [], want: scalar}, ~, 9, Num, 4, true], # 10
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 10], # 11
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 10], # 11
   [Assign, ~, [11, 10], 10, Num, 10, true], # 12
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 12], # 13
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 571, name: Carp::ret_backtrace, package: Carp, param_names: []}, [13, 2], 12, Str, 12, true], # 14
   [Proj, {index: 0}, [8]], # 15
   [Region, {head: 8}, [15, 14]], # 16
@@ -1065,15 +1065,15 @@ Carp::longmess_heavy: {start: 0, returns: [19], nodes: [
 Carp::ret_backtrace: {start: 0, returns: [76], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {sigil: "@", symbol: error}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: "@", symbol: error}, ~, ~, Unknown], # 2
   [MemStart], # 3
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 3], # 4
   [ArgsSource, ~, ~, ~, Array], # 5
   [Assign, {targets: 2}, [4, 2, 5], 0, List, 3, true], # 6
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [1, 2], ~, Str, 6], # 7
   [Constant, {const_type: string, value: " at "}, ~, ~, Str], # 8
   [Concat, ~, [7, 8], ~, Str], # 9
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 6], # 10
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 6], # 10
   [Increment, ~, [10], ~, Scalar], # 11
   [Assign, ~, [10, 11], 6, Scalar, 6, true], # 12
   [Constant, {const_type: string, value: threads}, ~, ~, Str], # 13
@@ -1084,7 +1084,7 @@ Carp::ret_backtrace: {start: 0, returns: [76], nodes: [
   [Proj, {index: 1}, [15]], # 18
   [Region, {head: 15}, [18, 17]], # 19
   [Phi, {memory: true, predecessors: [18, 16], region: 19}, [12, 17], ~, Unknown], # 20
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 20], # 21
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 20], # 21
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 597, name: Carp::caller_info, package: Carp, param_names: [], want: list}, [21], 19, Unknown, 20, true], # 22
   [HashLiteral, {sigil: "%", symbol: i}, [22], ~, Hash], # 23
   [Constant, {const_type: string, value: file}, ~, ~, Str], # 24
@@ -1142,7 +1142,7 @@ Carp::ret_backtrace: {start: 0, returns: [76], nodes: [
   [Return, ~, [69], 71, ~, 75], # 76
   [Constant, {const_type: string, value: "\t"}, ~, ~, Str], # 77
   [Concat, ~, [69, 77], ~, Str], # 78
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 74], # 79
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 74], # 79
   [Increment, ~, [79], ~, Scalar], # 80
   [Assign, ~, [79, 80], 68, Scalar, 74, true], # 81
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 621, name: Carp::caller_info, package: Carp, param_names: [], want: list}, [80], 81, Unknown, 81, true], # 82
@@ -1170,15 +1170,15 @@ Carp::ret_backtrace: {start: 0, returns: [76], nodes: [
 Carp::ret_summary: {start: 0, returns: [42], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {sigil: "@", symbol: error}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: "@", symbol: error}, ~, ~, Unknown], # 2
   [MemStart], # 3
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 3], # 4
   [ArgsSource, ~, ~, ~, Array], # 5
   [Assign, {targets: 2}, [4, 2, 5], 0, List, 3, true], # 6
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [1, 2], ~, Str, 6], # 7
   [Constant, {const_type: string, value: " at "}, ~, ~, Str], # 8
   [Concat, ~, [7, 8], ~, Str], # 9
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 6], # 10
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 6], # 10
   [Increment, ~, [10], ~, Scalar], # 11
   [Assign, ~, [10, 11], 6, Scalar, 6, true], # 12
   [Constant, {const_type: string, value: threads}, ~, ~, Str], # 13
@@ -1189,7 +1189,7 @@ Carp::ret_summary: {start: 0, returns: [42], nodes: [
   [Proj, {index: 1}, [15]], # 18
   [Region, {head: 15}, [18, 17]], # 19
   [Phi, {memory: true, predecessors: [18, 16], region: 19}, [12, 17], ~, Unknown], # 20
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 20], # 21
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 20], # 21
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 639, name: Carp::caller_info, package: Carp, param_names: [], want: list}, [21], 19, Unknown, 20, true], # 22
   [HashLiteral, {sigil: "%", symbol: i}, [22], ~, Hash], # 23
   [Constant, {const_type: string, value: file}, ~, ~, Str], # 24
@@ -1215,16 +1215,16 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 2], # 3
   [HashLiteral, ~, ~, 0, HashRef], # 4
   [Assign, ~, [3, 4], 4, HashRef, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 5], # 6
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 7
   [Assign, ~, [6, 7], 5, Int, 5, true], # 8
   [Loop, {bound: each}, [8], 8], # 9
   [Phi, {memory: true, region: 9}, [8, 122], ~, Unknown], # 10
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 651, name: Carp::_cgc, package: Carp, param_names: [], want: scalar}, ~, 9, List, 10, true], # 11
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 11], # 12
   [If, ~, [11, 11], 11], # 13
   [Proj, {index: 0}, [13]], # 14
   [Call, {dispatch_kind: indirect, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 652, name: "", package: Carp, param_names: [], want: scalar}, [11, 12], 14, Unknown, 11, true], # 15
@@ -1232,13 +1232,13 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [Call, {dispatch_kind: builtin, name: caller, param_names: []}, [12], 16, Scalar, 11], # 17
   [Region, {head: 13}, [15, 17]], # 18
   [Phi, {memory: true, predecessors: [14, 16], region: 18}, [15, 11], ~, Unknown], # 19
-  [PadAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 19], # 20
+  [LexicalAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 19], # 20
   [Phi, {predecessors: [14, 16], region: 18}, [15, 17], ~, Unknown], # 21
   [Assign, ~, [20, 21], 18, Unknown, 19, true], # 22
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 22], # 23
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 22], # 23
   [Increment, ~, [23], ~, Scalar], # 24
   [Assign, ~, [23, 24], 22, Scalar, 22, true], # 25
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 25], # 26
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 25], # 26
   [If, ~, [25, 11], 25], # 27
   [Proj, {index: 0}, [27]], # 28
   [Call, {dispatch_kind: indirect, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 654, name: "", package: Carp, param_names: [], want: scalar}, [11, 26], 28, Unknown, 25, true], # 29
@@ -1246,11 +1246,11 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [Call, {dispatch_kind: builtin, name: caller, param_names: []}, [26], 30, Scalar, 25], # 31
   [Region, {head: 27}, [29, 31]], # 32
   [Phi, {memory: true, predecessors: [28, 30], region: 32}, [29, 25], ~, Unknown], # 33
-  [PadAccess, {sigil: $, symbol: caller}, ~, ~, Unknown, 33], # 34
+  [LexicalAccess, {sigil: $, symbol: caller}, ~, ~, Unknown, 33], # 34
   [Phi, {predecessors: [28, 30], region: 32}, [29, 31], ~, Unknown], # 35
   [Assign, ~, [34, 35], 32, Unknown, 33, true], # 36
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 36], # 37
-  [PadAccess, {sigil: $, symbol: caller}, ~, ~, Unknown, 36], # 38
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 36], # 37
+  [LexicalAccess, {sigil: $, symbol: caller}, ~, ~, Unknown, 36], # 38
   [Defined, ~, [38], ~, Boolean], # 39
   [If, ~, [36, 39], 36], # 40
   [Proj, {index: 1}, [40]], # 41
@@ -1261,8 +1261,8 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [Call, {dispatch_kind: builtin, name: caller, param_names: []}, [37], 45, List, 36], # 46
   [Region, {head: 42}, [44, 46]], # 47
   [Phi, {memory: true, predecessors: [43, 45], region: 47}, [44, 36], ~, Unknown], # 48
-  [PadAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 36], # 49
-  [PadAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 36], # 50
+  [LexicalAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 36], # 49
+  [LexicalAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 36], # 50
   [Proj, {index: 0}, [40]], # 51
   [EntryDef, {package: Carp, sigil: "%", symbol: Internal}, ~, ~, Hash], # 52
   [Subscript, {kind: hash}, [52, 38], ~, Scalar, 36], # 53
@@ -1276,9 +1276,9 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [If, ~, [59, 60], 59], # 61
   [Proj, {index: 1}, [61]], # 62
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 673, name: Carp::trusts, package: Carp, param_names: [], want: scalar}, [49, 38, 50], 62, Boolean, 36, true], # 63
-  [PadAccess, {sigil: $, symbol: caller}, ~, ~, Unknown, 63], # 64
-  [PadAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 63], # 65
-  [PadAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 63], # 66
+  [LexicalAccess, {sigil: $, symbol: caller}, ~, ~, Unknown, 63], # 64
+  [LexicalAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 63], # 65
+  [LexicalAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 63], # 66
   [If, ~, [63, 63], 63], # 67
   [Proj, {index: 1}, [67]], # 68
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 674, name: Carp::trusts, package: Carp, param_names: [], want: scalar}, [64, 65, 66], 68, Boolean, 63, true], # 69
@@ -1287,7 +1287,7 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [Count, ~, [71], ~, Int, 48], # 72
   [If, ~, [71, 72], 71], # 73
   [Proj, {index: 0}, [73]], # 74
-  [PadAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 48], # 75
+  [LexicalAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 48], # 75
   [Defined, ~, [75], ~, Boolean], # 76
   [Subscript, {kind: hash}, [56, 75], ~, Scalar, 48], # 77
   [And, ~, [76, 77], ~, Scalar], # 78
@@ -1305,7 +1305,7 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [Proj, {index: 0}, [89]], # 90
   [Region, {head: 9}, [86, 90]], # 91
   [Phi, {memory: true, region: 91}, [48, 69], ~, Unknown], # 92
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Num, 92], # 93
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Num, 92], # 93
   [Subtract, ~, [93, 7], ~, Num], # 94
   [Proj, {index: 1}, [73]], # 95
   [Region, ~, [95, 91]], # 96
@@ -1387,9 +1387,9 @@ Carp::shortmess_heavy: {start: 0, returns: [36], nodes: [
   [If, ~, [8, 11], 8], # 12
   [Proj, {index: 1}, [12]], # 13
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 683, name: Carp::short_error_loc, package: Carp, param_names: [], want: scalar}, ~, 13, Num, 2, true], # 14
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 14], # 15
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 14], # 15
   [Assign, ~, [15, 14], 14, Num, 14, true], # 16
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 16], # 17
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 16], # 17
   [If, ~, [16, 17], 16], # 18
   [Proj, {index: 0}, [18]], # 19
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 688, name: Carp::ret_summary, package: Carp, param_names: []}, [17, 1], 19, Str, 16, true], # 20
@@ -1414,10 +1414,10 @@ Carp::str_len_trim: {start: 0, returns: [26], nodes: [
   [ArgsSource, ~, ~, ~, Array], # 1
   [MemStart], # 2
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [1], 0, Scalar, 2, true], # 3
-  [PadAccess, {sigil: $, symbol: str}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: str}, ~, ~, Unknown, 3], # 4
   [Assign, ~, [4, 3], 3, Scalar, 3, true], # 5
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [1], 5, Scalar, 5, true], # 6
-  [PadAccess, {sigil: $, symbol: str}, ~, ~, Str, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: str}, ~, ~, Str, 6], # 7
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 8
   [Or, ~, [6, 8], ~, Scalar], # 9
   [Coerce, {from_repr: Scalar, to_repr: Num}, [9], ~, Num], # 10
@@ -1435,24 +1435,24 @@ Carp::str_len_trim: {start: 0, returns: [26], nodes: [
   [Proj, {index: 1}, [19]], # 22
   [Region, {head: 19}, [22, 21]], # 23
   [Phi, {memory: true, predecessors: [22, 20], region: 23}, [6, 21], ~, Scalar], # 24
-  [PadAccess, {sigil: $, symbol: str}, ~, ~, Unknown, 24], # 25
+  [LexicalAccess, {sigil: $, symbol: str}, ~, ~, Unknown, 24], # 25
   [Return, ~, [25], 23, ~, 24], # 26
   [Call, {dispatch_kind: builtin, name: substr, param_names: []}, [7, 12], ~, Str]]} # 27
 Carp::trusts: {start: 0, returns: [22], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: known}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: known}, ~, ~, Unknown], # 1
   [ArgsSource, ~, ~, ~, Array], # 2
   [MemStart], # 3
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [2], 0, Scalar, 3, true], # 4
-  [PadAccess, {sigil: $, symbol: child}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: child}, ~, ~, Unknown, 4], # 5
   [Assign, ~, [5, 4], 4, Scalar, 4, true], # 6
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [2], 6, Scalar, 6, true], # 7
-  [PadAccess, {sigil: $, symbol: partial}, ~, ~, Unknown], # 8
+  [LexicalAccess, {sigil: $, symbol: partial}, ~, ~, Unknown], # 8
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [2], 7, Scalar, 7, true], # 9
-  [PadAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 9], # 10
   [Assign, ~, [10, 9], 9, Scalar, 9, true], # 11
-  [PadAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 11], # 12
-  [PadAccess, {sigil: $, symbol: child}, ~, ~, Unknown, 11], # 13
+  [LexicalAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: child}, ~, ~, Unknown, 11], # 13
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 712, name: Carp::get_status, package: Carp, param_names: [], want: list}, [12, 13], 11, List, 11, true], # 14
   [Assign, {targets: 2}, [1, 8, 14], 14, List, 14, true], # 15
   [Loop, {bound: each}, [15], 15], # 16
@@ -1467,21 +1467,21 @@ Carp::trusts: {start: 0, returns: [22], nodes: [
   [PostfixDeref, {sigil: "@"}, [8], ~, Array, 23], # 25
   [Proj, {index: 0}, [16]], # 26
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [25], 26, Scalar, 23, true], # 27
-  [PadAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 27], # 28
+  [LexicalAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 27], # 28
   [Assign, ~, [28, 27], 27, Scalar, 27, true], # 29
-  [PadAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 29], # 30
+  [LexicalAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 29], # 30
   [Exists, {kind: hash}, [1, 30], 29, Boolean, 29, true], # 31
-  [PadAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 31], # 32
+  [LexicalAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 31], # 32
   [Subscript, {kind: hash}, [1, 32], ~, Scalar], # 33
   [If, ~, [31, 31], 31], # 34
   [Proj, {index: 1}, [34]], # 35
   [Subscript, {kind: hash}, [1, 32], 35, Scalar, 31], # 36
-  [PadAccess, {sigil: $, symbol: anc_knows}, ~, ~, Unknown], # 37
-  [PadAccess, {sigil: $, symbol: anc_partial}, ~, ~, Unknown], # 38
+  [LexicalAccess, {sigil: $, symbol: anc_knows}, ~, ~, Unknown], # 37
+  [LexicalAccess, {sigil: $, symbol: anc_partial}, ~, ~, Unknown], # 38
   [Increment, ~, [36], ~, Scalar], # 39
   [Assign, ~, [33, 39], 36, Scalar, 31, true], # 40
-  [PadAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 40], # 41
-  [PadAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 40], # 42
+  [LexicalAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 40], # 41
+  [LexicalAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 40], # 42
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 719, name: Carp::get_status, package: Carp, param_names: [], want: list}, [41, 42], 40, List, 40, true], # 43
   [Assign, {targets: 2}, [37, 38, 43], 43, List, 43, true], # 44
   [PostfixDeref, {sigil: "%"}, [37], ~, Hash, 44], # 45
@@ -1574,16 +1574,16 @@ Exporter::as_heavy: {start: 0, returns: [18], nodes: [
   [Constant, {const_type: string, value: "Exporter/Heavy.pm"}, ~, ~, Str], # 2
   [MemStart], # 3
   [Call, {dispatch_kind: builtin, name: require, param_names: []}, [2], 0, Unknown, 3, true], # 4
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 4], # 5
   [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 6
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 7
   [Call, {dispatch_kind: builtin, name: caller, param_names: []}, [7], 4, List, 4], # 8
   [Slice, {index_count: 1}, [6, 8], ~, List], # 9
   [Coerce, {from_repr: List, to_repr: Scalar}, [9], ~, Scalar], # 10
   [Assign, ~, [5, 10], 8, Scalar, 4, true], # 11
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 11], # 12
   [RegexSubst, {flags: "", pattern: ".*::", replacement: ""}, [12], 11, Str, 11, true], # 13
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Str, 13], # 14
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Str, 13], # 14
   [Coerce, {from_repr: Unknown, to_repr: Str}, [14], ~, Str], # 15
   [Concat, ~, [1, 15], ~, Str], # 16
   [Ref, ~, [16], ~, ScalarRef], # 17
@@ -1722,16 +1722,16 @@ POSIX::SigRt::FETCH: {start: 0, returns: [16], nodes: [
   [Constant, {const_type: string, value: POSIX::SigAction}, ~, ~, Str], # 1
   [MemStart], # 2
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 555, name: POSIX::SigRt::_check, package: POSIX::SigRt, param_names: [], shares_args: true, want: scalar}, ~, 0, Unknown, 2, true], # 3
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 3], # 4
   [Assign, ~, [4, 3], 3, Unknown, 3, true], # 5
   [Call, {class_name: POSIX::SigAction, dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 556, name: new, package: POSIX::SigRt, param_names: [], want: scalar}, [1], 5, Object, 5, true], # 6
-  [PadAccess, {sigil: $, symbol: oa}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: oa}, ~, ~, Unknown, 6], # 7
   [Assign, ~, [7, 6], 6, Object, 6, true], # 8
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 8], # 9
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 10
-  [PadAccess, {sigil: $, symbol: oa}, ~, ~, Unknown, 8], # 11
+  [LexicalAccess, {sigil: $, symbol: oa}, ~, ~, Unknown, 8], # 11
   [Call, {dispatch_kind: direct, external: true, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 557, name: POSIX::sigaction, package: POSIX::SigRt, param_names: [], want: void, xs: true}, [9, 10, 11], 8, Unknown, 8, true], # 12
-  [PadAccess, {sigil: $, symbol: oa}, ~, ~, Unknown, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: oa}, ~, ~, Unknown, 12], # 13
   [Constant, {const_type: string, value: HANDLER}, ~, ~, Str], # 14
   [Subscript, {kind: hash}, [13, 14], 12, Scalar, 12, true], # 15
   [Return, ~, [15], 15, ~, 15]]} # 16
@@ -1748,9 +1748,9 @@ POSIX::SigRt::STORE: {start: 0, returns: [11], nodes: [
   [Start], # 0
   [MemStart], # 1
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 559, name: POSIX::SigRt::_check, package: POSIX::SigRt, param_names: [], shares_args: true, want: scalar}, ~, 0, Unknown, 1, true], # 2
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 2], # 3
   [Assign, ~, [3, 2], 2, Unknown, 2, true], # 4
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 4], # 5
   [ArgsSource, ~, ~, ~, Array], # 6
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 7
   [Subscript, {kind: array}, [6, 7], ~, Scalar], # 8
@@ -1759,8 +1759,8 @@ POSIX::SigRt::STORE: {start: 0, returns: [11], nodes: [
   [Return, {implicit: true}, [10], 10, ~, 10]]} # 11
 POSIX::SigRt::_check: {start: 0, returns: [29], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown], # 1
-  [PadAccess, {sigil: $, symbol: ok}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: ok}, ~, ~, Unknown], # 2
   [MemStart], # 3
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 541, name: POSIX::SigRt::_exist, package: POSIX::SigRt, param_names: [], shares_args: true, want: list}, ~, 0, List, 3, true], # 4
   [Assign, {targets: 2}, [1, 2, 4], 4, List, 4, true], # 5
@@ -1870,23 +1870,23 @@ POSIX::SigRt::new: {start: 0, returns: [22], nodes: [
   [Constant, {const_type: string, value: POSIX::SigAction}, ~, ~, Str], # 1
   [Constant, {const_type: string, value: POSIX::SigSet}, ~, ~, Str], # 2
   [MemStart], # 3
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 3], # 4
-  [PadAccess, {sigil: $, symbol: handler}, ~, ~, Unknown, 3], # 5
-  [PadAccess, {sigil: $, symbol: flags}, ~, ~, Unknown, 3], # 6
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: handler}, ~, ~, Unknown, 3], # 5
+  [LexicalAccess, {sigil: $, symbol: flags}, ~, ~, Unknown, 3], # 6
   [ArgsSource, ~, ~, ~, Array], # 7
   [Assign, {targets: 3}, [4, 5, 6, 7], 0, List, 3, true], # 8
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 8], # 9
   [Call, {class_name: POSIX::SigSet, dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 549, name: new, package: POSIX::SigRt, param_names: [], want: scalar}, [2, 9], 8, Object, 8, true], # 10
-  [PadAccess, {sigil: $, symbol: sigset}, ~, ~, Unknown, 10], # 11
+  [LexicalAccess, {sigil: $, symbol: sigset}, ~, ~, Unknown, 10], # 11
   [Assign, ~, [11, 10], 10, Object, 10, true], # 12
-  [PadAccess, {sigil: $, symbol: handler}, ~, ~, Unknown, 12], # 13
-  [PadAccess, {sigil: $, symbol: sigset}, ~, ~, Unknown, 12], # 14
-  [PadAccess, {sigil: $, symbol: flags}, ~, ~, Unknown, 12], # 15
+  [LexicalAccess, {sigil: $, symbol: handler}, ~, ~, Unknown, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: sigset}, ~, ~, Unknown, 12], # 14
+  [LexicalAccess, {sigil: $, symbol: flags}, ~, ~, Unknown, 12], # 15
   [Call, {class_name: POSIX::SigAction, dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 550, name: new, package: POSIX::SigRt, param_names: [], want: scalar}, [1, 13, 14, 15], 12, Object, 12, true], # 16
-  [PadAccess, {sigil: $, symbol: sigact}, ~, ~, Unknown, 16], # 17
+  [LexicalAccess, {sigil: $, symbol: sigact}, ~, ~, Unknown, 16], # 17
   [Assign, ~, [17, 16], 16, Object, 16, true], # 18
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 18], # 19
-  [PadAccess, {sigil: $, symbol: sigact}, ~, ~, Unknown, 18], # 20
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 18], # 19
+  [LexicalAccess, {sigil: $, symbol: sigact}, ~, ~, Unknown, 18], # 20
   [Call, {dispatch_kind: direct, external: true, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 551, name: POSIX::sigaction, package: POSIX::SigRt, param_names: [], xs: true}, [19, 20], 18, Unknown, 18, true], # 21
   [Return, {implicit: true}, [21], 21, ~, 21]]} # 22
 POSIX::import: {start: 0, returns: [66], nodes: [
@@ -1897,9 +1897,9 @@ POSIX::import: {start: 0, returns: [66], nodes: [
   [ArgsSource, ~, ~, ~, Array], # 4
   [MemStart], # 5
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [4], 0, Scalar, 5, true], # 6
-  [PadAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 6], # 7
   [Assign, ~, [7, 6], 6, Scalar, 6, true], # 8
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: loaded}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: loaded}, ~, ~, Unknown, 8], # 9
   [Increment, ~, [9], ~, Scalar], # 10
   [Assign, ~, [9, 10], 8, Scalar, 8, true], # 11
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 12
@@ -1952,7 +1952,7 @@ POSIX::import: {start: 0, returns: [66], nodes: [
   [Region, {head: 37}, [38, 58]], # 59
   [Phi, {memory: true, predecessors: [38, 42], region: 59}, [33, 58], ~, Unknown], # 60
   [EntryWrite, ~, [1, 2], 59, Unknown, 60, true], # 61
-  [PadAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 61], # 62
+  [LexicalAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 61], # 62
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 192, name: Exporter::import, package: POSIX, param_names: []}, [62, 4], 61, Unknown, 61, true], # 63
   [EntryDef, {package: Exporter, sigil: $, symbol: ExportLevel}, ~, ~, Scalar, 60], # 64
   [EntryWrite, ~, [1, 64], 63, Unknown, 63, true], # 65
@@ -1968,7 +1968,7 @@ POSIX::import: {start: 0, returns: [66], nodes: [
   [Subscript, {kind: array}, [67, 74], ~, Scalar, 24], # 75
   [Subscript, {kind: array}, [67, 74], ~, Scalar], # 76
   [NumGt, ~, [69, 70], 27, Boolean], # 77
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: replacement}, ~, ~, Hash], # 78
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: replacement}, ~, ~, Hash], # 78
   [Exists, {kind: hash}, [78, 71], ~, Boolean, 32], # 79
   [ListAppend, {collector: grep}, [31, 71, 79], ~, Array], # 80
   [Add, ~, [74, 2], ~, Int], # 81
@@ -2885,7 +2885,7 @@ POSIX::load_imports: {start: 0, returns: [898], nodes: [
   [Constant, {const_type: string, value: sprintf}, ~, ~, Str], # 865
   [ArrayLiteral, ~, ~, ~, Array], # 866
   [EntryDef, {package: POSIX, sigil: "@", symbol: EXPORT}, ~, ~, Array], # 867
-  [PadAccess, {sigil: "%", symbol: export}, ~, ~, Hash], # 868
+  [LexicalAccess, {sigil: "%", symbol: export}, ~, ~, Hash], # 868
   [ArrayLiteral, ~, ~, ~, Array], # 869
   [ArrayLiteral, ~, ~, ~, Array], # 870
   [Loop, {bound: entry}, [851], 851], # 871
@@ -2898,7 +2898,7 @@ POSIX::load_imports: {start: 0, returns: [898], nodes: [
   [Assign, {targets: 1}, [873], 875, Unknown, 877, true], # 878
   [Loop, {bound: entry}, [878], 878], # 879
   [Phi, {region: 879}, [869, 935], ~, Array], # 880
-  [PadAccess, {sigil: "%", symbol: export_ok}, ~, ~, Hash], # 881
+  [LexicalAccess, {sigil: "%", symbol: export_ok}, ~, ~, Hash], # 881
   [Slice, {kind: hash}, [880, 881], ~, List], # 882
   [Proj, {index: 1}, [879]], # 883
   [Region, {head: 879}, [883]], # 884
@@ -2926,9 +2926,9 @@ POSIX::load_imports: {start: 0, returns: [898], nodes: [
   [Proj, {index: 0}, [871]], # 906
   [PostfixDeref, {eval_id: ~, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 471, package: POSIX, sigil: "@", strict: true}, [904], 906, Array, 876, true], # 907
   [Call, {dispatch_kind: builtin, name: values, param_names: [], want: list}, [852], ~, List, 878], # 908
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: reimpl}, ~, ~, Hash], # 909
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: reimpl}, ~, ~, Hash], # 909
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [909], ~, List, 889], # 910
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: replacement}, ~, ~, Hash], # 911
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: replacement}, ~, ~, Hash], # 911
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [911], ~, List, 889], # 912
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [881], ~, List, 889], # 913
   [ArrayLiteral, ~, [910, 912, 913], ~, List], # 914
@@ -3010,7 +3010,7 @@ POSIX::sprintf: {start: 0, returns: [15], nodes: [
 POSIX::unimplemented_message: {start: 0, returns: [47], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "C-specific, stopped"}, ~, ~, Str], # 1
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: replacement}, ~, ~, Hash], # 2
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: replacement}, ~, ~, Hash], # 2
   [ArgsSource, ~, ~, ~, Array], # 3
   [MemStart], # 4
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [3], 0, Scalar, 4, true], # 5
@@ -3071,21 +3071,21 @@ Regexp::CARP_TRACE: {start: 0, returns: [54], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "qr("}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 2], # 3
   [ArgsSource, ~, ~, ~, Array], # 4
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 5
   [Subscript, {kind: array}, [4, 5], ~, Scalar, 2], # 6
   [Coerce, {from_repr: Unknown, to_repr: Str}, [6], ~, Str], # 7
   [Assign, ~, [3, 7], 0, Str, 2, true], # 8
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 8], # 9
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 10
   [Call, {dispatch_kind: direct, external: true, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 468, name: Carp::downgrade, package: Carp, param_names: [], want: void, xs: true}, [9, 10], 8, Unknown, 8, true], # 11
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 11], # 12
   [RegexSubst, {flags: g, pattern: "([^ !\"#\\$\\%\\&'()*+,\\-./0123456789:;<=>?\\@ABCDEFGHIJKLMNOPQRSTUVWXYZ\\[\\\\\\]^_`abcdefghijklmnopqrstuvwxyz\\{|}~])", replacement: "", replacement_body: Regexp::CARP_TRACE::__SUBSTREPL__:1}, [12], 11, Str, 11, true], # 13
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 13], # 14
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 13], # 14
   [Call, {dispatch_kind: direct, external: true, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 480, name: Carp::downgrade, package: Carp, param_names: [], want: void, xs: true}, [14, 10], 13, Unknown, 13, true], # 15
-  [PadAccess, {sigil: $, symbol: suffix}, ~, ~, Unknown], # 16
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Str, 15], # 17
+  [LexicalAccess, {sigil: $, symbol: suffix}, ~, ~, Unknown], # 16
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Str, 15], # 17
   [RegexMatch, {flags: s, pattern: "\\A\\(\\?\\^?([a-z]*)(?:-[a-z]*)?:(.*)\\)\\z"}, [17], 15, Boolean], # 18
   [RegexCapture, {"n": 1}, [18], ~, Str], # 19
   [RegexCapture, {"n": 2}, [18], ~, Str], # 20
@@ -3095,7 +3095,7 @@ Regexp::CARP_TRACE: {start: 0, returns: [54], nodes: [
   [Proj, {index: 1}, [21]], # 24
   [Region, {head: 21}, [24, 23]], # 25
   [Phi, {memory: true, predecessors: [24, 22], region: 25}, [15, 23], ~, Unknown], # 26
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Str, 26], # 27
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Str, 26], # 27
   [EntryDef, {package: Carp, sigil: $, symbol: MaxArgLen}, ~, ~, Scalar, 26], # 28
   [Coerce, {from_repr: Scalar, to_repr: Num}, [28], ~, Num], # 29
   [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 30
@@ -3112,7 +3112,7 @@ Regexp::CARP_TRACE: {start: 0, returns: [54], nodes: [
   [Proj, {index: 1}, [38]], # 41
   [Region, {head: 38}, [41, 40]], # 42
   [Phi, {memory: true, predecessors: [41, 39], region: 42}, [26, 40], ~, Unknown], # 43
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Str, 43], # 44
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Str, 43], # 44
   [Coerce, {from_repr: Unknown, to_repr: Str}, [44], ~, Str], # 45
   [Concat, ~, [1, 45], ~, Str], # 46
   [Constant, {const_type: string, value: ")"}, ~, ~, Str], # 47
@@ -3258,7 +3258,7 @@ Tie::Hash::CLEAR: {start: 0, returns: [18], nodes: [
   [MemStart], # 3
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [2], 0, Scalar, 3, true], # 4
   [Call, {dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Tie/Hash.pm", line: 229, name: FIRSTKEY, package: Tie::Hash, param_names: [], want: scalar}, [4, 2], 4, Unknown, 4, true], # 5
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 5], # 6
   [Assign, ~, [6, 5], 5, Unknown, 5, true], # 7
   [Loop, {bound: each}, [7], 7], # 8
   [Proj, {index: 1}, [8]], # 9
@@ -3271,23 +3271,23 @@ Tie::Hash::CLEAR: {start: 0, returns: [18], nodes: [
   [Phi, {memory: true, region: 11}, [15, 37], ~, Unknown], # 16
   [Phi, {memory: true, region: 13}, [16], ~, Unknown], # 17
   [Return, {implicit: true}, [1], 13, ~, 17], # 18
-  [PadAccess, {sigil: "@", symbol: keys}, ~, ~, Array], # 19
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 14], # 20
+  [LexicalAccess, {sigil: "@", symbol: keys}, ~, ~, Array], # 19
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 14], # 20
   [Proj, {index: 0}, [8]], # 21
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [19, 20], 21, Int, 14, true], # 22
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 22], # 23
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 22], # 23
   [Call, {dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Tie/Hash.pm", line: 234, name: NEXTKEY, package: Tie::Hash, param_names: [], want: scalar}, [4, 2, 23], 22, Unknown, 22, true], # 24
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 16], # 25
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 16], # 25
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 26
   [Phi, {region: 11}, [26, 43], ~, Int], # 27
   [Subscript, {kind: array}, [19, 27], ~, Scalar, 16], # 28
   [Proj, {index: 0}, [11]], # 29
   [Assign, ~, [25, 28], 29, Scalar, 16, true], # 30
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 30], # 31
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 30], # 31
   [Call, {dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Tie/Hash.pm", line: 237, name: DELETE, package: Tie::Hash, param_names: [], want: void}, [4, 2, 31], 30, Unknown, 30, true], # 32
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 24], # 33
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 24], # 33
   [Assign, ~, [33, 24], 24, Unknown, 24, true], # 34
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 32], # 35
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 32], # 35
   [Subscript, {kind: array}, [19, 27], ~, Scalar], # 36
   [Assign, {if_changed: true}, [36, 35], 32, Unknown, 32, true], # 37
   [Count, ~, [19], ~, Int, 16], # 38
@@ -3534,7 +3534,7 @@ Carp::_fetch_sub: {start: 0, returns: [64], nodes: [
   [ArrayLiteral, ~, ~, ~, List], # 1
   [Constant, {const_type: boolean, value: ""}, ~, ~, Boolean], # 2
   [EntryDef, {package: main, sigil: "%", symbol: "main::"}, ~, ~, Hash], # 3
-  [PadAccess, {sigil: $, symbol: pack}, ~, ~, Str], # 4
+  [LexicalAccess, {sigil: $, symbol: pack}, ~, ~, Str], # 4
   [Constant, {const_type: string, value: "::"}, ~, ~, Str], # 5
   [Concat, ~, [4, 5], ~, Str], # 6
   [MemStart], # 7
@@ -3559,7 +3559,7 @@ Carp::_fetch_sub: {start: 0, returns: [64], nodes: [
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 26
   [Phi, {region: 15}, [26, 73], ~, Int], # 27
   [Subscript, {kind: array}, [25, 27], ~, Scalar, 18], # 28
-  [PadAccess, {sigil: $, symbol: sub}, ~, ~, Unknown], # 29
+  [LexicalAccess, {sigil: $, symbol: sub}, ~, ~, Unknown], # 29
   [Subscript, {kind: hash}, [28, 29], ~, Scalar], # 30
   [ArrayLiteral, ~, [30], ~, Array], # 31
   [Proj, {index: 0}, [15]], # 32
@@ -3722,7 +3722,7 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [Start], # 0
   [ArrayLiteral, ~, ~, ~, List], # 1
   [Wantarray, ~, ~, ~, Scalar], # 2
-  [PadAccess, {sigil: "%", symbol: call_info}, ~, ~, Hash], # 3
+  [LexicalAccess, {sigil: "%", symbol: call_info}, ~, ~, Hash], # 3
   [Constant, {const_type: string, value: sub_name}, ~, ~, Str], # 4
   [Subscript, {kind: hash}, [3, 4], ~, Scalar], # 5
   [Ref, ~, [3], ~, HashRef], # 6
@@ -3738,18 +3738,18 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [ArgsSource, ~, ~, ~, Array], # 16
   [MemStart], # 17
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [16], 0, Scalar, 17, true], # 18
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 18], # 19
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 18], # 19
   [Coerce, {from_repr: Scalar, to_repr: Num}, [18], ~, Num], # 20
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 21
   [Add, ~, [20, 21], ~, Num], # 22
   [Assign, ~, [19, 22], 18, Num, 18, true], # 23
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 308, name: Carp::_cgc, package: Carp, param_names: [], want: scalar}, ~, 23, List, 23, true], # 24
   [EntryDef, {package: DB, sigil: "@", symbol: args}, ~, ~, Array], # 25
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 24], # 26
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 24], # 26
   [Ref, ~, [26], ~, Unknown], # 27
   [ArrayLiteral, {sigil: "@", symbol: "@DB::args"}, [27], ~, Array], # 28
   [EntryWrite, ~, [25, 28], 24, Unknown, 24, true], # 29
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 29], # 30
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 29], # 30
   [If, ~, [29, 24], 29], # 31
   [Proj, {index: 0}, [31]], # 32
   [Call, {dispatch_kind: indirect, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 320, name: "", package: DB, param_names: [], want: list}, [24, 30], 32, Unknown, 29, true], # 33
@@ -3790,7 +3790,7 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 68
   [Subscript, {kind: array}, [65, 68], ~, Scalar, 61], # 69
   [RefType, ~, [69], ~, Str, 61], # 70
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 61], # 71
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 61], # 71
   [Call, {dispatch_kind: builtin, name: reftype_of_ref, param_names: []}, [71], ~, Str, 61], # 72
   [StrEq, ~, [70, 72], ~, Boolean], # 73
   [And, ~, [67, 73], ~, Boolean], # 74
@@ -3801,27 +3801,27 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [If, ~, [60, 78], 60], # 79
   [Proj, {index: 0}, [79]], # 80
   [EntryWrite, ~, [62, 63], 80, Unknown, 61, true], # 81
-  [PadAccess, {sigil: $, symbol: func}, ~, ~, Unknown, 81], # 82
+  [LexicalAccess, {sigil: $, symbol: func}, ~, ~, Unknown, 81], # 82
   [Assign, ~, [82, 24], 81, List, 81, true], # 83
   [If, ~, [83, 24], 83], # 84
   [Proj, {index: 0}, [84]], # 85
   [Call, {dispatch_kind: direct, eval_id: 4, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 360, name: Carp::_fetch_sub, package: Carp, param_names: [], want: scalar}, [52, 53], 85, Unknown, 83, true], # 86
-  [PadAccess, {sigil: $, symbol: func}, ~, ~, Unknown, 86], # 87
+  [LexicalAccess, {sigil: $, symbol: func}, ~, ~, Unknown, 86], # 87
   [Not, ~, [86], ~, Boolean], # 88
   [If, ~, [86, 88], 86], # 89
   [Proj, {index: 1}, [89]], # 90
   [Call, {dispatch_kind: indirect, eval_id: 4, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 360, name: "", package: Carp, param_names: [], want: scalar}, [86, 87], 90, Unknown, 86, true], # 91
   [Call, {dispatch_kind: method, eval_id: 4, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 360, name: GV, package: Carp, param_names: [], want: scalar}, [91], 91, Unknown, 91, true], # 92
-  [PadAccess, {sigil: $, symbol: gv}, ~, ~, Unknown, 92], # 93
+  [LexicalAccess, {sigil: $, symbol: gv}, ~, ~, Unknown, 92], # 93
   [Assign, ~, [93, 92], 92, Unknown, 92, true], # 94
-  [PadAccess, {sigil: $, symbol: gv}, ~, ~, Unknown, 94], # 95
+  [LexicalAccess, {sigil: $, symbol: gv}, ~, ~, Unknown, 94], # 95
   [Call, {dispatch_kind: method, eval_id: 4, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 363, name: STASH, package: Carp, param_names: [], want: scalar}, [95], 94, Unknown, 94, true], # 96
   [Call, {dispatch_kind: method, eval_id: 4, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 363, name: NAME, package: Carp, param_names: [], want: scalar}, [96], 96, Unknown, 96, true], # 97
   [Coerce, {from_repr: Unknown, to_repr: Str}, [97], ~, Str], # 98
   [Concat, ~, [51, 98], ~, Str], # 99
   [Constant, {const_type: string, value: "::"}, ~, ~, Str], # 100
   [Concat, ~, [99, 100], ~, Str], # 101
-  [PadAccess, {sigil: $, symbol: gv}, ~, ~, Unknown, 97], # 102
+  [LexicalAccess, {sigil: $, symbol: gv}, ~, ~, Unknown, 97], # 102
   [Call, {dispatch_kind: method, eval_id: 4, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 364, name: NAME, package: Carp, param_names: [], want: scalar}, [102], 97, Unknown, 97, true], # 103
   [Coerce, {from_repr: Unknown, to_repr: Str}, [103], ~, Str], # 104
   [Concat, ~, [101, 104], ~, Str], # 105
@@ -3906,7 +3906,7 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [Phi, {predecessors: [182, 56], region: 183}, [45, 181], ~, Scalar], # 184
   [Phi, {memory: true, predecessors: [182, 56], region: 183}, [45, 176], ~, Unknown], # 185
   [Assign, ~, [5, 184], 183, Scalar, 185, true], # 186
-  [PadAccess, {sigil: "%", symbol: call_info}, ~, ~, Hash, 186], # 187
+  [LexicalAccess, {sigil: "%", symbol: call_info}, ~, ~, Hash, 186], # 187
   [TernaryExpr, ~, [2, 187, 6], ~, Unknown], # 188
   [Proj, {index: 0}, [43]], # 189
   [Region, {head: 43}, [189, 186]], # 190
@@ -3914,7 +3914,7 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [Phi, {predecessors: [189, 44], region: 190}, [106, 188], ~, Unknown], # 192
   [Phi, {exits: true, memory: true, predecessors: [189, 44], region: 190}, [39, 186], ~, Unknown], # 193
   [Return, ~, [191, 192], 190, ~, 193], # 194
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 58], # 195
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 58], # 195
   [Proj, {index: 0}, [57]], # 196
   [Assign, ~, [195, 106], 196, Undef, 58, true], # 197
   [Phi, {region: 156}, [68, 217], ~, Int], # 198
@@ -3927,7 +3927,7 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [EntryWrite, ~, [158, 204], 197, Unknown, 197, true], # 205
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 205], # 206
   [EntryWrite, ~, [206, 63], 205, Unknown, 205, true], # 207
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 207], # 208
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 207], # 208
   [Phi, {region: 57}, [68, 216], ~, Int], # 209
   [Subscript, {kind: array}, [25, 209], ~, Scalar, 58], # 210
   [Assign, ~, [208, 210], 207, Scalar, 207, true], # 211
@@ -3939,10 +3939,10 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [Add, ~, [198, 21], ~, Int], # 217
   [LocalAlias, {name: _}, [203], 200, Unknown, 169], # 218
   [If, ~, [214, 215], 214], # 219
-  [PadAccess, {sigil: $, symbol: func}, ~, ~, Unknown, 83], # 220
+  [LexicalAccess, {sigil: $, symbol: func}, ~, ~, Unknown, 83], # 220
   [Count, ~, [25], ~, Int, 45], # 221
   [Proj, {index: 0}, [219]], # 222
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 213], # 223
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 213], # 223
   [Constant, {const_type: string, value: "** argument not available anymore **"}, ~, ~, Str], # 224
   [Proj, {index: 1}, [219]], # 225
   [Assign, ~, [223, 224], 225, Str, 213, true], # 226
@@ -3956,7 +3956,7 @@ Carp::caller_info: {start: 0, returns: [194], nodes: [
   [NumGt, ~, [231, 209], 57, Boolean], # 234
   [Count, ~, [65], ~, Int, 169], # 235
   [NumGt, ~, [235, 198], 156, Boolean], # 236
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 228], # 237
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 228], # 237
   [ListAppend, {collector: map}, [65, 237], ~, Array], # 238
   [Call, {dispatch_kind: builtin, name: arylen, param_names: []}, [65], ~, Int], # 239
   [Count, ~, [65], ~, Int, 168], # 240
@@ -4016,9 +4016,9 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [ArgsSource, ~, ~, ~, Array], # 2
   [MemStart], # 3
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [2], 0, Scalar, 3, true], # 4
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 4], # 5
   [Assign, ~, [5, 4], 4, Scalar, 4, true], # 6
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 6], # 7
   [Constant, {const_type: string, value: UNIVERSAL}, ~, ~, Str], # 8
   [RefType, ~, [7], ~, Str, 6], # 9
   [If, ~, [6, 9], 6], # 10
@@ -4049,7 +4049,7 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 34], # 35
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 36
   [EntryWrite, ~, [35, 36], 34, Unknown, 34, true], # 37
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 37], # 38
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 37], # 38
   [Constant, {const_type: string, value: CARP_TRACE}, ~, ~, Str], # 39
   [Call, {dispatch_kind: method, eval_id: 5, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 409, name: can, package: Carp, param_names: [], want: scalar}, [38, 39], 37, Unknown, 37, true], # 40
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 40], # 41
@@ -4086,9 +4086,9 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 71], # 72
   [EntryWrite, ~, [72, 36], 71, Unknown, 71, true], # 73
   [EntryDef, {package: Carp, sigil: $, symbol: RefArgFormatter}, ~, ~, Scalar, 73], # 74
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 73], # 75
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 73], # 75
   [Call, {dispatch_kind: indirect, eval_id: 6, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 420, name: "", package: Carp, param_names: [], want: scalar}, [74, 75], 73, Unknown, 73, true], # 76
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 76], # 77
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 76], # 77
   [Assign, ~, [77, 76], 76, Unknown, 76, true], # 78
   [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 78], # 79
   [EntryWrite, ~, [79, 36], 78, Unknown, 78, true], # 80
@@ -4104,7 +4104,7 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [Proj, {index: 1}, [65]], # 90
   [Region, {head: 65}, [89, 90]], # 91
   [Phi, {memory: true, region: 91}, [89, 53], ~, Unknown], # 92
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 92], # 93
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 92], # 93
   [Phi, {region: 85}, [25, 56], ~, "Maybe[Int]"], # 94
   [Phi, {region: 91}, [94, 64], ~, Scalar], # 95
   [If, ~, [91, 95], 91], # 96
@@ -4113,7 +4113,7 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [Proj, {index: 0}, [96]], # 99
   [Region, {head: 96}, [98, 99]], # 100
   [Phi, {predecessors: [97, 99], region: 100}, [98, 93], ~, Unknown], # 101
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 53], # 102
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 53], # 102
   [Proj, {index: 0}, [59]], # 103
   [Call, {dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 431, name: CARP_TRACE, package: Carp, param_names: []}, [102], 103, Unknown, 53, true], # 104
   [Region, {head: 59}, [100, 104]], # 105
@@ -4125,7 +4125,7 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [If, ~, [108, 110], 108], # 111
   [Proj, {index: 1}, [111]], # 112
   [Call, {dispatch_kind: direct, external: true, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 435, name: Carp::downgrade, package: Carp, param_names: [], want: void, xs: true}, [7, 25], 112, Unknown, 6, true], # 113
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 113], # 114
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 113], # 114
   [Constant, {const_type: string, value: "\""}, ~, ~, Str], # 115
   [EntryDef, {package: Carp, sigil: $, symbol: MaxArgLen}, ~, ~, Scalar, 113], # 116
   [Coerce, {from_repr: Scalar, to_repr: Num}, [116], ~, Num], # 117
@@ -4145,7 +4145,7 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [Proj, {index: 1}, [128]], # 131
   [Region, {head: 128}, [131, 130]], # 132
   [Phi, {memory: true, predecessors: [131, 129], region: 132}, [113, 130], ~, Unknown], # 133
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Str, 133], # 134
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Str, 133], # 134
   [Constant, {const_type: string, value: "\\"}, ~, ~, Str], # 135
   [RegexMatch, {flags: g, pattern: "([\\\"\\\\\\$\\@])"}, [134], ~, Boolean], # 136
   [RegexCapture, {"n": 1}, [136], ~, Str], # 137
@@ -4156,11 +4156,11 @@ Carp::format_arg: {start: 0, returns: [169], nodes: [
   [Region, {head: 139}, [140, 141]], # 142
   [Phi, {predecessors: [140, 141], region: 142}, [138, 56], ~, "Maybe[Str]"], # 143
   [RegexSubst, {flags: g, pattern: "([\\\"\\\\\\$\\@])", replacement: ""}, [134, 143], 142, Str, 133, true], # 144
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 144], # 145
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 144], # 145
   [RegexSubst, {flags: g, pattern: "([^ !\"#\\$\\%\\&'()*+,\\-./0123456789:;<=>?\\@ABCDEFGHIJKLMNOPQRSTUVWXYZ\\[\\\\\\]^_`abcdefghijklmnopqrstuvwxyz\\{|}~])", replacement: "", replacement_body: Carp::format_arg::__SUBSTREPL__:1}, [145], 144, Str, 144, true], # 146
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 146], # 147
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 146], # 147
   [Call, {dispatch_kind: direct, external: true, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 462, name: Carp::downgrade, package: Carp, param_names: [], want: void, xs: true}, [147, 25], 146, Unknown, 146, true], # 148
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Str, 148], # 149
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Str, 148], # 149
   [Coerce, {from_repr: Unknown, to_repr: Str}, [149], ~, Str], # 150
   [Concat, ~, [115, 150], ~, Str], # 151
   [Concat, ~, [151, 115], ~, Str], # 152
@@ -4210,9 +4210,9 @@ Carp::get_status: {start: 0, returns: [35], nodes: [
   [MemStart], # 2
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [1], 0, Scalar, 2, true], # 3
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [1], 3, Scalar, 3, true], # 4
-  [PadAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 4], # 5
   [Assign, ~, [5, 4], 4, Scalar, 4, true], # 6
-  [PadAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 6], # 7
   [Subscript, {kind: hash}, [3, 7], ~, Scalar], # 8
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 9
   [Subscript, {kind: hash}, [3, 7], 6, Scalar, 6], # 10
@@ -4223,7 +4223,7 @@ Carp::get_status: {start: 0, returns: [35], nodes: [
   [Proj, {index: 0}, [12]], # 15
   [Region, {head: 12}, [15, 14]], # 16
   [Phi, {memory: true, predecessors: [15, 13], region: 16}, [6, 14], ~, Scalar], # 17
-  [PadAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 17], # 18
+  [LexicalAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 17], # 18
   [If, ~, [16, 10], 16], # 19
   [Proj, {index: 1}, [19]], # 20
   [HashLiteral, ~, [18, 18], 20, HashRef], # 21
@@ -4234,7 +4234,7 @@ Carp::get_status: {start: 0, returns: [35], nodes: [
   [Proj, {index: 0}, [19]], # 26
   [Region, {head: 19}, [26, 25]], # 27
   [Phi, {memory: true, predecessors: [26, 20], region: 27}, [17, 25], ~, Scalar], # 28
-  [PadAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 28], # 29
+  [LexicalAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 28], # 29
   [Subscript, {kind: hash}, [3, 29], 27, Scalar, 28, true], # 30
   [PostfixDeref, {eval_id: ~, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 500, package: Carp, sigil: "@", strict: true}, [30], 30, Array, 30, true], # 31
   [ArrayLiteral, ~, [31], ~, List], # 32
@@ -4254,10 +4254,10 @@ Carp::get_subname: {start: 0, returns: [70], nodes: [
   [If, ~, [7, 8], 7], # 9
   [Proj, {index: 0}, [9]], # 10
   [Subscript, {kind: hash}, [4, 6], 10, Scalar, 7, true], # 11
-  [PadAccess, {sigil: $, symbol: eval}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: eval}, ~, ~, Unknown, 11], # 12
   [Assign, ~, [12, 11], 11, Scalar, 11, true], # 13
   [Subscript, {kind: hash}, [4, 5], 13, Scalar, 13, true], # 14
-  [PadAccess, {sigil: $, symbol: eval}, ~, ~, Str, 14], # 15
+  [LexicalAccess, {sigil: $, symbol: eval}, ~, ~, Str, 14], # 15
   [Constant, {const_type: string, value: "\\"}, ~, ~, Str], # 16
   [RegexMatch, {flags: g, pattern: "([\\\\\\'])"}, [15], ~, Boolean], # 17
   [RegexCapture, {"n": 1}, [17], ~, Str], # 18
@@ -4271,7 +4271,7 @@ Carp::get_subname: {start: 0, returns: [70], nodes: [
   [Region, {head: 23}, [24, 25]], # 26
   [Phi, {predecessors: [24, 25], region: 26}, [19, 20], ~, "Maybe[Str]"], # 27
   [RegexSubst, {flags: g, pattern: "([\\\\\\'])", replacement: ""}, [15, 27], 26, Str, 14, true], # 28
-  [PadAccess, {sigil: $, symbol: eval}, ~, ~, Unknown, 28], # 29
+  [LexicalAccess, {sigil: $, symbol: eval}, ~, ~, Unknown, 28], # 29
   [EntryDef, {package: Carp, sigil: $, symbol: MaxEvalLen}, ~, ~, Scalar, 28], # 30
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 514, name: Carp::str_len_trim, package: Carp, param_names: [], want: scalar}, [29, 30], 28, Unknown, 28, true], # 31
   [Coerce, {from_repr: Unknown, to_repr: Str}, [31], ~, Str], # 32
@@ -4317,16 +4317,16 @@ Carp::long_error_loc: {start: 0, returns: [69], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 2], # 3
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 4
   [Assign, ~, [3, 4], 0, Undef, 2, true], # 5
   [Loop, {bound: each}, [5], 5], # 6
   [Phi, {memory: true, region: 6}, [5, 19], ~, Unknown], # 7
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 7], # 8
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 7], # 8
   [Increment, ~, [8], ~, Scalar], # 9
   [Assign, ~, [8, 9], 6, Scalar, 7, true], # 10
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 534, name: Carp::_cgc, package: Carp, param_names: [], want: scalar}, ~, 10, List, 10, true], # 11
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 11], # 12
   [If, ~, [11, 11], 11], # 13
   [Proj, {index: 0}, [13]], # 14
   [Call, {dispatch_kind: indirect, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 535, name: "", package: Carp, param_names: [], want: list}, [11, 12], 14, Unknown, 11, true], # 15
@@ -4350,7 +4350,7 @@ Carp::long_error_loc: {start: 0, returns: [69], nodes: [
   [Proj, {index: 0}, [32]], # 33
   [EntryWrite, {binds: true}, [20, 23], 33, Unknown, 19, true], # 34
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 542, name: Carp::long_error_loc, package: Carp, param_names: [], want: scalar}, ~, 34, Num, 34, true], # 35
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 35], # 36
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 35], # 36
   [Assign, ~, [36, 35], 35, Num, 35, true], # 37
   [EntryWrite, {binds: true}, [20, 22], 37, Unknown, 37, true], # 38
   [Proj, {index: 1}, [32]], # 39
@@ -4377,7 +4377,7 @@ Carp::long_error_loc: {start: 0, returns: [69], nodes: [
   [Proj, {index: 1}, [59]], # 60
   [Region, {head: 6}, [50, 38, 60]], # 61
   [Phi, {memory: true, region: 61}, [19, 38, 19], ~, Unknown], # 62
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Num, 62], # 63
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Num, 62], # 63
   [Subtract, ~, [63, 46], ~, Num], # 64
   [Proj, {index: 1}, [42]], # 65
   [Region, ~, [65, 61]], # 66
@@ -4450,9 +4450,9 @@ Carp::longmess_heavy: {start: 0, returns: [19], nodes: [
   [If, ~, [0, 7], 0], # 8
   [Proj, {index: 1}, [8]], # 9
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 570, name: Carp::long_error_loc, package: Carp, param_names: [], want: scalar}, ~, 9, Num, 4, true], # 10
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 10], # 11
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 10], # 11
   [Assign, ~, [11, 10], 10, Num, 10, true], # 12
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 12], # 13
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 571, name: Carp::ret_backtrace, package: Carp, param_names: []}, [13, 2], 12, Str, 12, true], # 14
   [Proj, {index: 0}, [8]], # 15
   [Region, {head: 8}, [15, 14]], # 16
@@ -4462,15 +4462,15 @@ Carp::longmess_heavy: {start: 0, returns: [19], nodes: [
 Carp::ret_backtrace: {start: 0, returns: [76], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {sigil: "@", symbol: error}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: "@", symbol: error}, ~, ~, Unknown], # 2
   [MemStart], # 3
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 3], # 4
   [ArgsSource, ~, ~, ~, Array], # 5
   [Assign, {targets: 2}, [4, 2, 5], 0, List, 3, true], # 6
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [1, 2], ~, Str, 6], # 7
   [Constant, {const_type: string, value: " at "}, ~, ~, Str], # 8
   [Concat, ~, [7, 8], ~, Str], # 9
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 6], # 10
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 6], # 10
   [Increment, ~, [10], ~, Scalar], # 11
   [Assign, ~, [10, 11], 6, Scalar, 6, true], # 12
   [Constant, {const_type: string, value: threads}, ~, ~, Str], # 13
@@ -4481,7 +4481,7 @@ Carp::ret_backtrace: {start: 0, returns: [76], nodes: [
   [Proj, {index: 1}, [15]], # 18
   [Region, {head: 15}, [18, 17]], # 19
   [Phi, {memory: true, predecessors: [18, 16], region: 19}, [12, 17], ~, Unknown], # 20
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 20], # 21
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 20], # 21
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 597, name: Carp::caller_info, package: Carp, param_names: [], want: list}, [21], 19, Unknown, 20, true], # 22
   [HashLiteral, {sigil: "%", symbol: i}, [22], ~, Hash], # 23
   [Constant, {const_type: string, value: file}, ~, ~, Str], # 24
@@ -4539,7 +4539,7 @@ Carp::ret_backtrace: {start: 0, returns: [76], nodes: [
   [Return, ~, [69], 71, ~, 75], # 76
   [Constant, {const_type: string, value: "\t"}, ~, ~, Str], # 77
   [Concat, ~, [69, 77], ~, Str], # 78
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 74], # 79
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 74], # 79
   [Increment, ~, [79], ~, Scalar], # 80
   [Assign, ~, [79, 80], 68, Scalar, 74, true], # 81
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 621, name: Carp::caller_info, package: Carp, param_names: [], want: list}, [80], 81, Unknown, 81, true], # 82
@@ -4567,15 +4567,15 @@ Carp::ret_backtrace: {start: 0, returns: [76], nodes: [
 Carp::ret_summary: {start: 0, returns: [42], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 1
-  [PadAccess, {sigil: "@", symbol: error}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: "@", symbol: error}, ~, ~, Unknown], # 2
   [MemStart], # 3
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 3], # 4
   [ArgsSource, ~, ~, ~, Array], # 5
   [Assign, {targets: 2}, [4, 2, 5], 0, List, 3, true], # 6
   [Call, {dispatch_kind: builtin, name: join, param_names: []}, [1, 2], ~, Str, 6], # 7
   [Constant, {const_type: string, value: " at "}, ~, ~, Str], # 8
   [Concat, ~, [7, 8], ~, Str], # 9
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 6], # 10
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 6], # 10
   [Increment, ~, [10], ~, Scalar], # 11
   [Assign, ~, [10, 11], 6, Scalar, 6, true], # 12
   [Constant, {const_type: string, value: threads}, ~, ~, Str], # 13
@@ -4586,7 +4586,7 @@ Carp::ret_summary: {start: 0, returns: [42], nodes: [
   [Proj, {index: 1}, [15]], # 18
   [Region, {head: 15}, [18, 17]], # 19
   [Phi, {memory: true, predecessors: [18, 16], region: 19}, [12, 17], ~, Unknown], # 20
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 20], # 21
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 20], # 21
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 639, name: Carp::caller_info, package: Carp, param_names: [], want: list}, [21], 19, Unknown, 20, true], # 22
   [HashLiteral, {sigil: "%", symbol: i}, [22], ~, Hash], # 23
   [Constant, {const_type: string, value: file}, ~, ~, Str], # 24
@@ -4612,16 +4612,16 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [Start], # 0
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 2], # 3
   [HashLiteral, ~, ~, 0, HashRef], # 4
   [Assign, ~, [3, 4], 4, HashRef, 2, true], # 5
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 5], # 6
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 7
   [Assign, ~, [6, 7], 5, Int, 5, true], # 8
   [Loop, {bound: each}, [8], 8], # 9
   [Phi, {memory: true, region: 9}, [8, 122], ~, Unknown], # 10
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 651, name: Carp::_cgc, package: Carp, param_names: [], want: scalar}, ~, 9, List, 10, true], # 11
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 11], # 12
   [If, ~, [11, 11], 11], # 13
   [Proj, {index: 0}, [13]], # 14
   [Call, {dispatch_kind: indirect, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 652, name: "", package: Carp, param_names: [], want: scalar}, [11, 12], 14, Unknown, 11, true], # 15
@@ -4629,13 +4629,13 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [Call, {dispatch_kind: builtin, name: caller, param_names: []}, [12], 16, Scalar, 11], # 17
   [Region, {head: 13}, [15, 17]], # 18
   [Phi, {memory: true, predecessors: [14, 16], region: 18}, [15, 11], ~, Unknown], # 19
-  [PadAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 19], # 20
+  [LexicalAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 19], # 20
   [Phi, {predecessors: [14, 16], region: 18}, [15, 17], ~, Unknown], # 21
   [Assign, ~, [20, 21], 18, Unknown, 19, true], # 22
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 22], # 23
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 22], # 23
   [Increment, ~, [23], ~, Scalar], # 24
   [Assign, ~, [23, 24], 22, Scalar, 22, true], # 25
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 25], # 26
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 25], # 26
   [If, ~, [25, 11], 25], # 27
   [Proj, {index: 0}, [27]], # 28
   [Call, {dispatch_kind: indirect, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 654, name: "", package: Carp, param_names: [], want: scalar}, [11, 26], 28, Unknown, 25, true], # 29
@@ -4643,11 +4643,11 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [Call, {dispatch_kind: builtin, name: caller, param_names: []}, [26], 30, Scalar, 25], # 31
   [Region, {head: 27}, [29, 31]], # 32
   [Phi, {memory: true, predecessors: [28, 30], region: 32}, [29, 25], ~, Unknown], # 33
-  [PadAccess, {sigil: $, symbol: caller}, ~, ~, Unknown, 33], # 34
+  [LexicalAccess, {sigil: $, symbol: caller}, ~, ~, Unknown, 33], # 34
   [Phi, {predecessors: [28, 30], region: 32}, [29, 31], ~, Unknown], # 35
   [Assign, ~, [34, 35], 32, Unknown, 33, true], # 36
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 36], # 37
-  [PadAccess, {sigil: $, symbol: caller}, ~, ~, Unknown, 36], # 38
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 36], # 37
+  [LexicalAccess, {sigil: $, symbol: caller}, ~, ~, Unknown, 36], # 38
   [Defined, ~, [38], ~, Boolean], # 39
   [If, ~, [36, 39], 36], # 40
   [Proj, {index: 1}, [40]], # 41
@@ -4658,8 +4658,8 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [Call, {dispatch_kind: builtin, name: caller, param_names: []}, [37], 45, List, 36], # 46
   [Region, {head: 42}, [44, 46]], # 47
   [Phi, {memory: true, predecessors: [43, 45], region: 47}, [44, 36], ~, Unknown], # 48
-  [PadAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 36], # 49
-  [PadAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 36], # 50
+  [LexicalAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 36], # 49
+  [LexicalAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 36], # 50
   [Proj, {index: 0}, [40]], # 51
   [EntryDef, {package: Carp, sigil: "%", symbol: Internal}, ~, ~, Hash], # 52
   [Subscript, {kind: hash}, [52, 38], ~, Scalar, 36], # 53
@@ -4673,9 +4673,9 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [If, ~, [59, 60], 59], # 61
   [Proj, {index: 1}, [61]], # 62
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 673, name: Carp::trusts, package: Carp, param_names: [], want: scalar}, [49, 38, 50], 62, Boolean, 36, true], # 63
-  [PadAccess, {sigil: $, symbol: caller}, ~, ~, Unknown, 63], # 64
-  [PadAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 63], # 65
-  [PadAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 63], # 66
+  [LexicalAccess, {sigil: $, symbol: caller}, ~, ~, Unknown, 63], # 64
+  [LexicalAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 63], # 65
+  [LexicalAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 63], # 66
   [If, ~, [63, 63], 63], # 67
   [Proj, {index: 1}, [67]], # 68
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 674, name: Carp::trusts, package: Carp, param_names: [], want: scalar}, [64, 65, 66], 68, Boolean, 63, true], # 69
@@ -4684,7 +4684,7 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [Count, ~, [71], ~, Int, 48], # 72
   [If, ~, [71, 72], 71], # 73
   [Proj, {index: 0}, [73]], # 74
-  [PadAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 48], # 75
+  [LexicalAccess, {sigil: $, symbol: called}, ~, ~, Unknown, 48], # 75
   [Defined, ~, [75], ~, Boolean], # 76
   [Subscript, {kind: hash}, [56, 75], ~, Scalar, 48], # 77
   [And, ~, [76, 77], ~, Scalar], # 78
@@ -4702,7 +4702,7 @@ Carp::short_error_loc: {start: 0, returns: [99], nodes: [
   [Proj, {index: 0}, [89]], # 90
   [Region, {head: 9}, [86, 90]], # 91
   [Phi, {memory: true, region: 91}, [48, 69], ~, Unknown], # 92
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Num, 92], # 93
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Num, 92], # 93
   [Subtract, ~, [93, 7], ~, Num], # 94
   [Proj, {index: 1}, [73]], # 95
   [Region, ~, [95, 91]], # 96
@@ -4784,9 +4784,9 @@ Carp::shortmess_heavy: {start: 0, returns: [36], nodes: [
   [If, ~, [8, 11], 8], # 12
   [Proj, {index: 1}, [12]], # 13
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 683, name: Carp::short_error_loc, package: Carp, param_names: [], want: scalar}, ~, 13, Num, 2, true], # 14
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 14], # 15
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 14], # 15
   [Assign, ~, [15, 14], 14, Num, 14, true], # 16
-  [PadAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 16], # 17
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 16], # 17
   [If, ~, [16, 17], 16], # 18
   [Proj, {index: 0}, [18]], # 19
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 688, name: Carp::ret_summary, package: Carp, param_names: []}, [17, 1], 19, Str, 16, true], # 20
@@ -4811,10 +4811,10 @@ Carp::str_len_trim: {start: 0, returns: [26], nodes: [
   [ArgsSource, ~, ~, ~, Array], # 1
   [MemStart], # 2
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [1], 0, Scalar, 2, true], # 3
-  [PadAccess, {sigil: $, symbol: str}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: str}, ~, ~, Unknown, 3], # 4
   [Assign, ~, [4, 3], 3, Scalar, 3, true], # 5
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [1], 5, Scalar, 5, true], # 6
-  [PadAccess, {sigil: $, symbol: str}, ~, ~, Str, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: str}, ~, ~, Str, 6], # 7
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 8
   [Or, ~, [6, 8], ~, Scalar], # 9
   [Coerce, {from_repr: Scalar, to_repr: Num}, [9], ~, Num], # 10
@@ -4832,24 +4832,24 @@ Carp::str_len_trim: {start: 0, returns: [26], nodes: [
   [Proj, {index: 1}, [19]], # 22
   [Region, {head: 19}, [22, 21]], # 23
   [Phi, {memory: true, predecessors: [22, 20], region: 23}, [6, 21], ~, Scalar], # 24
-  [PadAccess, {sigil: $, symbol: str}, ~, ~, Unknown, 24], # 25
+  [LexicalAccess, {sigil: $, symbol: str}, ~, ~, Unknown, 24], # 25
   [Return, ~, [25], 23, ~, 24], # 26
   [Call, {dispatch_kind: builtin, name: substr, param_names: []}, [7, 12], ~, Str]]} # 27
 Carp::trusts: {start: 0, returns: [22], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: known}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: known}, ~, ~, Unknown], # 1
   [ArgsSource, ~, ~, ~, Array], # 2
   [MemStart], # 3
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [2], 0, Scalar, 3, true], # 4
-  [PadAccess, {sigil: $, symbol: child}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: child}, ~, ~, Unknown, 4], # 5
   [Assign, ~, [5, 4], 4, Scalar, 4, true], # 6
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [2], 6, Scalar, 6, true], # 7
-  [PadAccess, {sigil: $, symbol: partial}, ~, ~, Unknown], # 8
+  [LexicalAccess, {sigil: $, symbol: partial}, ~, ~, Unknown], # 8
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [2], 7, Scalar, 7, true], # 9
-  [PadAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 9], # 10
+  [LexicalAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 9], # 10
   [Assign, ~, [10, 9], 9, Scalar, 9, true], # 11
-  [PadAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 11], # 12
-  [PadAccess, {sigil: $, symbol: child}, ~, ~, Unknown, 11], # 13
+  [LexicalAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: child}, ~, ~, Unknown, 11], # 13
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 712, name: Carp::get_status, package: Carp, param_names: [], want: list}, [12, 13], 11, List, 11, true], # 14
   [Assign, {targets: 2}, [1, 8, 14], 14, List, 14, true], # 15
   [Loop, {bound: each}, [15], 15], # 16
@@ -4864,21 +4864,21 @@ Carp::trusts: {start: 0, returns: [22], nodes: [
   [PostfixDeref, {sigil: "@"}, [8], ~, Array, 23], # 25
   [Proj, {index: 0}, [16]], # 26
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [25], 26, Scalar, 23, true], # 27
-  [PadAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 27], # 28
+  [LexicalAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 27], # 28
   [Assign, ~, [28, 27], 27, Scalar, 27, true], # 29
-  [PadAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 29], # 30
+  [LexicalAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 29], # 30
   [Exists, {kind: hash}, [1, 30], 29, Boolean, 29, true], # 31
-  [PadAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 31], # 32
+  [LexicalAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 31], # 32
   [Subscript, {kind: hash}, [1, 32], ~, Scalar], # 33
   [If, ~, [31, 31], 31], # 34
   [Proj, {index: 1}, [34]], # 35
   [Subscript, {kind: hash}, [1, 32], 35, Scalar, 31], # 36
-  [PadAccess, {sigil: $, symbol: anc_knows}, ~, ~, Unknown], # 37
-  [PadAccess, {sigil: $, symbol: anc_partial}, ~, ~, Unknown], # 38
+  [LexicalAccess, {sigil: $, symbol: anc_knows}, ~, ~, Unknown], # 37
+  [LexicalAccess, {sigil: $, symbol: anc_partial}, ~, ~, Unknown], # 38
   [Increment, ~, [36], ~, Scalar], # 39
   [Assign, ~, [33, 39], 36, Scalar, 31, true], # 40
-  [PadAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 40], # 41
-  [PadAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 40], # 42
+  [LexicalAccess, {sigil: $, symbol: cache}, ~, ~, Unknown, 40], # 41
+  [LexicalAccess, {sigil: $, symbol: anc}, ~, ~, Unknown, 40], # 42
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 719, name: Carp::get_status, package: Carp, param_names: [], want: list}, [41, 42], 40, List, 40, true], # 43
   [Assign, {targets: 2}, [37, 38, 43], 43, List, 43, true], # 44
   [PostfixDeref, {sigil: "%"}, [37], ~, Hash, 44], # 45
@@ -4971,16 +4971,16 @@ Exporter::as_heavy: {start: 0, returns: [18], nodes: [
   [Constant, {const_type: string, value: "Exporter/Heavy.pm"}, ~, ~, Str], # 2
   [MemStart], # 3
   [Call, {dispatch_kind: builtin, name: require, param_names: []}, [2], 0, Unknown, 3, true], # 4
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 4], # 5
   [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 6
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 7
   [Call, {dispatch_kind: builtin, name: caller, param_names: []}, [7], 4, List, 4], # 8
   [Slice, {index_count: 1}, [6, 8], ~, List], # 9
   [Coerce, {from_repr: List, to_repr: Scalar}, [9], ~, Scalar], # 10
   [Assign, ~, [5, 10], 8, Scalar, 4, true], # 11
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Unknown, 11], # 12
   [RegexSubst, {flags: "", pattern: ".*::", replacement: ""}, [12], 11, Str, 11, true], # 13
-  [PadAccess, {sigil: $, symbol: c}, ~, ~, Str, 13], # 14
+  [LexicalAccess, {sigil: $, symbol: c}, ~, ~, Str, 13], # 14
   [Coerce, {from_repr: Unknown, to_repr: Str}, [14], ~, Str], # 15
   [Concat, ~, [1, 15], ~, Str], # 16
   [Ref, ~, [16], ~, ScalarRef], # 17
@@ -5119,16 +5119,16 @@ POSIX::SigRt::FETCH: {start: 0, returns: [16], nodes: [
   [Constant, {const_type: string, value: POSIX::SigAction}, ~, ~, Str], # 1
   [MemStart], # 2
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 555, name: POSIX::SigRt::_check, package: POSIX::SigRt, param_names: [], shares_args: true, want: scalar}, ~, 0, Unknown, 2, true], # 3
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 3], # 4
   [Assign, ~, [4, 3], 3, Unknown, 3, true], # 5
   [Call, {class_name: POSIX::SigAction, dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 556, name: new, package: POSIX::SigRt, param_names: [], want: scalar}, [1], 5, Object, 5, true], # 6
-  [PadAccess, {sigil: $, symbol: oa}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: oa}, ~, ~, Unknown, 6], # 7
   [Assign, ~, [7, 6], 6, Object, 6, true], # 8
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 8], # 9
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 10
-  [PadAccess, {sigil: $, symbol: oa}, ~, ~, Unknown, 8], # 11
+  [LexicalAccess, {sigil: $, symbol: oa}, ~, ~, Unknown, 8], # 11
   [Call, {dispatch_kind: direct, external: true, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 557, name: POSIX::sigaction, package: POSIX::SigRt, param_names: [], want: void, xs: true}, [9, 10, 11], 8, Unknown, 8, true], # 12
-  [PadAccess, {sigil: $, symbol: oa}, ~, ~, Unknown, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: oa}, ~, ~, Unknown, 12], # 13
   [Constant, {const_type: string, value: HANDLER}, ~, ~, Str], # 14
   [Subscript, {kind: hash}, [13, 14], 12, Scalar, 12, true], # 15
   [Return, ~, [15], 15, ~, 15]]} # 16
@@ -5145,9 +5145,9 @@ POSIX::SigRt::STORE: {start: 0, returns: [11], nodes: [
   [Start], # 0
   [MemStart], # 1
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 559, name: POSIX::SigRt::_check, package: POSIX::SigRt, param_names: [], shares_args: true, want: scalar}, ~, 0, Unknown, 1, true], # 2
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 2], # 3
   [Assign, ~, [3, 2], 2, Unknown, 2, true], # 4
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 4], # 5
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 4], # 5
   [ArgsSource, ~, ~, ~, Array], # 6
   [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 7
   [Subscript, {kind: array}, [6, 7], ~, Scalar], # 8
@@ -5156,8 +5156,8 @@ POSIX::SigRt::STORE: {start: 0, returns: [11], nodes: [
   [Return, {implicit: true}, [10], 10, ~, 10]]} # 11
 POSIX::SigRt::_check: {start: 0, returns: [29], nodes: [
   [Start], # 0
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown], # 1
-  [PadAccess, {sigil: $, symbol: ok}, ~, ~, Unknown], # 2
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown], # 1
+  [LexicalAccess, {sigil: $, symbol: ok}, ~, ~, Unknown], # 2
   [MemStart], # 3
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 541, name: POSIX::SigRt::_exist, package: POSIX::SigRt, param_names: [], shares_args: true, want: list}, ~, 0, List, 3, true], # 4
   [Assign, {targets: 2}, [1, 2, 4], 4, List, 4, true], # 5
@@ -5267,23 +5267,23 @@ POSIX::SigRt::new: {start: 0, returns: [22], nodes: [
   [Constant, {const_type: string, value: POSIX::SigAction}, ~, ~, Str], # 1
   [Constant, {const_type: string, value: POSIX::SigSet}, ~, ~, Str], # 2
   [MemStart], # 3
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 3], # 4
-  [PadAccess, {sigil: $, symbol: handler}, ~, ~, Unknown, 3], # 5
-  [PadAccess, {sigil: $, symbol: flags}, ~, ~, Unknown, 3], # 6
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: handler}, ~, ~, Unknown, 3], # 5
+  [LexicalAccess, {sigil: $, symbol: flags}, ~, ~, Unknown, 3], # 6
   [ArgsSource, ~, ~, ~, Array], # 7
   [Assign, {targets: 3}, [4, 5, 6, 7], 0, List, 3, true], # 8
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 8], # 9
   [Call, {class_name: POSIX::SigSet, dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 549, name: new, package: POSIX::SigRt, param_names: [], want: scalar}, [2, 9], 8, Object, 8, true], # 10
-  [PadAccess, {sigil: $, symbol: sigset}, ~, ~, Unknown, 10], # 11
+  [LexicalAccess, {sigil: $, symbol: sigset}, ~, ~, Unknown, 10], # 11
   [Assign, ~, [11, 10], 10, Object, 10, true], # 12
-  [PadAccess, {sigil: $, symbol: handler}, ~, ~, Unknown, 12], # 13
-  [PadAccess, {sigil: $, symbol: sigset}, ~, ~, Unknown, 12], # 14
-  [PadAccess, {sigil: $, symbol: flags}, ~, ~, Unknown, 12], # 15
+  [LexicalAccess, {sigil: $, symbol: handler}, ~, ~, Unknown, 12], # 13
+  [LexicalAccess, {sigil: $, symbol: sigset}, ~, ~, Unknown, 12], # 14
+  [LexicalAccess, {sigil: $, symbol: flags}, ~, ~, Unknown, 12], # 15
   [Call, {class_name: POSIX::SigAction, dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 550, name: new, package: POSIX::SigRt, param_names: [], want: scalar}, [1, 13, 14, 15], 12, Object, 12, true], # 16
-  [PadAccess, {sigil: $, symbol: sigact}, ~, ~, Unknown, 16], # 17
+  [LexicalAccess, {sigil: $, symbol: sigact}, ~, ~, Unknown, 16], # 17
   [Assign, ~, [17, 16], 16, Object, 16, true], # 18
-  [PadAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 18], # 19
-  [PadAccess, {sigil: $, symbol: sigact}, ~, ~, Unknown, 18], # 20
+  [LexicalAccess, {sigil: $, symbol: rtsig}, ~, ~, Unknown, 18], # 19
+  [LexicalAccess, {sigil: $, symbol: sigact}, ~, ~, Unknown, 18], # 20
   [Call, {dispatch_kind: direct, external: true, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 551, name: POSIX::sigaction, package: POSIX::SigRt, param_names: [], xs: true}, [19, 20], 18, Unknown, 18, true], # 21
   [Return, {implicit: true}, [21], 21, ~, 21]]} # 22
 POSIX::import: {start: 0, returns: [66], nodes: [
@@ -5294,9 +5294,9 @@ POSIX::import: {start: 0, returns: [66], nodes: [
   [ArgsSource, ~, ~, ~, Array], # 4
   [MemStart], # 5
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [4], 0, Scalar, 5, true], # 6
-  [PadAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 6], # 7
+  [LexicalAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 6], # 7
   [Assign, ~, [7, 6], 6, Scalar, 6, true], # 8
-  [PadAccess, {file: 1, shared: 1, sigil: $, symbol: loaded}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: loaded}, ~, ~, Unknown, 8], # 9
   [Increment, ~, [9], ~, Scalar], # 10
   [Assign, ~, [9, 10], 8, Scalar, 8, true], # 11
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 12
@@ -5349,7 +5349,7 @@ POSIX::import: {start: 0, returns: [66], nodes: [
   [Region, {head: 37}, [38, 58]], # 59
   [Phi, {memory: true, predecessors: [38, 42], region: 59}, [33, 58], ~, Unknown], # 60
   [EntryWrite, ~, [1, 2], 59, Unknown, 60, true], # 61
-  [PadAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 61], # 62
+  [LexicalAccess, {sigil: $, symbol: pkg}, ~, ~, Unknown, 61], # 62
   [Call, {dispatch_kind: direct, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 192, name: Exporter::import, package: POSIX, param_names: []}, [62, 4], 61, Unknown, 61, true], # 63
   [EntryDef, {package: Exporter, sigil: $, symbol: ExportLevel}, ~, ~, Scalar, 60], # 64
   [EntryWrite, ~, [1, 64], 63, Unknown, 63, true], # 65
@@ -5365,7 +5365,7 @@ POSIX::import: {start: 0, returns: [66], nodes: [
   [Subscript, {kind: array}, [67, 74], ~, Scalar, 24], # 75
   [Subscript, {kind: array}, [67, 74], ~, Scalar], # 76
   [NumGt, ~, [69, 70], 27, Boolean], # 77
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: replacement}, ~, ~, Hash], # 78
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: replacement}, ~, ~, Hash], # 78
   [Exists, {kind: hash}, [78, 71], ~, Boolean, 32], # 79
   [ListAppend, {collector: grep}, [31, 71, 79], ~, Array], # 80
   [Add, ~, [74, 2], ~, Int], # 81
@@ -6282,7 +6282,7 @@ POSIX::load_imports: {start: 0, returns: [898], nodes: [
   [Constant, {const_type: string, value: sprintf}, ~, ~, Str], # 865
   [ArrayLiteral, ~, ~, ~, Array], # 866
   [EntryDef, {package: POSIX, sigil: "@", symbol: EXPORT}, ~, ~, Array], # 867
-  [PadAccess, {sigil: "%", symbol: export}, ~, ~, Hash], # 868
+  [LexicalAccess, {sigil: "%", symbol: export}, ~, ~, Hash], # 868
   [ArrayLiteral, ~, ~, ~, Array], # 869
   [ArrayLiteral, ~, ~, ~, Array], # 870
   [Loop, {bound: entry}, [851], 851], # 871
@@ -6295,7 +6295,7 @@ POSIX::load_imports: {start: 0, returns: [898], nodes: [
   [Assign, {targets: 1}, [873], 875, Unknown, 877, true], # 878
   [Loop, {bound: entry}, [878], 878], # 879
   [Phi, {region: 879}, [869, 935], ~, Array], # 880
-  [PadAccess, {sigil: "%", symbol: export_ok}, ~, ~, Hash], # 881
+  [LexicalAccess, {sigil: "%", symbol: export_ok}, ~, ~, Hash], # 881
   [Slice, {kind: hash}, [880, 881], ~, List], # 882
   [Proj, {index: 1}, [879]], # 883
   [Region, {head: 879}, [883]], # 884
@@ -6323,9 +6323,9 @@ POSIX::load_imports: {start: 0, returns: [898], nodes: [
   [Proj, {index: 0}, [871]], # 906
   [PostfixDeref, {eval_id: ~, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/x86_64-linux-thread-multi/POSIX.pm", line: 471, package: POSIX, sigil: "@", strict: true}, [904], 906, Array, 876, true], # 907
   [Call, {dispatch_kind: builtin, name: values, param_names: [], want: list}, [852], ~, List, 878], # 908
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: reimpl}, ~, ~, Hash], # 909
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: reimpl}, ~, ~, Hash], # 909
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [909], ~, List, 889], # 910
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: replacement}, ~, ~, Hash], # 911
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: replacement}, ~, ~, Hash], # 911
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [911], ~, List, 889], # 912
   [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [881], ~, List, 889], # 913
   [ArrayLiteral, ~, [910, 912, 913], ~, List], # 914
@@ -6407,7 +6407,7 @@ POSIX::sprintf: {start: 0, returns: [15], nodes: [
 POSIX::unimplemented_message: {start: 0, returns: [47], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "C-specific, stopped"}, ~, ~, Str], # 1
-  [PadAccess, {file: 1, shared: 1, sigil: "%", symbol: replacement}, ~, ~, Hash], # 2
+  [LexicalAccess, {file: 1, shared: 1, sigil: "%", symbol: replacement}, ~, ~, Hash], # 2
   [ArgsSource, ~, ~, ~, Array], # 3
   [MemStart], # 4
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [3], 0, Scalar, 4, true], # 5
@@ -6468,21 +6468,21 @@ Regexp::CARP_TRACE: {start: 0, returns: [54], nodes: [
   [Start], # 0
   [Constant, {const_type: string, value: "qr("}, ~, ~, Str], # 1
   [MemStart], # 2
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 2], # 3
   [ArgsSource, ~, ~, ~, Array], # 4
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 5
   [Subscript, {kind: array}, [4, 5], ~, Scalar, 2], # 6
   [Coerce, {from_repr: Unknown, to_repr: Str}, [6], ~, Str], # 7
   [Assign, ~, [3, 7], 0, Str, 2, true], # 8
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 8], # 9
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 8], # 9
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 10
   [Call, {dispatch_kind: direct, external: true, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 468, name: Carp::downgrade, package: Carp, param_names: [], want: void, xs: true}, [9, 10], 8, Unknown, 8, true], # 11
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 11], # 12
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 11], # 12
   [RegexSubst, {flags: g, pattern: "([^ !\"#\\$\\%\\&'()*+,\\-./0123456789:;<=>?\\@ABCDEFGHIJKLMNOPQRSTUVWXYZ\\[\\\\\\]^_`abcdefghijklmnopqrstuvwxyz\\{|}~])", replacement: "", replacement_body: Regexp::CARP_TRACE::__SUBSTREPL__:1}, [12], 11, Str, 11, true], # 13
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 13], # 14
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Unknown, 13], # 14
   [Call, {dispatch_kind: direct, external: true, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Carp.pm", line: 480, name: Carp::downgrade, package: Carp, param_names: [], want: void, xs: true}, [14, 10], 13, Unknown, 13, true], # 15
-  [PadAccess, {sigil: $, symbol: suffix}, ~, ~, Unknown], # 16
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Str, 15], # 17
+  [LexicalAccess, {sigil: $, symbol: suffix}, ~, ~, Unknown], # 16
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Str, 15], # 17
   [RegexMatch, {flags: s, pattern: "\\A\\(\\?\\^?([a-z]*)(?:-[a-z]*)?:(.*)\\)\\z"}, [17], 15, Boolean], # 18
   [RegexCapture, {"n": 1}, [18], ~, Str], # 19
   [RegexCapture, {"n": 2}, [18], ~, Str], # 20
@@ -6492,7 +6492,7 @@ Regexp::CARP_TRACE: {start: 0, returns: [54], nodes: [
   [Proj, {index: 1}, [21]], # 24
   [Region, {head: 21}, [24, 23]], # 25
   [Phi, {memory: true, predecessors: [24, 22], region: 25}, [15, 23], ~, Unknown], # 26
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Str, 26], # 27
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Str, 26], # 27
   [EntryDef, {package: Carp, sigil: $, symbol: MaxArgLen}, ~, ~, Scalar, 26], # 28
   [Coerce, {from_repr: Scalar, to_repr: Num}, [28], ~, Num], # 29
   [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 30
@@ -6509,7 +6509,7 @@ Regexp::CARP_TRACE: {start: 0, returns: [54], nodes: [
   [Proj, {index: 1}, [38]], # 41
   [Region, {head: 38}, [41, 40]], # 42
   [Phi, {memory: true, predecessors: [41, 39], region: 42}, [26, 40], ~, Unknown], # 43
-  [PadAccess, {sigil: $, symbol: arg}, ~, ~, Str, 43], # 44
+  [LexicalAccess, {sigil: $, symbol: arg}, ~, ~, Str, 43], # 44
   [Coerce, {from_repr: Unknown, to_repr: Str}, [44], ~, Str], # 45
   [Concat, ~, [1, 45], ~, Str], # 46
   [Constant, {const_type: string, value: ")"}, ~, ~, Str], # 47
@@ -6655,7 +6655,7 @@ Tie::Hash::CLEAR: {start: 0, returns: [18], nodes: [
   [MemStart], # 3
   [Call, {dispatch_kind: builtin, name: shift, param_names: []}, [2], 0, Scalar, 3, true], # 4
   [Call, {dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Tie/Hash.pm", line: 229, name: FIRSTKEY, package: Tie::Hash, param_names: [], want: scalar}, [4, 2], 4, Unknown, 4, true], # 5
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 5], # 6
   [Assign, ~, [6, 5], 5, Unknown, 5, true], # 7
   [Loop, {bound: each}, [7], 7], # 8
   [Proj, {index: 1}, [8]], # 9
@@ -6668,23 +6668,23 @@ Tie::Hash::CLEAR: {start: 0, returns: [18], nodes: [
   [Phi, {memory: true, region: 11}, [15, 37], ~, Unknown], # 16
   [Phi, {memory: true, region: 13}, [16], ~, Unknown], # 17
   [Return, {implicit: true}, [1], 13, ~, 17], # 18
-  [PadAccess, {sigil: "@", symbol: keys}, ~, ~, Array], # 19
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 14], # 20
+  [LexicalAccess, {sigil: "@", symbol: keys}, ~, ~, Array], # 19
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 14], # 20
   [Proj, {index: 0}, [8]], # 21
   [Call, {dispatch_kind: builtin, name: push, param_names: []}, [19, 20], 21, Int, 14, true], # 22
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 22], # 23
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 22], # 23
   [Call, {dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Tie/Hash.pm", line: 234, name: NEXTKEY, package: Tie::Hash, param_names: [], want: scalar}, [4, 2, 23], 22, Unknown, 22, true], # 24
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 16], # 25
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 16], # 25
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 26
   [Phi, {region: 11}, [26, 43], ~, Int], # 27
   [Subscript, {kind: array}, [19, 27], ~, Scalar, 16], # 28
   [Proj, {index: 0}, [11]], # 29
   [Assign, ~, [25, 28], 29, Scalar, 16, true], # 30
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 30], # 31
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 30], # 31
   [Call, {dispatch_kind: method, file: "/home/runner/.local/share/pvm/versions/5.42.0/lib/perl5/5.42.0/Tie/Hash.pm", line: 237, name: DELETE, package: Tie::Hash, param_names: [], want: void}, [4, 2, 31], 30, Unknown, 30, true], # 32
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 24], # 33
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 24], # 33
   [Assign, ~, [33, 24], 24, Unknown, 24, true], # 34
-  [PadAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 32], # 35
+  [LexicalAccess, {sigil: $, symbol: key}, ~, ~, Unknown, 32], # 35
   [Subscript, {kind: array}, [19, 27], ~, Scalar], # 36
   [Assign, {if_changed: true}, [36, 35], 32, Unknown, 32, true], # 37
   [Count, ~, [19], ~, Int, 16], # 38
