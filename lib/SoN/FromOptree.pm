@@ -29426,29 +29426,35 @@ class SoN::FromOptree 0.01 {
     # _handed_on_leaves($op) -> the ops whose SV $op's value may be: both
     # operands of && || //, both arms of ?:, `scalar`'s operand, a one-statement
     # `do`'s value (each item of a list)
-    sub _handed_on_leaves ($o) {
+    # With $path, each leaf's branches -- { logop => side } for each && || //
+    # and ?: it is under -- go in %LEAF_BRANCHES: two leaves on different sides
+    # of one are alternatives, never both handed on.
+    our %LEAF_BRANCHES;
+    sub _handed_on_leaves ( $o, $path = undef ) {
         $o = _strip_null($o);
         my $n = $o->name;
-        return ($o) unless $o->flags & B::OPf_KIDS;
-        return map { _handed_on_leaves($_) } $o->first, $o->first->sibling if $n =~ /\A(?:and|or|dor)\z/;
-        return map { _handed_on_leaves($_) } ( _operand_kids_of_list($o) )[ 1, 2 ] if $n eq 'cond_expr';
+        my $leaf = sub { $LEAF_BRANCHES{$$o} = $path if $path; return ($o) };
+        return $leaf->() unless $o->flags & B::OPf_KIDS;
+        my $side = sub ( $k, $i ) { _handed_on_leaves( $k, $path && { %$path, $$o => $i } ) };
+        if ( $n =~ /\A(?:and|or|dor)\z/ ) { my @k = ( $o->first, $o->first->sibling ); return map { $side->( $k[$_], $_ ) } 0, 1 }
+        if ( $n eq 'cond_expr' ) { my @k = ( _operand_kids_of_list($o) )[ 1, 2 ]; return map { $side->( $k[$_], $_ ) } 0, 1 }
         # (past an ex-pushmark: `f(<<"H")` is scalar(ex-pushmark, multiconcat))
-        return _handed_on_leaves( ( grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && !( $_->flags & B::OPf_KIDS ) ) } _operand_kids($o) )[0] // $o->first ) if $n eq 'scalar';
+        return _handed_on_leaves( ( grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && !( $_->flags & B::OPf_KIDS ) ) } _operand_kids($o) )[0] // $o->first, $path ) if $n eq 'scalar';
         # (a `do` of statements: its last statement's value, copied at the block's
         # end -- after the items before it in that statement are read)
         if ( $n eq 'leave' || $n eq 'leavetry' ) {
             my @st = grep { $_->name !~ /\A(?:enter|nextstate|dbstate)\z/ && !( $_->name eq 'null' && !( $_->flags & B::OPf_KIDS ) ) } _operand_kids_of_list($o);
-            return @st ? _handed_on_leaves( $st[-1] ) : ();
+            return @st ? _handed_on_leaves( $st[-1], $path ) : ();
         }
         if ( $n eq q{scope} ) {
             my @st = grep { $_->name !~ /\A(?:nextstate|dbstate)\z/ && !( $_->name eq q{null} && !( $_->flags & B::OPf_KIDS ) ) } _operand_kids_of_list($o);
-            return @st ? _handed_on_leaves( $st[-1] ) : ();
+            return @st ? _handed_on_leaves( $st[-1], $path ) : ();
         }
         if ( $n eq q{list} || $n eq q{null} && $o->targ == B::opnumber(q{list}) ) {
             my @k = grep { $_->name ne q{pushmark} && !( $_->name eq q{null} && !( $_->flags & B::OPf_KIDS ) ) && ( $_->flags & 3 ) != 1 } _operand_kids($o);
-            return map { _handed_on_leaves($_) } @k;
+            return map { _handed_on_leaves( $_, $path ) } @k;
         }
-        return ($o);
+        return $leaf->();
     }
     # _refuse_list_stored_later($cv, \@ops): the SVs @ops hand on, in order
     # (_handed_on_leaves: a `do` block's list item by item), where a later one
@@ -29463,8 +29469,9 @@ class SoN::FromOptree 0.01 {
         # (or in its ex-list, under `scalar`) -- not through `//`, `&&`, `?:` or a
         # one-statement `do`. A `do` of statements copies its value.)
         my ( @l, @of, %whole );
+        local %LEAF_BRANCHES;
         for my $i ( 0 .. $#$ops ) {
-            my @h = _handed_on_leaves( $ops->[$i] );
+            my @h = _handed_on_leaves( $ops->[$i], {} );
             push @l, @h; push @of, ($i) x @h;
             my %top  = map { ( $$_ => 1 ) } _top_leaves( $ops->[$i] );
             my %copy = map { ( $$_ => 1 ) } _copied_leaves( $ops->[$i] );
@@ -29477,9 +29484,17 @@ class SoN::FromOptree 0.01 {
                 || $o->name eq 'entersub' && !_call_may_return_alias( $cv, $o );
             die "GAP: a list item perl hands on as an SV (" . $o->name . ") is read when the list is used, after a later item"
               . " may store it -- not yet lowered\n"
-                if _later_may_store_sv( $cv, $o, [ @l[ $t + 1 .. $#l ], $whole{$$o} ? $ops->@[ $of[$t] + 1 .. $#$ops ] : () ] );
+                if _later_may_store_sv( $cv, $o, [ ( grep { !_alternatives( $o, $_ ) } @l[ $t + 1 .. $#l ] ), $whole{$$o} ? $ops->@[ $of[$t] + 1 .. $#$ops ] : () ] );
         }
         return;
+    }
+    # _alternatives($leaf, $other) -> true when the two are on different sides
+    # of one && || // or ?: : whichever perl hands on, the other side ran (or
+    # was skipped) before it, so it cannot store it after (49 chalk t/ files:
+    # `diag $r->{why} // explain $r`)
+    sub _alternatives ( $a, $b ) {
+        my ( $pa, $pb ) = ( $LEAF_BRANCHES{$$a} // {}, $LEAF_BRANCHES{$$b} // {} );
+        return scalar grep { exists $pb->{$_} && $pb->{$_} != $pa->{$_} } keys %$pa;
     }
     # _top_leaves($op) -> the leaves of $op that are it, or its ex-list's
     # items, or under `scalar`: what a consumer's operand note covers
