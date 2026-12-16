@@ -12,6 +12,7 @@ codegen:
 
 **Why:** the goldens are faithful only for code that avoids these forms.
 
-**How to apply:** in chalk lib code that has a golden, write plain forms (explicit `for`,
-`defined($_)`, `$i = $i + 1` on its own line) until the codegen is fixed. Check a regenerated
-golden by reading it, not by its passing.
+**How to apply:** owner (2026-12-16): the bootstrap Perl target was on no compile path, so it
+was deleted with its goldens, scripts and the codegen-harness built on it (chalk baba38524).
+Nothing to work around now. The lesson stands: check a regenerated golden by reading it, not
+by its passing.
