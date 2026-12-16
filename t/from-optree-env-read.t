@@ -34,6 +34,17 @@ subtest '$ENV{KEY} is an EnvRead node carrying the key (H3)' => sub {
         'no generic Subscript emitted for the %ENV read');
 };
 
+subtest '$ENV{KEY} reads the memory where it stands, as any hash read' => sub {
+    # %ENV is the world's: a call may set it (setenv, a tie). Without a memory
+    # input the read floated to its first pinned use -- in chalk, into an eval
+    # after it (`my $z = $ENV{K} // 0; eval { 7 / $z }`).
+    my $g = graph_of('sub { my $a = $ENV{CHALK_G7_TEST}; main::f(); my $b = $ENV{CHALK_G7_TEST}; $a . $b }');
+    my @env = grep { $_->operation eq 'EnvRead' } $g->nodes->@*;
+    is(scalar(@env), 2, 'a read after a call is another read, not the first one again');
+    ok(( !grep { !defined $_->mem_in } @env ), 'each read has a memory input');
+    isnt($env[0]->mem_in, $env[1]->mem_in, 'and they read different memory versions') if @env == 2;
+};
+
 subtest 'a non-ENV hash read stays a Subscript (teeth)' => sub {
     # A read of a genuine hash (a real container, not %ENV) must NOT become an
     # EnvRead -- only the %ENV stash triggers it.

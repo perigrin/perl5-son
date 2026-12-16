@@ -13340,8 +13340,12 @@ class SoN::FromOptree 0.01 {
                 && ($container->value // '') eq 'main::ENV'
                 && $index->isa('SoN::IR::Node::Constant')
                 && defined $index->value) {
+                # (a read of the world's %ENV where it stands, as any hash
+                # read: a call may set it; floating, it was read at its
+                # first pinned use, inside an eval after it)
                 my $node = $factory->make('EnvRead',
                     key   => $index->value,
+                    ( defined $sim->memory ? ( mem => $sim->memory ) : () ),
                     stamp => SoN::IR::Stamp->new(type => 'Str'));
                 $sim->push_node($node);
                 return ($op->next, 'handled');

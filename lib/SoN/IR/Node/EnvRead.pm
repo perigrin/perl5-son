@@ -7,9 +7,9 @@ use experimental 'class';
 use SoN::IR::Value;
 
 class SoN::IR::Node::EnvRead :isa(SoN::IR::Value) {
-    # Environment variable name (compile-time literal). Env writes are not
-    # modelled, so the read is constant per process and hash-consing two
-    # reads of the same key to one node is sound.
+    # Environment variable name (compile-time literal). The read takes the
+    # memory version where it stands (mem_in): a call may set %ENV, so two
+    # reads of one key are one node only at one memory version.
     field $key :param :reader;
 
     method operation() { 'EnvRead' }
