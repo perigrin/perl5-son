@@ -445,3 +445,4 @@
 - [A sort block in B::SoN's CHECK panicked](sort-block-in-check-panics.md) — 2026-12-16: `sort { $a->{fieldix} <=> ... }` at CHECK died "panic: pp_iter"; index by fieldix instead
 - [Bootstrap Perl-to-Perl codegen bugs](bootstrap-codegen-bugs.md) — 2026-12-16: regenerating MOP goldens showed postfix for -> while, bare defined quoted, $i++ -> $i += 1, repeated my $k; the target was then deleted (chalk baba38524)
 - [Every scalar container is one shape](every-scalar-container-is-one-shape.md) — 2026-12-16: chalk %Scalar = { %Slot, %Meta* }; every cell t2_mop_load can see must be one, the runtime's own ($@'s @t2_err) too, else exit 139
+- [The graph is described by the MOP](the-graph-is-described-by-the-mop.md) — 2026-12-16: every container has a metaclass; a store/read means its STORE/FETCH; specials are Impl metaclasses B::SoN emits; chalk only lowers (Chalk::Impl doing B::SoN's half was wrong); do not re-litigate settled design
