@@ -81,4 +81,22 @@ print h($g // "d"), "\n";
 P
 like refusal($mixed), qr/hands on as an SV/, 'a signature callee that also reads @_ whole after a store: still refused (perl prints z)';
 
+# FOUND SELF-HOSTING chalk's t/ (61 files): AuditProbe's `_one_line($1)`, a
+# signature callee that runs s/// -- its parameter holds $1's value before its
+# own match runs, so the callee's match cannot reach it. A later argument's
+# match still can.
+my $capture = <<'P';
+use v5.42.0;
+sub one ($s) { $s =~ s/\s+/ /g; return $s }
+print one($1), "\n" if "x: a  b" =~ /x: (.*)/;
+P
+is refusal($capture), '', 'a capture variable handed to a signature callee that matches: lowered (perl prints "a b")';
+
+my $capture_later = <<'P';
+use v5.42.0;
+sub two ($s, $t) { return "$s$t" }
+print two($1, ("q" =~ /(q)/ ? "y" : "n")), "\n" if "x: a" =~ /x: (.*)/;
+P
+like do { my $f = "$dir/cl.pl"; open my $fh, ">", $f or die; print $fh $capture_later; close $fh; scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null) }, qr/GAP: a (?:call's argument|list item) perl hands on as an SV/, '...but a later argument\'s match: still refused (perl prints qy)';
+
 done_testing;

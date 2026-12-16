@@ -29622,9 +29622,14 @@ class SoN::FromOptree 0.01 {
                 my $who = $at_entry ? 'a later argument'
                     : $real->{unknown} || !$real->{cvs}->@* ? 'a callee not known here'
                     : 'a callee reading @_ after a store: ' . join( ', ', map { eval { $_->GV->STASH->NAME . '::' . $_->GV->NAME } // '?' } $real->{cvs}->@* );
+                # (a callee taking its arguments at entry holds $1's value
+                # before its own match runs: only a later argument's match counts)
+                my $match = $at_entry
+                    ? ( grep( { $_->name =~ /\A(?:match|subst|split|entersub|entereval|dofile|require)\z/ } map { _subtree_ops($_) } @a[ $j + 1 .. $#a ] ) ? 1 : 0 )
+                    : $eff->[$j][1];
                 die "GAP: a call's argument perl hands on as an SV (" . $o->name . ") is read when the callee reads \@_, after"
                   . " the call or a later argument may store it ($who) -- not yet lowered\n"
-                    if _sv_may_be_stored( $cv, $o, $e, $eff->[$j][1] );
+                    if _sv_may_be_stored( $cv, $o, $e, $match );
             }
         }
         return;
