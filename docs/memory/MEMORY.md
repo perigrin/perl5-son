@@ -444,3 +444,4 @@
 - [Construction is a T1 concern](construction-is-a-t1-concern.md) — 2026-12-16: owner: K->new is a graph B::SoN builds from its MOP copy (NewObject, FieldInit); the Builder must not encode perl's construction, the loader must not invent facts (default_context comes from B::SoN)
 - [A sort block in B::SoN's CHECK panicked](sort-block-in-check-panics.md) — 2026-12-16: `sort { $a->{fieldix} <=> ... }` at CHECK died "panic: pp_iter"; index by fieldix instead
 - [Bootstrap Perl-to-Perl codegen bugs](bootstrap-codegen-bugs.md) — 2026-12-16: regenerating MOP goldens showed postfix for -> while, bare defined quoted, $i++ -> $i += 1, repeated my $k; the target was then deleted (chalk baba38524)
+- [Every scalar container is one shape](every-scalar-container-is-one-shape.md) — 2026-12-16: chalk %Scalar = { %Slot, %Meta* }; every cell t2_mop_load can see must be one, the runtime's own ($@'s @t2_err) too, else exit 139
