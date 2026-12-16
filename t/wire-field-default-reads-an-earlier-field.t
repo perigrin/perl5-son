@@ -22,14 +22,15 @@ sub wire_for ($src, $name) {
 # `field $b = $a * 3` is this object's. B::SoN said such a default was
 # unmodeled, and chalk refused the class.
 for my $case (
-    [ 'class K { field $a :param = 2; field $b = $a * 3; method b { $b } }', 'scalar', 1, '$a' ],
-    [ 'class K { field $l :param = []; field %r = map { ($_ => 1) } $l->@*; method r { %r } }', 'map', 1, '$l' ],
+    [ 'class K { field $a :param = 2; field $b = $a * 3; method b { $b } }', 'scalar', 1, '$a', 'scalar' ],
+    [ 'class K { field $l :param = []; field %r = map { ($_ => 1) } $l->@*; method r { %r } }', 'map', 1, '$l', 'list' ],
 ) {
-    my ($src, $name, $ix, $reads) = @$case;
+    my ($src, $name, $ix, $reads, $context) = @$case;
     my $w = wire_for($src, $name);
     my ($f) = grep { $_->{fieldix} == $ix } $w->{classes}{K}{fields}->@*;
     ok !$f->{default_unmodeled}, "$name: the default is modeled";
     ok $f->{has_default}, "$name: the field has its default";
+    is $f->{default_context}, $context, "$name: perl runs it in $context context";
     my $g = $w->{methods}{ $f->{default_ref} // '' };
     ok $g, "$name: the default is a graph" or next;
     my @fa = grep { $_->{op} eq 'FieldAccess' } $g->{nodes}->@*;

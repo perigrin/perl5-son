@@ -7920,9 +7920,19 @@ class SoN::FromOptree 0.01 {
                     unless $n && $n->isa('SoN::IR::Node::Constant');
                 return $n->value;
             };
+            # (an argument handed as its place -- perl's alias -- is read for
+            # its value where it stands: initfield takes values, binds none)
+            my $val = sub ($n) {
+                return $n unless blessed($n) && $n->can('place') && $n->place;
+                die "GAP: SoN::Construct::$what of a place not a lexical\n" unless $n isa SoN::IR::Node::LexicalAccess;
+                my $r = $factory->make('LexicalAccess', targ => $n->targ, sigil => $n->sigil, symbol => $n->symbol,
+                    ( $n->shared ? ( shared => 1 ) : () ));
+                $r->set_mem_in( $sim->memory ) if !defined $r->mem_in && defined $sim->memory;
+                return $r;
+            };
             my $node = $what eq 'new_object'
                 ? $factory->make('NewObject', class_name => $lit->( $args->[0] ))
-                : $factory->make('FieldInit', inputs => [ $args->[0], $args->[3] ],
+                : $factory->make('FieldInit', inputs => [ $val->( $args->[0] ), $val->( $args->[3] ) ],
                     field_stash => $lit->( $args->[1] ), field_index => $lit->( $args->[2] ));
             _pin($sim, $node, 1);   # (a version: it writes the object)
             _call_memory_barrier($sim, $node, $ctx);

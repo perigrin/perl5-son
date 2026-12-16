@@ -2912,7 +2912,7 @@ sub _emit_constructors {
             $k->declare_field( $f->{name}, sigil => $sigil, fieldix => $f->{fieldix},
                 ( $f->{is_param} ? ( param_name => $f->{param_name} ) : () ),
                 ( $f->{has_default} ? ( initializer => SoN::MOP::Phaser::FieldInit->new(
-                    graph => $f->{default_ref}, context => $sigil eq '$' ? 'scalar' : 'list' ) ) : () ),
+                    graph => $f->{default_ref}, context => $f->{default_context} ) ) : () ),
                 default_unmodeled => $f->{default_unmodeled} ? 1 : 0 );
         }
         my @adj = ( $c->{adjusts} // [] )->@*;
@@ -4220,6 +4220,8 @@ sub _wire_field_defaults {
             $graphs->{$key}   = $g;
             $f->{has_default} = 1;
             $f->{default_ref} = $key;
+            # (perl runs it in the field's context: a list for an @ or % field)
+            $f->{default_context} = substr( $f->{name}, 0, 1 ) eq '$' ? 'scalar' : 'list';
             # Typed by what `:param` admits, as a constant default is below:
             # the graph's value is no promise about a caller's argument.
             # AN AGGREGATE FIELD IS ITS SIGIL: `field %items = (...)` returns a
@@ -4320,6 +4322,8 @@ sub _wire_field_defaults {
         $graphs->{$key} = SoN::IR::Graph->new( start => $start, returns => [$ret] );
         $f->{has_default} = 1;
         $f->{default_ref} = $key;
+        # (perl runs it in the field's context: a list for an @ or % field)
+        $f->{default_context} = substr( $f->{name}, 0, 1 ) eq '$' ? 'scalar' : 'list';
         # A DEFAULT TYPES A FIELD ONLY WHEN NOTHING OUTSIDE CAN WRITE IT.
         #
         # `field $v :param = 0` recorded Int from the default. That is a true

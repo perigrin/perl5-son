@@ -25,7 +25,7 @@ class SoN::MOP::ConstructGraph {
     # % field's list made into its new aggregate (a reference to it).
     method _init ($f) {
         my $call = $f->initializer->graph . '($self)';
-        return $f->sigil eq '$' ? "scalar($call)" : $f->sigil eq '@' ? "[ $call ]" : "+{ $call }";
+        return $f->initializer->context eq 'scalar' ? "scalar($call)" : $f->sigil eq '@' ? "[ $call ]" : "+{ $call }";
     }
 
     method field_param_or_init ($f) {
@@ -35,7 +35,9 @@ class SoN::MOP::ConstructGraph {
 
     method field_param_or_die ($f) {
         my $p = _q( $f->param_name );
-        push @src, "    die sprintf(qq{Required parameter '%s' is missing for \"%s\" constructor at %s line %d.\\n}, $p, \$class, (caller(0))[1, 2]) unless exists \$args{$p};";
+        # (perl names the class the field is of: a parent's, for its own)
+        my ( $pn, $cn ) = ( $f->param_name, $f->class->name );
+        push @src, "    unless (exists \$args{$p}) { my (undef, \$file, \$line) = caller(0); die qq{Required parameter '$pn' is missing for \"$cn\" constructor at \$file line \$line.\\n} }";
         $self->_set($f, "delete \$args{$p}");
     }
 
@@ -48,7 +50,8 @@ class SoN::MOP::ConstructGraph {
     method adjust ($blk, $i) { push @src, '    ' . $blk->graph . '($self);' }
 
     method no_other_params () {
-        push @src, '    die sprintf(qq{Unrecognized parameters for "%s" constructor: %s at %s line %d.\n}, $class, join(", ", keys %args), (caller(0))[1, 2]) if %args;';
+        my $cn = $class->name;
+        push @src, "    if (%args) { my (undef, \$file, \$line) = caller(0); my \$names = join(', ', keys %args); die qq{Unrecognized parameters for \"$cn\" constructor: \$names at \$file line \$line.\\n} }";
     }
 
     method refuse ($why) { die "GAP: ${\ $class->name }'s constructor: $why\n" }
