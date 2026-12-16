@@ -8100,6 +8100,7 @@ class SoN::FromOptree 0.01 {
                     inputs           => [$init], mem => $sim->memory,
                     cell_name        => $cap->{spelled} // $cap->{name},
                     captured_written => $cap->{written},
+                    fresh_each_pass  => $cap->{fresh_each_pass} ? 1 : 0,
                     stamp            => SoN::IR::Stamp->new(type => 'Ref'));
 
                 # The allocation is a memory effect: it must be ordered
@@ -12235,15 +12236,15 @@ class SoN::FromOptree 0.01 {
             }
             my @captures = $name eq 'padcv' ? () : _anoncode_capture_info($cv, $op);
 
-            # A CLOSURE BUILT ONCE PER PASS keeps that pass's variable, and
-            # the lifted body reads one: every closure read the last pass
-            # (`for my $i (1..3) { my $j = $i; push @a, sub { $j } }` -- perl's
-            # $a[1]->() is 2, emitted 3).
-            if (my @renewed = _captures_renewed_per_pass($cv, $op, @captures)) {
-                die "GAP: an anonymous sub closing over " . join(', ', @renewed)
-                  . " is not yet lowered -- it is built once per pass of a loop"
-                  . " that gives it a fresh variable, and its lifted body reads"
-                  . " one\n";
+            # A CLOSURE BUILT ONCE PER PASS keeps that pass's variable
+            # (`for my $i (1..3) { my $j = $i; push @a, sub { $j } }`: perl's
+            # $a[1]->() is 2): its cell is said to be made anew each pass
+            # (MakeCell fresh_each_pass), as the variable is -- a consumer
+            # keeping the cell as the variable's own storage keeps one per pass.
+            # (Read by name, every closure once read the last pass: 3, not 2.)
+            {
+                my %renewed = map { ( $_ => 1 ) } _captures_renewed_per_pass($cv, $op, @captures);
+                $_->{fresh_each_pass} = 1 for grep { $renewed{ $_->{name} } } @captures;
             }
 
             # A CAPTURED FIELD IS NO CELL. It belongs to the instance the

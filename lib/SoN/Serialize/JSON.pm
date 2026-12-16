@@ -171,6 +171,7 @@ sub _extract_fields ($node, $id_remap) {
             # consumer reads true/false rather than 1/"".
             captured_written =>
                 ( $node->captured_written ? JSON::PP::true : JSON::PP::false ),
+            ( $node->fresh_each_pass ? ( fresh_each_pass => JSON::PP::true ) : () ),
         };
     }
     if ($op eq 'CellParam') {

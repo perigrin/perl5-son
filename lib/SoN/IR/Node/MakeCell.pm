@@ -32,6 +32,9 @@ class SoN::IR::Node::MakeCell :isa(SoN::IR::Value) {
 
     field $cell_name        :param :reader = undef;
     field $captured_written :param :reader = 0;
+    # THE VARIABLE IS ONE ITS LOOP RENEWS EACH PASS (`my $y` in the body), so
+    # each pass's cell is that pass's variable, never the next one's.
+    field $fresh_each_pass  :param :reader = 0;
     field $cell_id          :reader;
 
     ADJUST { $cell_id = $cell_counter++; }
