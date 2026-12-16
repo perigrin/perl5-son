@@ -10,6 +10,9 @@ use Exporter 'import';
 our @EXPORT_OK = qw(to_json);
 
 use JSON::PP ();
+# (loaded with B::SoN, before the program: a program may leave the modules
+# an encoder needs, such as Carp, unusable by the time it has compiled)
+use Sereal::Encoder ();
 use Scalar::Util qw(blessed);
 use SoN::Promote ();
 
@@ -803,7 +806,6 @@ sub to_json (@args) {
 # shared hash keys and no deduped strings, so no COPY, REFP or ALIAS. A JSON
 # boolean is perl's own boolean here, which Sereal writes as a boolean.
 sub to_sereal (@args) {
-    require Sereal::Encoder;
     state $encoder = Sereal::Encoder->new( { protocol_version => 5, canonical => 1, no_shared_hashkeys => 1,
         dedupe_strings => 0, aliased_dedupe_strings => 0, compress => 0 } );
     return $encoder->encode( _perl_booleans( wire_data(@args) ) );

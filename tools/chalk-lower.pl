@@ -1,5 +1,5 @@
 #!/usr/bin/perl
-# ABOUTME: Lower one B::SoN wire JSON's program graph to LLVM IR through chalk's
+# ABOUTME: Lower one B::SoN wire's (Sereal or JSON) program graph to LLVM IR through chalk's
 # ABOUTME: pipeline; a worker for corpus-llvm-roundtrip.pl, run with chalk's lib on @INC.
 #
 #   perl -I$CHALK/lib -I$CHALK/t/lib tools/chalk-lower.pl IN.json OUT.ll

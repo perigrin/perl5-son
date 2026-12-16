@@ -66,14 +66,14 @@ printf "cases: %d\n", scalar @cases;
 sub run_case ($id, $c) {
     my $base = "$dir/c$id";
     open my $o, '>', "$base.pl" or die $!; print $o $c->{src}; close $o;
-    qx($^X -I$FindBin::Bin/../lib -MO=-q,SoN,json,not_package=SoN$WIRE $base.pl > $base.json 2> $base.err);
+    qx($^X -I$FindBin::Bin/../lib -MO=-q,SoN,sereal,not_package=SoN$WIRE $base.pl > $base.srl 2> $base.err);
     # A PROGRAM THE PRODUCER REFUSES is skipped, and B::SoN says why on
     # stderr: a refusal by name, so a GAP with that reason -- not the load
     # failure chalk reports for a graph set with no program in it.
     my ($refused) = do { local (@ARGV, $/) = "$base.err"; -e "$base.err" ? <> : '' }
         =~ /skipped main::__PROGRAM__: (GAP: .*)/;
-    return ('NOJSON', 'B::SoN produced no graph') unless -s "$base.json";
-    my $why = qx(timeout $timeout $^X -I$snap/lib -I$snap/t/lib $FindBin::Bin/chalk-lower.pl $base.json $base.ll 2>/dev/null);
+    return ('NOJSON', 'B::SoN produced no graph') unless -s "$base.srl";
+    my $why = qx(timeout $timeout $^X -I$snap/lib -I$snap/t/lib $FindBin::Bin/chalk-lower.pl $base.srl $base.ll 2>/dev/null);
     chomp $why;
     if ($?) {
         return ('GAP', $1)       if $why =~ /^LOAD: ((?:from_json failed: )?GAP:.*)/;
