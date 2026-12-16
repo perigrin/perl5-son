@@ -8,6 +8,7 @@ package SoN::FromOptree::ModSets;
 
 use B;
 use B::Op_private;
+use mro ();
 use B::SoN::EffectTable;
 
 # WHY. perl pushes an element operand as the element itself, so the op that
@@ -337,6 +338,28 @@ sub _stores ( $cv, $o ) {
 
 # _user_subs() -> { name => [ B::CV ] }: the subs of the program and the
 # modules it follows, by their name (a method call is dispatched by name).
+# closed_method($class, $name) -> "Pkg::name" of the one sub `$self->name`
+# can reach in a method of $class: no class has $class for a parent and none
+# can be made later (no string eval, no store into an @ISA), and the sub
+# found is the program's. undef otherwise.
+sub closed_method ( $class, $name ) {
+    my $subs = _user_subs();
+    state %open;
+    my $made_later = $open{ Scalar::Util::refaddr($subs) } //= do {
+        my $main = B::main_cv();
+        my @code = ( [ $main, B::main_root() ], map { [ $_, _root($_) ] } map { @$_ } values %$subs );
+        my $isa = sub ( $cv, $o ) { my $gv = eval { _fo('_op_gv')->( $cv, $o ) }; $gv && $$gv && $gv->NAME eq 'ISA' };
+        ( grep { my ( $cv, $root ) = @$_;
+                 $root && $$root && grep { $_->name eq 'entereval' || $_->name eq 'gv' && $isa->( $cv, $_ ) } _fo('_subtree_ops')->($root) } @code ) ? 1 : 0;
+    };
+    return undef if $made_later;
+    return undef if grep { $_ ne $class } mro::get_isarev($class)->@*;
+    my $code = $class->can($name) or return undef;
+    my $c = B::svref_2object($code);
+    return undef unless grep { $$_ == $$c } ( $subs->{$name} // [] )->@*;
+    return $c->GV->STASH->NAME . '::' . $c->GV->NAME;
+}
+
 sub _user_subs () {
     return $BY_NAME if $BY_NAME;
     my %by;

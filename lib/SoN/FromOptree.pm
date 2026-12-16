@@ -7810,7 +7810,18 @@ class SoN::FromOptree 0.01 {
             # A constructor (Class->new) returns the constructed object
             # instance; stamp it Object so the shape/repr contract holds.
             my $ctor = defined $class_name && $pending_method eq 'new';
-            my $node = $factory->make('Call',
+            # `$self->m` IN A CLOSED CLASS (nothing subclasses it, nothing can
+            # make a class later) reaches one sub: a direct call of it, whose
+            # graph says its count (Chalk::CodeGen::Pipeline::_run's exits).
+            my $direct = defined $self_class && !$ctor
+                && do { no strict 'refs'; defined &SoN::ClassAux::is_class && SoN::ClassAux::is_class(\%{"${self_class}::"}) }
+                ? SoN::FromOptree::ModSets::closed_method( $self_class, $pending_method ) : undef;
+            my $node = defined $direct ? $factory->make('Call',
+                inputs        => \@call_inputs,
+                dispatch_kind => 'direct',
+                name          => $direct,
+                want          => _want_of($op),
+            ) : $factory->make('Call',
                 inputs        => \@call_inputs,
                 dispatch_kind => 'method',
                 name          => $pending_method,
