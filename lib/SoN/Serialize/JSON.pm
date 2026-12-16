@@ -770,7 +770,55 @@ sub _serialize_graph ($graph) {
 # -----------------------------------------------------------------------
 # to_json(\%named_graphs) — serialize named graphs to a JSON string.
 # -----------------------------------------------------------------------
-sub to_json ($named_graphs, $classes = undef, $data_section = undef,
+# to_json(...) -> the wire as JSON text (UTF-8 bytes); wire_data's arguments.
+sub to_json (@args) {
+    my $data = wire_data(@args);
+    # ->utf8 BECAUSE THE WIRE IS BYTES AND THE VALUES ARE CHARACTERS.
+    # Without it `encode` returns a character string, and printing that to a
+    # non-`:utf8` handle writes each character's low byte -- so a string
+    # Constant holding anything above U+007F reached the wire as a raw byte,
+    # inside JSON every consumer assumes is UTF-8. Measured: 4 of 34 corpus
+    # files emitted a wire Python's json.load refuses outright, while perl's
+    # decoder accepted it, which is why the producer writing and reading its
+    # own wire never noticed.
+    #
+    # The values here are ALREADY CHARACTERS -- measured, both a "café"
+    # literal and a high-byte string arrive with utf8_flag=ON -- so this
+    # encodes once rather than twice, and the round trip returns the original
+    # string exactly.
+    #
+    # NOT ->ascii, which is equally correct and optimises for the pathological
+    # case: it escapes every non-ASCII character, so "café" becomes
+    # "caf\u00e9" and the wire grows ~60% for any program containing ordinary
+    # Unicode. Four corpus files carry raw high bytes; far more will one day
+    # carry text. See docs/plans/2026-09-13-the-wire-is-not-valid-utf8.md,
+    # which also records the measurement I first got backwards.
+    return JSON::PP->new->canonical->pretty->utf8->encode($data);
+}
+
+# to_sereal(...) -> the same wire as a Sereal document; wire_data's arguments.
+#
+# THE SUBSET CHALK'S DECODER READS (Chalk::Sereal::Decoder): protocol v5,
+# uncompressed; canonical (keys sorted: the same wire is the same bytes); no
+# shared hash keys and no deduped strings, so no COPY, REFP or ALIAS. A JSON
+# boolean is perl's own boolean here, which Sereal writes as a boolean.
+sub to_sereal (@args) {
+    require Sereal::Encoder;
+    state $encoder = Sereal::Encoder->new( { protocol_version => 5, canonical => 1, no_shared_hashkeys => 1,
+        dedupe_strings => 0, aliased_dedupe_strings => 0, compress => 0 } );
+    return $encoder->encode( _perl_booleans( wire_data(@args) ) );
+}
+
+# _perl_booleans($data) -- a copy with each JSON::PP boolean made perl's own.
+sub _perl_booleans ($d) {
+    return [ map { _perl_booleans($_) } @$d ] if ref $d eq 'ARRAY';
+    return { map { ( $_ => _perl_booleans( $d->{$_} ) ) } keys %$d } if ref $d eq 'HASH';
+    return $d ? builtin::true : builtin::false if ref $d eq 'JSON::PP::Boolean';
+    return $d;
+}
+
+# wire_data(...) -> the wire as a perl structure, promoted, ready to encode.
+sub wire_data ($named_graphs, $classes = undef, $data_section = undef,
              $phase_blocks = [], $modules = [], $graph_module = {}, $refused = {},
              $dowarn = undef, $start_up = undef) {
     my %methods;
@@ -840,28 +888,7 @@ sub to_json ($named_graphs, $classes = undef, $data_section = undef,
     # THE PROMOTION PASS (design B): every graph is here; turn each place the
     # wire proves private back into a value, marked for the verifier.
     SoN::Promote::promote($data);
-
-    # ->utf8 BECAUSE THE WIRE IS BYTES AND THE VALUES ARE CHARACTERS.
-    # Without it `encode` returns a character string, and printing that to a
-    # non-`:utf8` handle writes each character's low byte -- so a string
-    # Constant holding anything above U+007F reached the wire as a raw byte,
-    # inside JSON every consumer assumes is UTF-8. Measured: 4 of 34 corpus
-    # files emitted a wire Python's json.load refuses outright, while perl's
-    # decoder accepted it, which is why the producer writing and reading its
-    # own wire never noticed.
-    #
-    # The values here are ALREADY CHARACTERS -- measured, both a "café"
-    # literal and a high-byte string arrive with utf8_flag=ON -- so this
-    # encodes once rather than twice, and the round trip returns the original
-    # string exactly.
-    #
-    # NOT ->ascii, which is equally correct and optimises for the pathological
-    # case: it escapes every non-ASCII character, so "café" becomes
-    # "caf\u00e9" and the wire grows ~60% for any program containing ordinary
-    # Unicode. Four corpus files carry raw high bytes; far more will one day
-    # carry text. See docs/plans/2026-09-13-the-wire-is-not-valid-utf8.md,
-    # which also records the measurement I first got backwards.
-    return JSON::PP->new->canonical->pretty->utf8->encode($data);
+    return $data;
 }
 
 # _json_booleans($data) -- copy a structure, re-typing the known boolean keys

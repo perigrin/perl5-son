@@ -1,5 +1,5 @@
 # ABOUTME: Perl compiler backend that dumps SoN IR graphs.
-# ABOUTME: Usage: perl -MO=SoN file.pm (text) or perl -MO=SoN,json file.pm (JSON).
+# ABOUTME: Usage: perl -MO=SoN file.pm (text), perl -MO=SoN,json file.pm (JSON) or -MO=SoN,sereal (Sereal).
 
 package B::SoN;
 
@@ -253,6 +253,7 @@ sub compile {
     my @opts   = @_;
     my $format = 'text';
     $format    = 'json' if grep { $_ eq 'json' } @opts;
+    $format    = 'sereal' if grep { $_ eq 'sereal' } @opts;
     # THE WIRE IS VERSION 2 (docs/plans/2026-11-20-wire-v2.md, stage 6). `wire=2`
     # names it and changes nothing; any other `wire=` asks for a wire this
     # producer no longer writes, and is refused rather than answered with v2.
@@ -314,7 +315,7 @@ sub compile {
             map { $_ => ( $LOADED_KEYS{$_} ? undef : 1 ) } keys %main::;
         my ( $graphs, $classes, $phases ) = _translate_program($filter);
 
-        if ( $format eq 'json' ) {
+        if ( $format eq 'json' || $format eq 'sereal' ) {
             my $mods = _followed_modules();
             # (WHICH SUBS CODE THE WIRE CANNOT SEE MAY CALL -- a code value, a
             # dynamic method -- for the promotion pass's P2: such a sub may be
@@ -325,7 +326,8 @@ sub compile {
                 ( $name => ( $name =~ /__ANON__|__PROGRAM__|__SORTCMP__/ || !defined &{$name} ) ? 1
                     : SoN::FromOptree::ModSets::may_be_called_unknown( B::svref_2object( \&{$name} ) ) ? 1 : 0 )
             } keys %$graphs;
-            print to_json( $graphs, $classes, _data_section(),
+            binmode STDOUT if $format eq 'sereal';
+            print +( $format eq 'sereal' ? \&SoN::Serialize::JSON::to_sereal : \&to_json )->( $graphs, $classes, _data_section(),
                 $phases,
                 [ map { { name => $_, file => $mods->{$_} } } sort keys %$mods ],
                 _graph_modules($graphs), \%REFUSED, \%switch, $START_UP );
