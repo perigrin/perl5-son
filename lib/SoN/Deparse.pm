@@ -307,6 +307,9 @@ class SoN::Deparse 0.01 {
         # else is emitted fully qualified.
         my %in = (BEGIN => 'main', END => 'main');
         for my $block (($data->{phase_blocks} // [])->@*) {
+            # (B::SoN's store of a followed module's file lexicals: the
+            # emitted `use` runs the module, which sets them itself)
+            next if $block->{phase} eq 'BEGIN' && grep { _module_file_lexical($_) } ( $block->{nodes} // [] )->@*;
             my $text = eval { $self->_emit_phase_block($block->{phase}, $block) };
             if (!defined $text) { $gap = $@ || "failed to render a $block->{phase} block"; return undef }
             # `use bytes` IS LEXICAL, and hoisted here it covered the whole
@@ -619,6 +622,8 @@ class SoN::Deparse 0.01 {
                 # program body, and must see the one variable.
                 if (($n->{op} // '') eq 'LexicalAccess'
                         && ($n->{fields} // {})->{shared}) {
+                    # (a followed module's: the module's own, not the program's)
+                    next if _module_file_lexical($n);
                     my $v = ($n->{fields}{sigil} // '$') . $n->{fields}{symbol};
                     $out .= sprintf("my %s;\n", $v) unless $cell_slots{$v}++;
                     next;
@@ -1098,6 +1103,14 @@ class SoN::Deparse 0.01 {
             }
         }
         return $out;
+    }
+
+    # _module_file_lexical($node) -> true for a LexicalAccess of a followed
+    # module's file lexical (B::SoN's `file` its path; 1 is the program's).
+    sub _module_file_lexical ($n) {
+        return 0 unless ( $n->{op} // '' ) eq 'LexicalAccess';
+        my $f = ( $n->{fields} // {} )->{file};
+        return $f && $f ne '1' ? 1 : 0;
     }
 
     # A BEGIN or END block: the same body rendering as a sub, under the phase
