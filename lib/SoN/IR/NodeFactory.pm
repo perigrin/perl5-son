@@ -545,7 +545,7 @@ class SoN::IR::NodeFactory {
             # A CALL TO A SUB says where it is: what `caller` in the callee
             # answers, and (a method call) what perl's message names.
             $node->set_site($SoN::IR::NodeFactory::SITE->@*)
-                if $op_name eq 'Call' && ( $args{dispatch_kind} // '' ) =~ /\A(?:method|direct|indirect)\z/
+                if $op_name eq 'Call' && ( $args{dispatch_kind} // '' ) =~ /\A(?:method|dynamic_method|direct|indirect)\z/
                 && $SoN::IR::NodeFactory::SITE;
             $cache{$id} = $node;
             return $node;
