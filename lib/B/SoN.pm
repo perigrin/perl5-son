@@ -10,6 +10,8 @@ use B qw(svref_2object);
 use JSON::PP ();
 use Scalar::Util ();
 use SoN::FromOptree;
+use SoN::MOP;
+use SoN::MOP::ConstructGraph;
 use SoN::Render::Text;
 use SoN::Serialize::JSON qw(to_json);
 use SoN;
@@ -935,6 +937,7 @@ sub _discover_and_translate {
     _emit_referenced_classes( \%graphs, \%classes, $filter ) if $filter;
     _record_plain_parents( \%graphs, \%classes );
     _record_main_package( \%classes );
+    _emit_constructors( \%graphs, \%classes );
 
     # AN ANON SUB'S BODY IS ITS OWN GRAPH, beside every other sub in %graphs
     # rather than nested inside the AnonSub node -- a nested graph has no
@@ -2890,6 +2893,53 @@ sub _emit_referenced_classes {
 # (%LOADED_KEYS: SIG, INC, STDOUT, ...) is symbols_unknown: plain perl may or
 # may not have it, so its record claims neither. A consumer reads main's
 # stash from this, as it reads any package's subs from its record.
+# _emit_constructors($graphs, $classes) — each class's constructor, K::new,
+# as a graph: SoN::MOP's construction protocol (T1's, the same as chalk's)
+# over the class records, written as perl by SoN::MOP::ConstructGraph and
+# translated as any sub is. The class record names it (constructor).
+sub _emit_constructors {
+    my ( $graphs, $classes ) = @_;
+    my $mop = SoN::MOP->new;
+    for my $name ( sort keys %$classes ) {
+        my $c = $classes->{$name};
+        my $k = $mop->declare_class( $name, parent_name => $c->{parent}, is_class => $c->{is_class} ? 1 : 0,
+            methods => scalar keys( ( $c->{methods} // {} )->%* ) );
+        my @fs;
+        $fs[ $_->{fieldix} ] = $_ for ( $c->{fields} // [] )->@*;
+        @fs = grep { defined } @fs;
+        for my $f (@fs) {
+            my $sigil = substr $f->{name}, 0, 1;
+            $k->declare_field( $f->{name}, sigil => $sigil, fieldix => $f->{fieldix},
+                ( $f->{is_param} ? ( param_name => $f->{param_name} ) : () ),
+                ( $f->{has_default} ? ( initializer => SoN::MOP::Phaser::FieldInit->new(
+                    graph => $f->{default_ref}, context => $sigil eq '$' ? 'scalar' : 'list' ) ) : () ),
+                default_unmodeled => $f->{default_unmodeled} ? 1 : 0 );
+        }
+        my @adj = ( $c->{adjusts} // [] )->@*;
+        for my $g (@adj) { $k->declare_adjust( graph => $g ) }
+    }
+    for my $k ( $mop->classes ) {
+        next unless $classes->{ $k->name }{is_class};
+        my $key = $k->name . '::new';
+        try {
+            my $src = SoN::MOP::ConstructGraph->new( class => $k )->source;
+            my $cv  = eval "package SoN::Construct::Src; no strict; no warnings; $src" or die $@;
+            $graphs->{$key} = SoN::FromOptree->translate($cv);
+            $classes->{ $k->name }{constructor} = $key;
+        }
+        catch ($e) {
+            ( my $why = $e ) =~ s/\n.*//s;
+            $START_UP //= "GAP: " . $k->name . "'s constructor is refused ($why) -- not yet lowered";
+        }
+    }
+    return;
+}
+
+# The constructor's two steps of its own, translated to NewObject and
+# FieldInit (SoN::FromOptree); never run.
+sub SoN::Construct::new_object { die "SoN::Construct::new_object is a node, not a sub\n" }
+sub SoN::Construct::field_init { die "SoN::Construct::field_init is a node, not a sub\n" }
+
 sub _record_main_package {
     my ($classes) = @_;
     no strict 'refs';

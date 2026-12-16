@@ -424,6 +424,12 @@ sub _extract_fields ($node, $id_remap) {
     if ($op eq 'EnvRead') {
         return { key => $node->key };
     }
+    if ($op eq 'NewObject') {
+        return { class_name => $node->class_name };
+    }
+    if ($op eq 'FieldInit') {
+        return { field_index => $node->field_index, field_stash => $node->field_stash };
+    }
     if ($op eq 'SubDefined') {
         return { name => $node->name, answer => ( $node->answer ? 1 : 0 ), unless => [ $node->unless->@* ] };
     }

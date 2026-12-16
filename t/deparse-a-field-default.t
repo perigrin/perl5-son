@@ -143,15 +143,18 @@ class K { field @l = ([1], { a => 2 }, 3); method g { scalar(@l) . $l[0][0] . $l
 print K->new->g, "\n";
 SRC
 
-# A DEFAULT THAT READS AN EARLIER FIELD -- or any lexical -- reaches outside
-# its own graph, which has no edge to it. Refused by name, not emitted
-# reading an undeclared variable.
-for my $case (
-    [ 'an earlier field', <<'SRC', qr/GAP: the default of field `\$b` in class K/ ],
+# A DEFAULT THAT READS AN EARLIER FIELD reads it from the object (its graph's
+# FieldAccess), as perl's initfields does: it round-trips.
+round_trips(<<'SRC', 'a default that reads an earlier field');
 use v5.42; use experimental 'class';
 class K { field $a = 1; field $b = $a + 1; method b { $b } }
 print K->new->b, "\n";
 SRC
+
+# A DEFAULT THAT READS ANY OTHER LEXICAL reaches outside its own graph, which
+# has no edge to it. Refused by name, not emitted reading an undeclared
+# variable.
+for my $case (
     [ 'a file lexical', <<'SRC', qr/GAP: the default of field `\$b` in class K/ ],
 use v5.42; use experimental 'class';
 my $base = 5;

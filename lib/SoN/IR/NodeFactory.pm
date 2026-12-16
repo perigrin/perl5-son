@@ -94,6 +94,8 @@ use SoN::IR::Node::ReadOnly;
 use SoN::IR::Node::RegexCapture;
 use SoN::IR::Node::Print;
 use SoN::IR::Node::EnvRead;
+use SoN::IR::Node::NewObject;
+use SoN::IR::Node::FieldInit;
 use SoN::IR::Node::SubDefined;
 use SoN::IR::Node::TryCatch;
 use SoN::IR::Node::PostfixDeref;
@@ -136,6 +138,7 @@ my %DATA_CLASSES = map { $_ => "SoN::IR::Node::$_" } qw(
     ExpressionList
     Start MemStart Return Unwind
     Coerce Copy ReadOnly AliasList
+    NewObject FieldInit
 );
 
 # CFG ops that are NEVER hash-consed via make_cfg (each call allocates fresh).

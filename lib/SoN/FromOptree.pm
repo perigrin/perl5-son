@@ -1951,14 +1951,17 @@ class SoN::FromOptree 0.01 {
             && ${ $op->first } && $op->first->name eq 'pushmark';
         my $graph = _translate_from($cv, $start, stop => $stop,
             ($list ? (list => 1) : ()));
-        _refuse_outer_reach($graph, $cv, $start, $stop, 'a field default');
+        # AN EARLIER FIELD IS THIS OBJECT'S: perl runs a default with the
+        # fields before it set, so its FieldAccess reads the object being
+        # built (a consumer runs the default as a method of it).
+        _refuse_outer_reach($graph, $cv, $start, $stop, 'a field default', {}, 1);
         return $graph;
     }
 
     # _refuse_outer_reach($graph, $cv, $start, $stop, $what) -- die unless a
     # body walked from $start (to $stop) in $cv's pad reaches nothing of the
     # enclosing scope.
-    sub _refuse_outer_reach ($graph, $cv, $start, $stop, $what_body, $file_shared = {}) {
+    sub _refuse_outer_reach ($graph, $cv, $start, $stop, $what_body, $file_shared = {}, $fields_ok = 0) {
         # A COMPARATOR BLOCK SHARES ITS ENCLOSING SUB'S PAD, but its body is a
         # graph of its own. A lexical the block declares is bound inside it;
         # one declared OUTSIDE arrives as a LexicalAccess (or a FieldAccess) with
@@ -1971,6 +1974,7 @@ class SoN::FromOptree 0.01 {
                 && ($n->sigil // '') =~ /\A[\@%]\z/;
             # A FILE LEXICAL A CODE BLOCK SHARES is the program's, by name.
             next if $n->isa('SoN::IR::Node::LexicalAccess') && $n->shared && $file_shared->{ $n->targ };
+            next if $fields_ok && $n->isa('SoN::IR::Node::FieldAccess');
             my $what =
                 $n->isa('SoN::IR::Node::LexicalAccess')
                     ? 'a lexical of its enclosing scope ('
@@ -1998,7 +2002,7 @@ class SoN::FromOptree 0.01 {
                 && ($_->sigil // '') =~ /\A[\@%]\z/
         } $graph->nodes->@*;
         $shared{$_} = 1 for keys %$file_shared;
-        if (defined(my $name = _outer_pad_in_chain($cv, $start, $stop, \%shared))) {
+        if (defined(my $name = _outer_pad_in_chain($cv, $start, $stop, \%shared, $fields_ok))) {
             die "GAP: $what_body that writes a lexical of its"
               . " enclosing scope ($name) is not yet lowered -- the body graph"
               . " has no edge to that variable\n";
@@ -2010,7 +2014,7 @@ class SoN::FromOptree 0.01 {
     # from $start uses without declaring it (`my`), or undef. Follows ->other
     # as well as ->next, so a statement behind an `if` is seen. A chain that
     # runs on past its body (a s///ge replacement) ends at $stop.
-    sub _outer_pad_in_chain ($cv, $start, $stop = undef, $shared = {}) {
+    sub _outer_pad_in_chain ($cv, $start, $stop = undef, $shared = {}, $fields_ok = 0) {
         my (%seen, %mine, @used);
         # A SHARED AGGREGATE is the enclosing scope's own variable, read and
         # written by name in both graphs: no edge is missing.
@@ -2025,7 +2029,8 @@ class SoN::FromOptree 0.01 {
             # old op type.
             if    (_declares_lexical($o)) { $mine{ $o->targ } = 1 }
             elsif ($o->name ne 'null' && $o->can('targ') && $o->targ
-                   && _padname($cv, $o->targ) =~ /\A[\$\@%]\w/) {
+                   && _padname($cv, $o->targ) =~ /\A[\$\@%]\w/
+                   && !( $fields_ok && _is_field_targ($cv, $o->targ) )) {
                 push @used, $o->targ;
             }
             push @todo, $o->next;
@@ -2033,6 +2038,12 @@ class SoN::FromOptree 0.01 {
         }
         my ($outer) = grep { !$mine{$_} } @used;
         return defined $outer ? _padname($cv, $outer) : undef;
+    }
+
+    # _is_field_targ($cv, $targ) -- true when $cv's pad entry $targ is a field.
+    sub _is_field_targ ($cv, $targ) {
+        my $pn = $cv->PADLIST->ARRAYelt(0)->ARRAYelt($targ);
+        return ref $pn eq 'B::PADNAME' && SoN::FieldInfo::is_field($pn) ? 1 : 0;
     }
 
     # _declares_lexical($op) -- true when $op is a `my`: a pad op (padsv,
@@ -7899,6 +7910,25 @@ class SoN::FromOptree 0.01 {
         # The other three -- builtin, direct, method -- all NAME their callee;
         # this one cannot, which is exactly the distinction the field is for.
         # Input 0 is the callee, the rest are the arguments.
+        # THE CONSTRUCTOR'S TWO STEPS (SoN::MOP::ConstructGraph writes a
+        # class's new as perl calling these): the object made, and a field
+        # of it set -- nodes of their own, not calls.
+        if ( $call_name =~ /\ASoN::Construct::(new_object|field_init)\z/ ) {
+            my $what = $1;
+            my $lit = sub ($n) {
+                die "GAP: SoN::Construct::$what of a value not a constant\n"
+                    unless $n && $n->isa('SoN::IR::Node::Constant');
+                return $n->value;
+            };
+            my $node = $what eq 'new_object'
+                ? $factory->make('NewObject', class_name => $lit->( $args->[0] ))
+                : $factory->make('FieldInit', inputs => [ $args->[0], $args->[3] ],
+                    field_stash => $lit->( $args->[1] ), field_index => $lit->( $args->[2] ));
+            _pin($sim, $node, 1);   # (a version: it writes the object)
+            _call_memory_barrier($sim, $node, $ctx);
+            $sim->push_node($node) unless ($op->flags & 3) == 1;
+            return;
+        }
         my $indirect = $call_name eq 'unknown' && defined $cv_node;
         my $node = $factory->make('Call',
             inputs        => [ ($indirect ? ($cv_node) : ()),
