@@ -1703,6 +1703,22 @@ class SoN::FromOptree 0.01 {
     # _foreach_walking_cond($cond_expr) -> the enteriter whose one item is
     # this ?:, each arm an array or a grep (Chalk::IR::ReferenceFlow:
     # `$wake->($_) for $any ? @subs : grep {...} @subs`), else undef.
+    # _vivifies_a_foreach_list($op) -> true for a `my` scalar derefed as a
+    # foreach's list, or an arm of a ?: that is (`for ($ns->@*)`, `for (ref $ns
+    # ? values $ns->%* : $ns->@*)`): perl makes an undef one a new array or hash.
+    sub _vivifies_a_foreach_list ($op) {
+        return 0 unless $op->name eq 'padsv' && ( $op->flags & 32 ) && ( ( $op->private & 48 ) == 16 || ( $op->private & 48 ) == 32 );
+        my $p = $op->parent;
+        return 0 unless $p && $$p && $p->name =~ /\Arv2[ah]v\z/;
+        $p = $p->parent while $p && $$p && $p->name =~ /\A(?:rv2[ah]v|values|null|list|cond_expr)\z/;
+        return $p && $$p && $p->name eq 'enteriter' ? 1 : 0;
+    }
+    # _an_element_copy($sim, $targ) -> the `my` holds a copy of an element read
+    # (`my $ns = $m->{nodes}`), not a foreach's alias of one.
+    sub _an_element_copy ($sim, $targ) {
+        my $v = $sim->lookup($targ);
+        return blessed($v) && $v->operation eq 'Subscript' && !grep( { $_ eq $targ } @ALIAS_BOUND_KEYS ) ? 1 : 0;
+    }
     sub _foreach_walking_cond ($c) {
         my @arms = ( $c->first->sibling, $c->first->sibling->sibling );
         return undef if grep { !$$_ || _strip_null($_)->name !~ /\A(?:padav|rv2av|grepwhile)\z/ } @arms
@@ -7567,6 +7583,13 @@ class SoN::FromOptree 0.01 {
                 && _grep_walked_by_a_storing_foreach( $cv, _strip_null($k)->first ) && _grep_feeding_grep( _strip_null($k)->first );
             # (or a ?: of it and an array, the array's arm an AliasList -- _cond_walked_by_a_storing_foreach)
             next if $op->name eq 'enteriter' && _strip_null($k)->name eq 'cond_expr' && _cond_walked_by_a_storing_foreach( $cv, _strip_null($k) );
+            # (or a ?: of a hash's values and an array: each arm aliased by chalk's alias_list, as above)
+            next if $op->name eq 'enteriter' && _strip_null($k)->name eq 'cond_expr' && do {
+                my $c = _strip_null($k);
+                my @arms = map { _strip_null($_) } $c->first->sibling, $c->first->sibling->sibling;
+                my $hv = sub ($a) { my ($h) = _operand_kids_of_list($a); $a->name eq 'values' && $h && _strip_null($h)->name =~ /hv\z/ };
+                !grep( { !( $hv->($_) || $_->name =~ /\A(?:padav|rv2av)\z/ ) } @arms ) && grep { $hv->($_) } @arms;
+            };
             for my $src ( _alias_list_sources( $cv, $k, 1 ) ) {
                 my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $src );
                 die "GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:)"
@@ -10898,6 +10921,21 @@ class SoN::FromOptree 0.01 {
                     if (defined $sim->control) {
                         _pin($sim, $node);
                     }
+                    $sim->define($targ, $node);
+                    $sim->push_node($node);
+                    return ($op->next, 'handled');
+                }
+                # AN ELEMENT'S COPY, MAYBE UNDEF (`my $ns = $m->{nodes}`, then
+                # `for ($ns->@*)`): `$ns = $ns // []`, the fresh one made where
+                # it runs, as an element's own is (`$h{l} //= []`)
+                # shortcut: a copy of an element, as a foreach's list, only; another maybe-undef binding (a Phi, a call's value) or use still stops in chalk.
+                if ( blessed($cur) && _an_element_copy( $sim, $targ ) && _vivifies_a_foreach_list($op)
+                        && (( $ctx->{mode} // q{} ) ne q{branch} || $ARM_PINS ) ) {   # (pinned: not in an arm with no Proj of its own)
+                    my $is_hash = $is_deref == 32;
+                    my $lit = $factory->make_unique($is_hash ? 'HashLiteral' : 'ArrayLiteral',
+                        inputs => [], stamp => SoN::IR::Stamp->new(type => $is_hash ? 'HashRef' : 'ArrayRef'));
+                    _pin($sim, $lit) if defined $sim->control;
+                    my $node = $factory->make('DefinedOr', inputs => [ $cur, $lit ]);
                     $sim->define($targ, $node);
                     $sim->push_node($node);
                     return ($op->next, 'handled');
@@ -18350,6 +18388,8 @@ class SoN::FromOptree 0.01 {
             $w{ $op->targ } = 1 if $name eq 'padsv' && $op->targ && $pname eq 'enteriter' && _op_writes_key( $op, $op->targ );
             # (a scalar's store; an element's, aelemfastlex_store, is memory)
             $w{ $op->targ } = 1 if $name eq 'padsv_store' && $op->targ;
+            # (a `my` scalar a foreach's list makes an array: `$ns = $ns // []`)
+            $w{ $op->targ } = 1 if $op->targ && _vivifies_a_foreach_list($op);
             $w{ $op->targ } = 1 if ( $op->private & B::OPpTARGET_MY() ) && $op->targ && $name !~ /\Apad/;
             # a scalar-context range (flip-flop) keeps its state in its own slot
             # (in list context it makes a list and keeps no state)
