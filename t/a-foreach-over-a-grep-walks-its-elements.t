@@ -61,6 +61,23 @@ for my $name ( sort keys %case ) {
         '... each kept element appended as its place';
 }
 
+# A ?: OF AN ARRAY AND A GREP (Chalk::IR::ReferenceFlow ADJUST: `$wake->($_)
+# for $any ? @subs : grep {...} @subs`): perl's list is the array's element
+# scalars or grep's, so the array arm is an AliasList and the grep collects
+# places; the foreach walks the merged list, not a copy.
+for my $c ( 0, 1 ) {
+    my ( $wire, $err ) = produce(qq{my \@a = (1, 2, 3); my \@o; my \$c = $c; sub f { \$a[2] = 7 }\n}
+        . q{for my $x ($c ? @a : grep { $_ > 1 } @a) { f(); push @o, $x } print "@o\n";});
+    is $err, '', "a foreach over a ?: of an array and a grep (c=$c): not refused";
+    is [ map { [ $_->{op}, $_->{fields}{place} ? 1 : 0 ] } kept($wire) ], [ [ 'Subscript', 1 ] ], '... the grep appends places';
+    my $j = Sereal::Decoder->new->decode($wire);
+    ok scalar( grep { $_->{op} eq 'AliasList' } map { $_->{nodes}->@* } values $j->{methods}->%* ), '... the array arm is an AliasList';
+}
+{
+    my ( $wire, $err ) = produce(q{my @a = (1, 2, 3); my @o; my $c = 1; sub f { $a[2] = 7 } f(), push @o, $_ for $c ? @a : grep { $_ > 1 } @a; print "@o\n";});
+    is $err, '', 'the statement-modifier form, over $_: not refused';
+}
+
 # A BODY STORING THROUGH ITS ALIAS stores the element grep handed on in
 # perl; refused by name (the walk printed `1 2 3` for `1 20 30`).
 {

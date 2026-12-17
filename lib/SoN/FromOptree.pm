@@ -1655,11 +1655,26 @@ class SoN::FromOptree 0.01 {
         my $while = $start->next;
         return undef unless $$while && $while->name eq 'grepwhile';
         my $l = $while->parent;
+        # (or an arm of a ?: that is the foreach's one item -- _foreach_walking_cond)
+        return _foreach_walking_cond($l) if $l && $$l && $l->name eq 'cond_expr';
         return undef unless $l && $$l && $l->name =~ /\A(?:null|list)\z/;
         my $e = $l->parent;
         return undef unless $e && $$e && $e->name eq 'enteriter';
         my @i = _alias_list_item_ops($e);
         return @i == 1 && ${ $i[0] } == $$while ? $e : undef;
+    }
+    # _foreach_walking_cond($cond_expr) -> the enteriter whose one item is
+    # this ?:, each arm an array or a grep (Chalk::IR::ReferenceFlow:
+    # `$wake->($_) for $any ? @subs : grep {...} @subs`), else undef.
+    sub _foreach_walking_cond ($c) {
+        my @arms = ( $c->first->sibling, $c->first->sibling->sibling );
+        return undef if grep { !$$_ || _strip_null($_)->name !~ /\A(?:padav|rv2av|grepwhile)\z/ } @arms
+            or !grep { _strip_null($_)->name eq 'grepwhile' } @arms;
+        my $e = $c->parent;
+        $e = $e->parent while $e && $$e && $e->name =~ /\A(?:null|list)\z/;
+        return undef unless $e && $$e && $e->name eq 'enteriter';
+        my @i = _alias_list_item_ops($e);
+        return @i == 1 && ${ _strip_null( $i[0] ) } == $$c ? $e : undef;
     }
     # _foreach_body_effects($cv, $enteriter) -> what the loop's body may
     # store or reshape (ModSets), the sub's own `my`s counted.
@@ -1673,6 +1688,13 @@ class SoN::FromOptree 0.01 {
     # is each element scalar perl's grep handed on (A FOREACH OVER A GREP).
     sub _grep_walked_by_a_storing_foreach ($cv, $start) {
         my $e = _foreach_walking_grep($start) or return 0;
+        return scalar( () = _foreach_body_effects( $cv, $e ) ) ? 1 : 0;
+    }
+    # _cond_walked_by_a_storing_foreach($cv, $cond_expr) -> the same for a
+    # ?: of an array and a grep: its array arm is an AliasList, its grep
+    # collects places, and the foreach walks the merged list.
+    sub _cond_walked_by_a_storing_foreach ($cv, $c) {
+        my $e = _foreach_walking_cond($c) or return 0;
         return scalar( () = _foreach_body_effects( $cv, $e ) ) ? 1 : 0;
     }
     # _into_a_my_array_never_read($cv, $op) -> true when $op is the whole
@@ -7295,7 +7317,7 @@ class SoN::FromOptree 0.01 {
         die "GAP: a foreach over a grep whose body stores its alias is not yet lowered -- perl stores the element"
           . " grep handed on, the wire's walk stores a copy\n"
             if $op->name eq 'enteriter' && grep { $_->{loc} eq ( $iter // 'U' ) } @eff
-            and grep { _strip_null($_)->name eq 'grepwhile' } _alias_list_item_ops($op);
+            and grep { my $p = _strip_null($_); $p->name eq 'grepwhile' || $p->name eq 'cond_expr' && _foreach_walking_cond($p) } _alias_list_item_ops($op);
         # (AN ASSIGNMENT TO $#a, `for ($#a = N)`, where the body has effects:
         # its value is the magic lvalue, read live -- an assignment to a
         # substr is its Lvalue place, _magic_lvalue_place)
@@ -7457,6 +7479,8 @@ class SoN::FromOptree 0.01 {
             # (a foreach's one item a grep: it collected its elements' places,
             # each the scalar perl's grep handed on -- _grep_walked_by_a_storing_foreach)
             next if $op->name eq 'enteriter' && _strip_null($k)->name eq 'grepwhile' && _foreach_walking_grep( _strip_null($k)->first );
+            # (or a ?: of it and an array, the array's arm an AliasList -- _cond_walked_by_a_storing_foreach)
+            next if $op->name eq 'enteriter' && _strip_null($k)->name eq 'cond_expr' && _cond_walked_by_a_storing_foreach( $cv, _strip_null($k) );
             for my $src ( _alias_list_sources( $cv, $k, 1 ) ) {
                 my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $src );
                 die "GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:)"
@@ -14421,8 +14445,9 @@ class SoN::FromOptree 0.01 {
                 # _grep_walked_by_a_storing_foreach: walked as it is, each
                 # alias the element scalar, not flattened into a copy)
                 my @item_ops = _alias_list_item_ops($op);
-                if ( $bounds->@* == 1 && @item_ops == 1 && _strip_null( $item_ops[0] )->name eq 'grepwhile'
-                     && _grep_walked_by_a_storing_foreach( $cv, _strip_null( $item_ops[0] )->first ) ) {
+                if ( $bounds->@* == 1 && @item_ops == 1
+                     && ( _strip_null( $item_ops[0] )->name eq 'grepwhile' && _grep_walked_by_a_storing_foreach( $cv, _strip_null( $item_ops[0] )->first )
+                          || _strip_null( $item_ops[0] )->name eq 'cond_expr' && _cond_walked_by_a_storing_foreach( $cv, _strip_null( $item_ops[0] ) ) ) ) {
                     _translate_foreach_array($cv, $op, $sim, $factory, $opmap,
                         $ctx->{visited}, $bounds->[0], $iter_key);
                     return (($op->can('lastop') ? $op->lastop : $op->next), 'handled');
@@ -25585,6 +25610,18 @@ class SoN::FromOptree 0.01 {
                         inputs => [$_->[1]->v1_inputs->[0], $_->[1]->v1_inputs->[1]], mem => $_->[2])   # (at the store's version)
                         for @reread;
                 }
+            }
+            # (A ?: A STORING FOREACH WALKS, of an array and a grep: the array's
+            # arm is its element scalars, an AliasList taken here, in the arm;
+            # the grep's collected places -- _cond_walked_by_a_storing_foreach)
+            if ( $alloc_value && _cond_walked_by_a_storing_foreach( $cv, $op ) ) {
+                my %arm = ( true => \$true_arm_val, false => \$false_arm_val );
+                my %arm_op = ( true => $op->first->sibling, false => $op->first->sibling->sibling );
+                my %arm_sim = ( true => $true_sim, false => $false_sim );
+                # (its scalars as they are at the arm's memory: a version, read there)
+                ${ $arm{$_} } = $factory->make('AliasList', inputs => [ ${ $arm{$_} } ], mem => $arm_sim{$_}->memory,
+                    stamp => SoN::IR::Stamp->new(type => 'List'))
+                    for grep { _strip_null( $arm_op{$_} )->name ne 'grepwhile' } keys %arm;
             }
             if ($alloc_value) {
                 $true_sim->push_node($true_arm_val // _undef_constant($factory));
