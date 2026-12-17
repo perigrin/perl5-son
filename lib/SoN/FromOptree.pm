@@ -1690,6 +1690,16 @@ class SoN::FromOptree 0.01 {
         my @i = _alias_list_item_ops($e);
         return @i == 1 && ${ $i[0] } == $$while ? $e : undef;
     }
+    # _grep_feeding_grep($grepstart) -> the outer grep's grepstart when this
+    # grep's result is that grep's one list item, else undef
+    sub _grep_feeding_grep ($start) {
+        my $while = $start->next;
+        return undef unless $$while && $while->name eq 'grepwhile';
+        my $p = $while->parent;
+        return undef unless $p && $$p && $p->name eq 'grepstart';
+        my @i = _alias_list_item_ops($p);
+        return @i == 1 && ${ _strip_null( $i[0] ) } == $$while ? $p : undef;
+    }
     # _foreach_walking_cond($cond_expr) -> the enteriter whose one item is
     # this ?:, each arm an array or a grep (Chalk::IR::ReferenceFlow:
     # `$wake->($_) for $any ? @subs : grep {...} @subs`), else undef.
@@ -1714,6 +1724,10 @@ class SoN::FromOptree 0.01 {
     # call): the grep collects its elements' places, so the foreach's alias
     # is each element scalar perl's grep handed on (A FOREACH OVER A GREP).
     sub _grep_walked_by_a_storing_foreach ($cv, $start) {
+        # (OR THE ONE LIST OF SUCH A GREP -- `for (grep {...} grep {...} @a)`:
+        # its places are the scalars the outer grep hands on in turn)
+        my $outer = _grep_feeding_grep($start);
+        return _grep_walked_by_a_storing_foreach( $cv, $outer ) if $outer;
         my $e = _foreach_walking_grep($start) or return 0;
         return scalar( () = _foreach_body_effects( $cv, $e ) ) ? 1 : 0;
     }
@@ -7489,6 +7503,8 @@ class SoN::FromOptree 0.01 {
                 : $n eq 'grepwhile' ? map { _alias_list_item_ops($_) } grep { $_->name eq 'grepstart' } _operand_kids_of_list($p) : ();
             for my $l ( map { _strip_null($_) } @leaves ) {
                 next if B::SoN::EffectTable::pushes_new_value($l) || $l->name =~ /\A(?:pushmark|null|pad[ah]v|rv2[ah]v|[ah]slice|kv[ah]slice)\z/;
+                # (a grep collecting places hands on the element scalars themselves -- _grep_feeding_grep)
+                next if $l->name eq 'grepwhile' && _grep_feeding_grep( $l->first ) && _grep_walked_by_a_storing_foreach( $cv, $l->first );
                 die "GAP: a foreach, map or grep over the scalars sort, grep or reverse hand on, whose body may store one,"
                   . " is not yet lowered -- perl aliases each, the wire holds the list's values\n"
                     if _sv_may_be_stored( $cv, $l, \@own, 0 );
@@ -7531,6 +7547,9 @@ class SoN::FromOptree 0.01 {
             # (a foreach's one item a grep: it collected its elements' places,
             # each the scalar perl's grep handed on -- _grep_walked_by_a_storing_foreach)
             next if $op->name eq 'enteriter' && _strip_null($k)->name eq 'grepwhile' && _foreach_walking_grep( _strip_null($k)->first );
+            # (a grep's one item a grep, both collecting places -- _grep_feeding_grep)
+            next if $op->name eq 'grepstart' && _strip_null($k)->name eq 'grepwhile'
+                && _grep_walked_by_a_storing_foreach( $cv, _strip_null($k)->first ) && _grep_feeding_grep( _strip_null($k)->first );
             # (or a ?: of it and an array, the array's arm an AliasList -- _cond_walked_by_a_storing_foreach)
             next if $op->name eq 'enteriter' && _strip_null($k)->name eq 'cond_expr' && _cond_walked_by_a_storing_foreach( $cv, _strip_null($k) );
             for my $src ( _alias_list_sources( $cv, $k, 1 ) ) {
