@@ -453,3 +453,4 @@
 - [A ?: arm that is a new value](a-ternary-arm-that-is-a-new-value.md) — `[]` beside a place is a ?: of places, like a const arm
 - [Four self-host decisions](four-self-host-decisions.md) — state = persistent `my` + once-flag; thread caller context; grep takes its list once; module file-level code accepted (GCM)
 - [state is a location and a once-flag](state-is-a-location-and-a-once-flag.md) — named-sub `state` lowers like a file lexical; a module's flag starts from PADSTALE
+- [A postfix while in a loop body](a-postfix-while-in-a-loop-body.md) — every walker asks `_is_postfix_while` at `enter`; it searches both edges of each and/or

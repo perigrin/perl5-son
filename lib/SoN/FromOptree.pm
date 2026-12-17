@@ -17548,27 +17548,26 @@ class SoN::FromOptree 0.01 {
         return 0;
     }
 
+    # (A CONDITION OF SEVERAL TESTS -- `while $x && $x > 2` -- is a chain of
+    # and/or ops: the first one's arm is the next test, not the body. So both
+    # ways out of every and/or are searched, to the scope's `leave`, for the
+    # unstack that jumps back to the head.)
     sub _is_postfix_while ($enter_op) {
         my $cond_head = $enter_op->next;
-        return 0 unless $$cond_head;
-        my $op = $cond_head;
+        return 0 unless $$cond_head && $cond_head->name ne 'nextstate';
+        my @todo = ($cond_head);
         my %seen;
-        while ($$op && !$seen{$$op}++) {
+        while (my $op = shift @todo) {
+            next unless $$op && !$seen{$$op}++;
             my $name = $op->name;
-            last if $name eq 'leave' || $name eq 'nextstate';
-            if ($name eq 'and' || $name eq 'or') {
-                my $arm = $op->other;
-                my %aseen;
-                while ($$arm && !$aseen{$$arm}++) {
-                    if ($arm->name eq 'unstack') {
-                        my $target = $arm->next;
-                        return ($$target && $$target == $$cond_head) ? 1 : 0;
-                    }
-                    $arm = $arm->next;
-                }
-                return 0;
+            next if $name eq 'leave' || $name eq 'nextstate';
+            if ($name eq 'unstack') {
+                my $target = $op->next;
+                return 1 if $$target && $$target == $$cond_head;
+                next;
             }
-            $op = $op->next;
+            push @todo, $op->other if $name =~ /\A(?:and|or|dor)\z/ && ${ $op->other };
+            push @todo, $op->next;
         }
         return 0;
     }
@@ -21761,7 +21760,7 @@ class SoN::FromOptree 0.01 {
             # its statements, and read the `if` as a second loop condition.
             # AND A map/grep BLOCK OF STATEMENTS, whose leave runs on into its own
             # mapwhile/grepwhile (Carp::caller_info's `eval {...} or do {...}`).
-            if ($name eq 'enter'
+            if ($name eq 'enter' && !_is_postfix_while($op)
                     && ${ $op->parent } && $op->parent->name eq 'leave'
                     && ${ $op->parent->next }
                     && (($CONTINUE_START
@@ -21777,6 +21776,21 @@ class SoN::FromOptree 0.01 {
                 $map_base = $sim->stack_depth if $op->parent->next->name ne 'unstack' && !( $CONTINUE_START && ${ $op->parent->next } == ${$CONTINUE_START} );
             }
             elsif ($name eq 'leave' && $body_leave && $$op == $body_leave) {
+            }
+            # `EXPR while COND` IS A NESTED LOOP, as the main walk takes it at
+            # its `enter`: read as a do-block, its `and` was a guard whose arm
+            # ran through the body's unstack to this loop's `iter`.
+            elsif ($name eq 'enter' && _is_postfix_while($op)) {
+                die "GAP: a `local` inside a block or loop nested in a loop"
+                  . " body is not yet lowered -- it ends at the inner"
+                  . " construct's exit, which this walk does not restore at\n"
+                    if ${ $op->parent } && _subtree_localises($op->parent);
+                _translate_while_loop($cv, $op->next, $sim, $factory, $opmap,
+                    $outer_visited // {});
+                my %skip;
+                $op = $op->next while $$op && $op->name ne 'leave' && !$skip{$$op}++;
+                $op = $op->next if $$op;   # step past leave
+                next;
             }
             elsif ($name eq 'enter') {
                 push @enter_depth, $sim->stack_depth;
