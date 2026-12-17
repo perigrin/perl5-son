@@ -7499,10 +7499,25 @@ class SoN::FromOptree 0.01 {
             die "GAP: a foreach, map or grep over a scalar through a reference, whose body may store, is not yet lowered"
               . " -- perl aliases the scalar, the wire holds its value\n"
                 if $n eq 'rv2sv' && !_scalar_gv_op($p) && @stores;
-            my @leaves = $n =~ /\A(?:reverse|sort)\z/ ? grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && $_->flags & B::OPf_SPECIAL ) } _operand_kids_of_list($p)
-                : $n eq 'grepwhile' ? map { _alias_list_item_ops($_) } grep { $_->name eq 'grepstart' } _operand_kids_of_list($p) : ();
-            for my $l ( map { _strip_null($_) } @leaves ) {
+            # (A SORT, REVERSE OR GREP OF ONE hands on its own leaves' scalars:
+            # `grep { } sort keys %h` walks the new ones keys made -- followed down)
+            my $leaves_of;
+            $leaves_of = sub ($q) {
+                my $m = $q->name;
+                my @k = $m =~ /\A(?:reverse|sort)\z/ ? grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && $_->flags & B::OPf_SPECIAL ) } _operand_kids_of_list($q)
+                    : $m eq 'grepwhile' ? map { _alias_list_item_ops($_) } grep { $_->name eq 'grepstart' } _operand_kids_of_list($q) : ();
+                # (only where every leaf below is a new value: an array's own scalars under it are not walked as places here)
+                return map {
+                    my $s = _strip_null($_);
+                    my @d = $s->name =~ /\A(?:reverse|sort)\z/ || ( $s->name eq 'grepwhile' && !_grep_feeding_grep( $s->first ) ) ? $leaves_of->($s) : ();
+                    ( @d && !grep( { !B::SoN::EffectTable::pushes_new_value($_) && $_->name !~ /\A(?:pushmark|null)\z/ } @d ) ) ? @d : $s
+                } @k;
+            };
+            my @leaves = $leaves_of->($p);
+            for my $l (@leaves) {
                 next if B::SoN::EffectTable::pushes_new_value($l) || $l->name =~ /\A(?:pushmark|null|pad[ah]v|rv2[ah]v|[ah]slice|kv[ah]slice)\z/;
+                # (a sub's results: what a foreach directly over the call walks -- perl's leavesub hands on copies)
+                next if $l->name eq 'entersub';
                 # (a grep collecting places hands on the element scalars themselves -- _grep_feeding_grep)
                 next if $l->name eq 'grepwhile' && _grep_feeding_grep( $l->first ) && _grep_walked_by_a_storing_foreach( $cv, $l->first );
                 die "GAP: a foreach, map or grep over the scalars sort, grep or reverse hand on, whose body may store one,"
