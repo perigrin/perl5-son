@@ -25541,6 +25541,10 @@ class SoN::FromOptree 0.01 {
                     next if $val && _value_reads_no_memory($val, $want == 0 ? undef : $mem)
                         && !($mem && $mem->isa('SoN::IR::Node::Assign')
                              && $mem->v1_inputs->[1] == $val);
+                    # (A CALL, THE ARM'S LAST EFFECT -- the memory it leaves: its
+                    # value is made where it runs, after the store, and nothing
+                    # runs between it and the join; Chalk::Regex::Graph::if_)
+                    next if $val && $mem && $val == $mem && $want != 0 && $val->isa('SoN::IR::Node::Call');
                     $unsound = 1;
                     # IN THE CALLER'S CONTEXT nothing is pushed, and the arm is
                     # spelled as the sub's last statement -- right only when its
@@ -25580,6 +25584,8 @@ class SoN::FromOptree 0.01 {
                     # itself, where the re-read below could not stand for it.
                     next if $$val && _value_reads_no_memory($$val, $want == 0 ? undef : $st)
                         && !($tgt && $st->v1_inputs->[1] == $$val);
+                    # (a call, the arm's last effect: its value is itself -- above)
+                    next if $$val && $st && $$val == $st && $want != 0 && $$val->isa('SoN::IR::Node::Call');
                     if ($tgt && $st->v1_inputs->[1] == $$val
                         && $tgt->isa('SoN::IR::Node::Subscript')
                         && scalar($tgt->v1_inputs->@*) == 2) {

@@ -138,8 +138,10 @@ refuses(q{my @a; my $k="ab"; for my $c (1,0) { my $x = $c ? ($a[chop $k] = $k) :
     $key_or_value, 'a chop in the index');
 refuses(q{my %h; my $k="ab"; for my $c (1,0) { my $x = $c ? ($h{$k =~ tr/a/z/} = $k) : 8; print "$x $k ", join(",", map {"$_=$h{$_}"} sort keys %h), "\n" }},
     $not_const, 'a tr/// in the key');
-refuses(q{sub inc { $_[0]++ } my @a=(0); for my $c (1,0) { my $x = $c ? inc($a[0]) : 5; print "$x @a\n" }},
-    $not_const, 'a writing call of a lexical array element');
+# (a call, the arm's last effect, yields its own value, made where it ran --
+# see "an arm whose value is a call" below)
+round_trips(q{sub inc { $_[0]++ } my @a=(0); for my $c (1,0) { my $x = $c ? inc($a[0]) : 5; print "$x @a\n" }},
+    'a writing call of a lexical array element');
 
 # The merged value re-reads the element after the store, through the same
 # key. A key that reads memory -- an element, a size, keys -- reads it after
@@ -253,5 +255,12 @@ refuses(q{use v5.42; no warnings; my %h = (z => 5); sub g ($k) { if ($k) { 1 } e
 todo 'DIFF at base: a glob alias of an element is not seen' => sub {
     output_matches(q{our $G; my @a=(1); *G = \$a[0]; $a[0] = $G + 1; print "@a\n"}, 'a glob alias');
 };
+
+# AN ARM WHOSE VALUE IS A CALL, ITS LAST EFFECT (Chalk::Regex::Graph::if_:
+# `$x = $t == $e ? $t : $self->node(..., stamp => $state{stamp}{$v})`, the
+# argument vivifying $state{stamp}): the value is made where the call runs,
+# after the arm's store, and nothing runs between it and the join.
+round_trips(q{my %h; my $n = 0; sub f { ++$n . ":" . ( $_[0] // 'u' ) } for my $v (qw(a b)) { $h{$v} = $v eq 'a' ? 7 : f( $h{s}{$v} ) } print "$h{a} $h{b} ", ref $h{s}, "\n";},
+    'an arm whose value is a call that vivifies its argument');
 
 done_testing;
