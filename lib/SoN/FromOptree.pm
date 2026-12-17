@@ -747,6 +747,8 @@ class SoN::FromOptree 0.01 {
     our %PAD_SYMBOL;
     # The same for a file's shared scalars -- see _shared_scalar_renames.
     our %SHARED_SYMBOL;
+    # "cv address:pad index" -> symbol of a named sub's `state` slot (_state_slots)
+    our %STATE_SLOT;
     # A FOLLOWED MODULE'S FILE LEXICALS its translated subs use: file =>
     # sigil.symbol => SV address => a reference to the variable, for
     # B::SoN's start-up block. Two addresses under one name are two
@@ -898,10 +900,35 @@ class SoN::FromOptree 0.01 {
     # $n } c(); print c()` printed x for perl's xx (re-audit 2026-11-23,
     # class D). Reached once -- the program's straight line -- it is a `my`.
     # (An initialised one is a `once` op, whose own refusal is $ONCE_GAP.)
-    sub _refuse_bare_state ($root, $is_program) {
+    # _state_slots($cv) -> { pad index => symbol } for a NAMED sub's `state`
+    # variables and its `once` flags. Each is a location that lives across
+    # calls, as a file lexical does (owner, 2026-12-17: "a `my` without scope
+    # re-initialisation"), named for its sub so two subs' `$n` are two. A
+    # closure's or a lexical sub's state is its clone's: none here, refused.
+    sub _state_slots ($cv) {
+        return {} if !$$cv || $$cv == ${ B::main_cv() }
+            || $cv->CvFLAGS & ( B::CVf_ANON() | B::CVf_LEXICAL() | B::CVf_CLONE() | B::CVf_CLONED() );
+        my $root = eval { $cv->ROOT };
+        my $gv   = eval { $cv->GV };
+        return {} unless $root && $$root && $gv && $$gv;
+        ( my $sub = ( eval { $gv->STASH->NAME } // 'main' ) . '_' . $gv->NAME ) =~ s/\W/_/g;
+        my $names = $cv->PADLIST->ARRAYelt(0);
+        my %slot;
+        for my $i ( 1 .. $names->MAX ) {
+            my $pn = $names->ARRAYelt($i);
+            next unless ref $pn eq 'B::PADNAME' && ( $pn->FLAGS & B::PADNAMEf_STATE() ) && !( $pn->FLAGS & B::PADNAMEf_OUTER() );
+            ( my $nm = $pn->PV // next ) =~ s/\A[\$\@%]//;
+            $slot{$i} = "${nm}__state_${sub}_$i";
+        }
+        $slot{ $_->targ } = "once__state_${sub}_" . $_->targ for grep { $_->name eq 'once' } _subtree_ops($root);
+        return \%slot;
+    }
+
+    sub _refuse_bare_state ($root, $is_program, $state = {}) {
         return unless $root && $$root;
         for my $op (_subtree_ops($root)) {
             next unless $op->name =~ /\Apad[ash]v\z/ && ($op->private & 192) == 192;   # OPpLVAL_INTRO|OPpPAD_STATE
+            next if $state->{ $op->targ };
             next if $is_program && _in_straight_line($op);
             my $p = $op->parent;
             $p = $p->parent while $$p && $p->name !~ /\A(?:once|leavesub|leave)\z/;
@@ -3535,6 +3562,11 @@ class SoN::FromOptree 0.01 {
                 $file_cv ? { map { $_ => 1 } keys %{ _outer_main_slots($cv, $file_cv) },
                                             keys %{ _anon_aggregate_main_slots($cv) } } : {};
             };
+        # A NAMED SUB'S `state` SLOTS are file lexicals of their own: one
+        # location every call reads and writes (_state_slots).
+        my $state = $ctx->{is_program} ? {} : _state_slots($cv);
+        $ctx->{shared_lexicals}{$_} = $ctx->{file_slots}{$_} = 1 for keys %$state;
+        local %STATE_SLOT = ( %STATE_SLOT, map { ( "$$cv:$_" => $state->{$_} ) } keys %$state );
         $ctx->{addr_taken}{$_} = 1 for keys $ctx->{shared_lexicals}->%*;
         local $SHARED_SLOTS = $ctx->{shared_lexicals};
         local $ADDR_TAKEN   = $ctx->{addr_taken};
@@ -3558,7 +3590,7 @@ class SoN::FromOptree 0.01 {
         # what it would have died of it has)
         _refuse_fatal_warnings(defined $program_root ? B::main_root() : eval { $cv->ROOT })
             unless !defined $program_root && ( eval { $cv->GV->NAME } // '' ) eq 'BEGIN';
-        _refuse_bare_state(defined $program_root ? B::main_root() : eval { $cv->ROOT }, defined $program_root);
+        _refuse_bare_state(defined $program_root ? B::main_root() : eval { $cv->ROOT }, defined $program_root, $state);
 
         # A FLIP-FLOP'S STATE SLOT STARTS UNDEF, as every pad slot does, and
         # is bound so here: a loop's scout finds carried slots by comparing
@@ -3666,10 +3698,24 @@ class SoN::FromOptree 0.01 {
 
             # A `state` INITIALISER IN THE PROGRAM'S STRAIGHT LINE runs once,
             # exactly as that line does: it is the store on ->other.
-            if ($name eq 'once') {
-                die "$ONCE_GAP\n" unless $ctx->{is_program};
+            if ($name eq 'once' && $ctx->{is_program}) {
                 $op = $op->other;
                 next;
+            }
+            # IN A NAMED SUB it is perl's pp_once: read the flag, clear it,
+            # branch -- `$was or INIT`, the flag stored before INIT runs (one
+            # that dies is not run again).
+            if ($name eq 'once') {
+                die "$ONCE_GAP\n" unless defined $STATE_SLOT{ "$$cv:" . $op->targ };
+                die "GAP: a `state` initialiser that may die is not yet lowered -- its arm walk runs on past the die\n"
+                    if _arm_has_die( $op->other, ${ $op->next } );
+                die "GAP: a `state` array's initialiser is not yet lowered -- its store reaches no Return\n"
+                    if grep { /\A\Q$$cv\E:(\d+)\z/ && _padname( $cv, $1 ) =~ /\A\@/ } keys %STATE_SLOT;
+                my $was = _pad_scalar_now( $cv, $op->targ, $sim, $factory, $ctx ) // die "$ONCE_GAP\n";
+                _store_into_slot( $cv, $op->targ, $sim, $factory, $ctx,
+                    $factory->make('Constant', value => 1, const_type => 'integer', stamp => SoN::IR::Stamp->new(type => 'Int')) );
+                $sim->push_node($was);
+                $name = 'or';
             }
 
             # THE LABEL A FORWARD goto NAMED: its edges join the fall-through
@@ -4920,6 +4966,12 @@ class SoN::FromOptree 0.01 {
             $la->set_file($fname);
             next if $fname eq '1' || $START_STATE;
             my $sv = eval { ( $cv->PADLIST->ARRAYelt(1)->ARRAY )[ $la->targ ] };
+            # (a `once` flag is perl's PADSTALE bit, cleared when it first ran --
+            # at BEGIN, say: the start-up value is 1 then, undef before)
+            if ( ( $STATE_SLOT{ "$$cv:" . ( $la->targ // '' ) } // '' ) =~ /\Aonce__state_/ ) {
+                $FILE_LEXICALS{$fname}{ $la->sigil . $la->symbol }{$$sv} = \( ( $sv->FLAGS & B::SVs_PADSTALE() ) ? undef : 1 ) if ref($sv) && $$sv;
+                next;
+            }
             $FILE_LEXICALS{$fname}{ $la->sigil . $la->symbol }{$$sv} = $sv->object_2svref if ref($sv) && $$sv;
         }
         return $graph;
@@ -10849,6 +10901,9 @@ class SoN::FromOptree 0.01 {
             if (($op->private & 128)            # OPpLVAL_INTRO
                     && ($op->flags & 3) == 1    # OPf_WANT_VOID: no consumer
                     && !defined $existing) {
+                # (a named sub's bare `state $n;` keeps the value it has: no reset)
+                return ($op->next, 'handled')
+                    if ($op->private & 64) && defined $STATE_SLOT{"$$cv:$targ"};   # OPpPAD_STATE
                 my $undef = $factory->make('Constant',
                     value      => undef,
                     const_type => 'undef',
@@ -30944,6 +30999,10 @@ class SoN::FromOptree 0.01 {
     # the symbol: it names no variable, so splitting it would invent a sigil
     # the program never wrote.
     sub _padparts ($cv, $targ) {
+        # (a named sub's `state` slot or `once` flag: its own symbol)
+        if ( defined( my $s = $STATE_SLOT{"$$cv:$targ"} ) ) {
+            return ( ( _padname( $cv, $targ ) =~ /\A([\@%])/ )[0] // '$', $s );
+        }
         my $name = _padname($cv, $targ);
         return ('$', $name) if $name =~ /\A\$\?/;
         return ($1, $2) if $name =~ /\A([\$\@\%\&\*])(.*)\z/s;

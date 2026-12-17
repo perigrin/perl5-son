@@ -452,3 +452,4 @@
 - [A list slice of an empty grep is no element](a-list-slice-of-an-empty-grep-is-no-element.md) — 2026-12-17: chalk join_jumps merged returns from two loops before the last way arrived (`(grep ...)[0]` in a map drops a missing way); first self-host ratchet pass, boolean-is-not-a-str.t
 - [A ?: arm that is a new value](a-ternary-arm-that-is-a-new-value.md) — `[]` beside a place is a ?: of places, like a const arm
 - [Four self-host decisions](four-self-host-decisions.md) — state = persistent `my` + once-flag; thread caller context; grep takes its list once; module file-level code accepted (GCM)
+- [state is a location and a once-flag](state-is-a-location-and-a-once-flag.md) — named-sub `state` lowers like a file lexical; a module's flag starts from PADSTALE
