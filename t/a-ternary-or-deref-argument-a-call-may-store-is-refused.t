@@ -23,13 +23,17 @@ like stderr_of($_), $gap, "refused: $_" for
     'my $x = 1; my @r = (\$x); sub g { $x = 9; "@_" } print g(${$r[0]}), "\n";',
     'my $x = 1; my $z = 0; sub f { "@_" } print f(($z ? 0 : $x), $x = 9), "\n";',
     'my $x = 1; my $z = 0; sub g { $x = 9; "@_" } my $f = \&g; print $f->(($z ? 0 : $x)), "\n";',
-    'sub h { my $x = 1; my $z = 0; my $f = sub { $x = 9; "@_" }; $f->(($z ? 0 : $x)) } print h(), "\n";';
+    'sub h { my $x = 1; my $z = 0; my $f = sub { $x = 9; "@_" }; $f->(($z ? 0 : $x)) } print h(), "\n";',
+    # (an arm that is a new value, `[]`, beside a variable the callee stores)
+    'my $x = [1]; my $M = "g"; sub g { $x = [1, 2, 3]; scalar @{ $_[1] } } sub f { my $z = shift; main->$M(($z ? [] : $x)) } print f(0), "\n";';
 
 # a callee that stores nothing the argument names stays lowered
 unlike stderr_of($_), qr/GAP/, "not refused: $_" for
     'my $x = 1; my $z = 0; sub g { "@_" } print g(($z ? 0 : $x)), "\n";',
     'my $x = 1; my $r = \$x; sub g { "@_" } print g($$r), "\n";',
     'our $x = 1; sub g { "@_" } print g($x), "\n";',
-    'my $w = sub { $_[1] // "n" }; sub f { my ($p) = @_; $w->("i", $p ? ($p) : ()) } print f(3), f(0), "\n";';
+    'my $w = sub { $_[1] // "n" }; sub f { my ($p) = @_; $w->("i", $p ? ($p) : ()) } print f(3), f(0), "\n";',
+    # (a `my` only this sub names, beside a new value `[]`, to a callee not known here: NodeFactory::make)
+    'my $M = "g"; sub g { scalar @{ $_[1] } } sub f { my ($v) = @_; main->$M(1, (defined $v ? $v : [])) } print f([1, 2]), f(), "\n";';
 
 done_testing;

@@ -29783,7 +29783,8 @@ class SoN::FromOptree 0.01 {
         my $named_sv = sub ($o) { $o->name ne 'rv2sv' || _scalar_gv_op($o) };
         my $placed = sub ($o) { $o = _strip_null($o); ( $o->name =~ /\A(?:padsv|gvsv|rv2sv|aelem|helem|multideref|aelemfast(?:_lex)?|sassign|padsv_store|(?:i_)?pre(?:inc|dec))\z/ || defined _arg_place_target($o) ) && !_capture_var( $cv, $o ) };
         my $var_arms = sub ($o) { $o = _strip_null($o); $o->name eq 'cond_expr'
-            && !grep { !( $placed->($_) || $_->name =~ /\A(?:const|stub|pad[ah]v|rv2[ah]v)\z/ ) } _handed_on_leaves($o) };
+            # (an arm that is a new value, `[]`, is no SV the call or the caller names)
+            && !grep { !( $placed->($_) || $_->name =~ /\A(?:const|stub|pad[ah]v|rv2[ah]v)\z/ || B::SoN::EffectTable::pushes_new_value($_) ) } _handed_on_leaves($o) };
         _refuse_list_stored_later( $cv, \@a, { map { ( ${ _strip_null($_) } => 1 ) } grep { $placed->($_) } @a } );
         # (perl's immortal yes, no or undef handed to a sub that may store
         # through @_: perl dies, the wire passes a value -- eighth final audit, R3)
