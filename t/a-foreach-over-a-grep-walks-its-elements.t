@@ -1,0 +1,71 @@
+# ABOUTME: A foreach over a grep walks the element scalars grep handed on: the grep collects their
+# ABOUTME: places where the foreach body may store, over a snapshot where it may move the array.
+use v5.42.0;
+use Test2::V0;
+use Sereal::Decoder ();
+use File::Temp qw(tempdir);
+
+# FOUND COMPILING CHALK'S lib/ (Chalk::IR::ReferenceFlow): `for my $n (grep
+# {...} $nodes->@*) { ...calls... }` was refused as "a foreach over what a
+# call returns as aliases". perl's foreach aliases what grep returned -- the
+# element scalars -- so a store into an element by the body (or a call) is
+# seen by a later pass, and a shift of the array moves nothing grep pushed.
+
+my $dir = tempdir( CLEANUP => 1 );
+sub produce ($src) {
+    my $f = "$dir/g" . int( rand 1e9 ) . '.pl';
+    open my $fh, '>', $f or die $!; print $fh "use v5.42.0;\n$src"; close $fh;
+    my $wire = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
+    my $err  = do { open my $e, '<', "$dir/err" or die; local $/; <$e> } =~ s/^\S+ syntax OK\n//mr;
+    return ( $wire, $err );
+}
+sub kept ($wire) {
+    my $j = eval { Sereal::Decoder->new->decode($wire) } // return;
+    my @k;
+    for my $m ( values $j->{methods}->%* ) {
+        my $ns = $m->{nodes}; my @ns = ref $ns eq 'HASH' ? values %$ns : @$ns;
+        my %n = map { $_->{id} => $_ } @ns;
+        push @k, map { $n{ $_->{inputs}[1] } }
+            grep { $_->{op} eq 'ListAppend' && ( $_->{fields}{collector} // '' ) eq 'grep' } @ns;
+    }
+    return @k;
+}
+
+my %case = (
+    'a call storing into a later element' => [ <<'P', "1 9 3\n" ],
+my @a = (1, 2, 3); my @o;
+sub f { $a[1] = 9 }
+for my $x (grep { 1 } @a) { f(); push @o, $x }
+print "@o\n";
+P
+    'a call shifting the array' => [ <<'P', "1 2 3 | \n" ],
+my @a = (1, 2, 3); my @o;
+sub f { shift @a }
+for my $x (grep { 1 } @a) { f(); push @o, $x }
+print "@o | @a\n";
+P
+    'a method run by name over a deref' => [ <<'P', "1 9 3\n" ],
+package O { sub new ($c, $v) { bless { v => $v }, $c } sub v ($s) { $s->{v} } sub poke ($s) { $main::r->[1] = O->new(9) } }
+our $r = [ O->new(1), O->new(2), O->new(3) ]; my @o; my $m = 'poke';
+for my $x ( grep { 1 } $r->@* ) { $x->$m(); push @o, $x->v }
+print "@o\n";
+P
+);
+for my $name ( sort keys %case ) {
+    my ( $src, $want ) = $case{$name}->@*;
+    my ( $wire, $err ) = produce($src);
+    is $err, '', "a foreach over a grep, $name: not refused";
+    my @k = kept($wire);
+    ok @k, '... a grep collector on the wire';
+    is [ map { [ $_->{op}, $_->{fields}{place} ? 1 : 0 ] } @k ], [ map { [ 'Subscript', 1 ] } @k ],
+        '... each kept element appended as its place';
+}
+
+# A BODY STORING THROUGH ITS ALIAS stores the element grep handed on in
+# perl; refused by name (the walk printed `1 2 3` for `1 20 30`).
+{
+    my ( undef, $err ) = produce(q{my @a = (1, 2, 3); for my $x (grep { $_ > 1 } @a) { $x *= 10 } print "@a\n";});
+    like $err, qr/GAP: a foreach over a grep whose body stores its alias/, 'a body storing its alias: refused by name';
+}
+
+done_testing;
