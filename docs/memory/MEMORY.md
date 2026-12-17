@@ -456,3 +456,4 @@
 - [A postfix while in a loop body](a-postfix-while-in-a-loop-body.md) — every walker asks `_is_postfix_while` at `enter`; it searches both edges of each and/or
 - [A grep feeding a place-collecting grep](a-grep-feeding-a-place-collecting-grep.md) — grep-over-grep under a storing foreach: both greps collect places; test on the wire, not the deparser
 - [A lifted refusal needs its old tests](a-lifted-refusal-needs-its-old-tests.md) — rerun the GAP's refusal tests; bare `state @l`/`%h` reset on each call
+- [Chalk interns wire records by content](chalk-interns-wire-records-by-content.md) — a pinned or mem_out record equal in content to a plain one was merged into it; compare by transitive content
