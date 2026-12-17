@@ -24,6 +24,9 @@ value is a Call equal to its last memory and WANT is not the caller's (0).
 `$c ? inc($a[0]) : 5` (inc writes `$_[0]`) now round-trips instead of being
 refused (two deparse tests changed from refuses to round_trips). Tests:
 t/deparse-an-element-store-in-a-ternary-arm.t; chalk
-t/bootstrap/ir/llvm-a-ternary-arm-whose-value-is-a-call.t. Not this:
-Regex::Graph::build and emit_prog, refused under the same name by another
-shape.
+t/bootstrap/ir/llvm-a-ternary-arm-whose-value-is-a-call.t. Pinned reads too (2026-12-17, emit_prog `$empty ? $state{nslots}++ : undef`):
+the value is the arm's last memory version (a read pinned where it stands,
+Regex::Graph::build's `$p->{tree}{items}[0]`), or, for a postincrement, a
+value whose cone holds only pinned reads (`_value_reads_no_memory($v, $at,
+$pinned)` skips nodes with a control_in): the old value is read before the
+store and fixed there. A value equal to the stored value still refuses.

@@ -25538,13 +25538,13 @@ class SoN::FromOptree 0.01 {
                     # One reading only the arm's LAST memory (a read through an
                     # autovivifying `$u->[0]{k}`) reads the same at the merge.
                     # Not in the caller's context (WANT 0), which spells no merge.
-                    next if $val && _value_reads_no_memory($val, $want == 0 ? undef : $mem)
+                    next if $val && _value_reads_no_memory($val, $want == 0 ? undef : $mem, $want != 0)
                         && !($mem && $mem->isa('SoN::IR::Node::Assign')
                              && $mem->v1_inputs->[1] == $val);
-                    # (A CALL, THE ARM'S LAST EFFECT -- the memory it leaves: its
-                    # value is made where it runs, after the store, and nothing
-                    # runs between it and the join; Chalk::Regex::Graph::if_)
-                    next if $val && $mem && $val == $mem && $want != 0 && $val->isa('SoN::IR::Node::Call');
+                    # (THE ARM'S LAST MEMORY VERSION -- a call, a read pinned where it
+                    # stands: its value is made there, after the store, and nothing runs
+                    # between it and the join; Chalk::Regex::Graph::if_, build)
+                    next if $val && $want != 0 && $val == ( $asim->memory // 0 );
                     $unsound = 1;
                     # IN THE CALLER'S CONTEXT nothing is pushed, and the arm is
                     # spelled as the sub's last statement -- right only when its
@@ -25582,10 +25582,10 @@ class SoN::FromOptree 0.01 {
                     # A CONSTANT A LATER STATEMENT YIELDS (`{ $h{$k} = 3; 2 }`)
                     # is not the store's value and reads nothing: it merges as
                     # itself, where the re-read below could not stand for it.
-                    next if $$val && _value_reads_no_memory($$val, $want == 0 ? undef : $st)
+                    next if $$val && _value_reads_no_memory($$val, $want == 0 ? undef : $st, $want != 0)
                         && !($tgt && $st->v1_inputs->[1] == $$val);
                     # (a call, the arm's last effect: its value is itself -- above)
-                    next if $$val && $st && $$val == $st && $want != 0 && $$val->isa('SoN::IR::Node::Call');
+                    next if $$val && $want != 0 && $$val == ( $asim->memory // 0 );
                     if ($tgt && $st->v1_inputs->[1] == $$val
                         && $tgt->isa('SoN::IR::Node::Subscript')
                         && scalar($tgt->v1_inputs->@*) == 2) {
@@ -30789,10 +30789,13 @@ class SoN::FromOptree 0.01 {
     # is pinned. Such a value reads the same wherever it is spelled, so an
     # element-store arm may merge it.
     # With $at, an element read at memory $at (and nothing older) counts too.
-    sub _value_reads_no_memory ($node, $at = undef) {
+    sub _value_reads_no_memory ($node, $at = undef, $pinned = 0) {
         my ( @todo, %seen ) = ($node);
         while ( defined( my $n = shift @todo ) ) {
             next if $seen{ refaddr $n }++;
+            # ($pinned: a node pinned on the control chain is made where it
+            # stands -- its value is fixed there, read at its own version)
+            next if $pinned && defined $n->control_in;
             if ( $at && $n->isa('SoN::IR::Node::Subscript') ) {
                 my ( $c, $k, $m ) = $n->v1_inputs->@*;
                 return 0 if defined $m && $m != $at;

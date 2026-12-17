@@ -116,8 +116,10 @@ round_trips(q{my @a=(0); for my $c (1,0) { my $x = $c ? push(@a,3) : 0; print "$
 round_trips(q{my @a = (0); for my $c (1,0) { $c ? ($a[0] = 7) : ($a[0] = 8); print "@a\n" }},
     'the void form');
 
-refuses(q{my @a=(1,2); for my $c (1,0) { my $x = $c ? $a[0]++ : 5; print "$x @a\n" }},
-    $not_const, 'a postincrement');
+# (its value, the element read before the store, is pinned where it stands:
+# made there -- Chalk::Regex::Graph::emit_prog, `$empty ? $state{nslots}++ : undef`)
+round_trips(q{my @a=(1,2); for my $c (1,0) { my $x = $c ? $a[0]++ : 5; print "$x @a\n" }},
+    'a postincrement');
 refuses(q{my @a = (0, 3); for my $c (1,0) { my $x = $c ? ($a[0] += 2) : 8; print "$x @a\n" }},
     $not_const, 'an op-assign');
 refuses(q{my @a=(5); for my $c (1,0) { my $x = $c ? ($a[0] = $a[0] + 1) : ($a[0] = $a[0] * 10); print "$x @a\n" }},
@@ -175,12 +177,13 @@ round_trips(q{package O { sub new { bless {v=>$_[1]}, $_[0] } sub value { $_[0]{
 # merge reads the same.
 # A READ THROUGH AN ELEMENT VIVIFIES IT (audit 2026-11-22, W9): the arm now
 # stores $u->[0], as perl does, and that store in a consumed arm is refused.
-# (The round trip passed before only because the deparsed perl vivified on
-# its own; chalk printed u0 for perl's u1.)
-refuses(q{sub g { my ($u, $c) = @_; my $l = $c ? $u->[0]{ll} : 5; print defined $l ? "d" : "u", scalar(@$u), "\n" } g([], $_) for 1, 0;},
-    qr/GAP: a consumed ternary arm stores an element/, 'an arm that reads through an autovivifying element');
-refuses(q{sub f { ([], $_[0]) } my ($u, $e) = f(0); my $l = !$e && $u->[0]{ok} ? $u->[0]{ll} : undef; print defined $l ? "d" : "u", scalar(@$u), "\n";},
-    qr/GAP: a consumed ternary arm stores an element/, 'the same read after an autovivifying condition');
+# (Refused once: chalk printed u0 for perl's u1. The read is the arm's last
+# memory version, made where it stands, and chalk now vivifies: merged --
+# chalk's llvm-a-ternary-arm-whose-value-is-a-call.t checks the answer.)
+round_trips(q{sub g { my ($u, $c) = @_; my $l = $c ? $u->[0]{ll} : 5; print defined $l ? "d" : "u", scalar(@$u), "\n" } g([], $_) for 1, 0;},
+    'an arm that reads through an autovivifying element');
+round_trips(q{sub f { ([], $_[0]) } my ($u, $e) = f(0); my $l = !$e && $u->[0]{ok} ? $u->[0]{ll} : undef; print defined $l ? "d" : "u", scalar(@$u), "\n";},
+    'the same read after an autovivifying condition');
 round_trips(q{my @a = (0,5); my $i = 1; for my $c (1,0) { my $x = $c ? ($a[$i] = 1) : 8; print "$x @a\n" }},
     'a lexical scalar index');
 round_trips(q{my @a = (0,0); my $i = 0; for my $c (1,0) { my $x = $c ? ($a[$i+1] = 1) : 8; print "$x @a\n" }},
@@ -262,5 +265,11 @@ todo 'DIFF at base: a glob alias of an element is not seen' => sub {
 # after the arm's store, and nothing runs between it and the join.
 round_trips(q{my %h; my $n = 0; sub f { ++$n . ":" . ( $_[0] // 'u' ) } for my $v (qw(a b)) { $h{$v} = $v eq 'a' ? 7 : f( $h{s}{$v} ) } print "$h{a} $h{b} ", ref $h{s}, "\n";},
     'an arm whose value is a call that vivifies its argument');
+# (and a read pinned where it stands, the arm's last memory version:
+# Chalk::Regex::Graph::build's `$p->{tree}{items}[0]`, vivifying {items})
+graph_of(q{sub g { my ($p) = @_; my $f = $p->{tree}{t} eq 'seq' ? $p->{tree}{items}[0] : $p->{tree}; $f } my $x = { tree => { t => 'seq' } }; my $r = g($x); my $t = $x->{tree}; my $k = ref $t->{items}; my $y = g({ tree => { t => 'x' } }); print defined $r ? "d" : "u", " $k $y->{t}\n";});
+is producer_stderr(), "", "an arm whose value is a pinned read after a vivify: the producer says nothing";
+# (its answer is chalk's test: llvm-a-ternary-arm-whose-value-is-a-call.t -- the deparser
+# hoists a later read of the vivified element above its own `my`, ternary or not)
 
 done_testing;
