@@ -31,6 +31,9 @@ probe( $_, 'same' ) for
     'use v5.36; my $c = 0; sub mk { $c++; return "v$c" } sub t { state $t = mk(); return $t } print t(), t(), " $c\n";',
     'use v5.36; sub c { state $n = 0; $n++; return $n } print c(), c(), c(), "\n";',
     'use v5.36; sub c { state $n; $n .= "x"; return $n } print c(), c(), "\n";',
+    # (a bare `state @l;` / `state %h;` is not emptied on each call, as a `my` is)
+    'use v5.36; sub c { state @l; push @l, 1; return scalar @l } c(); print c(), "\n";',
+    'use v5.36; sub c { state %h; $h{$_[0]}++; return scalar keys %h } c("a"); print c("b"), "\n";',
     'use v5.36; sub r { my $k = shift; state $s = $k; return $s } print r(4), r(5), "\n";',
     'use v5.36; sub h { state %h = map { $_ => 1 } qw(a b); $h{c}++; return join ",", sort keys %h } print h(), " ", h(), "\n";';
 

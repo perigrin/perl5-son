@@ -11088,6 +11088,8 @@ class SoN::FromOptree 0.01 {
             my $want        = $op->flags & 3;         # OPf_WANT: 3=list 2=scalar
             my $ref_or_mod  = $op->flags & 0x30;      # OPf_REF | OPf_MOD
             my $is_lvintro  = $op->private & 0x80;    # OPpLVAL_INTRO (target)
+            # (a named sub's `state @l` / `%h` keeps what it holds: no fresh aggregate)
+            $is_lvintro = 0 if ( $op->private & 0x40 ) && defined $STATE_SLOT{"$$cv:$targ"};   # OPpPAD_STATE
             # A LIST OR VOID READ OF A LITERAL IN A LOOP takes the elements as
             # first built -- flattened here, or by a return's list -- unless
             # it is marked; each loop it is read in checks, at its sealing,

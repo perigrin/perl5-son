@@ -455,3 +455,4 @@
 - [state is a location and a once-flag](state-is-a-location-and-a-once-flag.md) — named-sub `state` lowers like a file lexical; a module's flag starts from PADSTALE
 - [A postfix while in a loop body](a-postfix-while-in-a-loop-body.md) — every walker asks `_is_postfix_while` at `enter`; it searches both edges of each and/or
 - [A grep feeding a place-collecting grep](a-grep-feeding-a-place-collecting-grep.md) — grep-over-grep under a storing foreach: both greps collect places; test on the wire, not the deparser
+- [A lifted refusal needs its old tests](a-lifted-refusal-needs-its-old-tests.md) — rerun the GAP's refusal tests; bare `state @l`/`%h` reset on each call

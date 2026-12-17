@@ -73,14 +73,16 @@ print "$g $x $s\n";
 SRC
 
 # A `state` THAT CAN RUN AGAIN persists between runs -- that is not a `my`.
+# A named sub's is a location (t/a-state-in-a-named-sub-is-a-location-set-once.t);
+# a closure's is its clone's, not yet lowered.
 {
     my $data = graph_of(<<'SRC');
 use feature "state";
-sub counter { state $c = 0; $c++; return $c }
-print counter(), counter(), "\n";
+my $counter = sub { state $c = 0; $c++; return $c };
+print $counter->(), $counter->(), "\n";
 SRC
-    ok !($data && $data->{methods}{'main::counter'}),
-        'a state in a sub does not translate';
+    ok !($data && grep { /__ANON__/ } keys %{ $data->{methods} // {} }),
+        'a state in an anonymous sub does not translate';
     like producer_stderr(), qr/`state` initialiser that can run more than once/,
         '... and says why';
 }
