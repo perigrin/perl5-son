@@ -458,3 +458,4 @@
 - [A lifted refusal needs its old tests](a-lifted-refusal-needs-its-old-tests.md) — rerun the GAP's refusal tests; bare `state @l`/`%h` reset on each call
 - [Chalk interns wire records by content](chalk-interns-wire-records-by-content.md) — a pinned or mem_out record equal in content to a plain one was merged into it; compare by transitive content
 - [Chalk scope state must close with its scope](chalk-scope-state-must-close-with-its-scope.md) — `passed` local to a loop body as `memo` is; a body version re-read at the exit re-ran an s///e on a failed match
+- [A ternary list arm must not get an If](a-ternary-list-arm-must-not-get-an-if.md) — forcing If/Proj on a ?: of alias lists makes a Phi of copies: lost writes
