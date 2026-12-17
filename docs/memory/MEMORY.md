@@ -451,3 +451,4 @@
 - [A ternary arm whose value is a call](a-ternary-arm-whose-value-is-a-call.md) — 2026-12-17: a consumed ?: arm that stores an element and yields a call, its last memory effect, merges the call's value (Regex::Graph::if_); `$c ? inc($a[0]) : 5` round-trips; pinned reads and postincrements (build, emit_prog) too
 - [A list slice of an empty grep is no element](a-list-slice-of-an-empty-grep-is-no-element.md) — 2026-12-17: chalk join_jumps merged returns from two loops before the last way arrived (`(grep ...)[0]` in a map drops a missing way); first self-host ratchet pass, boolean-is-not-a-str.t
 - [A ?: arm that is a new value](a-ternary-arm-that-is-a-new-value.md) — `[]` beside a place is a ?: of places, like a const arm
+- [Four self-host decisions](four-self-host-decisions.md) — state = persistent `my` + once-flag; thread caller context; grep takes its list once; module file-level code accepted (GCM)
