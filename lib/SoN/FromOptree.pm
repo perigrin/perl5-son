@@ -27598,6 +27598,14 @@ class SoN::FromOptree 0.01 {
         { my $k = $subj; $k = $k->first if $k->name eq 'null' && ( $k->flags & B::OPf_KIDS() );
           return 1 if $k->name eq 'substr'; }
         return 1 if $subj->name eq 'gvsv';
+        # (a copy into a `my` scalar -- `( my $b = $c ) =~ s///e` -- substitutes
+        # into that `my`, as a plain s/// does)
+        if ( $subj->name =~ /\A(?:sassign|padsv_store)\z/ ) {
+            my $t = $subj->name eq 'padsv_store' ? $subj : $subj->last;
+            $t = $t->first while $t->name eq 'null' && ( $t->flags & B::OPf_KIDS() );
+            my $pn = $t->targ && eval { $cv->PADLIST->ARRAYelt(0)->ARRAYelt( $t->targ ) };
+            return $t->name =~ /\Apadsv(?:_store)?\z/ && ref($pn) eq 'B::PADNAME' && !( $pn->FLAGS & B::PADNAMEf_FIELD() ) ? 1 : 0;
+        }
         return $subj->name eq 'rv2sv' && ($subj->flags & 4)
             && $subj->first->name eq 'gv';
     }
@@ -28435,6 +28443,16 @@ class SoN::FromOptree 0.01 {
         if ( my $lv = $field_targ && _field_slot( $cv, $field_targ, $factory ) ) {
             return ( '', _field_now( $sim, $factory, $lv, 'an s///' ), $lv );
         }
+        # `(my $t = $s) =~ s///` WITH $t KEPT IN MEMORY (handed to a sub, so
+        # demoted): the assignment stored $t, and the substitution is `$t =~
+        # s///`'s -- read at the memory version, the result stored back.
+        if ( !$targ && ( $op->flags & B::OPf_STACKED() ) ) {
+            my $k = $op->first;
+            $k = $k->first if $k->name eq 'null' && ( $k->flags & B::OPf_KIDS() );
+            my $t = $k->name eq 'padsv_store' ? $k->targ
+                  : $k->name eq 'sassign' && ${ $k->last } && $k->last->name eq 'padsv' ? $k->last->targ : 0;
+            $targ = $t if $t && ( ( $ADDR_TAKEN && $ADDR_TAKEN->{$t} ) || !defined $sim->lookup($t) );
+        }
         if (!$targ) {
             # A STACKED TARGET THAT IS NOT A NAMED SCALAR -- `$a[0] =~ s///`,
             # `$h->{k} =~ s///`, `(my $b = $raw) =~ s///` -- is neither of the
@@ -28998,7 +29016,7 @@ class SoN::FromOptree 0.01 {
         const padsv gvsv rv2sv
         add subtract multiply divide modulo negate
         concat multiconcat stringify
-        ord chr uc lc ucfirst lcfirst length sprintf join
+        ord chr uc lc ucfirst lcfirst length sprintf join hex oct
         defined cond_expr and or int
         aelemfast aelem rv2av
         padav aelemfast_lex
@@ -29719,7 +29737,8 @@ class SoN::FromOptree 0.01 {
         return $leaf->() unless $o->flags & B::OPf_KIDS;
         my $side = sub ( $k, $i ) { _handed_on_leaves( $k, $path && { %$path, $$o => $i } ) };
         if ( $n =~ /\A(?:and|or|dor)\z/ ) { my @k = ( $o->first, $o->first->sibling ); return map { $side->( $k[$_], $_ ) } 0, 1 }
-        if ( $n eq 'cond_expr' ) { my @k = ( _operand_kids_of_list($o) )[ 1, 2 ]; return map { $side->( $k[$_], $_ ) } 0, 1 }
+        # (an arm perl dropped -- `$c ? $x : ()` in list context -- hands on nothing)
+        if ( $n eq 'cond_expr' ) { my @k = ( _operand_kids_of_list($o) )[ 1, 2 ]; return map { $side->( $k[$_], $_ ) } grep { defined $k[$_] } 0, 1 }
         # (past an ex-pushmark: `f(<<"H")` is scalar(ex-pushmark, multiconcat))
         return _handed_on_leaves( ( grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && !( $_->flags & B::OPf_KIDS ) ) } _operand_kids($o) )[0] // $o->first, $path ) if $n eq 'scalar';
         # (a `do` of statements: its last statement's value, copied at the block's
@@ -29795,7 +29814,7 @@ class SoN::FromOptree 0.01 {
         return $in ? ($o) : () unless $o->flags & B::OPf_KIDS;
         return _handed_on_leaves($o) if $n eq 'leave' || $n eq 'leavetry';
         return map { _copied_leaves($_) } $o->first, $o->first->sibling if $n =~ /\A(?:and|or|dor)\z/;
-        return map { _copied_leaves($_) } ( _operand_kids_of_list($o) )[ 1, 2 ] if $n eq 'cond_expr';
+        return map { _copied_leaves($_) } grep { defined } ( _operand_kids_of_list($o) )[ 1, 2 ] if $n eq q{cond_expr};   # (a dropped arm: nothing)
         return _copied_leaves( $o->first ) if $n eq 'scalar';
         if ( $n eq q{scope} || $n eq q{list} || $n eq q{null} && $o->targ == B::opnumber(q{list}) ) {
             return map { _copied_leaves($_) } grep { $_->name !~ /\A(?:pushmark|nextstate|dbstate)\z/ && !( $_->name eq q{null} && !( $_->flags & B::OPf_KIDS ) ) } _operand_kids_of_list($o);
