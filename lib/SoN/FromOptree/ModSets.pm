@@ -502,8 +502,21 @@ sub _callees ( $cv, $call ) {
 # _code_ref_of($cv, $targ) -> the B::CV a lexical holds, when $cv declares it
 # and stores it once, from `\&name` or `sub {...}`; undef otherwise.
 sub _code_ref_of ( $cv, $targ ) {
+    # (A CAPTURE -- `my $walk; $walk = sub { ... $walk->() }` -- is the
+    # variable of the sub that declares it: known there, when no closure
+    # stores it and no reference reaches it)
     my ( $loc, $own ) = _lex( $cv, $targ );
-    return undef unless $own;
+    unless ($own) {
+        while (1) {
+            my $pn = eval { $cv->PADLIST->ARRAYelt(0)->ARRAYelt($targ) };
+            return undef unless ref $pn eq 'B::PADNAME';
+            last unless $pn->FLAGS & B::PADNAMEf_OUTER();
+            my ( $parent, $out ) = ( eval { $pn->PARENT_PAD_INDEX }, eval { $cv->OUTSIDE } );
+            return undef unless $parent && ref $out eq 'B::CV' && $$out;
+            ( $cv, $targ ) = ( $out, $parent );
+        }
+        return undef if _slot_escapes( $cv, $targ, 1 );
+    }
     my $root = _root($cv) or return undef;
     my @stores = grep {
         my $o = $_;
@@ -511,7 +524,7 @@ sub _code_ref_of ( $cv, $targ ) {
             || ( $o->name eq 'sassign' && do { my @k = _kids($o); @k == 2 && _strip( $k[1] )->name eq 'padsv' && _strip( $k[1] )->targ == $targ } )
     } _fo('_subtree_ops')->($root);
     return undef unless @stores == 1;
-    return undef if _referenced($cv)->{$targ};
+    return undef if _referenced($cv)->{$targ} && _slot_escapes( $cv, $targ, 1 );
     my $val = _strip( ( _kids( $stores[0] ) )[0] );
     if ( $val->name eq 'anoncode' ) { return _fo('_anoncode_cv')->( $cv, $val ) }
     if ( $val->name =~ /\As?refgen\z/ ) {
@@ -523,6 +536,31 @@ sub _code_ref_of ( $cv, $targ ) {
         return $code && $$code && $code->isa('B::CV') && _root($code) ? $code : undef;
     }
     return undef;
+}
+
+# _slot_escapes($cv, $targ, $declaring) -> true when $cv's code, or a
+# closure's it makes, takes a reference to pad slot $targ, compiles a string
+# eval, or -- outside the declaring sub, whose stores are counted there --
+# stores into it
+sub _slot_escapes ( $cv, $targ, $declaring ) {
+    my $root = _root($cv) or return 1;
+    for my $o ( _fo('_subtree_ops')->($root) ) {
+        my $n = $o->name;
+        return 1 if $n eq 'entereval';
+        return 1 if $n =~ /\As?refgen\z/ && grep { $_->name eq 'padsv' && $_->targ == $targ } _fo('_subtree_ops')->($o);
+        if ( !$declaring ) {
+            return 1 if $n eq 'padsv_store' && $o->targ == $targ;
+            return 1 if $n eq 'padsv' && $o->targ == $targ && ( $o->flags & B::OPf_MOD );
+            return 1 if $n eq 'sassign' && grep { _strip($_)->name eq 'padsv' && _strip($_)->targ == $targ } ( _kids($o) )[-1];
+        }
+        if ( $n eq 'anoncode' ) {
+            my $in = eval { _fo('_anoncode_cv')->( $cv, $o ) } or return 1;
+            for my $c ( _fo('_anoncode_capture_info')->( $cv, $o ) ) {
+                return 1 if ( $c->{outer_idx} // -1 ) == $targ && _slot_escapes( $in, $c->{inner_idx}, 0 );
+            }
+        }
+    }
+    return 0;
 }
 
 # _call_args($call) -> the argument ops of an entersub (no pushmark, no cv).
