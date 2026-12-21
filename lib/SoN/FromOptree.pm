@@ -29770,6 +29770,27 @@ class SoN::FromOptree 0.01 {
                 return $x->{how} eq 'target' ? _pad_scalar_now( $cv, $x->{targ}, $sim, $factory, $ctx )
                     : _at_memory( $factory, $x->{node}, _before_local_of( $x->{node}, $mem, $x->{mem} ) );
             };
+            # (AN EMPTY ARM IN A LIST -- `($x // ())` -- made the op's value a ?:
+            # of one-item lists: each operand is read again inside its own)
+            if ( blessed($top) && $top->operation eq 'TernaryExpr' ) {
+                my ( $cond, @arm ) = $top->v1_inputs->@*;
+                my ( $li, $ri ) = $kind eq 'And' ? ( 1, 0 ) : ( 0, 1 );
+                my $holds = sub ( $l, $x ) {
+                    blessed($l) && $l->operation eq 'ArrayLiteral'
+                        && ( !$x || $l->v1_inputs->@* == 1 && refaddr( $l->v1_inputs->[0] ) == refaddr( $x->{node} ) );
+                };
+                if ( $holds->( $arm[$li], $d ) && $holds->( $arm[$ri], $rd ) ) {
+                    my $list = sub ($v) { $factory->make( 'ArrayLiteral', inputs => [$v], stamp => SoN::IR::Stamp->new( type => 'Array' ) ) };
+                    my $lnow = $ls ? $now->($d) : 1;
+                    my $rnow = $rs ? $now->($rd) : 1;
+                    if ( blessed($lnow) || !$ls and blessed($rnow) || !$rs ) {
+                        $arm[$li] = $list->($lnow) if $ls;
+                        $arm[$ri] = $list->($rnow) if $rs;
+                        $sim->replace_at( $at, _make_ternary( $factory, $cond, @arm ) );
+                        return undef;
+                    }
+                }
+            }
             # (the top of the stack is this op's value: its left and right as pushed)
             my $ok = blessed($top) && $top->operation eq $kind
                 && ( !$d || refaddr( $top->v1_inputs->[0] ) == refaddr( $d->{node} ) )

@@ -30,6 +30,10 @@ for my $src (
     $C . 'my @l = (do { $x }, c()); print "@l\n";',
     $C . 'my @l = (($x || 9), c()); print "@l\n";',
     $C . 'my @l = (($x // 9), c()); print "@l\n";',
+    # (an empty right in a list: a ?: of the left or nothing -- chalk's
+    # BitAnd::content_hash, `join('|', ..., ($flavor // ()), $self->...)`)
+    $C . 'my @l = (($x // ()), c()); print "@l\n";',
+    $C . 'my @l = (($x || ()), c()); print "@l\n";',
 ) {
     my ( $w, $err ) = produce($src);
     is $err, '', "translates: $src";
