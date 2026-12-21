@@ -7538,6 +7538,9 @@ class SoN::FromOptree 0.01 {
                 my $m = $q->name;
                 my @k = $m =~ /\A(?:reverse|sort)\z/ ? grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && $_->flags & B::OPf_SPECIAL ) } _operand_kids_of_list($q)
                     : $m eq 'grepwhile' ? map { _alias_list_item_ops($_) } grep { $_->name eq 'grepstart' } _operand_kids_of_list($q) : ();
+                # (a stacked sort's first operand is its comparator -- a block or a
+                # sub's name -- no item it hands on)
+                shift @k if $m eq 'sort' && ( $q->flags & B::OPf_STACKED );
                 # (only where every leaf below is a new value: an array's own scalars under it are not walked as places here)
                 return map {
                     my $s = _strip_null($_);
@@ -29971,6 +29974,13 @@ class SoN::FromOptree 0.01 {
         if ( $n eq 'padsv' ) { ($loc) = SoN::FromOptree::ModSets::_lex( $cv, $p->targ ) }
         elsif ( my $g = _scalar_gv_op($p) ) { my $gv = _op_gv( $cv, $g ); $loc = $gv ? 'N:$' . $gv->STASH->NAME . '::' . $gv->NAME : undef }
         return scalar grep { $_->{loc} eq $loc || $_->{loc} =~ /\A(?:R:scalar|U|P)\z/ } @$eff if defined $loc;
+        # (a grep hands on its own items' scalars: stored where one of them may be)
+        if ( $n eq 'grepwhile' ) {
+            my ($start) = grep { $_->name eq 'grepstart' } _operand_kids_of_list($p);
+            my @items = $start ? _alias_list_item_ops($start) : ();
+            return 1 unless @items;
+            return scalar grep { _sv_may_be_stored( $cv, _strip_null($_), $eff, $matches ) } @items;
+        }
         # (`values %h` hands on the hash's own value scalars: any element of it)
         my $pl = $n eq 'values' && ( $p->flags & B::OPf_KIDS )
             ? eval { SoN::FromOptree::ModSets::aggregate_place( $cv, _strip_null( $p->first ) ) }

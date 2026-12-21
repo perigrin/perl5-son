@@ -24,6 +24,11 @@ my $head = 'use v5.36; my $by = { g => { a => { op => "If", n => 1 }, b => { op 
 my $ok = wire_err( $head . 'my $c = 0; my $t; for my $x (grep { $_->{op} eq "If" } values $by->{g}->%*) { $t = $x->{n}; $c++ } print "$c $t\n";' );
 unlike $ok, qr/compilation errors/, 'it compiles';
 unlike $ok, $gap, 'a body storing only its own mys translates';
+# (a sort's comparator block is no item it hands on: WireAliases::check's
+# `sort { $a->{id} <=> $b->{id} } grep { ... } values $by{$g}->%*`)
+my $sorted = wire_err( $head . 'my $c = 0; my $t; for my $x (sort { $a->{n} <=> $b->{n} } grep { $_->{op} eq "If" } values $by->{g}->%*) { $t = $x->{n}; $c++ } print "$c $t\n";' );
+unlike $sorted, qr/compilation errors/, 'the sorted one compiles';
+unlike $sorted, $gap, 'a sorted grep of values, a body storing only its own mys: translates';
 like wire_err( $head . 'for my $x (grep { 1 } values $by->{g}->%*) { $by->{g}{a} = 5 } print scalar(keys $by->{g}->%*), "\n";' ),
     $refused, 'a body storing into the hash is refused';
 like wire_err( $head . 'my $o = {}; for my $x (grep { 1 } values $by->{g}->%*) { $o->{k} = 1 } print scalar(keys %$o), "\n";' ),
