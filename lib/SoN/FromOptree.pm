@@ -1706,6 +1706,16 @@ class SoN::FromOptree 0.01 {
     # _vivifies_a_foreach_list($op) -> true for a `my` scalar derefed as a
     # foreach's list, or an arm of a ?: that is (`for ($ns->@*)`, `for (ref $ns
     # ? values $ns->%* : $ns->@*)`): perl makes an undef one a new array or hash.
+    # _vivifies_a_loop_list($op) -> true for a scalar derefed whole as a
+    # foreach's, map's or grep's list (`map { } @$i`): perl makes an undef
+    # one a new array or hash there.
+    sub _vivifies_a_loop_list ($op) {
+        my $p = $op->parent;
+        return 0 unless $p && $$p && $p->name =~ /\Arv2[ah]v\z/;
+        $p = $p->parent;
+        $p = $p->parent while $p && $$p && $p->name =~ /\A(?:null|list)\z/;
+        return $p && $$p && $p->name =~ /\A(?:enteriter|mapstart|grepstart)\z/ ? 1 : 0;
+    }
     sub _vivifies_a_foreach_list ($op) {
         return 0 unless $op->name eq 'padsv' && ( $op->flags & 32 ) && ( ( $op->private & 48 ) == 16 || ( $op->private & 48 ) == 32 );
         my $p = $op->parent;
@@ -10929,7 +10939,10 @@ class SoN::FromOptree 0.01 {
                 # `for ($ns->@*)`): `$ns = $ns // []`, the fresh one made where
                 # it runs, as an element's own is (`$h{l} //= []`)
                 # shortcut: a copy of an element, as a foreach's list, only; another maybe-undef binding (a Phi, a call's value) or use still stops in chalk.
-                if ( blessed($cur) && _an_element_copy( $sim, $targ ) && _vivifies_a_foreach_list($op)
+                if ( blessed($cur) && ( _an_element_copy( $sim, $targ ) && _vivifies_a_foreach_list($op)
+                        # (or a foreach's element iterator, derefed as a loop's list: its
+                        # write-back stores the element -- ON_DEFINE)
+                        || ( $ITER_ELEMENT{$targ} || $SoN::FromOptree::StackSim::ON_DEFINE{$targ} ) && _vivifies_a_loop_list($op) )
                         && (( $ctx->{mode} // q{} ) ne q{branch} || $ARM_PINS ) ) {   # (pinned: not in an arm with no Proj of its own)
                     my $is_hash = $is_deref == 32;
                     my $lit = $factory->make_unique($is_hash ? 'HashLiteral' : 'ArrayLiteral',
@@ -17779,6 +17792,43 @@ class SoN::FromOptree 0.01 {
     # is a sub call or a string eval; `dies` a `die`; `reshapes` an op that
     # moves some array's elements; `nests` an inner foreach, map or grep
     # whose iterator is a package variable named $symbol.
+    # _op_calls_or_reshapes($op) -> (is a call, may reshape an array)
+    sub _op_calls_or_reshapes ($op) {
+        my $name = $op->name;
+        return (
+            $name =~ /\A(?:entersub|entereval|dofile|require)\z/ ? 1 : 0,
+            $name =~ /\A(?:shift|pop|push|unshift|splice|aassign)\z/
+                || (($name eq 'sort' || $name eq 'reverse')
+                    && ($op->private & 8))   # OPpSORT_INPLACE, OPpREVERSE_INPLACE
+                || $name eq q{av2arylen}
+                || ($name eq q{undef} && ($op->flags & B::OPf_KIDS())
+                    && $op->first->name =~ /\A(?:padav|rv2av)\z/) ? 1 : 0,
+        );
+    }
+
+    # _reshape_reaches_a_viv($enteriter, $x_targ) -> true when, in one pass
+    # of the loop body, a reshape or call can run before a vivifying deref of
+    # the alias (`map { } @$x`): the deref's store names the element by index
+    # where it runs, perl's the element the pass began with.
+    sub _reshape_reaches_a_viv ($enteriter, $x_targ) {
+        my @todo = ${ $enteriter->sibling } ? $enteriter->sibling : ();
+        my (%in, @from, %viv);
+        while ( my $op = shift @todo ) {
+            next unless $$op && !$in{$$op}++;
+            if ( $op->flags & B::OPf_KIDS() ) { for ( my $k = $op->first; $$k; $k = $k->sibling ) { push @todo, $k } }
+                        push @from, $op if grep { $_ } _op_calls_or_reshapes($op);
+            $viv{$$op} = 1 if $op->name eq 'padsv' && $op->targ == $x_targ && _vivifies_a_loop_list($op);
+        }
+        my %seen;
+        @todo = map { $_->next } @from;
+        while ( my $op = shift @todo ) {
+            next unless $$op && $in{$$op} && !$seen{$$op}++ && $op->name !~ /\A(?:iter|unstack)\z/;
+            return 1 if $viv{$$op};
+            push @todo, $op->next, ( $op->can('other') && eval { ${ $op->other } } ? $op->other : () );
+        }
+        return 0;
+    }
+
     sub _loop_body_facts ($cv, $enteriter, $symbol) {
         my %f = (calls => 0, dies => 0, nests => 0, reshapes => 0);
         return %f unless ref $enteriter && $$enteriter
@@ -17790,14 +17840,10 @@ class SoN::FromOptree 0.01 {
             if ($op->flags & B::OPf_KIDS()) {
                 for (my $k = $op->first; $$k; $k = $k->sibling) { push @todo, $k }
             }
-            $f{calls}++ if $name =~ /\A(?:entersub|entereval|dofile|require)\z/;
+            my ($calls, $reshapes) = _op_calls_or_reshapes($op);
+            $f{calls}++ if $calls;
             $f{dies}++  if $name eq 'die';
-            $f{reshapes}++ if $name =~ /\A(?:shift|pop|push|unshift|splice|aassign)\z/
-                || (($name eq 'sort' || $name eq 'reverse')
-                    && ($op->private & 8))   # OPpSORT_INPLACE, OPpREVERSE_INPLACE
-                || $name eq q{av2arylen}
-                || ($name eq q{undef} && ($op->flags & B::OPf_KIDS())
-                    && $op->first->name =~ /\A(?:padav|rv2av)\z/);
+            $f{reshapes}++ if $reshapes;
             $f{nests}++ if $symbol eq '_' && $name =~ /\A(?:mapstart|grepstart)\z/;
             next unless $name eq 'enteriter' && !$op->targ;
             if ($op->private & 8) {   # OPpITER_DEF: the implicit $_
@@ -19069,6 +19115,9 @@ class SoN::FromOptree 0.01 {
             $f = $f->first while $$f && $f->name eq 'null' && ( $f->flags & B::OPf_KIDS() ) && $$f != $$place;
             return $$f == $$place ? 1 : 0;
         }
+        # (BUT A `my` SCALAR DEREFED WHOLE AS A LOOP'S LIST -- `map { } @$i` --
+        # is made a new array or hash there when undef: written)
+        return 1 if !$SoN::FromOptree::NO_LOOP_VIV && $key =~ /\A\d+\z/ && $u =~ /\Arv2[ah]v\z/ && ( ( $place->private & 48 ) == 16 || ( $place->private & 48 ) == 32 ) && _vivifies_a_loop_list($place);
         # (perl flags these operands modified, and none of them is a store
         # of the scalar: a reference read, a lock, pos, weakness)
         return 0 if $u =~ /\A(?:entersub|refgen|srefgen|enteriter|grepstart|mapstart|aelem|helem|multideref|aslice|hslice|kvaslice|kvhslice|rv2av|rv2hv|rv2sv|rv2cv|join|exists|delete|lock|tied|weaken|unweaken|pos|sort|reverse)\z/
@@ -20902,10 +20951,15 @@ class SoN::FromOptree 0.01 {
             my $reach = defined $targ ? _unproven_list_reach($enteriter, $targ, 0, $cv) : undef;
             my $unreached = defined $targ && $x_targ =~ /\A\d+\z/
                 && _list_is_private($cv, $targ) && !defined $reach;
+            # (ITS ONLY WRITE A VIVIFY -- `map { } @$x` of an undef alias --
+            # stores where the deref runs: only a reshape or call before it in
+            # the same pass can move the element under it)
+            my $viv_only = do { local $SoN::FromOptree::NO_LOOP_VIV = 1; !_body_writes($body_start, $x_targ, 1, _list_of_temporaries($array)) };
             die "GAP: a foreach whose body writes its alias and may reshape"
               . " the array (a shift, push, splice, list assign or call) not"
               . " yet lowered\n"
-                if ($body{reshapes} || $body{calls}) && !$unreached;
+                if ($body{reshapes} || $body{calls}) && !$unreached
+                && !( $viv_only && !_reshape_reaches_a_viv($enteriter, $x_targ) );
             # NOR CHANGE ITS ELEMENT BY ANOTHER WAY: a read of the alias is
             # then the element in perl, and the walk reads its own binding
             # (`$x .= "y"; $a[0] = "q"; $s .= $x`: `1y` for perl's `q`).
