@@ -29936,7 +29936,10 @@ class SoN::FromOptree 0.01 {
         if ( $n eq 'padsv' ) { ($loc) = SoN::FromOptree::ModSets::_lex( $cv, $p->targ ) }
         elsif ( my $g = _scalar_gv_op($p) ) { my $gv = _op_gv( $cv, $g ); $loc = $gv ? 'N:$' . $gv->STASH->NAME . '::' . $gv->NAME : undef }
         return scalar grep { $_->{loc} eq $loc || $_->{loc} =~ /\A(?:R:scalar|U|P)\z/ } @$eff if defined $loc;
-        my $pl = eval { SoN::FromOptree::ModSets::place( $cv, $p ) };
+        # (`values %h` hands on the hash's own value scalars: any element of it)
+        my $pl = $n eq 'values' && ( $p->flags & B::OPf_KIDS )
+            ? eval { SoN::FromOptree::ModSets::aggregate_place( $cv, _strip_null( $p->first ) ) }
+            : eval { SoN::FromOptree::ModSets::place( $cv, $p ) };
         return defined SoN::FromOptree::ModSets::conflict( $pl, $eff ) ? 1 : 0 if $pl;
         return 1;
     }

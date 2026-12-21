@@ -826,9 +826,18 @@ sub _alias_loops ( $cv, $ops, $stored_scalar ) {
         }
         else { next }
         next unless defined $var_loc && $stored_scalar->{$var_loc};
-        push @e, map { _target_effects( $cv, $_, 'elems' ) } @list;
+        push @e, map { _target_effects( $cv, $_, 'elems' ) } grep { !_returns_copies( $cv, $_ ) } @list;
     }
     return @e;
+}
+
+# _returns_copies($cv, $op) -> true for a call whose subs are all known and
+# none :lvalue: perl's leavesub hands on copies, which no store reaches
+sub _returns_copies ( $cv, $o ) {
+    $o = _strip($o);
+    return 0 unless $o->name eq 'entersub';
+    my ($cvs) = _callees( $cv, $o );
+    return $cvs && @$cvs && !grep( { $_->CvFLAGS & B::CVf_LVALUE() } @$cvs ) ? 1 : 0;
 }
 
 # _direct($cv) -> { effects, sites }: what $cv's own ops store, and its calls.
