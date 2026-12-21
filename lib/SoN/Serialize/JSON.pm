@@ -420,7 +420,8 @@ sub _extract_fields ($node, $id_remap) {
     if ($op eq 'Slice') {
         my $n = $node->can('index_count') ? $node->index_count : 0;
         my $k = $node->can('kind') ? $node->kind : undef;
-        my %f = (($n ? (index_count => $n) : ()), (defined $k ? (kind => $k) : ()));
+        my %f = (($n ? (index_count => $n) : ()), (defined $k ? (kind => $k) : ()),
+            ($node->can('vivify') && $node->vivify ? (vivify => 1) : ()));
         return %f ? \%f : undef;
     }
     if ($op eq 'RegexCapture') {

@@ -8675,6 +8675,9 @@ class SoN::Deparse 0.01 {
                     $text = sprintf('@%s%s%s%s', $bare, $open, join(', ', @idx), $close);
                 }
             }
+            # A VIVIFYING SLICE (one a loop aliases) makes each element it
+            # names exist: spelled as an alias of it, which perl's does.
+            $text = "(grep { 1 } $text)" if $f->{vivify};
         }
         elsif ($op eq 'Match') {
             # `=~` WITH A RUNTIME PATTERN. RegexMatch carries its pattern as a

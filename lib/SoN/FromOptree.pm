@@ -9423,6 +9423,21 @@ class SoN::FromOptree 0.01 {
         # A READ (no OPf_MOD: not a store's target, not an alias grep or map
         # writes through) is of the elements at this memory version; a place
         # names none.
+        # A SLICE A LOOP ALIASES makes each element it names exist: one
+        # vivifying Slice, a store -- a memory version where it stands.
+        if ( ( $name eq 'aslice' || $name eq 'hslice' ) && ( $op->flags & 0x20 )
+            && ( my $loop = _aliasing_loop_of($op) ) ) {
+            if ( grep { $$_ == $$op } _alias_slices_made( $cv, $loop, $sim ) ) {
+                my $inputs = $sim->pop_to_mark;
+                my $node = $factory->make('Slice', inputs => $inputs, vivify => 1,
+                    kind  => ($name eq 'hslice' ? 'hash' : 'array'),
+                    stamp => _result_stamp('Slice', $inputs));
+                _place($sim, $node);
+                $SoN::FromOptree::SLICE_VIVIFIED{$$op} = 1;
+                $sim->push_node($node);
+                return ($op->next, 'handled');
+            }
+        }
         if ($name eq 'aslice' || $name eq 'hslice') {
             my $inputs = $sim->pop_to_mark;
             my $reads  = !($op->flags & 0x20) && defined $sim->memory;
@@ -20239,7 +20254,7 @@ class SoN::FromOptree 0.01 {
         return 0;
     }
 
-    # _alias_list_gap($cv, $op, $sim) -> the GAP for a foreach (enteriter), a
+    # _alias_slices_made($cv, $op, $sim) -> the slice ops of a foreach (enteriter), a
     # map or grep (mapstart/grepstart) or a call (entersub) over A SLICE OF A
     # NAMED AGGREGATE perl's alias makes elements of (`for (@a[0,1]) {}` grows
     # @a; so does a slice passed to a call), or undef. A slice is no place on
@@ -20248,15 +20263,16 @@ class SoN::FromOptree 0.01 {
     # there (constant indices into an unchanged literal, or `@a[N .. $#a]`).
     # Through a reference: not refused (shortcut: the probes found none wrong;
     # upgrade when one is found).
-    sub _alias_list_gap ($cv, $op, $sim) {
+    sub _alias_slices_made ($cv, $op, $sim) {
         my $name = $op->name;
+        my @made;
         my @kids;
         for (my $k = $op->first; $k && $$k; $k = $k->sibling) { push @kids, $k }
         my ( @items, $body, $iter );
         if ( $name eq 'enteriter' ) {
-            return undef if $op->flags & 64;    # (a range or one aggregate)
+            return () if $op->flags & 64;    # (a range or one aggregate)
             my ($list) = grep { $_->name =~ /\A(?:null|list)\z/ && ( $_->flags & 4 ) && ${ $_->first } && $_->first->name eq 'pushmark' } @kids;
-            return undef unless $list;
+            return () unless $list;
             for (my $k = $list->first->sibling; $k && $$k; $k = $k->sibling) { push @items, $k }
             $body = $op->sibling;
             $iter = $op->targ ? [ 'pad', $op->targ ]
@@ -20324,10 +20340,29 @@ class SoN::FromOptree 0.01 {
             next unless $n eq 'aelemfast_lex' || $named->($container);
             next if $stores;
             next if _element_is_there($cv, $t, $sim);
-            return "GAP: a slice perl's alias may make elements of is not yet lowered"
-                 . " -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire\n";
+            push @made, $t;
         }
-        return undef;
+        return @made;
+    }
+    # _alias_list_gap($cv, $op, $sim) -> the GAP for the slices
+    # _alias_slices_made names: a loop's is a vivifying Slice its handler made
+    # (%SLICE_VIVIFIED); a call's is not yet lowered.
+    our %SLICE_VIVIFIED;
+    sub _alias_list_gap ($cv, $op, $sim) {
+        my $call = $op->name eq 'entersub';
+        return ( grep { $call || !$SLICE_VIVIFIED{$$_} } _alias_slices_made( $cv, $op, $sim ) )
+            ? "GAP: a slice perl's alias may make elements of is not yet lowered"
+              . " -- a foreach, map, grep or call over it creates them, and a slice is no place on the wire\n"
+            : undef;
+    }
+    # _aliasing_loop_of($op) -> the foreach (enteriter), map or grep whose
+    # list item $op is, or undef
+    sub _aliasing_loop_of ($op) {
+        my $p = $op->parent;
+        $p = $p->parent while $$p && $p->name eq 'null' && !( ${ $p->first } && $p->first->name eq 'pushmark' );
+        return $p if $$p && $p->name =~ /\A(?:mapstart|grepstart)\z/;
+        return undef unless $$p && $p->name =~ /\A(?:null|list)\z/ && ${ $p->parent } && $p->parent->name eq 'enteriter';
+        return $p->parent;
     }
     # _element_is_there($cv, $op, $sim) -> true where an element (or every
     # element of a slice) of a `my` array is known to exist: a constant index

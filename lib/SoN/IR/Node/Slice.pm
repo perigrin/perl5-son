@@ -25,9 +25,14 @@ class SoN::IR::Node::Slice :isa(SoN::IR::Node::Aggregate) {
     # `$h->@{qw(x y)}` both slice a plain scalar.
     field $kind :param :reader = undef;
 
+    # VIVIFY: a slice a foreach, map or grep aliases makes each element it
+    # names exist (pp_aslice/pp_hslice under OPf_MOD) -- a store, placed as a
+    # memory version where it stands.
+    field $vivify :param :reader = 0;
+
     method operation() { 'Slice' }
 
     method content_hash() {
-        return join('|', $self->SUPER::content_hash(), $index_count, $kind // '');
+        return join('|', $self->SUPER::content_hash(), $index_count, $kind // '', $vivify ? 'viv' : '');
     }
 }

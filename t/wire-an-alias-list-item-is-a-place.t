@@ -61,8 +61,16 @@ for my $src (
     'my @a=(1,2,3); shift @a; shift @a; for my $x ($a[1]) { } print scalar(@a),"\n";',
 ) {
     my $err = translate($src);
-    # (a slice is no place on the wire: refused by name)
-    if ( $src =~ /\@[ah][\[{]/ ) { like $err, qr/GAP: a slice perl's alias may make elements of/, "refused by name: $src"; next }
+    # (a slice is no place on the wire: a loop's is one vivifying Slice, a
+    # store -- t/wire-a-slice-a-loop-aliases-is-a-vivifying-slice.t; a call's
+    # is refused by name)
+    if ( $src =~ /\@[ah][\[{]/ && $src =~ /noop\(/ ) { like $err, qr/GAP: a slice perl's alias may make elements of/, "refused by name: $src"; next }
+    if ( $src =~ /\@[ah][\[{]/ ) {
+        unlike $err, qr/GAP:/, "not refused: $src";
+        ok( ( grep { $_->{op} eq 'Slice' && ( $_->{fields} // {} )->{vivify} } map { ( $_->{nodes} // [] )->@* } values( ( $main::WIRE // {} )->{methods}->%* ) ),
+            "a vivifying Slice: $src" );
+        next;
+    }
     unlike $err, qr/GAP:/, "not refused: $src";
     ok list_places(1), "its element is a place it makes exist: $src";
 }
