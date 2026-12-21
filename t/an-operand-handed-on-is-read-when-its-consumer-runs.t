@@ -60,6 +60,8 @@ for my $case (
     [ $C . 'my @l = ((reverse $x), c()); print "@l\n";',               qr/GAP: a list perl aliases item by item/ ],
     [ $C . 'sub lv :lvalue { $x } my @l = (lv(), c()); print "@l\n";', qr/GAP: a call's value that may be the scalar an :lvalue sub returns/ ],
     [ $C . 'my @l = (($x ? $x : 9), c()); print "@l\n";',              qr/GAP: an SV operand handed on by \?:/ ],
+    # (a list arm hands on each item: `($c ? ("s", $x) : ())` read $x before c())
+    [ $C . 'my @l = (($x ? ("s", $x) : ()), c()); print "@l\n";', qr/GAP: an SV operand handed on by \?:/ ],
     # (audit 3, N5: `values` and a hash slice push the values themselves)
     [ 'my %h=(a=>1); my @b=(values %h, $h{a}=9); print "@b\n";',      qr/GAP: a list item perl aliases element by element/ ],
     [ 'my %h=(a=>1); my $s = join(",", values %h, $h{a}=9); print "$s\n";', qr/GAP: a list item perl aliases element by element/ ],

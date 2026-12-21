@@ -363,16 +363,27 @@ for my $src (
     round_trips($src, "a field first read in an arm: $src");
 }
 
-# A CLASS FIELD'S WHOLE VALUE in a list arm has no memory version, so it is
-# spelled after a later store to the field. Refused by name.
+# A SCALAR FIELD in a list arm is read at its memory version, as a package
+# scalar's EntryDef is: before a later store, or after the call that made it.
 for my $src (
     q{use feature "class"; no warnings; class P { field $x = 1; method m ($c) { $x = 3; my @b = $c ? ($x, 2) : (3); $x = 5; return "@b $x" } } print P->new->m(0), P->new->m(1), "\n";},
     q{use feature "class"; no warnings; class P { field $x = 1; method m ($c) { $x = 3; my @b = $c ? ($x + 1, 2) : (3); $x = 5; return "@b $x" } } print P->new->m(0), P->new->m(1), "\n";},
+) {
+    round_trips($src, "a scalar field read in a list arm: $src");
+}
+
+# A CLASS FIELD'S WHOLE AGGREGATE in a list arm has no memory version, so it
+# is spelled after a later store to the field. Refused by name.
+for my $src (
     q{use feature "class"; no warnings; class P { field @f = (1); method m ($c) { push @f, 3; my @b = $c ? (@f, 2) : (3); push @f, 5; return "@b @f" } } print P->new->m(0), P->new->m(1), "\n";},
 ) {
     refuses($src, qr/GAP: a class field read in a multi-element ternary arm/,
         "a field read in a list arm: $src");
 }
+# (A LIST ARM'S ITEMS ARE HANDED ON, read when join runs -- after a later
+# operand's call stores the field: refused by name)
+refuses(q{use feature "class"; no warnings; class P { field $x = 1; method s { $x = 2; "c" } method m ($c) { return join "|", ($c ? ("s", $x) : ()), $self->s } } print P->new->m(1), "\n";},
+    qr/GAP: an SV operand handed on by \?:/, 'a field in a list arm, stored by a later operand');
 
 # PRINT SEPARATES ITS LIST WITH $, as perl's does.
 for my $src (

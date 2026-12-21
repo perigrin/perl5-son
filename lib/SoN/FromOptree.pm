@@ -412,16 +412,17 @@ class SoN::FromOptree 0.01 {
         return false;
     }
 
-    # Does any of these values read a class field's whole value (`$x`, `@f`)?
-    # A FieldAccess carries no memory version, so it is spelled wherever the
-    # value is, after any later store to the field: `$x = 3; my @b = $c ?
+    # Does any of these values read a class field's whole value (`$x`, `@f`)
+    # where it carries no memory version? (A scalar field's read carries one --
+    # the padsv handler -- and is read at it.) An unversioned FieldAccess is
+    # spelled wherever the value is, after any later store to the field: `$x = 3; my @b = $c ?
     # ($x, 2) : (); $x = 5` copied 1, perl 3. An element read (`$f[0]`) is a
     # Subscript that does carry one, so its aggregate operand is not counted.
     sub _holds_a_field_read (@nodes) {
         my %seen;
         while (defined(my $n = shift @nodes)) {
             next if $seen{ refaddr $n }++ || defined $n->control_in;
-            return true if $n->isa('SoN::IR::Node::FieldAccess');
+            return true if $n->isa('SoN::IR::Node::FieldAccess') && !defined $n->mem_in;
             my @in = grep { defined } $n->v1_inputs->@*;
             shift @in if $n->operation eq 'Subscript' && @in
                 && $in[0]->isa('SoN::IR::Node::FieldAccess');
@@ -29807,7 +29808,11 @@ class SoN::FromOptree 0.01 {
         }
         if ( $n eq q{cond_expr} && ( $p->flags & B::OPf_KIDS ) ) {
             my @kid = map { _strip_null($_) } ( _operand_kids($p) )[ 1, 2 ];
-            my @arms = grep { $hands_sv->($_) } @kid;
+            # (A LIST ARM hands on each of its items: `($c ? ("s", $x) : ())`)
+            my $t = $p->first->sibling;
+            push @kid, grep { $_->name !~ /\A(?:pushmark|null|stub)\z/ } map { _strip_null($_) } map { my $a = $_; my @k; for ( my $c = $a->first; $$c; $c = $c->sibling ) { push @k, $c } @k }
+                grep { ( $_->name eq 'list' || $_->name eq 'null' && $_->targ == B::opnumber(q{list}) ) && ( $_->flags & B::OPf_KIDS ) } ( $t, $t->sibling );
+            my @arms = grep { $hands_sv->($_) || $_->name =~ /\A(?:padsv|gvsv|rv2sv)\z/ && !B::SoN::EffectTable::pushes_new_value($_) } @kid;
             die "GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it"
               . " -- not yet lowered\n"
                 if @arms && $later_stores->(@arms);
