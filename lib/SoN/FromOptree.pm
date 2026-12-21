@@ -11875,6 +11875,32 @@ class SoN::FromOptree 0.01 {
                     # _argument_written_later)
                     $is_lvalue = 0 if $reader;
                 }
+                # THE TOPIC ALIASED TO AN ELEMENT, READ THROUGH (`$_->[0]{op}` in a
+                # grep -- OPpDEREF_AV/HV under OPf_MOD): an undef element becomes a new
+                # array or hash first, as an element's own read through does (`$h{l}
+                # //= []`, see the helem handler). (Not an unnamed list of a variable -- `map {
+                # $_->{n} } @F`, @F a sub's too: no variable to store through.)
+                if ( $aliased && $existing isa SoN::IR::Node::Subscript && ( $op->flags & 32 )
+                        && ( ( $op->private & 48 ) == 16 || ( $op->private & 48 ) == 32 ) && defined $sim->memory ) {
+                    my ( $c, $i ) = $existing->inputs->@[ 0, 1 ];
+                    unless ( !blessed($c) || $c isa SoN::IR::Node::ArgsSource || _names_tied($c)
+                            # (an unnamed list holding no call -- `[4,20],[1]`, `@F` -- has no
+                            # element a sub made undef, or no variable to store through)
+                            || $c isa SoN::IR::Node::ArrayLiteral && !defined $c->symbol
+                               && !grep { $_ isa SoN::IR::Node::Call } $c->inputs->@* ) {
+                        my $hash = ( $op->private & 48 ) == 32;
+                        # (a read of its own, where it stands: see the helem handler)
+                        my $read = $factory->make_unique('Subscript', kind => $existing->kind, inputs => [ $c, $i ], mem => $sim->memory);
+                        _pin($sim, $read);
+                        my $lit = $factory->make($hash ? 'HashLiteral' : 'ArrayLiteral',
+                            inputs => [], stamp => SoN::IR::Stamp->new(type => $hash ? 'HashRef' : 'ArrayRef'));
+                        _pin($sim, $lit);
+                        my $viv = $factory->make('DefinedOr', inputs => [ $read, $lit ]);
+                        _place($sim, $factory->make('Assign', inputs => [ $factory->make('Subscript', kind => $existing->kind, inputs => [ $c, $i ]), $viv ]));
+                        $sim->push_node($viv);
+                        return ($op->next, 'handled');
+                    }
+                }
                 if ($existing && !$is_lvalue && $forwardable) {
                     # (THE TOPIC ALIASED TO AN ELEMENT is the element as it is
                     # now: read again after a store since the pass bound it --
@@ -22506,6 +22532,32 @@ class SoN::FromOptree 0.01 {
             # Measured: a value and/or here, the inner `&&` of a compound
             # condition included, is want 2 or 3; only the loop's own test
             # is 0 or 1.
+            # `E // return X` IN THE BODY -- `$c = $g->{$k} // return 0 while ...`:
+            # a guarded exit, as the main walk builds it. The If tests Not(Defined(E));
+            # its true arm leaves the sub (walked with the function's exits, as a
+            # guarded return's is), and the body goes on along the false arm with E.
+            if ($name eq 'dor' && $sim->stack_depth > 0 && $FN_EXITS
+                    && ($op->flags & 3) >= 2
+                    && $op->can('other') && ${$op->other}
+                    && _is_loop_control_or_exit($op->other)
+                    # (an exit before the join: past it, the sub's end is every path's)
+                    && do { my ($o, $j, %s, $x) = ( $op->other, ${ $op->next } ); while ( $$o && $$o != $j && !$s{$$o}++ ) { if ( $o->name =~ /\A(?:return|leavesub|leavesublv|die)\z/ ) { $x = 1; last } $o = $o->next } $x }
+                    && $op->other->name !~ /\A(?:last|next|redo)\z/) {
+                my $lhs = $sim->pop_node;
+                my $if_node = $factory->make_cfg('If', inputs => [ $sim->control,
+                    $factory->make('Not', inputs => [ $factory->make('Defined', inputs => [$lhs]) ]) ]);
+                my $taken_sim = $sim->snapshot;
+                $taken_sim->set_control($factory->make_cfg('Proj', inputs => [$if_node], index => 0));
+                my (undef, $sig) = _walk_branch($cv, $op->other, $taken_sim, $factory, $opmap,
+                    {}, ( defined $break_projs ? $FN_EXITS : [] ), 0, _op_addr($op->next),
+                    $loop_node, $break_projs, 1);
+                die "GAP: a `//` in a loop body whose fallback neither leaves the sub nor yields a value is not yet lowered\n"
+                    unless ($sig // '') eq 'exited';
+                $sim->set_control($factory->make_cfg('Proj', inputs => [$if_node], index => 1));
+                $sim->push_node($lhs);
+                $op = $op->next;
+                next;
+            }
             if (($name eq 'and' || $name eq 'or' || $name eq 'dor')
                     && $sim->stack_depth > 0
                     && ($op->flags & 3) >= 2            # OPf_WANT_SCALAR or _LIST
