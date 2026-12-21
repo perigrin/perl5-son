@@ -695,7 +695,7 @@ sub stores_invocant ( $cv, $call ) {
 sub _reads_args_op ( $sub, $o ) {
     my $n = $o->name;
     return 1 if $n =~ /\A(?:shift|pop)\z/ && !( $o->flags & B::OPf_KIDS );
-    return 1 if $n eq 'multideref' || $n eq 'goto';
+    return 1 if $n eq 'goto' || $n eq 'multideref' && _mderef_reads_args( $sub, $o );
     return 1 if $n eq 'entersub' && !( $o->flags & B::OPf_STACKED );   # `&f;`
     return 0 unless $n =~ /\A(?:aelemfast|gv)\z/;
     my $gv = eval { _fo('_op_gv')->( $sub, $o ) } or return 0;
@@ -712,6 +712,15 @@ sub _reads_args_op ( $sub, $o ) {
     return $$up && $up->name =~ /\A(?:aassign|aelem|aslice|enteriter|mapstart|grepstart)\z/ ? 1 : 0;
 }
 
+# _mderef_reads_args($sub, $op) -> true when a multideref starts at @_ (`$_[0]{k}`,
+# `$_[$i]`), or its items cannot be read: another's first level is no argument
+# read
+sub _mderef_reads_args ( $sub, $o ) {
+    my ($levels) = _mderef( $sub, $o );
+    return 1 unless $levels && @$levels;
+    return $levels->[0]{loc} eq q{N:@main::_} || $levels->[0]{loc} eq q{U} ? 1 : 0;
+}
+
 # args_read_by_signature_only($sub) -> true when $sub takes its arguments by a
 # signature and no other op of it reads @_: not an element, a shift, `&f;`,
 # `goto &f`, nor @_ whole (`"@_"`, a join) -- each argument copied at entry.
@@ -724,9 +733,11 @@ sub args_read_by_signature_only ($sub) {
         return 0 if $n =~ /\A(?:shift|pop)\z/ && !( $o->flags & B::OPf_KIDS );
         return 0 if $n eq 'goto' || $n eq 'entersub' && !( $o->flags & B::OPf_STACKED );
         next unless $n =~ /\A(?:aelemfast|gv|multideref)\z/;
-        return 0 if $n eq 'multideref';
+        return 0 if $n eq 'multideref' && _mderef_reads_args( $sub, $o );
+        next if $n eq 'multideref';
         my $gv = eval { _fo('_op_gv')->( $sub, $o ) } or next;
-        return 0 if $gv->NAME eq '_';
+        # (@_, not the *_ glob a foreach over $_ names)
+        return 0 if $gv->NAME eq '_' && ( $n eq 'aelemfast' || ${ $o->parent } && $o->parent->name eq 'rv2av' );
     }
     return 1;
 }

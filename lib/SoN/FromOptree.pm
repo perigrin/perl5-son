@@ -7363,7 +7363,7 @@ class SoN::FromOptree 0.01 {
             if grep( { my $p = _strip_null($_); $p->name =~ /\A(?:hslice|kvhslice)\z/
                        || !$plain_foreach && ( $p->name eq 'values'
                        || $p->name =~ /\A(?:pad|rv2)hv\z/ && ( $p->flags & 3 ) != 2 ) } _alias_list_item_ops($op) )
-            && _body_may_delete( map { _subtree_ops($_) } @body );
+            && _body_may_delete( $cv, map { _subtree_ops($_) } @body );
         # (a variable, an element or an assignment item is aliased as its
         # place: read where the body reads it)
         my @items = _alias_list_item_ops($op);
@@ -10829,12 +10829,16 @@ class SoN::FromOptree 0.01 {
     # delete (or a peeped one, multideref's OPpMULTIDEREF_DELETE), or a call
     # where the program deletes anywhere or runs code it cannot see
     our %DELETES_SOMEWHERE;    # (by the program, its main_root)
-    sub _body_may_delete (@ops) {
+    sub _body_may_delete ( $cv, @ops ) {
         my $del = sub ($o) { $o->name eq 'delete' || $o->name eq 'multideref' && ( $o->private & B::OPpMULTIDEREF_DELETE() ) };
         return 1 if grep { $del->($_) } @ops;
         return 0 unless grep { $_->name =~ /\A(?:entersub|entereval|dofile|require|goto)\z/ } @ops;
-        return $DELETES_SOMEWHERE{ ${ B::main_root() } } //= grep( { $del->($_) || $_->name =~ /\A(?:entereval|dofile|anoncode)\z/ }
+        return 0 unless $DELETES_SOMEWHERE{ ${ B::main_root() } } //= grep( { $del->($_) || $_->name =~ /\A(?:entereval|dofile|anoncode)\z/ }
             map { _subtree_ops($_) } B::main_root(), map { $_->ROOT } grep { ${ $_->ROOT } } map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* ) ? 1 : 0;
+        # (and a call the MOD sets say may: one they cannot see into, or one
+        # that reshapes a hash -- a delete, `%h = ...`; a push frees nothing)
+        return grep( { $_->{loc} eq q{U} || $_->{reshape} && !$_->{grows} && SoN::FromOptree::ModSets::_kind_of_loc( $_->{loc} ) =~ /\A(?:hash|\?)\z/ }
+            map { SoN::FromOptree::ModSets::op_effects( $cv, $_ ) } grep { SoN::FromOptree::ModSets::_is_call($_) } @ops ) ? 1 : 0;
     }
     # _do_value_up($op) -> the one-statement `do` block (a scope) whose value
     # $op is, or $op: it hands on what the op pushed. Not a `leave`: a block
