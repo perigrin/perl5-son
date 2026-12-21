@@ -22653,6 +22653,14 @@ class SoN::FromOptree 0.01 {
                     _walk_branch($cv, $op->other, $rhs_sim, $factory, $opmap,
                         $loop_visited, \@rhs_exits, 1, $stop,
                         $loop_node, $break_projs, 1) };
+                # (AN ARM THAT IS `()`, outside scalar context: E or nothing,
+                # the choice the main walk makes -- map { $_->{k} // () })
+                if ( ( $rhs_sig // '' ) eq '' && !@rhs_exits && defined $rhs_end && ref $rhs_end && $$rhs_end == $stop
+                        && $rhs_sim->stack_depth == $base && ( my $empty = _empty_arm_choice( $factory, $op, $lhs ) ) ) {
+                    $sim->push_node($empty);
+                    $op = $rhs_end;
+                    next;
+                }
                 die "GAP: a short-circuit in a loop body whose arm is not a"
                   . " value not yet lowered\n"
                     if ($rhs_sig // '') ne ''
