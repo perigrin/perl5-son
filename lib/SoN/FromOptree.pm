@@ -13444,9 +13444,19 @@ class SoN::FromOptree 0.01 {
                     my @kops = $sl ? grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && !( $_->flags & B::OPf_KIDS ) ) } _operand_kids($sl) : ();
                     pop @kops;    # (the container)
                     my $one = qr/\A(?:const|padsv|gvsv|rv2sv|aelem|helem|multideref|concat|stringify|multiconcat|join|sprintf|lc|uc|lcfirst|ucfirst|add|subtract|multiply|(?:i_)?(?:pre|post)(?:inc|dec))\z/;
-                    die "GAP: a `delete` slice whose keys are a list (an array, a call, a grep or map) is not yet lowered --"
-                      . " each key is its own removal\n"
-                        if !@kops || grep( { _strip_null($_)->name !~ $one && !( _strip_null($_)->name eq 'padav' && !grep { !$_->isa('SoN::IR::Node::Constant') } $operands->@* ) } @kops );
+                    if ( !@kops || grep( { _strip_null($_)->name !~ $one && !( _strip_null($_)->name eq 'padav' && !grep { !$_->isa('SoN::IR::Node::Constant') } $operands->@* ) } @kops ) ) {
+                        # (A HASH'S, IN VOID CONTEXT, OF ONE LIST: one Delete of
+                        # kind hash_slice over the hash and the list -- its keys
+                        # each removed in order, by the backend. The owner's
+                        # choice; unrolled later where the list is known)
+                        if ( _element_kind($op) eq 'hash' && ( $op->flags & 3 ) == 1 && @kops == 1 && $operands->@* == 1 ) {
+                            my $d = $factory->make('Delete', kind => 'hash_slice', inputs => [ $container, $operands->[0] ], mem => $sim->memory);
+                            _place($sim, $d);
+                            return ($op->next, 'handled');
+                        }
+                        die "GAP: a `delete` slice whose keys are a list (an array, a call, a grep or map) is not yet lowered --"
+                          . " each key is its own removal (lowered for a hash's, in void context: not where its removed values are read)\n";
+                    }
                 }
                 # A delete mutates the literal, as an element store does.
                 $MUTATED_LITERALS{ Scalar::Util::refaddr($container) } = $container

@@ -6812,6 +6812,10 @@ class SoN::Deparse 0.01 {
             my @din = ($n->{inputs} // [])->@*;
             die "GAP: a Delete with " . scalar(@din) . " inputs is not yet"
               . " rendered\n" unless @din >= 2;
+            # (A HASH SLICE OF A LIST: each key deleted in order, the list
+            # made first -- `delete @h{@k}` in void context)
+            return sprintf( "delete(%s) for (%s);\n", $self->_element( $din[0], q{$_}, q{hash} ), $self->_expr( $din[1] ) )
+                if ( ( $n->{fields} // {} )->{kind} // q{} ) eq q{hash_slice};
             return sprintf("delete(%s);\n",
                 $self->_element($din[0], $self->_expr($din[1]),
                     ($n->{fields} // {})->{kind}));
@@ -8378,6 +8382,8 @@ class SoN::Deparse 0.01 {
             # differs, which the statement arm adds.
             die "GAP: a Delete with " . scalar(@in) . " inputs is not yet"
               . " rendered\n" unless @in >= 2;
+            die "GAP: a Delete of a hash slice read as a value is not yet rendered\n"
+                if ( ( $n->{fields} // {} )->{kind} // q{} ) eq q{hash_slice};
             $text = sprintf('delete(%s)',
                 $self->_element($in[0], $self->_expr($in[1]),
                     ($n->{fields} // {})->{kind}));

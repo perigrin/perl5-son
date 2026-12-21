@@ -464,3 +464,4 @@
 - [A method's captured $self is stored at entry](a-methods-captured-self-is-stored-at-entry.md) — methstart writes no Assign: chalk fills the cell, or `$self->m` after a closure ran on undef
 - [a-loop-list-deref-of-an-alias-is-a-write](a-loop-list-deref-of-an-alias-is-a-write.md) — `map { } @$x` of a foreach alias vivifies the element: a write of the alias
 - [owner-decisions-file-code-closed-classes-field-versions](owner-decisions-file-code-closed-classes-field-versions.md) — #81 file code is inlined for GCM; a class is closed unless an eval could name it; FieldAccess gets mem_in
+- [a-delete-slice-of-a-list-is-one-delete](a-delete-slice-of-a-list-is-one-delete.md) — `delete @h{@k}` (void, run-time keys) is one Delete kind hash_slice; the backend loops
