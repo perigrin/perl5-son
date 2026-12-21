@@ -463,3 +463,4 @@
 - [Topic vivify skips unnamed lists of no call](topic-viv-skips-unnamed-lists-of-aggregates.md) — the gvsv OPpDEREF vivify store needs a place every read reaches; loop-body `//` exit scan stops at the join
 - [A method's captured $self is stored at entry](a-methods-captured-self-is-stored-at-entry.md) — methstart writes no Assign: chalk fills the cell, or `$self->m` after a closure ran on undef
 - [a-loop-list-deref-of-an-alias-is-a-write](a-loop-list-deref-of-an-alias-is-a-write.md) — `map { } @$x` of a foreach alias vivifies the element: a write of the alias
+- [owner-decisions-file-code-closed-classes-field-versions](owner-decisions-file-code-closed-classes-field-versions.md) — #81 file code is inlined for GCM; a class is closed unless an eval could name it; FieldAccess gets mem_in

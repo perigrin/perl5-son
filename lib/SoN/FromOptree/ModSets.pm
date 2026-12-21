@@ -340,19 +340,33 @@ sub _stores ( $cv, $o ) {
 # modules it follows, by their name (a method call is dispatched by name).
 # closed_method($class, $name) -> "Pkg::name" of the one sub `$self->name`
 # can reach in a method of $class: no class has $class for a parent and none
-# can be made later (no string eval, no store into an @ISA), and the sub
-# found is the program's. undef otherwise.
+# can be made later (no store into an @ISA, and no string eval that could
+# name it or a class it inherits from), and the sub found is the program's.
+# undef otherwise.
+# (THE OWNER'S RULE: a class is closed unless an eval could name it. An
+# eval whose code is not known here could name any; one whose code is
+# known names only what its text does.)
 sub closed_method ( $class, $name ) {
     my $subs = _user_subs();
     state %open;
-    my $made_later = $open{ Scalar::Util::refaddr($subs) } //= do {
+    my $later = $open{ Scalar::Util::refaddr($subs) } //= do {
         my $main = B::main_cv();
         my @code = ( [ $main, B::main_root() ], map { [ $_, _root($_) ] } map { @$_ } values %$subs );
         my $isa = sub ( $cv, $o ) { my $gv = eval { _fo('_op_gv')->( $cv, $o ) }; $gv && $$gv && $gv->NAME eq 'ISA' };
-        ( grep { my ( $cv, $root ) = @$_;
-                 $root && $$root && grep { $_->name eq 'entereval' || $_->name eq 'gv' && $isa->( $cv, $_ ) } _fo('_subtree_ops')->($root) } @code ) ? 1 : 0;
+        my %l = ( isa => 0, codes => [] );
+        for ( @code ) {
+            my ( $cv, $root ) = @$_;
+            next unless $root && $$root;
+            for my $o ( _fo('_subtree_ops')->($root) ) {
+                push $l{codes}->@*, scalar _fo('_eval_code_string')->( $cv, $o ) if $o->name eq 'entereval';
+                $l{isa} = 1 if $o->name eq 'gv' && $isa->( $cv, $o );
+            }
+        }
+        \%l;
     };
-    return undef if $made_later;
+    return undef if $later->{isa};
+    my @names = mro::get_linear_isa($class)->@*;
+    return undef if grep { my $code = $_; !defined $code || grep { $code =~ /(?<![\w:])\Q$_\E(?![\w:])/ } @names } $later->{codes}->@*;
     return undef if grep { $_ ne $class } mro::get_isarev($class)->@*;
     my $code = $class->can($name) or return undef;
     my $c = B::svref_2object($code);
@@ -446,8 +460,20 @@ sub _callees ( $cv, $call ) {
             $sv = eval { $cv->PADLIST->ARRAYelt(1)->ARRAYelt( $c->targ ) };
         }
         my $name = $sv && $$sv && $sv->can('PV') ? $sv->PV : return ();
+        my $plain = $cn eq 'method_named' && $name !~ /::/;
         $name =~ s/\A.*:://;
         my $subs = _user_subs()->{$name};
+        # (`$self->m` IN A METHOD OF A CLOSED FEATURE CLASS reaches that
+        # class's m alone -- closed_method)
+        my ($inv) = map { _strip($_) } grep { $_->name ne 'pushmark' } @items;
+        if ( $plain && $subs && $inv && $inv != $c && $inv->name eq 'padsv'
+            && ( eval { _fo('_padname')->( $cv, $inv->targ ) } // '' ) eq '$self'
+            && defined( my $cls = eval { $cv->GV->STASH->NAME } ) ) {
+            my $closed = do { no strict 'refs'; defined &SoN::ClassAux::is_class && SoN::ClassAux::is_class( \%{"${cls}::"} ) }
+                ? closed_method( $cls, $name ) : undef;
+            my ($one) = defined $closed ? grep { ( eval { $_->GV->STASH->NAME . '::' . $_->GV->NAME } // '' ) eq $closed } @$subs : ();
+            return ( [$one], 0 ) if $one;
+        }
         return ( $subs, 0 ) if $subs && @$subs;
         return ( [], 0 ) if $UNIVERSAL_READ{$name};
         return ();

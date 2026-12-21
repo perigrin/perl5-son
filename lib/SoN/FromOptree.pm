@@ -2785,7 +2785,7 @@ class SoN::FromOptree 0.01 {
     sub _localized_anywhere ($loc) {
         _package_scalars_written();
         return 1 if $PKG_LOCALIZED{$loc};
-        return 1 if $loc =~ /\AL:[\@%]/ && $PKG_LOCALIZED{L};
+        return 1 if $loc =~ /\AL:([\@%])/ && $PKG_LOCALIZED{"L$1"};
         return 0 if $loc =~ /\AL:/;     # (no `local` of a lexical scalar)
         my ($pkg) = $loc =~ /\AN:\W(.*)::[^:]+\z/s;
         return 1 if !defined $pkg || $PKG_UNREAD{$pkg};
@@ -2899,7 +2899,12 @@ class SoN::FromOptree 0.01 {
                 my $gv = eval { _op_gv( $cv, $name eq 'gvsv' ? $op : $o ) };
                 $PKG_LOCALIZED{ 'N:' . $sig . $gv->STASH->NAME . '::' . $gv->NAME } = 1 if $gv && $$gv;
             }
-            else { $PKG_LOCALIZED{L} = 1 }
+            # (an element of a `my` aggregate it names: that aggregate's own,
+            # as ModSets locates it -- a closure's capture is the outer one)
+            elsif ( $o->name =~ /\Apad[ah]v\z/ and my ($loc) = SoN::FromOptree::ModSets::_lex( $cv, $o->targ ) ) { $PKG_LOCALIZED{$loc} = 1 }
+            # (through a reference: any aggregate of its kind -- a hash element's
+            # `local` is no array element's)
+            else { $PKG_LOCALIZED{"L$sig"} = 1 }
         }
 
         if ($mod && ($name eq 'gvsv'
@@ -7601,11 +7606,14 @@ class SoN::FromOptree 0.01 {
                 my $hv = sub ($a) { my ($h) = _operand_kids_of_list($a); $a->name eq 'values' && $h && _strip_null($h)->name =~ /hv\z/ };
                 !grep( { !( $hv->($_) || $_->name =~ /\A(?:padav|rv2av)\z/ ) } @arms ) && grep { $hv->($_) } @arms;
             };
+            # (A PUSH stores no scalar the list handed on and frees none: the
+            # copies the wire holds stay the aliases' values)
+            my @stores_or_frees = grep { !( $_->{reshape} && $_->{grows} ) } @eff;
             for my $src ( _alias_list_sources( $cv, $k, 1 ) ) {
                 my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $src );
                 die "GAP: a foreach, map or grep over what a call returns as aliases (values, reverse, sort, grep, a ?:)"
                   . " whose body may store into it is not yet lowered -- the wire has no alias list of a call's result\n"
-                    if !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@eff );
+                    if !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@stores_or_frees );
             }
         }
         return;

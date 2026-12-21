@@ -35,9 +35,18 @@ class P {
     my ($w) = wire( $P . q{class Q :isa(P) { method go ($j) { return 9 } } my @r = Q->new->run(1); print "@r\n";} );
     is [ calls($w, 'P::run') ], ['method go'], 'a subclass overrides: a method';
 }
+# (THE OWNER'S RULE: a class is closed unless an eval could name it)
 {
     my ($w) = wire( $P . q{eval "1"; my @r = P->new->run(1); print "@r\n";} );
-    is [ calls($w, 'P::run') ], ['method go'], 'a string eval may make a subclass: a method';
+    is [ calls($w, 'P::run') ], ['direct P::go'], 'a string eval that cannot name the class: direct';
+}
+{
+    my ($w) = wire( $P . q{eval "class Q :isa(P) { method go (\$j) { 9 } }"; my @r = P->new->run(1); print "@r\n";} );
+    is [ calls($w, 'P::run') ], ['method go'], 'a string eval that names the class: a method';
+}
+{
+    my ($w) = wire( $P . q{my $c = "P"; eval "class Q :isa($c) { }"; my @r = P->new->run(1); print "@r\n";} );
+    is [ calls($w, 'P::run') ], ['method go'], 'a string eval made at run time: a method';
 }
 # THE EXITS MERGE: a list beside the call's own count (Chalk::CodeGen::Pipeline::_run)
 {
