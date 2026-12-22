@@ -7583,6 +7583,8 @@ class SoN::FromOptree 0.01 {
             # read-only literals, and a `my` loop variable the body only
             # reads cannot tell an alias from a copy)
             next if $p->name eq q{repeat} && _repeat_of_constants($p) && _loop_my_only_read( $op, @body );
+            # (a list slice of new values only: temporaries nothing else names)
+            next if $p->name eq 'lslice' && _hands_on_only_new_values( $p->last );
             die "GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (" . $p->name . "),"
               . " whose body may store, is not yet lowered\n";
         }
@@ -30318,6 +30320,18 @@ class SoN::FromOptree 0.01 {
         return;
     }
 
+    # _hands_on_only_new_values($op) -> true where every SV $op hands on is
+    # a new value: one pushed new, or a list, sort or reverse of only such
+    # (a stacked sort's comparator is no item)
+    sub _hands_on_only_new_values ($o) {
+        $o = _strip_null($o);
+        return 1 if B::SoN::EffectTable::pushes_new_value($o);
+        my $n = $o->name;
+        return 0 unless $n =~ /\A(?:list|null|sort|reverse)\z/ && ( $o->flags & B::OPf_KIDS );
+        my @k = grep { $_->name ne 'pushmark' } _operand_kids_of_list($o);
+        shift @k if $n eq 'sort' && ( $o->flags & B::OPf_STACKED );
+        return @k && !grep { !_hands_on_only_new_values($_) } @k;
+    }
     # _unmoving_pushes_dropped($place, @effects) -> @effects without the pushes
     # where $place names its element by indices from the front only: a push
     # moves no element there (ModSets' `grows`)
