@@ -30028,7 +30028,10 @@ class SoN::FromOptree 0.01 {
             my $stores = [ grep { !( $_->{reshape} && $_->{grows} ) } @$eff ];
             return scalar grep {
                 my $a = _strip_null($_);
-                $a->name =~ /\A(?:pad|rv2)av\z/
+                # (new values, `()`, a known call's copies: no one's SV)
+                B::SoN::EffectTable::pushes_new_value($a) || $a->name eq 'null' && !( $a->flags & B::OPf_KIDS )
+                    || SoN::FromOptree::ModSets::_returns_copies( $cv, $a ) ? 0
+                : $a->name =~ /\A(?:pad|rv2)av\z/
                     ? do { my $apl = eval { SoN::FromOptree::ModSets::aggregate_place( $cv, $a ) };
                            !$apl || defined SoN::FromOptree::ModSets::conflict( $apl, $stores ) }
                     : _sv_may_be_stored( $cv, $a, $stores, $matches )
