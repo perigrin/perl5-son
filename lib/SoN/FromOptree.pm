@@ -24387,6 +24387,40 @@ class SoN::FromOptree 0.01 {
     # only where its introduction ran, so the pad is empty -- unless its
     # scope is re-entered (a sub, a loop) and something else writes it, the
     # `my $x if 0` static: then the old value is the answer, refused here.
+    # _runs_only_after($op, $w) -> true when $w can run only where $op has, in
+    # one entry of the scope they share. Climbed from $op: `$c` having run
+    # (or, $true, having come out true) says $op ran.
+    sub _runs_only_after ($op, $w) {
+        my %under;    # op address -> its child that holds $w
+        for ( my $c = $w; my $p = eval { $c->parent }; $c = $p ) { last unless $$p; $under{$$p} = $$c }
+        my ( $c, $true ) = ( $op, 0 );
+        while ( ( my $p = eval { $c->parent } ) && ${ $c->parent } ) {
+            my $n      = $p->name;
+            my $first  = ( $p->flags & 4 ) && ${ $p->first } == $$c;
+            my $branch = $n =~ /\A(?:and|or|dor|cond_expr|andassign|orassign|dorassign)\z/;
+            if ( my $wc = $under{$$p} ) {
+                # (what a branch tests, then an arm: the true one, `and`'s and
+                # the first of a ?:, or any where $c need only have run)
+                if ($branch) {
+                    return 0 unless $first;
+                    return 1 unless $true;
+                    return $n =~ /\Aand/ || $n eq 'cond_expr' && ${ $p->first->sibling } == $wc ? 1 : 0;
+                }
+                return 0 if $true;
+                for ( my $k = $c->sibling; $k && $$k; $k = $k->sibling ) { return 1 if $$k == $wc }
+                return 0;
+            }
+            if ($branch) {
+                if    ( $n =~ /\Aand/ ) { $true = 1 unless $first }
+                elsif ( !$first || $true ) { return 0 }
+            }
+            # (a block that may run no time, or leave early; a truth another op reads)
+            elsif ( $n =~ /while\z|\A(?:leavetry|leaveeval|leavetrycatch|subst|substcont|once|range|flip|flop)\z/ || $true && $n ne 'null' ) { return 0 }
+            $c = $p;
+        }
+        return 0;
+    }
+
     my %INTRO_STRAIGHT = map { $_ => 1 } qw(
         lineseq nextstate null leave enter scope and or dor andassign orassign
         dorassign cond_expr aassign sassign padsv_store list pushmark);
@@ -24399,7 +24433,7 @@ class SoN::FromOptree 0.01 {
         return undef unless ref $pn eq 'B::PADNAME'
             && !( $pn->FLAGS & ( B::PADNAMEf_OUTER() | B::PADNAMEf_OUR() | B::PADNAMEf_FIELD() ) );
         my $pv = $pn->PVX // return undef;
-        my ( @intro, $other );
+        my ( @intro, @write );
         require B::Op_private;
         my %d = %B::Op_private::defines;
         my $split_lex = $d{OPpSPLIT_LEX} | $d{OPpSPLIT_ASSIGN};
@@ -24417,18 +24451,26 @@ class SoN::FromOptree 0.01 {
             next if $nm =~ /\Apad[ah]v\z/ && !( $o->parent->flags & 32 )   # OPf_MOD
                 && ( $nm eq q{padhv} && $o->private & $d{OPpPADHV_ISKEYS}
                      || $o->parent->name =~ /\A(?:keys|values|each)\z/ );
-            $other = 1 unless $nm =~ /\Apad[sah]v\z/ && !( $o->flags & 32 );   # OPf_MOD
+            push @write, $o unless $nm =~ /\Apad[sah]v\z/ && !( $o->flags & 32 );   # OPf_MOD
         }
         # ONLY A `my` WHOSE SCOPE OUTLIVES THE ARM: the nearest of its
         # ancestors that is a branch or a block must be the branch. In a
         # block (`if ($c) { my @t }`) it is gone at the join.
+        # (WHAT A BRANCH TESTS always runs: `my $x = f() or next` is no `my`
+        # under that `or`, only under what the `or` itself stands in)
         @intro = grep {
-            my $p = $_;
-            1 while ( $p = eval { $p->parent } ) && $$p
-                && $p->name !~ /\A(?:and|or|dor|cond_expr|leave|scope|lineseq|leaveloop|leavesub|leavetry|leaveeval|grepwhile|mapwhile)\z/;
+            my ( $c, $p ) = ( $_, $_ );
+            while ( ( $p = eval { $c->parent } ) && $$p ) {
+                last if $p->name =~ /\A(?:leave|scope|lineseq|leaveloop|leavesub|leavetry|leaveeval|grepwhile|mapwhile)\z/
+                    || $p->name =~ /\A(?:and|or|dor|cond_expr)\z/ && ${ $p->first } != $$c;
+                $c = $p;
+            }
             $p && $$p && $p->name =~ /\A(?:and|or|dor|cond_expr)\z/;
         } @intro;
         return undef unless @intro;
+        # A WRITE THAT RUNS ONLY WHERE THE `my` RAN is cleared with it at the
+        # scope's end: `if ( A && ( my $x = B ) ) { $x .= "!" }`.
+        my $other = grep { my $w = $_; !grep { _runs_only_after( $_, $w ) } @intro } @write;
         # A SCOPE ENTERED ONCE (the program's straight-line ops) has no older
         # value; elsewhere the pad is empty only if nothing but the `my` writes.
         my $once = $main && !grep {
