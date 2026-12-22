@@ -758,6 +758,7 @@ class SoN::FromOptree 0.01 {
     # B::SoN's start-up block. Two addresses under one name are two
     # variables the wire would name as one (refused there).
     our %FILE_LEXICALS;
+    our %LEXSUB_CLONE;    # PROTOCV addr => the clone a method holds (_anoncode_cv)
 
     # A FOREACH ITERATOR ALIASED BY REFERENCE: pad targ => the Ref its pass
     # took to the element. A read of the iterator is a read through it, where
@@ -5014,7 +5015,7 @@ class SoN::FromOptree 0.01 {
         for my $la ( grep { $_->isa('SoN::IR::Node::LexicalAccess') && $_->shared && $ctx->{file_slots}{ $_->targ // '' } } $graph->members->@* ) {
             $la->set_file($fname);
             next if $fname eq '1' || $START_STATE;
-            my $sv = eval { ( $cv->PADLIST->ARRAYelt(1)->ARRAY )[ $la->targ ] };
+            my $sv = eval { ( ( $LEXSUB_CLONE{$$cv} // $cv )->PADLIST->ARRAYelt(1)->ARRAY )[ $la->targ ] };
             # (a `once` flag is perl's PADSTALE bit, cleared when it first ran --
             # at BEGIN, say: the start-up value is 1 then, undef before)
             if ( ( $STATE_SLOT{ "$$cv:" . ( $la->targ // '' ) } // '' ) =~ /\Aonce__state_/ ) {
@@ -5185,6 +5186,11 @@ class SoN::FromOptree 0.01 {
                     last if ref($proto) eq 'B::CV';
                 }
             }
+            # (THE CLONE HOLDS WHAT IT CAPTURED: a file lexical's value at
+            # CHECK is read through it -- %FILE_LEXICALS. Its file's own pad
+            # slot got a fresh SV when the file's scope left.)
+            $LEXSUB_CLONE{ $$proto } //= $inner
+                if ref($proto) eq 'B::CV' && ref($inner) eq 'B::CV' && ( $inner->CvFLAGS & B::CVf_CLONED() );
             $inner = $proto if ref($proto) eq 'B::CV';
         }
         return ref($inner) eq 'B::CV' ? $inner : undef;

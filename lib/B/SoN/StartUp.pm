@@ -38,6 +38,35 @@ my %CODE = map { $_ => 1 } qw(
 );
 my %EFFECT = map { $_ => 1 } qw(print say prtf syswrite send warn die exit);
 
+# _stateless_lexical_sub($clonecv_or_introcv) -> true when the `my sub` the
+# op makes captures nothing outer but other lexical subs (`&name`), each
+# itself stateless.
+sub _stateless_lexical_sub ( $o, $seen = {} ) {
+    my $names = eval { B::main_cv()->PADLIST->ARRAYelt(0) } or return 0;
+    my $check;
+    $check = sub ($targ) {
+        return 1 if $seen->{$targ}++;
+        my $pn  = eval { $names->ARRAYelt($targ) } or return 0;
+        my $cv  = eval { $pn->PROTOCV } or return 0;
+        return 0 unless $$cv;
+        my $in  = eval { $cv->PADLIST->ARRAYelt(0) } or return 0;
+        for my $i ( 1 .. $in->MAX ) {
+            my $p = $in->ARRAYelt($i);
+            next unless ref $p && $$p && $p->can('FLAGS') && ( $p->FLAGS & B::PADNAMEf_OUTER() );
+            # (a file lexical it shares is read at CHECK through the sub, as a
+            # named sub's is -- B::SoN::_module_file_lexicals, which refuses
+            # one whose value it does not see)
+            next unless ( $p->PVX // '' ) =~ /\A&/;
+            my $outer = eval { $p->PARENT_PAD_INDEX } or return 0;
+            return 0 unless $check->($outer);
+        }
+        return 1;
+    };
+    my $r = $check->( $o->targ );
+    undef $check;
+    return $r;
+}
+
 sub compile {
     my $pkg_of = sub ($cop) { eval { $cop->stashpv } // 'main' };
     return sub {
@@ -74,6 +103,9 @@ sub compile {
                     && ( eval { $gv->NAME } // '' ) =~ /\A[A-Za-z]/ && !( ( $o->private | $place->private ) & B::OPpLVAL_INTRO() );
             }
             elsif ( $n eq 'srefgen' || $n eq 'refgen' ) { $seen{'code reference'} = 1 }
+            # (A `my sub` CLOSING OVER NO STATE -- nothing outer but other such
+            # subs -- is a fixed binding, not state: chalk's WireReads.pm)
+            elsif ( ( $n eq 'clonecv' || $n eq 'introcv' ) && _stateless_lexical_sub($o) ) { }
             elsif ( $CODE{$n} ) { $seen{"code $n"} = 1 }
             if ( $o->flags & B::OPf_KIDS() ) { for ( my $k = $o->first; $k && $$k; $k = $k->sibling ) { $walk->($k) } }
         };
