@@ -1228,6 +1228,9 @@ sub _resolve_deferred_stamps {
     # line, instead of needing a second path to type it.
     _readers_read_fields( $graphs, $classes );
 
+    # (from here only _insert_type_coercions changes an edge, and it empties this)
+    local $SoN::IR::Graph::KEPT = {};
+
     # TO A FIXPOINT, because the passes FEED EACH OTHER and no hand-ordering
     # resolves that. Measured: backward inference types `$x` in
     # `sub add1 { my ($x) = @_; return $x + 1 }`, but the Add above it is typed
@@ -1947,6 +1950,7 @@ sub _insert_type_coercions {
             }
         }
     }
+    $SoN::IR::Graph::KEPT = {} if $inserted && $SoN::IR::Graph::KEPT;
 
     # RE-DERIVE WHAT THE OLD OPERAND DECIDED. A node's stamp was computed while
     # the graph was built, from the operand that is no longer there -- so a node

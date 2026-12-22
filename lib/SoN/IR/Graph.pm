@@ -130,7 +130,16 @@ class SoN::IR::Graph {
         return \@r;
     }
 
+    # Node lists kept (graph address => list) by a caller that sets this to a
+    # hash while only stamps change, no edges: B::SoN's typing passes. Whoever
+    # changes an edge empties it.
+    our $KEPT;
+
     method nodes() {
+        return $KEPT ? $KEPT->{ builtin::refaddr($self) } //= $self->_list_nodes : $self->_list_nodes;
+    }
+
+    method _list_nodes() {
         # Returns a topologically-sorted list of nodes in this graph.
         #
         # This is the cross-repo walk-order contract; the corpus gate enforces it.
