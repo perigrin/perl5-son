@@ -40,8 +40,8 @@ ok( $g, 'grep over sort over keys: translates' ) or diag $@;
 my $w = eval { SoN::FromOptree->translate( \&G::walked ) };
 ok( $w, q{grep over a sub's results (copies perl's leavesub made): translates} ) or diag $@;
 
-# (a sort of an array's own scalars stays refused: a store through $d is the array's)
+# (a sort of an array's own scalars: inert($d) stores none, so their values do)
 my $s = eval { SoN::FromOptree->translate( \&G::stored ) };
-like( $@, qr/the scalars sort, grep or reverse hand on/, 'grep over sort over an array: still refused' );
+ok( $s, 'grep over sort over an array: translates' ) or diag $@;
 
 done_testing;

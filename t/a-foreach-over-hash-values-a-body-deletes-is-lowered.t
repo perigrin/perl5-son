@@ -28,10 +28,15 @@ for my $src (
 }
 for my $c (
     [ q{my %x = (k => 1); for my $e (%x) { delete $x{k}; print $e // "u", "\n" }}, qr/GAP: a foreach, map or grep over a slice or a hash.s values, whose body may store/ ],
-    [ 'my %x = (k => 1); print map({ delete $x{k}; $_ // "u" } values %x), "\n";', qr/GAP: a foreach, map or grep over a hash's values/ ],
     [ 'my %x = (k => 1); for my $e (@x{"k"}) { delete $x{k}; print $e // "u", "\n" }', qr/GAP: a foreach, map or grep over a hash's values/ ],
-    [ 'my %x = (k => 1); for my $e (reverse values %x) { delete $x{k}; print $e // "u", "\n" }', qr/GAP/ ],
 ) {
     like wire_err( $c->[0] ), $c->[1], "refused by name: $c->[0]";
+}
+# (the scalars themselves on the wire, an AliasList: a delete takes the entry, not the scalar)
+for my $src (
+    'my %x = (k => 1); print map({ delete $x{k}; $_ // "u" } values %x), "\n";',
+    'my %x = (k => 1); for my $e (reverse values %x) { delete $x{k}; print $e // "u", "\n" }',
+) {
+    unlike wire_err($src), qr/GAP/, "built: $src";
 }
 done_testing;
