@@ -7248,8 +7248,11 @@ class SoN::FromOptree 0.01 {
     # EXIST stores: it is a memory version made where it stands, so a read of
     # the aggregate after it (`exists $h{k}`) names it.
     sub _place_vivifying_list ($sim, $list) {
+        # (an arm of a place-select makes it too)
+        my sub vivifies ($n) { $n isa SoN::IR::Node::Access && $n->vivify
+            || $n isa SoN::IR::Node::TernaryExpr && grep { __SUB__->($_) } $n->v1_inputs->@[ 1, 2 ] }
         return unless $list isa SoN::IR::Node::ArrayLiteral
-            && grep { $_ isa SoN::IR::Node::Access && $_->vivify } $list->inputs->@*;
+            && grep { vivifies($_) } $list->inputs->@*;
         _place($sim, $list);
         return;
     }
@@ -7673,7 +7676,14 @@ class SoN::FromOptree 0.01 {
             if ( !$p && $n isa SoN::IR::Node::TernaryExpr ) {
                 my ( $c, $t, $f ) = $n->v1_inputs->@*;
                 my ( $tp, $fp ) = _alias_list_items( [ $t, $f ], $factory )->@*;
-                $p = _make_ternary( $factory, $c, $tp, $fp ) if refaddr($tp) != refaddr($t) || refaddr($fp) != refaddr($f);
+                # (an arm a place-select made a place already, or a named
+                # array: aliased, it is no longer its aggregate as first built)
+                _note_literal_mutation($_) for grep { blessed($_) && ( $_->operation eq 'Subscript' && $_->place
+                    || $_->operation eq 'ArrayLiteral' && defined $_->symbol ) } $tp, $fp;
+                if ( refaddr($tp) != refaddr($t) || refaddr($fp) != refaddr($f) ) {
+                    $p = _make_ternary( $factory, $c, $tp, $fp );
+                    $p->set_stamp( $n->stamp ) if $n->stamp;   # (a choice of lists counts its elements)
+                }
             }
             push @out, $p // $n;
         }
@@ -12880,7 +12890,9 @@ class SoN::FromOptree 0.01 {
             # (a hash too: chalk walks its keys and values through their
             # aliases, HPairsAlias -- a list made of it lost the alias, f8 merge)
             my $snap = delete $SNAP_LIST{$$op};
-            my $input = ($items->@* == 1 && _is_aggregate_node($items->[0]))
+            # (a ?: with an arm no aggregate -- a place-select -- is items, each arm its places)
+            my $input = ($items->@* == 1 && _is_aggregate_node($items->[0])
+                    && !( $items->[0] isa SoN::IR::Node::TernaryExpr && grep { !_is_aggregate_node($_) } $items->[0]->v1_inputs->@[ 1, 2 ] ))
                 ? ( $snap ? $factory->make('AliasList', inputs => [ $items->[0] ], stamp => SoN::IR::Stamp->new(type => 'List')) : $items->[0] )
                 : do { $factory->make('ArrayLiteral', inputs => _alias_list_items($items, $factory, [ _alias_list_item_ops($op) ], $cv, $ctx),
                     stamp => SoN::IR::Stamp->new(type => 'List')) };
@@ -25702,10 +25714,14 @@ class SoN::FromOptree 0.01 {
               . " store not yet lowered\n"
                 if $elem_branch && !$is_void && !$alloc_only;
             # The merged value is a copy; an lvalue ternary yields the element.
+            # (A PLACE-SELECT: one a foreach, map or grep aliases yields the
+            # arm taken's places -- _alias_list_items -- read when the loop
+            # runs; each arm's own store, its element made, is on its Proj.)
+            my $place_select = $elem_branch && ( $op->flags & B::OPf_MOD() ) && _aliasing_loop_of($op) ? 1 : 0;
             die "GAP: a ternary whose arm stores an element is an lvalue (a"
               . " call argument, a reference or a foreach list); the alias is"
               . " not yet lowered\n"
-                if $elem_branch && $want != 1 && $op->flags & B::OPf_MOD();
+                if $elem_branch && $want != 1 && $op->flags & B::OPf_MOD() && !$place_select;
             my $elem_local = $elem_branch
                 && (_arm_localizes_element($op->other, $op->next, $join_addr)
                  || _arm_localizes_element($op->next, $op->other, $join_addr));
@@ -25849,6 +25865,8 @@ class SoN::FromOptree 0.01 {
                     my ($stores, $val, $asim) = @$_;
                     next unless $stores;
                     next if $val && $val->isa('SoN::IR::Node::Constant');
+                    # (a place-select's arm yields a place, aliased when the loop runs)
+                    next if $place_select && $val && ( $val isa SoN::IR::Node::Access || $val isa SoN::IR::Node::PostfixDeref );
                     # A VALUE A LATER STATEMENT YIELDS, reading no memory, reads
                     # the same wherever it is spelled. The store's own value
                     # keeps the constant rule: its key may change it.
@@ -25898,6 +25916,7 @@ class SoN::FromOptree 0.01 {
                              [\$false_arm_val, $false_sim, $elem_false]) {
                     my ($val, $asim, $stores) = @$arm;
                     next unless $alloc_value && $stores;
+                    next if $place_select && $$val && ( $$val isa SoN::IR::Node::Access || $$val isa SoN::IR::Node::PostfixDeref );   # (its place, above)
                     my $st  = $asim->memory;
                     $st = $st->v1_inputs->[-1] while $st && $PINNED_MAY_DIE{ refaddr $st };   # (see above)
                     my $tgt = $st && $st->isa('SoN::IR::Node::Assign') && $st->v1_inputs->[0];
@@ -25951,17 +25970,21 @@ class SoN::FromOptree 0.01 {
                     stamp => SoN::IR::Stamp->new(type => 'List'))
                     for grep { _strip_null( $arm_op{$_} )->name ne 'grepwhile' } keys %arm;
             }
-            if ($alloc_value) {
+            if ( $alloc_value && !$place_select ) {
                 $true_sim->push_node($true_arm_val // _undef_constant($factory));
                 $false_sim->push_node($false_arm_val // _undef_constant($factory));
             }
             $true_sim->merge($false_sim, $factory, $if_node);
             if ($alloc_value) {
-                my $merged = $true_sim->pop_node;
+                # (A PLACE-SELECT is a choice of places, not a phi of values:
+                # the loop's alias list takes the arm's places in the arm)
+                my $merged = $place_select
+                    ? _make_ternary( $factory, $cond, $true_arm_val // _undef_constant($factory), $false_arm_val // _undef_constant($factory) )
+                    : $true_sim->pop_node;
                 # THE PHI OVER TWO LISTS IS A LIST: a count of it (`() = ...`)
                 # counts its elements, where an unstamped Phi counts as one.
                 $merged->set_stamp(SoN::IR::Stamp->new(type => 'List'))
-                    if $list_arms;
+                    if $list_arms || $place_select;   # (a place-select is read as a list: a scalar arm one item)
                 $sim->push_node($merged);
                 $sim->set_control($true_sim->control);
                 $sim->set_memory($true_sim->memory);
@@ -29982,6 +30005,19 @@ class SoN::FromOptree 0.01 {
             my @items = $start ? _alias_list_item_ops($start) : ();
             return 1 unless @items;
             return scalar grep { _sv_may_be_stored( $cv, _strip_null($_), $eff, $matches ) } @items;
+        }
+        # (a ?: hands on its arm's: an element, or an array's own scalars --
+        # stored where any of that array may be)
+        # (a push stores no scalar already there: one moved is _refuse_moved_handed_on's)
+        if ( $n eq 'cond_expr' ) {
+            my $stores = [ grep { !( $_->{reshape} && $_->{grows} ) } @$eff ];
+            return scalar grep {
+                my $a = _strip_null($_);
+                $a->name =~ /\A(?:pad|rv2)av\z/
+                    ? do { my $apl = eval { SoN::FromOptree::ModSets::aggregate_place( $cv, $a ) };
+                           !$apl || defined SoN::FromOptree::ModSets::conflict( $apl, $stores ) }
+                    : _sv_may_be_stored( $cv, $a, $stores, $matches )
+            } $p->first->sibling, $p->first->sibling->sibling;
         }
         # (`values %h` hands on the hash's own value scalars: any element of it)
         my $pl = $n eq 'values' && ( $p->flags & B::OPf_KIDS )

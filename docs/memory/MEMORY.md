@@ -467,3 +467,4 @@
 - [a-delete-slice-of-a-list-is-one-delete](a-delete-slice-of-a-list-is-one-delete.md) — `delete @h{@k}` (void, run-time keys) is one Delete kind hash_slice; the backend loops
 - [A slice a loop aliases is a vivifying Slice](a-slice-a-loop-aliases-is-a-vivifying-slice.md) — `grep/map/for` over `@a[LIST]` makes its elements: one Slice vivify, a memory version; a call over one stays refused
 - [A method-cache entry is not a class's method](a-method-cache-entry-is-not-a-classs-method.md) — `->can` at compile time caches an inherited CV in the subclass stash (GvCVGEN); the class walk skips it
+- [An lvalue ternary a loop aliases is a place-select](an-lvalue-ternary-a-loop-aliases-is-a-place-select.md) — TernaryExpr (List) of the arms' places; only for element-store arms (census 211)
