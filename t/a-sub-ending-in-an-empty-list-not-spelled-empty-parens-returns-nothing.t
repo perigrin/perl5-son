@@ -88,7 +88,8 @@ for my $src (
 # name where another exit merges with it; alone it is passed through as is.
 # LOWERED AGAIN beside exits of one value (`return "t"`): the call is made in
 # the caller's context since audit 8, and chalk prints perl's answer
-# (t/a-method-call-merges-with-one-value-exits.t). Beside a list, refused.
+# (t/a-method-call-merges-with-one-value-exits.t). Beside a list too: the graph
+# says the call's context, and need not know its count (perigrin, 2026-12-22).
 sub refusal ($src) {
     my $f = "$dir/p" . ++$n . '.pl';
     open my $o, '>', $f or die $!;
@@ -104,8 +105,8 @@ for my $src (
 ) {
     is refusal($src), 'not refused', $src;
 }
-is refusal('my $f = sub { () }; sub c1 { my $x = shift; return ("t", "u") if $x; $f->() } my @a = c1(0);'), 'refused',
-    'beside a list exit: refused';
+is refusal('my $f = sub { () }; sub c1 { my $x = shift; return ("t", "u") if $x; $f->() } my @a = c1(0);'), 'not refused',
+    'beside a list exit: built';
 is refusal('my $f = sub { () }; sub c1 { $f->() } my @a = c1(0);'), 'not refused', 'one way out: passed through';
 
 done_testing;

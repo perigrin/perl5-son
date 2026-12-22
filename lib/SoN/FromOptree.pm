@@ -6329,42 +6329,12 @@ class SoN::FromOptree 0.01 {
             $phi->set_v2_only;
             return $phi;
         };
-        # A CALL OF A CALLEE NOT KNOWN HERE (a code reference, a method) in
-        # an exit merged with another returns a count nobody knows, and the
-        # merge took it as one value: `return "t" if $x; $f->()` with `$f =
-        # sub { () }` gave one element (audit 7, V4). Refused by name.
-        my $unknown = sub ($v) {
-            blessed($v) && $v->isa('SoN::IR::Node::Call')
-                && $v->dispatch_kind =~ /\A(?:indirect|method|dynamic_method)\z/
-                && ( $v->want // '' ) ne 'scalar';    # (`my $v = $o->n; return $v` is one value)
-        };
-        # ...BUT BESIDE EXITS OF ONE VALUE EACH the call keeps its own count
-        # (it is made in the caller's context): chalk printed what perl prints
-        # in every context. Beside `()`, a bare return, an array or a ?: with
-        # a list arm it was one element (`1 [b]` for `2 [a b]`) -- still
-        # refused. (File::Temp::_wrap_file_spec_tmpdir: `return
-        # File::Spec->tmpdir unless ...; ... return $tmpdir`.)
-        my $one;
-        $one = sub ($v, $seen = {}) {
-            return 0 unless blessed($v);
-            return 1 if $seen->{ refaddr($v) }++ || $unknown->($v);
-            my $op = $v->operation;
-            return 0 if $op =~ /\A(?:ArrayLiteral|HashLiteral)\z/;
-            return !$v->memory && !grep { !$one->( $_, $seen ) } grep { defined } $v->v1_inputs->@* if $op eq 'Phi';
-            return $one->( $v->inputs->[1], $seen ) && $one->( $v->inputs->[2], $seen ) if $op eq 'TernaryExpr';
-            return $v->sigil eq q{$} if $op =~ /\A(?:LexicalAccess|EntryDef)\z/;
-            return 1 if $op eq q{Subscript};    # (one element: a slice is a Slice)
-            # (a sub's call: its graph says its count -- `return k() if $w;
-            # $o->m` printed what perl prints for k's (), one and two values;
-            # and croak, which File::Temp's ends on)
-            return 1 if $op eq 'Call' && ( $v->dispatch_kind // '' ) eq 'direct';
-            my $t = $v->stamp ? $v->stamp->type : 'Unknown';
-            return $t !~ /\A(?:Unknown|List|Array|Hash)/ ? 1 : 0;
-        };
-        my @live = grep { !$dies->( $_->{control} ) } @$exits;
-        die "GAP: a sub whose exits merge a call of an unknown callee (its count unknown) with another value is not yet lowered\n"
-            if @live > 1 && ( grep { !defined $_->{scalar_value} && $unknown->( $_->{value} ) } @live )
-                && grep { defined $_->{scalar_value} || $_->{valueless} || !$one->( $_->{value} ) } @live;
+        # HOW MANY VALUES A CALL GIVES IS THE CALLEE'S TO SAY, and the graph
+        # need not know: an exit that is a call runs it in the sub's caller's
+        # context (`want: caller`), one node on the list face and the scalar
+        # face alike, whatever the exits beside it are (audit 7, V4: unsaid,
+        # `return "t" if $x; $f->()` was one element).
+        _caller_context_mark( $_->@{qw(value scalar_value)} ) for grep { !$dies->( $_->{control} ) } @$exits;
         $exits = [ map {
             $dies->($_->{control})
                 ? { control => $_->{control}, kind => $_->{kind}, memory => $_->{memory},
@@ -6388,6 +6358,13 @@ class SoN::FromOptree 0.01 {
                         stamp => SoN::IR::Stamp->new(type => 'Undef')) }
                 : $_
         } @$exits ];
+        # (`()` BESIDE SUCH A CALL needs no scalar face: made in the caller's
+        # context it is no element to a list and undef to a scalar, by its
+        # kind -- _empty_arm_is_the_empty_list's rule. One face, one reader.)
+        if ( grep { blessed( $_->{value} ) && $_->{value} isa SoN::IR::Node::Call && ( $_->{value}->want // '' ) eq 'caller' } @$exits ) {
+            delete $_->{scalar_value}
+                for grep { $_->{value} isa SoN::IR::Node::ArrayLiteral && !defined $_->{value}->symbol && !$_->{value}->inputs->@* } @$exits;
+        }
         if (@$exits == 1) {
             my ($ctrl, $value) = $exits->[0]->@{qw(control value)};
             # Produce-time control: control is carried on control_in, never

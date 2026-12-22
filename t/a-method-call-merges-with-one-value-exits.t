@@ -1,5 +1,5 @@
 # ABOUTME: A sub whose exits merge a method or code-value call (its count unknown) with exits of
-# ABOUTME: one value each lowers; merged with a list, an empty return or an array it stays refused.
+# ABOUTME: one value each lowers; merged with a list, an empty return or an array too, made in its caller's context.
 use v5.42.0;
 use Test2::V0;
 use JSON::PP;
@@ -12,7 +12,8 @@ use SoN::Deparse;
 # sampled tests with it. Through chalk, a merge of such a call with exits of
 # one value each prints what perl prints in list, scalar and count context;
 # with `()`, a bare return, an array or a ?: with a list arm the call was
-# taken as one element (`1 [b]` for `2 [a b]`), so those stay refused.
+# taken as one element (`1 [b]` for `2 [a b]`): the call did not say its
+# context. It does now (`want: caller`), and nothing is refused here.
 
 my $dir = tempdir( CLEANUP => 1 );
 sub run_perl ($src) {
@@ -61,8 +62,10 @@ like $d->gap // $@, qr/a call of an unknown callee made in the caller's context,
 is $err, '', '`return k()` beside the call is lowered';
 
 for my $ret ( 'return if $_[1]', 'return @A if $_[1]', 'return ("t","u") if $_[1]', 'return $_[2] ? "a" : ("b","c") if $_[1]' ) {
-    my ( undef, $e ) = produce( "package K; sub p { ('a','b') } package main; our \@A = (1,2);\nsub f { $ret; \$_[0]->p }\nmy \@x = f('K', 0); print \"\@x\\n\";\n" );
-    like $e, qr/exits merge a call of an unknown callee/, "`$ret` beside the call stays refused";
+    my ( $j, $e ) = produce( "package K; sub p { ('a','b') } package main; our \@A = (1,2);\nsub f { $ret; \$_[0]->p }\nmy \@x = f('K', 0); print \"\@x\\n\";\n" );
+    is $e, '', "`$ret` beside the call is built";
+    is [ map { $_->{fields}{want} } grep { $_->{op} eq 'Call' } ( JSON::PP->new->decode($j)->{methods}{'main::f'} // {} )->{nodes}->@* ], ['caller'],
+        '... the call made in the caller\'s context';
 }
 
 done_testing;
