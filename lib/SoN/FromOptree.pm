@@ -338,8 +338,11 @@ class SoN::FromOptree 0.01 {
     # alias reaches the array; a store into the slice refuses in the
     # deparser. Not a REFERENCE: `\($c ? @a : ())` is `\@a`, one reference.
     sub _ternary_list_feeds_an_alias ($op) {
-        my $p = eval { $op->parent } or return 0;
-        $p = eval { $p->parent } while $p && $$p && $p->name =~ /\A(?:null|list)\z/;
+        my ( $c, $p ) = ( $op, eval { $op->parent } );
+        return 0 unless $p;
+        # (an arm of an outer ?: feeds what that one feeds -- not its condition)
+        ( $c, $p ) = ( $p, eval { $p->parent } )
+            while $p && $$p && ( $p->name =~ /\A(?:null|list)\z/ || $p->name eq 'cond_expr' && ${ $p->first } != $$c );
         return $p && $$p && $p->name =~ /\A(?:enteriter|grepstart|mapstart|entersub)\z/ ? 1 : 0;
     }
 
@@ -7675,7 +7678,16 @@ class SoN::FromOptree 0.01 {
             # eighth final audit, R5: `for my $e ($k ? $x : "d")`)
             if ( !$p && $n isa SoN::IR::Node::TernaryExpr ) {
                 my ( $c, $t, $f ) = $n->v1_inputs->@*;
-                my ( $tp, $fp ) = _alias_list_items( [ $t, $f ], $factory )->@*;
+                # (an arm that is a list of items -- a place-select's list arm --
+                # is each item's place)
+                my ( $tp, $fp ) = map {
+                    my $a = $_;
+                    $a isa SoN::IR::Node::ArrayLiteral && !defined $a->symbol && ( $a->stamp // '' ) eq 'List'
+                        ? do { my $in = _alias_list_items( [ grep { blessed($_) } $a->inputs->@* ], $factory );
+                               grep( { refaddr( $in->[$_] ) != refaddr( ( grep { blessed($_) } $a->inputs->@* )[$_] ) } 0 .. $#$in )
+                                   ? $factory->make('ArrayLiteral', inputs => $in, stamp => SoN::IR::Stamp->new(type => 'List')) : $a }
+                        : _alias_list_items( [$a], $factory )->[0]
+                } $t, $f;
                 # (an arm a place-select made a place already, or a named
                 # array: aliased, it is no longer its aggregate as first built)
                 _note_literal_mutation($_) for grep { blessed($_) && ( $_->operation eq 'Subscript' && $_->place
@@ -25829,10 +25841,13 @@ class SoN::FromOptree 0.01 {
             # yields the last element; and an element-store arm's value is
             # checked below for one value only.
             my $list_arms = $alloc_value && (@true_rest || @false_rest);
+            # (one a foreach, map or grep aliases: a place-select of the arms'
+            # lists, each item its place -- _alias_list_items)
+            $place_select ||= $list_arms && ( $op->flags & B::OPf_MOD() ) && _aliasing_loop_of($op) ? 1 : 0;
             if ($list_arms) {
                 die "GAP: a ternary list arm passed by alias (a call argument, a"
                   . " reference or a foreach list) is not yet lowered\n"
-                    if _ternary_aliases_a_variable($op);
+                    if _ternary_aliases_a_variable($op) && !$place_select;
                 die "GAP: a ternary with a multi-element list arm not yet lowered\n"
                     if !$list_ctx || $elem_branch;
                 die "GAP: a regex match in a multi-element ternary arm is not yet lowered\n"
@@ -31117,6 +31132,19 @@ class SoN::FromOptree 0.01 {
     # when pad scalar $targ is written exactly once in $cv, by `my $f = sub
     # {...}`, and nothing can rebind it: no other store, no reference to it,
     # no closure capturing it. Otherwise undef.
+    # _capture_may_write($cv, $anoncode, $targ) -> true when the closure
+    # $anoncode makes captures pad slot $targ and its body -- or a closure
+    # nested in it, or a string eval -- may store it or take a reference.
+    sub _capture_may_write ($cv, $op, $targ) {
+        my ($c) = grep { ( $_->{outer_idx} // -1 ) == $targ } _anoncode_capture_info( $cv, $op );
+        return 0 unless $c;
+        return 1 if $c->{written};
+        my $inner = _anoncode_cv( $cv, $op ) or return 1;
+        my $root = eval { $inner->ROOT };
+        return 1 unless $root && $$root;
+        return scalar grep { $_->name eq 'entereval' || $_->name eq 'anoncode' && _capture_may_write( $inner, $_, $c->{inner_idx} ) }
+            _subtree_ops($root);
+    }
     sub _lexical_bound_once_to_closure ($cv, $targ) {
         my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
         return undef unless $root && $$root;
@@ -31147,8 +31175,9 @@ class SoN::FromOptree 0.01 {
                 return undef if ($op->flags & 32);
                 return undef if $p && $$p && $p->name =~ /\A(?:srefgen|refgen)\z/;
             }
-            return undef if $name eq 'anoncode'
-                && grep { ($_->{outer_idx} // -1) == $targ } _anoncode_capture_info($cv, $op);
+            # (a closure that only calls it rebinds nothing -- chalk's
+            # WireReads.pm, $container called from $place_class)
+            return undef if $name eq 'anoncode' && _capture_may_write($cv, $op, $targ);
             # AN EVAL STRING may store any lexical in scope; compiled here,
             # those it captures.
             return undef if $name eq 'entereval';
