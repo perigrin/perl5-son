@@ -3998,6 +3998,9 @@ sub _extract_class {
         next if $name =~ /^[^a-zA-Z_]/;
         my $gv = eval { svref_2object( \*{"${pkg_name}::${name}"} ) };
         next unless defined $gv && $gv->isa('B::GV');
+        # (A METHOD-CACHE ENTRY -- an inherited method perl looked up and
+        # cached in this stash, GvCVGEN set -- is its declaring class's)
+        next if $gv->CVGEN;
         my $cv = $gv->CV;
         next unless $$cv && !$cv->isa('B::SPECIAL');
         my $start = eval { $cv->START };

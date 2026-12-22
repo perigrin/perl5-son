@@ -466,3 +466,4 @@
 - [owner-decisions-file-code-closed-classes-field-versions](owner-decisions-file-code-closed-classes-field-versions.md) — #81 file code is inlined for GCM; a class is closed unless an eval could name it; FieldAccess gets mem_in
 - [a-delete-slice-of-a-list-is-one-delete](a-delete-slice-of-a-list-is-one-delete.md) — `delete @h{@k}` (void, run-time keys) is one Delete kind hash_slice; the backend loops
 - [A slice a loop aliases is a vivifying Slice](a-slice-a-loop-aliases-is-a-vivifying-slice.md) — `grep/map/for` over `@a[LIST]` makes its elements: one Slice vivify, a memory version; a call over one stays refused
+- [A method-cache entry is not a class's method](a-method-cache-entry-is-not-a-classs-method.md) — `->can` at compile time caches an inherited CV in the subclass stash (GvCVGEN); the class walk skips it
