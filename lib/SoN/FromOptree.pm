@@ -5341,7 +5341,9 @@ class SoN::FromOptree 0.01 {
     # and the first won -- the closure wrote the outer one (perl's 7/1 came
     # out 5/7). A capture whose entry names no such variable in the enclosing
     # pad (one further out) is refused rather than guessed.
-    sub _anoncode_capture_info ($cv, $op) {
+    my %CAPTURES;    # "cv op" -> [ captures ], a copy of each handed out
+    sub _anoncode_capture_info ($cv, $op) { return map { +{%$_} } ( $CAPTURES{"$$cv $$op"} //= [ _find_captures( $cv, $op ) ] )->@* }
+    sub _find_captures ($cv, $op) {
         my $inner = _anoncode_cv($cv, $op);
         return () unless $inner;
         my $names = eval { $inner->PADLIST->ARRAYelt(0) };
@@ -18546,7 +18548,9 @@ class SoN::FromOptree 0.01 {
     # $all: every op of the body the walk may reach from its first, those on a
     # way out too (`$x .= "!"; return` writes the iterator, and goes round
     # no more).
-    sub _loop_cycle_ops ($start, $all = 0) {
+    my %CYCLE;    # "op all" -> [ its ops ], the optree unchanging (_subtree_ops)
+    sub _loop_cycle_ops ($start, $all = 0) { return ( $CYCLE{ $$start . ( $all ? ' all' : '' ) } //= [ _find_loop_cycle( $start, $all ) ] )->@* }
+    sub _find_loop_cycle ($start, $all) {
         my ( %fwd, %pred, @q );
         my $own = $start;
         $own = eval { $own->parent } while $own && $$own && $own->name !~ /\A(?:leaveloop|grepwhile|mapwhile)\z/;
@@ -20234,8 +20238,14 @@ class SoN::FromOptree 0.01 {
     }
 
     # _subtree_ops($root, $opaque?) -> every op under $root, $root included,
-    # not descending below an op $opaque says yes to.
+    # not descending below an op $opaque says yes to. Kept by the op's address:
+    # the optree does not change, and @TRANSLATED keeps its subs from being freed.
+    my %UNDER;
     sub _subtree_ops ($root, $opaque = undef) {
+        return ( $UNDER{$$root} //= [ _walk_subtree($root) ] )->@* unless $opaque;
+        return _walk_subtree( $root, $opaque );
+    }
+    sub _walk_subtree ($root, $opaque = undef) {
         my @all;
         my @q = ($root);
         while (my $o = shift @q) {

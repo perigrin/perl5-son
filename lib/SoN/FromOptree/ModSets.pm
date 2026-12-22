@@ -54,6 +54,15 @@ my %DIRECT;       # cv address -> { effects => [...], sites => [...] }
 my %CV_OF;        # cv address -> B::CV
 my $BY_NAME;      # sub name -> [ B::CV ] over the program's own subs
 
+# WHAT ONE READ OF A SUB'S OPS SAYS, kept: the optree does not change, so each
+# is worked out once, by the address of the op or sub it is about.
+my %SITE;         # "cv op" -> _site
+my %CODE_REF;     # "cv targ" -> [ _code_ref_of ]
+my %SIGNED;       # cv address -> args_read_by_signature_only
+my %LOCALIZES;    # cv address -> _localizes
+my %UNDER;        # "cv op KEEP_OWN" -> [ op_effects ]
+my %UNDER_ALL;    # "cv op" -> [ subtree_effects ]
+
 sub _fo ($name) { return SoN::FromOptree->can($name) // die "no SoN::FromOptree::$name\n" }
 
 sub _root ($cv) {
@@ -502,6 +511,9 @@ sub _callees ( $cv, $call ) {
 # _code_ref_of($cv, $targ) -> the B::CV a lexical holds, when $cv declares it
 # and stores it once, from `\&name` or `sub {...}`; undef otherwise.
 sub _code_ref_of ( $cv, $targ ) {
+    return ( $CODE_REF{"$$cv $targ"} //= [ scalar _find_code_ref( $cv, $targ ) ] )->[0];
+}
+sub _find_code_ref ( $cv, $targ ) {
     # (A CAPTURE -- `my $walk; $walk = sub { ... $walk->() }` -- is the
     # variable of the sub that declares it: known there, when no closure
     # stores it and no reference reaches it)
@@ -641,20 +653,37 @@ sub arg_localized_by_call ( $cv, $call, $places, $elems = 0, $only = undef ) {
         next if $site->{unknown};
         for my $sub ( ( $site->{cvs} // [] )->@* ) {
             next if $seen{$$sub}++;
-            my $root = _root($sub) or next;
-            for my $o ( _fo('_subtree_ops')->($root) ) {
-                if ( $o->name =~ ( $elems ? qr/\A(?:helem|aelem|multideref)\z/ : qr/\A(?:gvsv|rv2sv|rv2av|rv2hv|helem|aelem)\z/ ) && ( $o->private & 128 ) ) {   # OPpLVAL_INTRO
-                    local $KEEP_OWN = 1;
-                    $localized ||= grep { $locs{ $_->{loc} } } _target_effects( $sub, $o );
-                }
-                # (`\$_[0]`: a reference to the caller's variable itself)
-                $aliased ||= grep { $_->name =~ /\Aaelem/ && ( ( place( $sub, $_ ) // { levels => [ {} ] } )->{levels}[0]{loc} // '' ) eq 'P' }
-                    _fo('_subtree_ops')->($o) if $o->name =~ /\A(?:s?refgen)\z/;
-                push @todo, _site( $sub, $o ) if _is_call($o);
-            }
+            my $l = $LOCALIZES{$$sub} //= _localizes($sub);
+            $localized ||= grep { $l->{ $elems ? 'elems' : 'whole' }{$_} } keys %locs;
+            $aliased   ||= $l->{aliased};
+            push @todo, $l->{sites}->@*;
         }
     }
     return $localized && $aliased ? 1 : 0;
+}
+
+# _localizes($sub) -> what arg_localized_by_call asks of $sub's own ops:
+# { whole => { loc => 1 } a `local` of a variable or an element names, elems =>
+# the same of an element's only, aliased => it takes a reference to an $_[N],
+# sites => its calls }
+sub _localizes ($sub) {
+    my %l = ( whole => {}, elems => {}, aliased => 0, sites => [] );
+    my $root = _root($sub) or return \%l;
+    for my $o ( _fo('_subtree_ops')->($root) ) {
+        my $n = $o->name;
+        if ( $n =~ /\A(?:gvsv|rv2sv|rv2av|rv2hv|helem|aelem|multideref)\z/ && ( $o->private & 128 ) ) {   # OPpLVAL_INTRO
+            local $KEEP_OWN = 1;
+            for my $e ( _target_effects( $sub, $o ) ) {
+                $l{whole}{ $e->{loc} } = 1 if $n ne 'multideref';
+                $l{elems}{ $e->{loc} } = 1 if $n =~ /\A(?:helem|aelem|multideref)\z/;
+            }
+        }
+        # (`\$_[0]`: a reference to the caller's variable itself)
+        $l{aliased} ||= grep { $_->name =~ /\Aaelem/ && ( ( place( $sub, $_ ) // { levels => [ {} ] } )->{levels}[0]{loc} // '' ) eq 'P' }
+            _fo('_subtree_ops')->($o) if $n =~ /\A(?:s?refgen)\z/;
+        push $l{sites}->@*, _site( $sub, $o ) if _is_call($o);
+    }
+    return \%l;
 }
 
 # _read_after_store($sub, $hits, $reachable) -> true when, in $sub's ops in
@@ -762,7 +791,8 @@ sub _mderef_reads_args ( $sub, $o ) {
 # args_read_by_signature_only($sub) -> true when $sub takes its arguments by a
 # signature and no other op of it reads @_: not an element, a shift, `&f;`,
 # `goto &f`, nor @_ whole (`"@_"`, a join) -- each argument copied at entry.
-sub args_read_by_signature_only ($sub) {
+sub args_read_by_signature_only ($sub) { return $SIGNED{$$sub} //= _reads_by_signature_only($sub) }
+sub _reads_by_signature_only ($sub) {
     my $root = _root($sub) or return 0;
     my @ops = _fo('_subtree_ops')->($root);
     return 0 unless grep { $_->name =~ /\A(?:argcheck|argelem|multiparam|signature)\z/ } @ops;
@@ -786,7 +816,8 @@ sub _is_call ($o) { return $o->name =~ /\A(?:entersub|entereval|require|dofile|t
 
 # _site($cv, $op) -> { cvs => [...], shares => 0|1, args => [...] } for a
 # call op, or { unknown => 1 }.
-sub _site ( $cv, $o ) {
+sub _site ( $cv, $o ) { return $SITE{"$$cv $$o"} //= _find_site( $cv, $o ) }
+sub _find_site ( $cv, $o ) {
     my $n = $o->name;
     if ( $n eq 'goto' ) {   # goto &sub shares @_
         my ($k) = _kids($o);
@@ -930,7 +961,8 @@ sub summary ($cv) {
 
 # op_effects($cv, $op) -> the effects of the calls in $op's subtree, in $cv's
 # terms (not the stores $op makes itself, nor a sub it only makes).
-sub op_effects ( $cv, $op ) {
+sub op_effects ( $cv, $op ) { return ( $UNDER{"$$cv $$op $KEEP_OWN"} //= [ _find_op_effects( $cv, $op ) ] )->@* }
+sub _find_op_effects ( $cv, $op ) {
     my @e;
     for my $o ( _fo('_subtree_ops')->($op) ) {
         next unless _is_call($o);
@@ -956,7 +988,8 @@ sub callee_effects ( $cv, $call ) {
 # subtree_effects($cv, $op) -> what $op's subtree may store, in $cv's terms:
 # its own ops' stores, a foreach, map or grep's writes through its iterator
 # into its list, and its calls' (audit 2, K7).
-sub subtree_effects ( $cv, $op ) {
+sub subtree_effects ( $cv, $op ) { return ( $UNDER_ALL{"$$cv $$op"} //= [ _find_subtree_effects( $cv, $op ) ] )->@* }
+sub _find_subtree_effects ( $cv, $op ) {
     local $KEEP_OWN = 1;
     my ( @e, @loops, %stored );
     for my $o ( _fo('_subtree_ops')->($op) ) {
