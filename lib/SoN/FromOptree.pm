@@ -3190,15 +3190,24 @@ class SoN::FromOptree 0.01 {
     # by code in another graph, so, like `\$x`, it is a location on both sides.
     # See docs/plans/2026-09-29-a-named-sub-shares-the-file-lexical.md.
     #
-    # Not cached: a test process translates many programs, each with its own
-    # subs.
+    # Kept in $FILE_SHARED while B::SoN translates one program (the scan reads
+    # every sub of every stash, and each sub walked asks); a test process
+    # translates many, each with its own subs.
+    our $FILE_SHARED;
+    sub _file_lexicals_shared () {
+        return _scan_file_lexicals_shared() unless $FILE_SHARED;
+        return { ( $FILE_SHARED->{ ${ B::main_cv() } } //= _scan_file_lexicals_shared() )->%* };
+    }
+
+    # _scan_file_lexicals_shared() -> the same, read off the program.
+    #
     # EVERY STASH, not only main's. A class's methods live in the class's
     # stash (`K::zero`) while closing over the file's lexicals all the same,
     # and scanning %main:: alone missed them: the program folded a read of a
     # lexical a method increments to its initial value. _outer_main_slots
     # keeps only subs whose outside is this file, so other files' do not
     # count.
-    sub _file_lexicals_shared () {
+    sub _scan_file_lexicals_shared () {
         my %shared;
         my %seen_stash;
         my @stashes = ('main::');
@@ -3213,8 +3222,9 @@ class SoN::FromOptree 0.01 {
                 }
                 next unless $name =~ /^[A-Za-z_]\w*$/;
                 my $glob = $stash->{$name};
-                next unless ref(\$glob) eq 'GLOB';
-                my $code = *{$glob}{CODE} or next;
+                # (a sub perl keeps as a bare code ref, no glob until it is named)
+                my $code = ref(\$glob) eq 'GLOB' ? *{$glob}{CODE} : ref($glob) eq 'CODE' ? $glob : undef;
+                next unless $code;
                 my $sub_cv = eval { B::svref_2object($code) } or next;
                 $shared{$_} = 1 for values %{ _outer_main_slots($sub_cv) };
             }

@@ -403,6 +403,7 @@ sub overload_table {
 
 sub _translate_program {
     my ($filter) = @_;
+    local $SoN::FromOptree::FILE_SHARED = {};
     my ( $graphs, $classes ) = _discover_and_translate($filter);
     # OPERATOR OVERLOADING BY METHOD NAME rides with its class (audit 8 R25,
     # docs/research/2026-12-05-wire-overload-by-method-name.md): the table, and
