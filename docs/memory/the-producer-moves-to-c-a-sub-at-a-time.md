@@ -56,3 +56,24 @@ hides one when its answer is the program's.
 
 **Break the C on purpose, and count what the sample holds.** A random sample can
 miss a whole rule: the wire test had no loop's Phi until a mutant lived.
+
+**JSON hides a string's kind.** The corpus's wires are JSON, the library's
+Sereal: a sigil without its utf8 flag passed the first and failed the second.
+perl flags every pad name as characters. StepLog.pm writes the kind down.
+
+**This perl is threaded.** A gv op is a PADOP, its glob in the sub's own pad:
+C needs the CV. `op_class` takes `aTHX`. An XSUB that returns a list gives its
+LAST item in scalar context, a Perl `return @list` its count.
+
+**Copy a hash key by key** where perl did `{ %h }`: `newHVhv` keeps the
+buckets, so the keys list in another order.
+
+**A mutant that lives may say the line is not needed.** Of four in the step's
+C, three were code to delete and one a case to add.
+
+**What the time is, once repeats are gone** (2026-12-23, all of Chalk's lib,
+33s, about 185 times perl's parse). The first step handlers in C (half of all
+steps) gave 4%, listing nodes by kind 6%. No line of Perl takes 3%. The same
+question asked twice of the same op is at most a tenth: a table of facts will
+not halve it. New work done in Perl for each op is the rest, and is what C is
+for. `_step_op` is 8,664 lines, not the 1,892 its first closing brace suggests.
