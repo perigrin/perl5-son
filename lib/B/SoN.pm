@@ -1238,6 +1238,18 @@ sub _refuse_orphan_anon_bodies {
 # The literal-subscript pass runs last and joins the chain rather than starting
 # it: an aggregate's elements may themselves be calls or field reads, so it wants
 # those already stamped.
+# _untyped($graph) -> its nodes still stamped Unknown, in nodes() order. The
+# passes only fill an Unknown, so each asks the ones the last left, not every
+# node; the one that takes a stamp back (_insert_type_coercions) empties it.
+my %UNTYPED;    # graph address => [ nodes ]
+sub _untyped {
+    my ($graph) = @_;
+    my $was = $UNTYPED{ Scalar::Util::refaddr($graph) } // $graph->nodes;
+    return ( $UNTYPED{ Scalar::Util::refaddr($graph) }
+            = [ grep { my $s = $_->stamp; $s && $s->type eq 'Unknown' } @$was ] )->@*;
+}
+
+my %TYPED_OPERANDS;    # graph address => [ [ node, input, the type it wants ] ... ]
 sub _resolve_deferred_stamps {
     my ( $graphs, $classes ) = @_;
 
@@ -1249,6 +1261,7 @@ sub _resolve_deferred_stamps {
 
     # (from here only _insert_type_coercions changes an edge)
     $SoN::IR::Graph::KEPT = {};
+    %UNTYPED = %TYPED_OPERANDS = ();
 
     # TO A FIXPOINT, because the passes FEED EACH OTHER and no hand-ordering
     # resolves that. Measured: backward inference types `$x` in
@@ -1283,7 +1296,8 @@ sub _resolve_deferred_stamps {
         _stamp_literal_subscripts($graphs);
         _stamp_merges($graphs);
         _stamp_derived($graphs);
-        _infer_backward($graphs);
+        # (once: it asks what a graph's edges require, which no stamp changes)
+        _infer_backward($graphs) if $round == 1;
 
         last if _count_unknown_stamps($graphs) == $before;
     }
@@ -1650,7 +1664,7 @@ sub _stamp_field_reads {
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
-        for my $node ( $graph->nodes->@* ) {
+        for my $node ( _untyped($graph) ) {
             next unless $node->isa('SoN::IR::Node::FieldAccess');
             next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
 
@@ -1916,59 +1930,66 @@ sub _insert_type_coercions {
         # hands a sub its caller's nodes -- a `my $k = shift` became the
         # caller's own `f(3)`, and the emitted f recursed without end.
         my $factory = SoN::IR::NodeFactory->new;
-        for my $node ( $graph->nodes->@* ) {
-            my $inputs = $node->inputs or next;
-            for my $i ( 0 .. $#$inputs ) {
-                # PRINT'S FILEHANDLE IS A DESTINATION, NOT AN ARGUMENT.
-                # %NODE_OPERAND_TYPE says Print requires Str in "every
-                # position", which is true of everything it PRINTS and false of
-                # operand 0 when a handle is stacked there: `print STDERR "x"`
-                # writes "x" to stderr, it does not write "STDERR".
-                #
-                # This was invisible while the gv handler stamped a bareword
-                # handle Str -- the coercion predicate declines a Str operand,
-                # so a wrong rule and a wrongly-typed operand cancelled. Once
-                # the handle became an honest Glob the rule fired and
-                # Coerce(Glob->Str) took operand 0, displacing the handle.
-                next if $i == 0
-                    && $node->operation eq 'Print'
-                    && $node->can('has_filehandle')
-                    && $node->has_filehandle;
-
-                my $want = B::SoN::TypeLibrary::operand_type(
-                    B::SoN::TypeLibrary::type_key($node), $i ) // next;
-                my $operand = $inputs->[$i] or next;
-                next unless ref $operand && $operand->isa('SoN::IR::Value');
-
-                # An operand nothing typed cannot be tested. Leave it: the pass
-                # reads types, it does not invent them.
-                my $from = $operand->stamp ? $operand->stamp->type : 'Unknown';
-                next if $from eq 'Unknown';
-
-                # AND NEVER STACK ONE ON A COERCE. Its result is already the
-                # target type, so the predicate would decline anyway -- but
-                # saying so here keeps a second pass over the same graph from
-                # depending on that.
-                next if $operand->operation eq 'Coerce';
-
-                my $meet = SoN::IR::Stamp::meet(
-                    SoN::IR::Stamp->new( type => $from ),
-                    SoN::IR::Stamp->new( type => $want ),
-                );
-                next if $meet->type eq $from;
-
-                $inputs->[$i] = $factory->make(
-                    'Coerce',
-                    from_repr => $from,
-                    to_repr   => $want,
-                    inputs    => [$operand],
-                    stamp     => SoN::IR::Stamp->new( type => $want ),
-                );
-                $inserted++;
-                $restamp{$gname}{ $node->id } = $node;
+        # (which operands a type is wanted of: the same until an edge changes)
+        my $operands = $TYPED_OPERANDS{ Scalar::Util::refaddr($graph) } //= do {
+            my @o;
+            for my $node ( $graph->nodes->@* ) {
+                my $n = ( $node->inputs // next )->@* or next;
+                my $key = B::SoN::TypeLibrary::type_key($node);
+                push @o, map { my $want = B::SoN::TypeLibrary::operand_type( $key, $_ ); defined $want ? [ $node, $_, $want ] : () } 0 .. $n - 1;
             }
+            \@o;
+        };
+        for my $o (@$operands) {
+            my ( $node, $i, $want ) = @$o;
+            my $inputs = $node->inputs;
+            # PRINT'S FILEHANDLE IS A DESTINATION, NOT AN ARGUMENT.
+            # %NODE_OPERAND_TYPE says Print requires Str in "every
+            # position", which is true of everything it PRINTS and false of
+            # operand 0 when a handle is stacked there: `print STDERR "x"`
+            # writes "x" to stderr, it does not write "STDERR".
+            #
+            # This was invisible while the gv handler stamped a bareword
+            # handle Str -- the coercion predicate declines a Str operand,
+            # so a wrong rule and a wrongly-typed operand cancelled. Once
+            # the handle became an honest Glob the rule fired and
+            # Coerce(Glob->Str) took operand 0, displacing the handle.
+            next if $i == 0
+                && $node->operation eq 'Print'
+                && $node->can('has_filehandle')
+                && $node->has_filehandle;
+
+            my $operand = $inputs->[$i] or next;
+            next unless ref $operand && $operand->isa('SoN::IR::Value');
+
+            # An operand nothing typed cannot be tested. Leave it: the pass
+            # reads types, it does not invent them.
+            my $from = $operand->stamp ? $operand->stamp->type : 'Unknown';
+            next if $from eq 'Unknown';
+
+            # AND NEVER STACK ONE ON A COERCE. Its result is already the
+            # target type, so the predicate would decline anyway -- but
+            # saying so here keeps a second pass over the same graph from
+            # depending on that.
+            next if $operand->operation eq 'Coerce';
+
+            my $meet = SoN::IR::Stamp::meet(
+                SoN::IR::Stamp->new( type => $from ),
+                SoN::IR::Stamp->new( type => $want ),
+            );
+            next if $meet->type eq $from;
+
+            $inputs->[$i] = $factory->make(
+                'Coerce',
+                from_repr => $from,
+                to_repr   => $want,
+                inputs    => [$operand],
+                stamp     => SoN::IR::Stamp->new( type => $want ),
+            );
+            $inserted++;
+            $restamp{$gname}{ $node->id } = $node;
         }
-        $graph->edges_changed if $restamp{$gname};
+        if ( $restamp{$gname} ) { $graph->edges_changed; delete $TYPED_OPERANDS{ Scalar::Util::refaddr($graph) } }
     }
 
     # RE-DERIVE WHAT THE OLD OPERAND DECIDED. A node's stamp was computed while
@@ -2021,7 +2042,7 @@ sub _insert_type_coercions {
     # became stale is stale too -- and _stamp_calls_from_callees fills only
     # `Unknown`, so it will not correct a stamp that is merely wrong. Clear
     # those and let it answer again from the record it owns.
-    for my $gname ( sort keys $graphs->%* ) {
+    for my $gname ( %stale_callee ? sort keys $graphs->%* : () ) {
         my $graph = $graphs->{$gname} or next;
         for my $node ( $graph->nodes->@* ) {
             next unless $node->isa('SoN::IR::Node::Call');
@@ -2031,6 +2052,7 @@ sub _insert_type_coercions {
         }
     }
 
+    %UNTYPED = () if $inserted;    # (stamps taken back, above)
     return $inserted;
 }
 
@@ -2108,7 +2130,7 @@ sub _stamp_calls_from_callees {
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
-        for my $node ( $graph->nodes->@* ) {
+        for my $node ( _untyped($graph) ) {
             next unless $node->isa('SoN::IR::Node::Call');
             # Already typed by the walk (a constructor knows it returns its
             # class): a caller that KNOWS still wins, as at the factory default.
@@ -2166,7 +2188,7 @@ sub _stamp_literal_subscripts {
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
-        for my $node ( $graph->nodes->@* ) {
+        for my $node ( _untyped($graph) ) {
             next unless $node->isa('SoN::IR::Node::Subscript');
             next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
 
@@ -2360,7 +2382,7 @@ sub _stamp_merges {
         my $changed = 0;
         for my $gname ( sort keys $graphs->%* ) {
             my $graph = $graphs->{$gname} or next;
-            for my $node ( $graph->nodes->@* ) {
+            for my $node ( _untyped($graph) ) {
                 next unless _is_merge_node($node);
                 next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
 
@@ -2415,7 +2437,7 @@ sub _stamp_derived {
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
-        for my $node ( $graph->nodes->@* ) {
+        for my $node ( _untyped($graph) ) {
             next unless $node->isa('SoN::IR::Value');
             next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
 
@@ -2528,10 +2550,7 @@ sub _count_unknown_stamps {
     my $n = 0;
     for my $gname ( keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
-        for my $node ( $graph->nodes->@* ) {
-            next unless $node->isa('SoN::IR::Value');
-            $n++ if ( $node->stamp ? $node->stamp->type : 'Unknown' ) eq 'Unknown';
-        }
+        $n += grep { $_->isa('SoN::IR::Value') } _untyped($graph);
     }
     return $n;
 }
@@ -2567,146 +2586,137 @@ our %SEES_UNDEF = map { $_ => 1 } qw(
 # constraining op consumes stays Unknown: the pass reads requirements, it does
 # not invent them.
 #
-# TO FIXPOINT, because typing a parameter lets the forward passes type the
-# expression above it, whose result may then constrain something else. The bound
-# is a backstop: the lattice has finite height and meet only moves down it.
+# ONE SWEEP: a requirement is read off the graph's edges and the ops' signatures,
+# never off a stamp, so nothing typed since makes a new one.
 sub _infer_backward {
     my ($graphs) = @_;
 
-    my $ROUNDS = 10;
-    for my $round ( 1 .. $ROUNDS ) {
-        my $changed = 0;
-        for my $gname ( sort keys $graphs->%* ) {
-            my $graph = $graphs->{$gname} or next;
+    for my $gname ( sort keys $graphs->%* ) {
+        my $graph = $graphs->{$gname} or next;
+        my @open = grep { $_->isa('SoN::IR::Value') && _is_backward_inferable($_) } _untyped($graph) or next;
 
-            # Collect, per value node, the requirements its consumers impose.
-            my %required;    # node id => Stamp
-            # ...and which values a consumer takes AS THEY ARE: `defined`, a
-            # call's argument, a return, a store, a merge (%SEES_UNDEF) -- no
-            # requirement at all. Typed by its other uses, such a read claimed a reading the
-            # value need not have: `$v =~ /x/` made $v Str, and the undef a
-            # caller passed reached `g($v)` as "", defined (chalk printed "-d"
-            # for perl's "-u"). A Coerce is transparent, as below, and an
-            # Assign's or VarDecl's target slot is not a use of the value.
-            my %raw;         # node id => 1
-            # ...for a PARAMETER: what a caller passed, which may be undef --
-            # a Parameter, or a variable `my (...) = @_` or `shift` binds.
-            my %param;       # symbol => 1
-            my %raw_sym;     # symbol => 1: a place of it is taken as it is
-            for my $node ( $graph->nodes->@* ) {
-                next unless $node->operation eq 'Assign';
-                my @in = ( $node->v1_inputs // [] )->@*;
-                my $src = $in[-1];
-                my $from_args = Scalar::Util::blessed($src) && ( $src->operation eq 'ArgsSource'
-                    || $SoN::FromOptree::ARGS_COPY{ Scalar::Util::refaddr($src) }
-                    || ( $src->operation eq 'Call' && ( $src->name // '' ) eq 'shift'
-                         && grep { Scalar::Util::blessed($_) && $_->operation eq 'ArgsSource' } ( $src->v1_inputs // [] )->@* ) );
-                next unless $from_args;
-                $param{ $_->symbol // '' } = 1
-                    for grep { Scalar::Util::blessed($_) && $_->operation eq 'LexicalAccess' } @in[ 0 .. $#in - 1 ];
-            }
-            for my $node ( $graph->nodes->@* ) {
-                my $op_name = B::SoN::TypeLibrary::type_key($node);
-                my @inputs  = ( $node->v1_inputs // [] )->@*;
-                my $targets = $node->operation eq 'Assign'
-                    ? ( ( $node->can('targets') ? $node->targets : undef ) // 1 )
-                    : $node->operation eq 'VarDecl' ? 1 : 0;
-                for my $i ( 0 .. $#inputs ) {
-                    my $want = B::SoN::TypeLibrary::operand_type( $op_name, $i );
-                    unless (defined $want) {
-                        my $raw = $inputs[$i];
-                        # (A PLACE handed on is the variable handed on: every read of
-                        # it may be what the promotion pass hands the call instead)
-                        $raw_sym{ $raw->symbol // '' } = 1
-                            if Scalar::Util::blessed($raw) && $raw->operation eq 'LexicalAccess' && $raw->can('place') && $raw->place
-                            && $SEES_UNDEF{ $node->operation } && $i >= $targets;
-                        $raw{ $raw->id } = 1
-                            if Scalar::Util::blessed($raw) && $raw->isa('SoN::IR::Value')
-                            && $SEES_UNDEF{ $node->operation } && $i >= $targets
-                            # (the copy `my (...) = @_` itself is not a use of the argument)
-                            && !( $node->operation eq 'Assign' && $SoN::FromOptree::ARGS_COPY{ Scalar::Util::refaddr($raw) } );
-                        next;
-                    }
-                    my $operand = $inputs[$i] or next;
-                    next unless $operand->isa('SoN::IR::Value');
-
-                    # A COERCE IS TRANSPARENT TO A REQUIREMENT. The producer
-                    # already inserts Coerce(X -> Str) for a string context, so
-                    # `$s . "!"` has the Concat consuming a Coerce, not $s --
-                    # and the requirement would stop at a node that is already
-                    # Str. Descend to the value UNDERNEATH: it is the one with
-                    # no forward seed, and the one the requirement is about.
-                    # Measured: without this, numeric contexts type their
-                    # parameter (Add takes its operand directly) and string
-                    # contexts do not.
-                    $operand = _thread_through_coerce($operand);
-                    next unless $operand && $operand->isa('SoN::IR::Value');
-
-                    my $w = SoN::IR::Stamp->new( type => $want );
-                    my $have = $required{ $operand->id };
-                    # Two uses of one value both constrain it: meet the
-                    # requirements, so the value must satisfy both.
-                    $required{ $operand->id }
-                        = $have ? SoN::IR::Stamp::meet( $have, $w ) : $w;
-                }
-            }
-
-            # WRITTEN ONCE, FROM Unknown, and that is the termination
-            # argument rather than a missed narrowing. Every pass here shares
-            # the guard, and the invariant it protects is stated at
-            # _stamp_merges: "a join only ever moves up [the lattice]". A node
-            # revised downward after being stamped would break the
-            # monotonicity these fixpoints rely on to converge.
-            #
-            # IT DOES NOT LOSE THE MEET. Requirements are accumulated across
-            # ALL uses first -- the loop above meets each new one into
-            # %required -- so the single write is the FINAL answer, not the
-            # first-seen. Measured, order does not matter:
-            #
-            #     length($x) + $x    Num
-            #     $x + length($x)    Num
-            #
-            # meet(Str, Num) either way. A pass that re-narrowed on each use
-            # would reach the same answer more slowly and lose the guarantee.
-            for my $node ( $graph->nodes->@* ) {
-                next unless $node->isa('SoN::IR::Value');
-                next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
-                next unless _is_backward_inferable($node);
-                next if $node->operation eq 'LexicalAccess' && $raw_sym{ $node->symbol // '' } && $param{ $node->symbol // '' };
-                next if $raw{ $node->id }
-                    && ( $node->operation eq 'Parameter'
-                         || ( $node->operation eq 'LexicalAccess' && $param{ $node->symbol // '' } )
-                         || $SoN::FromOptree::ARGS_COPY{ Scalar::Util::refaddr($node) } );
-                # AN AGGREGATE'S DECLARATION IS ITS TYPE: nothing sits below
-                # Array or Hash, so no requirement narrows it, and one that
-                # contradicts it (a hash read as a string) is a coercion at
-                # the use, not a fact about the container.
-                my $declared = _declared_slot_type($node);
-                if ( $declared && $declared->type =~ /\A(?:Array|Hash)\z/ ) {
-                    $node->set_stamp($declared);
-                    $changed++;
+        # Collect, per value node, the requirements its consumers impose.
+        my %required;    # node id => Stamp
+        # ...and which values a consumer takes AS THEY ARE: `defined`, a
+        # call's argument, a return, a store, a merge (%SEES_UNDEF) -- no
+        # requirement at all. Typed by its other uses, such a read claimed a reading the
+        # value need not have: `$v =~ /x/` made $v Str, and the undef a
+        # caller passed reached `g($v)` as "", defined (chalk printed "-d"
+        # for perl's "-u"). A Coerce is transparent, as below, and an
+        # Assign's or VarDecl's target slot is not a use of the value.
+        my %raw;         # node id => 1
+        # ...for a PARAMETER: what a caller passed, which may be undef --
+        # a Parameter, or a variable `my (...) = @_` or `shift` binds.
+        my %param;       # symbol => 1
+        my %raw_sym;     # symbol => 1: a place of it is taken as it is
+        for my $node ( $graph->nodes->@* ) {
+            next unless $node->operation eq 'Assign';
+            my @in = ( $node->v1_inputs // [] )->@*;
+            my $src = $in[-1];
+            my $from_args = Scalar::Util::blessed($src) && ( $src->operation eq 'ArgsSource'
+                || $SoN::FromOptree::ARGS_COPY{ Scalar::Util::refaddr($src) }
+                || ( $src->operation eq 'Call' && ( $src->name // '' ) eq 'shift'
+                     && grep { Scalar::Util::blessed($_) && $_->operation eq 'ArgsSource' } ( $src->v1_inputs // [] )->@* ) );
+            next unless $from_args;
+            $param{ $_->symbol // '' } = 1
+                for grep { Scalar::Util::blessed($_) && $_->operation eq 'LexicalAccess' } @in[ 0 .. $#in - 1 ];
+        }
+        for my $node ( $graph->nodes->@* ) {
+            my $op_name = B::SoN::TypeLibrary::type_key($node);
+            my @inputs  = ( $node->v1_inputs // [] )->@*;
+            my $targets = $node->operation eq 'Assign'
+                ? ( ( $node->can('targets') ? $node->targets : undef ) // 1 )
+                : $node->operation eq 'VarDecl' ? 1 : 0;
+            for my $i ( 0 .. $#inputs ) {
+                my $want = B::SoN::TypeLibrary::operand_type( $op_name, $i );
+                unless (defined $want) {
+                    my $raw = $inputs[$i];
+                    # (A PLACE handed on is the variable handed on: every read of
+                    # it may be what the promotion pass hands the call instead)
+                    $raw_sym{ $raw->symbol // '' } = 1
+                        if Scalar::Util::blessed($raw) && $raw->operation eq 'LexicalAccess' && $raw->can('place') && $raw->place
+                        && $SEES_UNDEF{ $node->operation } && $i >= $targets;
+                    $raw{ $raw->id } = 1
+                        if Scalar::Util::blessed($raw) && $raw->isa('SoN::IR::Value')
+                        && $SEES_UNDEF{ $node->operation } && $i >= $targets
+                        # (the copy `my (...) = @_` itself is not a use of the argument)
+                        && !( $node->operation eq 'Assign' && $SoN::FromOptree::ARGS_COPY{ Scalar::Util::refaddr($raw) } );
                     next;
                 }
-                my $want = $required{ $node->id } or next;
-                next if $want->type eq 'Unknown';
+                my $operand = $inputs[$i] or next;
+                next unless $operand->isa('SoN::IR::Value');
 
-                # The declared type of a scalar-slot read is `Scalar`; meeting it
-                # with the requirement is what narrows. A node whose declaration
-                # says nothing takes the requirement directly.
-                my $result   = $declared
-                    ? SoN::IR::Stamp::meet( $declared, $want )
-                    : $want;
+                # A COERCE IS TRANSPARENT TO A REQUIREMENT. The producer
+                # already inserts Coerce(X -> Str) for a string context, so
+                # `$s . "!"` has the Concat consuming a Coerce, not $s --
+                # and the requirement would stop at a node that is already
+                # Str. Descend to the value UNDERNEATH: it is the one with
+                # no forward seed, and the one the requirement is about.
+                # Measured: without this, numeric contexts type their
+                # parameter (Add takes its operand directly) and string
+                # contexts do not.
+                $operand = _thread_through_coerce($operand);
+                next unless $operand && $operand->isa('SoN::IR::Value');
 
-                # None means the declaration and the use cannot both hold. That
-                # is a COERCION SITE, not a type here -- leave it for the pass
-                # that materialises coercions rather than stamping a bottom.
-                next if $result->type eq 'None' || $result->type eq 'Unknown';
-
-                $node->set_stamp( SoN::IR::Stamp->new( type => $result->type ) );
-                $changed++;
+                my $w = SoN::IR::Stamp->new( type => $want );
+                my $have = $required{ $operand->id };
+                # Two uses of one value both constrain it: meet the
+                # requirements, so the value must satisfy both.
+                $required{ $operand->id }
+                    = $have ? SoN::IR::Stamp::meet( $have, $w ) : $w;
             }
         }
-        last unless $changed;
+
+        # WRITTEN ONCE, FROM Unknown, and that is the termination
+        # argument rather than a missed narrowing. Every pass here shares
+        # the guard, and the invariant it protects is stated at
+        # _stamp_merges: "a join only ever moves up [the lattice]". A node
+        # revised downward after being stamped would break the
+        # monotonicity these fixpoints rely on to converge.
+        #
+        # IT DOES NOT LOSE THE MEET. Requirements are accumulated across
+        # ALL uses first -- the loop above meets each new one into
+        # %required -- so the single write is the FINAL answer, not the
+        # first-seen. Measured, order does not matter:
+        #
+        #     length($x) + $x    Num
+        #     $x + length($x)    Num
+        #
+        # meet(Str, Num) either way. A pass that re-narrowed on each use
+        # would reach the same answer more slowly and lose the guarantee.
+        for my $node (@open) {
+            next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';   # (a node two graphs hold)
+            next if $node->operation eq 'LexicalAccess' && $raw_sym{ $node->symbol // '' } && $param{ $node->symbol // '' };
+            next if $raw{ $node->id }
+                && ( $node->operation eq 'Parameter'
+                     || ( $node->operation eq 'LexicalAccess' && $param{ $node->symbol // '' } )
+                     || $SoN::FromOptree::ARGS_COPY{ Scalar::Util::refaddr($node) } );
+            # AN AGGREGATE'S DECLARATION IS ITS TYPE: nothing sits below
+            # Array or Hash, so no requirement narrows it, and one that
+            # contradicts it (a hash read as a string) is a coercion at
+            # the use, not a fact about the container.
+            my $declared = _declared_slot_type($node);
+            if ( $declared && $declared->type =~ /\A(?:Array|Hash)\z/ ) {
+                $node->set_stamp($declared);
+                next;
+            }
+            my $want = $required{ $node->id } or next;
+            next if $want->type eq 'Unknown';
+
+            # The declared type of a scalar-slot read is `Scalar`; meeting it
+            # with the requirement is what narrows. A node whose declaration
+            # says nothing takes the requirement directly.
+            my $result   = $declared
+                ? SoN::IR::Stamp::meet( $declared, $want )
+                : $want;
+
+            # None means the declaration and the use cannot both hold. That
+            # is a COERCION SITE, not a type here -- leave it for the pass
+            # that materialises coercions rather than stamping a bottom.
+            next if $result->type eq 'None' || $result->type eq 'Unknown';
+
+            $node->set_stamp( SoN::IR::Stamp->new( type => $result->type ) );
+        }
     }
     return;
 }
