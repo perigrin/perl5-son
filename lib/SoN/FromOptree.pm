@@ -7644,6 +7644,7 @@ class SoN::FromOptree 0.01 {
         # or a later item does to the array then moves nothing the walk reads)
         my @snap = _refuse_moved_handed_on( $cv, \@items, after => \@eff, arrays => $op->name ne 'enteriter',
             hash_cells => $plain_foreach, snap => $op->name ne 'enteriter' );
+        _refuse_freed_items( $cv, \@items, \@snap );
         if ( @items == 1 ) { $SNAP_LIST{$$op} = 1 if @snap }
         elsif (@snap)      { $SNAP_ITEMS{$$op} = \@snap }
         # (unless beside a later item: flattened then, which a call there may
@@ -30691,9 +30692,8 @@ class SoN::FromOptree 0.01 {
     # With `report` or `snap`, an array item it would refuse is not refused:
     # its index among @items is returned, for the caller to take its scalars
     # where it stands. (Where a later item REMOVES one, perl's stack holds a
-    # freed scalar and what it reads is chance: `for (@$r, c())`, c shifting
-    # @$r. The scalars as pushed are what a perl whose stack counts its
-    # references, PERL_RC_STACK, reads.)
+    # freed scalar and what it reads is chance: refused where it is seen, see
+    # _refuse_freed_items.)
     sub _refuse_moved_handed_on ( $cv, $items, %o ) {
         my @moved;
         for my $i ( 0 .. $#$items ) {
@@ -30729,6 +30729,48 @@ class SoN::FromOptree 0.01 {
     # as it stands where its list is used. Refused by name where a later item
     # may store a value of the first kind, or the callee one of either (sixth
     # final audit, U15: `g(%x)` with `sub g { $x{a} = 9; "@_" }` is `a 9`).
+    # _refuse_freed_items($cv, \@items, \@taken): refuses by name where a later
+    # item is seen to REMOVE elements of the array item $items->[$_], $_ of
+    # @taken: `for (@$r, c())` with c shifting @$r leaves freed scalars on
+    # perl's stack ("Use of freed value in iteration"), and what it reads there
+    # is chance. SEEN is by the variable: the array's own name, stored
+    # by a later item or a sub it calls; or the scalar @$r reaches it by, used
+    # so in a later item or in any other named sub (ModSets does not say which
+    # reference a store went through). A removal through another reference to
+    # the array, or in code that cannot be seen, is not refused: the scalars
+    # are taken as pushed.
+    sub _refuse_freed_items ( $cv, $items, $taken ) {
+        my $through = sub ( $in, $o ) {   # the name a removed-from or flattened array goes by
+            $o = _strip_null($o);
+            return ( SoN::FromOptree::ModSets::_lex( $in, $o->targ ) )[0] if $o->name eq 'padav';
+            return undef unless $o->name eq 'rv2av';
+            my $r = _strip_null( $o->first );
+            my $is = $r->name;
+            return '@$' . ( ( SoN::FromOptree::ModSets::_lex( $in, $r->targ ) )[0] // return undef ) if $is eq 'padsv';
+            $r = _strip_null( $r->first ) if $is eq 'rv2sv';
+            my $key = $r->name =~ /\Agv(?:sv)?\z/ ? SoN::FromOptree::ModSets::_gv_key( $is eq 'gv' ? '@' : '$', _op_gv( $in, $r ) ) : undef;
+            return defined $key && $is ne 'gv' ? '@$' . $key : $key;
+        };
+        my $removes = sub ( $in, $o, $name ) {
+            return 0 unless $o->name =~ /\A(?:shift|pop|splice|undef|aassign)\z/ && ( $o->flags & B::OPf_KIDS );
+            my @k = grep { $_->name ne 'pushmark' } _operand_kids_of_list($o);
+            my $to = $o->name eq 'aassign' ? $o->last : $k[0];
+            return $to && grep { $_->name eq 'rv2av' && ( $through->( $in, $_ ) // '' ) eq $name } _subtree_ops($to);
+        };
+        for my $i (@$taken) {
+            my $name = $through->( $cv, $items->[$i] ) // next;
+            my @later = $items->@[ $i + 1 .. $#$items ];
+            next unless $name !~ /\A\@\$/ ? grep { $_->{reshape} && !$_->{grows} && $_->{loc} eq $name } map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @later
+                : grep( { $removes->( $cv, $_, $name ) } map { _subtree_ops($_) } @later )
+                || grep { my $in = $_; my $root = SoN::FromOptree::ModSets::_root($in);
+                          $$in != $$cv && $root && grep { $removes->( $in, $_, $name ) } _subtree_ops($root) }
+                       map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%*;
+            die "GAP: an array flattened into a list is read when the list is used, after a later item may remove its"
+              . " elements (shift, pop, splice, `\@a = ...`) -- perl's list then holds freed scalars; not yet lowered\n";
+        }
+        return;
+    }
+
     # _foreach_arrays_to_take($cv, $enteriter, \@body_effects) -> (index =>
     # $alias, ...) of the foreach's list items that are arrays flattened beside
     # a later item that may move their elements (`for my $e (@$r, c())`, c
@@ -30741,6 +30783,7 @@ class SoN::FromOptree 0.01 {
         return () unless @items > 1;
         my @moved = _refuse_moved_handed_on( $cv, \@items, arrays => 1, report => 1 );
         return () unless @moved;
+        _refuse_freed_items( $cv, \@items, \@moved );
         my $iter = $op->targ ? ( SoN::FromOptree::ModSets::_lex( $cv, $op->targ ) )[0] : undef;
         return map { my $i = $_;
             my @values = grep { !$_->{reshape} }

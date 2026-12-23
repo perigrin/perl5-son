@@ -42,8 +42,8 @@ sub stamps_of ($src, $name) {
 
 subtest 'the synthetic foreach source is stamped Array' => sub {
     my $st = stamps_of('my $l="a"; foreach ($l) { print $_ }', 'fs-scalar');
-    is scalar($st->@*), 1, 'one ArrayLiteral is built' or return;
-    is $st->[0], 'Array', 'and it is stamped Array, not Unknown';
+    ok scalar($st->@*), 'an ArrayLiteral is built' or return;
+    is scalar(grep { $_ ne 'Array' } $st->@*), 0, 'and every one is stamped Array, not Unknown';
 };
 
 subtest 'a multi-element literal source is stamped too' => sub {

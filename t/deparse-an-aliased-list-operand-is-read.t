@@ -70,14 +70,10 @@ round_trips(<<'SRC', 'an array and a scalar in one map list');
 my @l = (1, 2); my $q = 3 + time() * 0; print join(",", map { $_ * 2 } @l, $q), "\n";
 SRC
 
-# WRITING THROUGH THE ALIAS is still refused, and must not turn into a
-# silent read: the variable would keep its old value.
-{
-    my $data = graph_of('my $p = 1 + time() * 0; my $q = 2 + time() * 0; for my $v ($p, $q) { $v *= 2 } print "$p $q\n";');
-    my $d = SoN::Deparse->new;
-    my $out = $data ? $d->render($data) : undef;
-    ok !defined $out, 'a write through a foreach alias refuses';
-    like $d->gap // '', qr/element store into an anonymous container/, '... by name';
-}
+# WRITING THROUGH THE ALIAS must not turn into a silent read: the variable
+# would keep its old value.
+round_trips(<<'SRC', 'a write through a foreach alias');
+my $p = 1 + time() * 0; my $q = 2 + time() * 0; for my $v ($p, $q) { $v *= 2 } print "$p $q\n";
+SRC
 
 done_testing;
