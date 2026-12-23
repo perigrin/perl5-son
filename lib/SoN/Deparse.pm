@@ -1895,6 +1895,9 @@ class SoN::Deparse 0.01 {
                 next if $op =~ /\A(?:RegexSubst|Transliterate)\z/
                     && ( ( $c->{inputs} // [] )->[0] // -1 ) == $id
                     && ( ( $nodes->{$id} // {} )->{op} // '' ) eq 'LexicalAccess';
+                # AN ELEMENT'S INDEX OR KEY is read; the element is another scalar.
+                next if $op =~ /\A(?:Subscript|Exists|Delete)\z/
+                    && ( ( $c->{inputs} // [] )->[0] // -1 ) != $id;
                 # A MATCH WITHOUT /g only reads: its captures are its own. A /g
                 # match sets pos, which is state on the variable.
                 next if $op eq 'RegexMatch'
@@ -3267,7 +3270,7 @@ class SoN::Deparse 0.01 {
             # AN AGGREGATE'S READ IS HELD IN AN AGGREGATE: `$stale = @p` kept
             # its count, and the join after it printed `2` for `5 1 2`.
             my $sg = ( ( $n->{fields} // {} )->{sigil} // '$' ) =~ /\A[\@%]\z/
-                ? $n->{fields}{sigil} : $list_call ? '@' : '$';
+                ? $n->{fields}{sigil} : $list_call && ( $n->{fields}{want} // '' ) ne 'scalar' ? '@' : '$';
             $bound{ $n->{id} } = sprintf( '%sstale%d', $sg, $n->{id} );
             if ( $at_entry ) {
                 # READ OUT FIRST: _expr_uncached unbinds the node while it
@@ -3284,6 +3287,117 @@ class SoN::Deparse 0.01 {
                 next;
             }
             push $after_effect{ $version->{id} }->@*, $n;
+        }
+
+        # A READ USED IN ONE ARM, OR ONE PASS, AFTER A STORE IN IT, is taken at
+        # the top of that arm, where the version it names still stands: `if
+        # ($c) { my $i = $a[0]; $a[$i] = 1; $x = $a[$i] }` read $a[0] again
+        # after the store, and `for (...) { my $n = keys %h; $h{$_} = 1; print
+        # $n }` counted the key just stored. Only a named or freshly made
+        # aggregate's, whose read cannot die, and only against a store that
+        # names it; the passes above took every other read.
+        my @arms;
+        for my $p ( grep { ( $_->{op} // '' ) eq 'Proj' } $self->_nodes_in_order ) {
+            my $head = $nodes->{ ( $p->{inputs} // [] )->[0] // -1 } // {};
+            my $loop = ( $head->{op} // '' ) eq 'Loop';
+            next unless $loop ? !( ( $p->{fields} // {} )->{index} // 0 ) : ( $head->{op} // '' ) eq 'If';
+            my ( @q, %in ) = ( $p->{id} );
+            while ( defined( my $id = shift @q ) ) {
+                next if $in{$id}++;
+                push @q, map { $_->{id} } grep {
+                    $_->{id} != $head->{id}
+                    && !( ( $_->{op} // '' ) eq 'Region'
+                          && ( $_->{head} // ( $_->{fields} // {} )->{head} // -1 ) == $head->{id} )
+                } ( $arm_next{$id} // [] )->@*;
+            }
+            push @arms, { top => $p->{id}, in => \%in, loop => $loop ? $head->{id} : undef };
+        }
+        @arms = sort { keys $a->{in}->%* <=> keys $b->{in}->%* || $a->{top} <=> $b->{top} } @arms;
+        for my $n ( @arms ? sort { $a->{id} <=> $b->{id} } $self->_nodes_in_order : () ) {
+            my ( $rop, $rf ) = ( $n->{op} // '', $n->{fields} // {} );
+            my @in = ( $n->{inputs} // [] )->@*;
+            next unless @in && $rop =~ /\A(?:Subscript|Count)\z/
+                || $rop eq 'Call' && $rf->{memory_input} && ( $rf->{name} // '' ) =~ /\A(?:keys|values)\z/;
+            next if defined $n->{control_in} || exists $bound{ $n->{id} } || !$safe_read->( $n->{id} );
+            next unless $rop eq 'Call' || defined $self->_mem_input($n);
+            my $agg = $nodes->{ $in[0] } // {};
+            next unless ( $agg->{op} // '' ) =~ /\A(?:LexicalAccess|ArrayLiteral|HashLiteral|EntryDef)\z/;
+            my $store = sub ($s) {
+                my $op = $s->{op} // '';
+                my $to = ( $s->{inputs} // [] )->[0] // -1;
+                return $to == $in[0] if $op eq 'Call' && ( $s->{fields} // {} )->{memory_input};
+                return 0 unless $op =~ /\A(?:Assign|Delete|ElemRestore)\z/;
+                return $to == $in[0] || ( ( $nodes->{$to} // {} )->{op} // '' ) eq 'Subscript'
+                    && ( $nodes->{$to}{inputs}[0] // -1 ) == $in[0];
+            };
+            # WHERE ITS VALUE IS SPELLED: a statement, or the end of a merge's arm.
+            my ( @q, %seen, %use, %end, %carried ) = ( $n->{id} );
+            while ( defined( my $id = shift @q ) ) {
+                next if $seen{$id}++;
+                for my $c ( ( $consumers{$id} // [] )->@* ) {
+                    if ( defined $c->{control_in} ) { $use{ $c->{id} } = 1; next }
+                    if ( ( $c->{op} // '' ) ne 'Phi' ) { push @q, $c->{id}; next }
+                    my $r = $nodes->{ ( $c->{fields} // {} )->{region} // -1 } // {};
+                    if ( ( $r->{op} // '' ) eq 'Loop' ) { $carried{ $r->{id} } = 1; next }
+                    $end{ $r->{inputs}[$_] // -1 } = 1 for grep { $c->{inputs}[$_] == $id } 0 .. $#{ $c->{inputs} };
+                }
+            }
+            my $version = $nodes->{ $in[-1] } or next;
+            my $region  = ( $version->{op} // '' ) eq 'Phi' ? ( $version->{fields} // {} )->{region} : undef;
+            my $from = $region // ( defined $version->{control_in} ? $version->{id}
+                : ( $version->{op} // '' ) eq 'MemStart' ? $start->{id} : next );
+            my $apart;
+            for my $arm (@arms) {
+                my $inside = $arm->{in};
+                next if $inside->{$from} || grep( { !$inside->{$_} } keys %use, keys %end )
+                    || grep { $_ != ( $arm->{loop} // -1 ) } keys %carried;
+                # (what it reads by must exist there)
+                my ( @o, %os, $made ) = @in[ 0 .. $#in - 1 ];
+                while ( !$made && defined( my $id = shift @o ) ) {
+                    next if $os{$id}++;
+                    my $o  = $nodes->{$id} // {};
+                    my $at = defined $o->{control_in} ? $id
+                        : ( $o->{op} // '' ) eq 'Phi' ? ( $o->{fields} // {} )->{region} : undef;
+                    if ( defined $at ) { $made = $inside->{$at}; next }
+                    push @o, ( $o->{inputs} // [] )->@*;
+                }
+                last if $made;
+                # (nor may a store stand between its version and the arm)
+                my ( @b, %bs, $reached, $stored ) = ( $nodes->{ $arm->{top} }{inputs}[0] );
+                while ( defined( my $id = shift @b ) ) {
+                    if ( $id == $from ) { $reached = 1; next }
+                    next if $bs{$id}++;
+                    my $x = $nodes->{$id} // {};
+                    $stored = 1 if $store->($x);
+                    push @b, $x->{control_in} // (), ( $x->{op} // '' ) =~ /\A(?:Proj|Region)\z/ ? ( $x->{inputs} // [] )->@* : ();
+                }
+                last unless $reached;
+                $apart = 1, next if $stored;
+                # AN ELEMENT READ BY A FOREACH'S COUNTER is perl's alias, and sees the store.
+                last if $rop eq 'Subscript' && defined $arm->{loop}
+                    && ( ( $nodes->{ $in[1] } // {} )->{op} // '' ) eq 'Phi';
+                my $late;
+                for my $s ( grep { $store->($_) } map { $nodes->{$_} // () } keys %$inside ) {
+                    my ( @fq, %after ) = map { $_->{id} } ( $arm_next{ $s->{id} } // [] )->@*;
+                    while ( defined( my $id = shift @fq ) ) {
+                        next if !$inside->{$id} || $after{$id}++;
+                        push @fq, map { $_->{id} } ( $arm_next{$id} // [] )->@*;
+                    }
+                    $late = 1 if %carried || $end{ $s->{id} } || grep { $after{$_} } keys %use, keys %end;
+                }
+                last unless $late;
+                $bound{ $n->{id} } = sprintf '%sstale%d', ( $rop eq 'Call' && ( $rf->{want} // '' ) ne 'scalar' ? '@' : '$' ), $n->{id};
+                $hoisted{ $bound{ $n->{id} } } //= $bound{ $n->{id} };
+                push $after_effect{ $arm->{top} }->@*, $n;
+                last;
+            }
+            # (a store between it and the arm: read at its own version)
+            if ( $apart && !exists $bound{ $n->{id} } && !$under_loop{ $n->{id} } && $from != $start->{id} ) {
+                $bound{ $n->{id} } = sprintf '%sstale%d', ( $rop eq 'Call' && ( $rf->{want} // '' ) ne 'scalar' ? '@' : '$' ), $n->{id};
+                $hoisted{ $bound{ $n->{id} } } //= $bound{ $n->{id} };
+                push( ( defined $region ? $after_region{$from} : $after_effect{$from} )->@*, $n );
+                push $stale_at_join{$from}->@*, $n if defined $region;
+            }
         }
 
         # A READ THROUGH A SCALAR REFERENCE GOES STALE THE SAME WAY. `my $a =
@@ -6767,7 +6881,8 @@ class SoN::Deparse 0.01 {
              || ($op eq 'Call' && !defined $n->{control_in}
                  && ( ($bound{ $n->{id} } // '') =~ /\A\@stale\d+\z/
                       || ( ($bound{ $n->{id} } // '') =~ /\A\$stale\d+\z/
-                           && B::SoN::EffectTable::reads_at_version( ($n->{fields} // {})->{name} ) ) )))
+                           && ( ($n->{fields} // {})->{name} =~ /\A(?:keys|values)\z/
+                                || B::SoN::EffectTable::reads_at_version( ($n->{fields} // {})->{name} ) ) ) )))
             && exists $bound{ $n->{id} }) {
             my $var  = $bound{ $n->{id} };
             my $text = $self->_expr_uncached( $n->{id} );

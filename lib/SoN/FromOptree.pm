@@ -4223,9 +4223,12 @@ class SoN::FromOptree 0.01 {
                 # hung off the shift beside the rest of the sub, with no If to
                 # choose between them.
                 my $dor_if;
-                if ((($op->flags & 3) != 1
-                        && _arm_advances_control($op->other, $stop_addr))
-                    || _arm_has_die($op->other, $stop_addr)) {
+                # (AND ONE THAT CALLS OR STORES, in void context too: `$x // g();`)
+                if (_arm_advances_control($op->other, $stop_addr)
+                    || _arm_has_die($op->other, $stop_addr)
+                    || _arm_has_void_call($op->other, $stop_addr)
+                    || _arm_has_element_store($op->other, $stop_addr)
+                    || _arm_has_field_store($cv, $op->other, $stop_addr)) {
                     $dor_if = $factory->make_cfg('If', inputs => [$sim->control,
                         $factory->make('Defined', inputs => [$lhs])]);
                     $rhs_sim->set_control($factory->make_cfg('Proj',
@@ -4241,9 +4244,13 @@ class SoN::FromOptree 0.01 {
                         _walk_branch($cv, $op->other, $rhs_sim, $factory, $opmap,
                         \%visited, \@exits, 1, $stop_addr);
                     };
-                die "GAP: a `//` whose fallback both moves control and leaves"
-                  . " the function is not yet lowered\n"
-                    if $dor_if && ($rhs_sig // '') eq 'exited';
+                # (one on its own Proj: its exit is recorded there, and the main
+                # path is on the other already, where the value is E)
+                if ( $dor_if && ( $rhs_sig // '' ) eq 'exited' ) {
+                    $sim->push_node($lhs);
+                    $op = $op->next;
+                    next;
+                }
 
                 if (($rhs_sig // '') eq 'exited') {
                     # `E // return X`: the fallback LEAVES the function when E is
@@ -24147,25 +24154,6 @@ class SoN::FromOptree 0.01 {
         return !($op->name eq 'aelem' && $op->first->name eq 'padav');
     }
 
-    # Is a key built only from constants and lexical scalars? Any other node
-    # -- an element, a size, a call, a chop -- may read memory a store
-    # changes, or have an effect of its own.
-    # ponytail: an allow-list, so an unlisted pure op refuses rather than
-    # miscompiles; widen it when one is wanted.
-    sub _key_reads_no_memory ($key) {
-        my %seen;
-        my @todo = ($key);
-        while (defined(my $n = shift @todo)) {
-            next if $seen{refaddr $n}++;
-            next if $n->isa('SoN::IR::Node::Constant');
-            next if $n->isa('SoN::IR::Node::LexicalAccess') && $n->sigil eq '$';
-            return 0 unless $n->isa('SoN::IR::Node::Phi')
-                         || $n->isa('SoN::IR::Node::BinOp');
-            push @todo, grep { defined } $n->v1_inputs->@*;
-        }
-        return 1;
-    }
-
     # Does the arm `local`ize an element (`local $a[0] = 7`)? Bounded like
     # _arm_has_element_store.
     sub _arm_localizes_element ($start, $stop, $join = undef) {
@@ -26236,115 +26224,26 @@ class SoN::FromOptree 0.01 {
                     inputs => [ @false_rest, $false_delta ? ($false_arm_val) : () ],
                     stamp => SoN::IR::Stamp->new(type => 'List'));
             }
-            # AN ELEMENT-STORE ARM MERGES ONLY A CONSTANT. Its value is the
-            # stored node, which the merge may spell after the store: an
-            # expression re-reads what the store changed (`$a[0] = $a[0] + 1`
-            # gave 7 for 6), a ++ yields the wrong side, and a key with an
-            # effect (`$h{chop $k} = $k`) reorders the read. A constant cannot.
-            # ponytail: constants only; widen once a stored value is bound
-            # before its store.
-            # WANT 0 that cannot merge pushes nothing, as before: an if/else
-            # rendered as a sub's last statement still yields its value. One
-            # rendered before a later statement does not -- an older defect,
-            # not made worse here.
-            if ($alloc_value && $elem_branch) {
-                my $unsound = $elem_local;
-                for ([$elem_true, $true_arm_val, $true_sim], [$elem_false, $false_arm_val, $false_sim]) {
-                    my ($stores, $val, $asim) = @$_;
-                    next unless $stores;
-                    next if $val && $val->isa('SoN::IR::Node::Constant');
-                    # (a place-select's arm yields a place, aliased when the loop runs)
-                    next if $place_select && $val && ( $val isa SoN::IR::Node::Access || $val isa SoN::IR::Node::PostfixDeref );
-                    # A VALUE A LATER STATEMENT YIELDS, reading no memory, reads
-                    # the same wherever it is spelled. The store's own value
-                    # keeps the constant rule: its key may change it.
-                    my $mem = $asim->memory;
-                    # (A READ PINNED WHERE IT STANDS -- through a reference, it may
-                    # die -- is the memory after it and changes nothing: the
-                    # arm's last memory is the one it read.)
-                    $mem = $mem->v1_inputs->[-1] while $mem && $PINNED_MAY_DIE{ refaddr $mem };
-                    # One reading only the arm's LAST memory (a read through an
-                    # autovivifying `$u->[0]{k}`) reads the same at the merge.
-                    # Not in the caller's context (WANT 0), which spells no merge.
-                    next if $val && _value_reads_no_memory($val, $want == 0 ? undef : $mem, $want != 0)
-                        && !($mem && $mem->isa('SoN::IR::Node::Assign')
-                             && $mem->v1_inputs->[1] == $val);
-                    # (THE ARM'S LAST MEMORY VERSION -- a call, a read pinned where it
-                    # stands: its value is made there, after the store, and nothing runs
-                    # between it and the join; Chalk::Regex::Graph::if_, build)
-                    next if $val && $want != 0 && $val == ( $asim->memory // 0 );
-                    $unsound = 1;
-                    # IN THE CALLER'S CONTEXT nothing is pushed, and the arm is
-                    # spelled as the sub's last statement -- right only when its
-                    # value IS the store's. A later `$x` was dropped (`3` for
-                    # perl's `Y`).
-                    my $st = $asim->memory;
-                    # Only a FLOATING value is lost: a pinned one is a statement
-                    # of its own, and a nested if's merge is spelled whole.
-                    my $floating = $val && !defined $val->control_in
-                        && !($val->isa('SoN::IR::Node::Phi') && $val->region == $asim->control);
-                    die "GAP: an if/else in its caller's context whose arm stores"
-                      . " an element, then yields another value, is not yet lowered\n"
-                        if $want == 0 && $floating
-                        && !($st && $st->isa('SoN::IR::Node::Assign') && $st->v1_inputs->[1] == $val);
-                }
-                die "GAP: a consumed ternary arm stores an element and"
-                  . " yields a value that is not a constant; the merged"
-                  . " value could be read after the store\n"
-                    if $unsound && !$is_void;
-                $alloc_value = 0 if $unsound;
-                # THE VALUE IS THE ELEMENT, READ AFTER THE STORE, not the
-                # constant stored: a tied element's STORE may keep something
-                # else, and sassign yields the element, so FETCH decides
-                # (`$c ? ($h{a} = 7) : 8` is 70 under a STORE that multiplies).
-                # So the arm's value is a read at the memory its own store made.
-                # Any other last effect in the arm cannot say what it read.
-                my @reread;
-                for my $arm ([\$true_arm_val, $true_sim, $elem_true],
-                             [\$false_arm_val, $false_sim, $elem_false]) {
-                    my ($val, $asim, $stores) = @$arm;
-                    next unless $alloc_value && $stores;
-                    next if $place_select && $$val && ( $$val isa SoN::IR::Node::Access || $$val isa SoN::IR::Node::PostfixDeref );   # (its place, above)
-                    my $st  = $asim->memory;
-                    $st = $st->v1_inputs->[-1] while $st && $PINNED_MAY_DIE{ refaddr $st };   # (see above)
-                    my $tgt = $st && $st->isa('SoN::IR::Node::Assign') && $st->v1_inputs->[0];
-                    # A CONSTANT A LATER STATEMENT YIELDS (`{ $h{$k} = 3; 2 }`)
-                    # is not the store's value and reads nothing: it merges as
-                    # itself, where the re-read below could not stand for it.
-                    next if $$val && _value_reads_no_memory($$val, $want == 0 ? undef : $st, $want != 0)
-                        && !($tgt && $st->v1_inputs->[1] == $$val);
-                    # (a call, the arm's last effect: its value is itself -- above)
-                    next if $$val && $want != 0 && $$val == ( $asim->memory // 0 );
-                    if ($tgt && $st->v1_inputs->[1] == $$val
-                        && $tgt->isa('SoN::IR::Node::Subscript')
-                        && scalar($tgt->v1_inputs->@*) == 2) {
-                        # THE REREAD SPELLS THE KEY AGAIN, after the store. A
-                        # key that reads memory reads what the store changed:
-                        # `$a[$a[0]] = 1` re-read $a[1], `$a[scalar @a]` read
-                        # past the end. One with an effect (`chop $k`) runs
-                        # it again. WANT 0 pushes nothing, as before.
-                        unless (_key_reads_no_memory($tgt->v1_inputs->[1])) {
-                            die "GAP: a consumed ternary arm stores an element"
-                              . " whose key reads memory or has an effect; the"
-                              . " merged value would re-read it after the store\n"
-                                unless $is_void;
-                            $alloc_value = 0;
-                            next;
-                        }
-                        push @reread, [$val, $tgt, $st];
-                        next;
-                    }
-                    die "GAP: a consumed ternary arm stores an element but"
-                      . " its last effect is not that store; the element it"
-                      . " yields cannot be read\n"
-                        unless $is_void;
-                    $alloc_value = 0;
-                }
-                if ($alloc_value) {
-                    ${ $_->[0] } = $factory->make('Subscript', kind => $_->[1]->kind,
-                        inputs => [$_->[1]->v1_inputs->[0], $_->[1]->v1_inputs->[1]], mem => $_->[2])   # (at the store's version)
-                        for @reread;
-                }
+            # AN ELEMENT-STORE ARM'S VALUE is its node: what it reads, it reads at
+            # the memory version it names, whatever the arm stores after it.
+            # (An arm that localizes an element pushes nothing: its restore is not
+            # lowered, refused above where the value is used.)
+            $alloc_value = 0 if $elem_local;
+            # WHERE IT IS THE STORE ITSELF, THE VALUE IS THE ELEMENT, READ AFTER
+            # IT: a tied element's STORE may keep something else, and sassign
+            # yields the element, so FETCH decides (`$c ? ($h{a} = 7) : 8` is 70
+            # under a STORE that multiplies).
+            for my $arm ( [ \$true_arm_val, $true_sim, $elem_true ], [ \$false_arm_val, $false_sim, $elem_false ] ) {
+                my ( $val, $asim, $stores ) = @$arm;
+                next unless $alloc_value && $elem_branch && $stores && $$val;
+                next if $place_select && ( $$val isa SoN::IR::Node::Access || $$val isa SoN::IR::Node::PostfixDeref );   # (its place)
+                my $st = $asim->memory;
+                # (a read pinned where it stands is the memory after it, and changes nothing)
+                $st = $st->v1_inputs->[-1] while $st && $PINNED_MAY_DIE{ refaddr $st };
+                next unless $st && $st isa SoN::IR::Node::Assign && $st->v1_inputs->[1] == $$val;
+                my $tgt = $st->v1_inputs->[0];
+                $$val = $factory->make( 'Subscript', kind => $tgt->kind, inputs => [ $tgt->v1_inputs->@[ 0, 1 ] ], mem => $st )
+                    if $tgt isa SoN::IR::Node::Subscript && $tgt->v1_inputs->@* == 2;
             }
             # (A ?: A STORING FOREACH WALKS, of an array and a grep: the array's
             # arm is its element scalars, an AliasList taken here, in the arm;
@@ -31644,44 +31543,6 @@ class SoN::FromOptree 0.01 {
             push @todo, grep { defined } $n->v1_inputs->@*;
         }
         return 0;
-    }
-
-    # _value_reads_no_memory($node) -> true when nothing in $node's cone
-    # reads memory: constants, parameters, operators over them, value Phis,
-    # unversioned pad reads -- and calls, whose value is fixed where the call
-    # is pinned. Such a value reads the same wherever it is spelled, so an
-    # element-store arm may merge it.
-    # With $at, an element read at memory $at (and nothing older) counts too.
-    sub _value_reads_no_memory ($node, $at = undef, $pinned = 0) {
-        my ( @todo, %seen ) = ($node);
-        while ( defined( my $n = shift @todo ) ) {
-            next if $seen{ refaddr $n }++;
-            # ($pinned: a node pinned on the control chain is made where it
-            # stands -- its value is fixed there, read at its own version)
-            next if $pinned && defined $n->control_in;
-            if ( $at && $n->isa('SoN::IR::Node::Subscript') ) {
-                my ( $c, $k, $m ) = $n->v1_inputs->@*;
-                return 0 if defined $m && $m != $at;
-                push @todo, grep { defined } $c, $k;
-                next;
-            }
-            # A SUB CALL MAY HAND BACK AN ALIAS (`$_[0]`), a builtin's value
-            # is its own.
-            next if $n->isa('SoN::IR::Node::Constant')
-                 || $n->isa('SoN::IR::Node::Parameter')
-                 || ( $n->isa('SoN::IR::Node::Call')
-                      && ( $n->dispatch_kind // '' ) eq 'builtin' );
-            return 0 if $n->isa('SoN::IR::Node::Phi') && $n->memory;
-            return 0 unless $n->isa('SoN::IR::Node::BinOp')
-                || $n->isa('SoN::IR::Node::UnaryOp')
-                || $n->isa('SoN::IR::Node::Not')
-                || $n->isa('SoN::IR::Node::Coerce')
-                || $n->isa('SoN::IR::Node::TernaryExpr')
-                || $n->isa('SoN::IR::Node::Phi')
-                || ( $n->isa('SoN::IR::Node::LexicalAccess') && !$n->v1_inputs->@* );
-            push @todo, grep { defined } $n->v1_inputs->@*;
-        }
-        return 1;
     }
 
     # _make_parameter($factory, $index, $name, $sigil, %default) -- a
