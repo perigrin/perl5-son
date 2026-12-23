@@ -30759,7 +30759,7 @@ class SoN::FromOptree 0.01 {
         };
         for my $i (@$taken) {
             my $name = $through->( $cv, $items->[$i] ) // next;
-            my @later = $items->@[ $i + 1 .. $#$items ];
+            my @later = $items->@[ $i + 1 .. $#$items ] or next;   # (a block's own removal, after the list is made, is not this)
             next unless $name !~ /\A\@\$/ ? grep { $_->{reshape} && !$_->{grows} && $_->{loc} eq $name } map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @later
                 : grep( { $removes->( $cv, $_, $name ) } map { _subtree_ops($_) } @later )
                 || grep { my $in = $_; my $root = SoN::FromOptree::ModSets::_root($in);
