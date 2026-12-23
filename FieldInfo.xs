@@ -830,3 +830,42 @@ conflict(place, effects)
         worst = son_conflict(aTHX_ &p, e, n);
         Safefree(p.l);
         PUSHs(worst ? sv_2mortal(newSVpv(worst, 0)) : &PL_sv_undef);
+
+MODULE = SoN  PACKAGE = SoN::XS::SoN::FromOptree
+
+void
+_find_loop_cycle(start, all)
+    SonOp *start
+    bool all
+    PPCODE:
+        son_ops l = { NULL, 0, 0 };
+        SSize_t i;
+        if (!start) croak("_find_loop_cycle: no op");
+        son_loop_cycle(aTHX_ start, all, &l);
+        EXTEND(SP, l.n);
+        for (i = 0; i < l.n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
+        Safefree(l.a);
+
+int
+_runs_only_after(op, w)
+    SonOp *op
+    SonOp *w
+    CODE:
+        RETVAL = son_runs_only_after(op, w);
+    OUTPUT:
+        RETVAL
+
+void
+_conditional_intros(root, targ, main)
+    SonOp *root
+    UV targ
+    bool main
+    PPCODE:
+        bool other, once;
+        const SSize_t n = son_conditional_intros(aTHX_ root, targ, main, &other, &once);
+        if (n) {
+            EXTEND(SP, 3);
+            mPUSHi(n);
+            mPUSHi(other);
+            mPUSHi(once);
+        }

@@ -24728,6 +24728,23 @@ class SoN::FromOptree 0.01 {
         return undef unless ref $pn eq 'B::PADNAME'
             && !( $pn->FLAGS & ( B::PADNAMEf_OUTER() | B::PADNAMEf_OUR() | B::PADNAMEf_FIELD() ) );
         my $pv = $pn->PVX // return undef;
+        my ( $intros, $other, $once ) = _conditional_intros( $root, $targ, $main ) or return undef;
+        die "GAP: a `my` under a condition, skipped, keeps the value its pad held"
+          . " ($pv is written again where its scope is re-entered)\n"
+            if !$once && ( $other || $intros > 1 || ( $SHARED_SLOTS && $SHARED_SLOTS->{$targ} )
+                           || ( $ADDR_TAKEN && $ADDR_TAKEN->{$targ} ) );
+        my $sg = substr $pv, 0, 1;
+        return _undef_constant($factory) if $sg eq '$';
+        return $factory->make( $sg eq '@' ? 'ArrayLiteral' : 'HashLiteral',
+            inputs => [], sigil => $sg, symbol => $PAD_SYMBOL{$targ} // substr( $pv, 1 ),
+            stamp  => SoN::IR::Stamp->new( type => $sg eq '@' ? 'Array' : 'Hash' ) );
+    }
+
+    # _conditional_intros($root, $targ, $main) -> of the `my`s of $targ under a
+    # condition: how many, whether a write can run where none of them has, and
+    # whether each runs once at most (in the main program, in no loop). Nothing
+    # when there is none.
+    sub _conditional_intros ($root, $targ, $main) {
         my ( @intro, @write );
         require B::Op_private;
         my %d = %B::Op_private::defines;
@@ -24762,7 +24779,7 @@ class SoN::FromOptree 0.01 {
             }
             $p && $$p && $p->name =~ /\A(?:and|or|dor|cond_expr)\z/;
         } @intro;
-        return undef unless @intro;
+        return unless @intro;
         # A WRITE THAT RUNS ONLY WHERE THE `my` RAN is cleared with it at the
         # scope's end: `if ( A && ( my $x = B ) ) { $x .= "!" }`.
         my $other = grep { my $w = $_; !grep { _runs_only_after( $_, $w ) } @intro } @write;
@@ -24773,15 +24790,7 @@ class SoN::FromOptree 0.01 {
             while ( ( $p = eval { $p->parent } ) && $$p ) { $up = 1, last unless $INTRO_STRAIGHT{ $p->name } }
             $up;
         } @intro;
-        die "GAP: a `my` under a condition, skipped, keeps the value its pad held"
-          . " ($pv is written again where its scope is re-entered)\n"
-            if !$once && ( $other || @intro > 1 || ( $SHARED_SLOTS && $SHARED_SLOTS->{$targ} )
-                           || ( $ADDR_TAKEN && $ADDR_TAKEN->{$targ} ) );
-        my $sg = substr $pv, 0, 1;
-        return _undef_constant($factory) if $sg eq '$';
-        return $factory->make( $sg eq '@' ? 'ArrayLiteral' : 'HashLiteral',
-            inputs => [], sigil => $sg, symbol => $PAD_SYMBOL{$targ} // substr( $pv, 1 ),
-            stamp  => SoN::IR::Stamp->new( type => $sg eq '@' ? 'Array' : 'Hash' ) );
+        return ( scalar @intro, $other ? 1 : 0, $once ? 1 : 0 );
     }
 
     sub _merge_rhs_rebinds ($factory, $sim, $rhs_sim, $lhs, $name) {
@@ -31728,5 +31737,7 @@ class SoN::FromOptree 0.01 {
         return $str;
     }
 }
+
+SoN::XS::overlay('SoN::FromOptree');
 
 1;

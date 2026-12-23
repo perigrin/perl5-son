@@ -10,9 +10,10 @@ use B::SoN::EffectTable ();
 sub ported ($pkg) { return { map { s/\A\Q$pkg\E:://r => $SoN::XS::PERL{$_} } grep { /\A\Q$pkg\E::\w+\z/ } keys %SoN::XS::PERL } }
 
 # Every op of every sub loaded here (the producer's own: about 100,000).
-my ( @OPS, %SEEN );
+my ( @OPS, @ROOTS, %SEEN );
 sub ops_under ($o) {
     my @q = ($o);
+    push @ROOTS, $o;
     while ( my $k = shift @q ) {
         push @OPS, $k;
         if ( $k->flags & B::OPf_KIDS ) { for ( my $c = $k->first; $$c; $c = $c->sibling ) { push @q, $c } }
@@ -49,6 +50,8 @@ sub same_over ( $pkg, $name, $asks, $spell ) {
     my ( @wrong, %answers );
     for my $ask (@$asks) {
         my ( $want, $got ) = ( answer( $perl, @$ask ), answer( $xs, @$ask ) );
+        # (ops found by their address: in no order)
+        $_ = join ' ', sort split / (?=B::)/ for $name eq '_find_loop_cycle' ? ( $want, $got ) : ();
         $answers{ $want =~ s/\d{6,}//r }++;
         push @wrong, $spell->(@$ask) . ": perl $want, C $got" if $want ne $got;
     }
@@ -84,6 +87,50 @@ subtest EffectTable => sub {
         my $answers = same_over( $T, $f, $asks, $op );
         cmp_ok( scalar keys %{ $answers // {} }, '>', 1, "$f was asked what it says yes and no to" );
     }
+};
+
+# (in the main program, a `my` that runs once at most)
+@OPS and my $told = 1;
+$told = 2;
+@OPS ? ( my $yes = 1 ) : ( my $no = 2 );
+( $yes, $no ) = ( 3, 4 );
+
+subtest FromOptree => sub {
+    my $T = 'SoN::FromOptree';
+    no warnings qw(void once uninitialized exiting);
+    my $spelled = sub (@a) {
+        OUTER: for my $x (@a) {
+            for my $y (@a) { next OUTER if $x; last OUTER if $y; next if $y > 1; last if $y > 2; redo if $y > 3; redo OUTER if $y > 4 }
+            INNER: while ( my $z = shift @a ) { next INNER if $z; { last INNER if $z > 1; next OUTER } die if $z; return 1 if $z > 2 }
+            my $l = 'OUTER'; next $l if $x; do { last if $x } while $x; my @m = map { next if $_; $_ } grep { $_ } @a;
+        }
+        if ( $a[0] ) { my $c = 1; $c = 2; $c++ if $a[1]; my @l = 1; push @l, 2; @l = (); my %h; keys %h; $h{1} = 1 }
+        my $p; $p = 5 if $a[2]; $p = 6; my $q; ( $q = 1 ) && ( $q = 2 ); ( my $q2 = $a[0] ) && $p; $q2 = 1 if $q2; $a[4] and my $q4 = 1; if ( $a[1] && ( my $q3 = $a[2] ) ) { $q3 .= "!" } $a[1] and my $r = 3; $r = 1; $a[1] ? ( my $s = 1 ) : ( my $t = 2 ); $s = 3; $t = 4;
+        while ( $a[3] ) { $a[4] || ( my ( $u, @v ) = @a ); ( $u, @v ) = 1; my @w = split /,/, $a[1] if $a[0]; @w = split /,/, $a[1] }
+        ( my $q5 = $a[0] ) || ( $p = 1 ); $p ? $p++ : $p--; $a[5] // ( $p = 2 );
+        return;
+    };
+    ops_under( B::svref_2object($spelled)->ROOT );
+    my $op = sub ($o, @rest) { $o->name . ' ' . join ' ', map { ref $_ ? $_->name : $_ } @rest };
+
+    # (every 500th op of the producer, and all of the code above: as if a loop's body began there)
+    my @own = map { my $r = $_; my @o; my @q = $r; while ( my $k = shift @q ) { push @o, $k; if ( $k->flags & B::OPf_KIDS ) { for ( my $c = $k->first; $$c; $c = $c->sibling ) { push @q, $c } } } @o } $ROOTS[-1];
+    my @starts = ( @own, grep { state $n = 0; $n++ % 500 == 0 } @OPS );
+    my $answers = same_over( $T, '_find_loop_cycle', [ map { ( [ $_, 0 ], [ $_, 1 ] ) } @starts ], $op );
+    cmp_ok( scalar keys %$answers, '>', 100, 'cycles of many kinds' );
+
+    $answers = same_over( $T, '_runs_only_after', [ ( map { my $a = $_; map { [ $a, $_ ] } @own } grep { state $n = 0; $n++ % 4 == 0 } @own ) ], $op );
+    is( join( ' ', sort keys %$answers ), "'0' '1'", 'some run only after, some do not' );
+
+    my @asks;
+    for my $r ( B::main_root(), @ROOTS ) {
+        my %t; my @q = $r;
+        while ( my $k = shift @q ) { $t{ $k->targ } = 1 if $k->name =~ /\Apad/ && $k->targ; if ( $k->flags & B::OPf_KIDS ) { for ( my $c = $k->first; $$c; $c = $c->sibling ) { push @q, $c } } }
+        push @asks, map { ( [ $r, $_, 0 ], [ $r, $_, 1 ] ) } grep { $$r == ${ $ROOTS[-1] } || $$r == ${ B::main_root() } || $_ % 41 == 0 } sort { $a <=> $b } keys %t;
+    }
+    $answers = same_over( $T, '_conditional_intros', \@asks, $op );
+    note "they say: ", join " | ", sort keys %$answers;
+    cmp_ok( scalar keys %$answers, '>', 3, '_conditional_intros has more than one thing to say' );
 };
 
 # SON_PP=1 runs the Perl producer whole.

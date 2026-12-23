@@ -108,6 +108,11 @@ void son_place_from(pTHX_ SV *ref, son_place *p);     /* (Safefree p->l) */
 SV  *son_cvs_sv(pTHX_ const son_site *s);
 SV  *son_site_sv(pTHX_ son_site *s);                  /* kept with s */
 
+/* son_scan.c: SoN::FromOptree, what it asks of the optree alone */
+void    son_loop_cycle(pTHX_ OP *start, bool all, son_ops *l);
+bool    son_runs_only_after(OP *op, OP *w);
+SSize_t son_conditional_intros(pTHX_ OP *root, PADOFFSET targ, bool main, bool *other, bool *once);
+
 /* the nodes, their stamps, factory and graphs */
 #include "son_node.h"
 

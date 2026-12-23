@@ -1,0 +1,227 @@
+/* ABOUTME: SoN::FromOptree's questions of the optree alone, in C: a loop's cycle of ops, and
+ * ABOUTME: the `my`s under a condition. The Perl subs say what each is for. */
+#include "son.h"
+
+/* whether o's type is one of a list ended by OP_max */
+static bool
+is_one(const OP *o, const U16 *types)
+{
+    for (; *types != OP_max; types++)
+        if (SON_IS(o, *types)) return TRUE;
+    return FALSE;
+}
+#define IS_ONE(o, ...) is_one((o), (const U16[]){ __VA_ARGS__, OP_max })
+#define IS_BRANCH(o)   IS_ONE(o, OP_AND, OP_OR, OP_DOR, OP_COND_EXPR)
+
+/* the leaveloop of the loop a next, last or redo leaves; NULL for own's, or none */
+static OP *
+jump_loop(pTHX_ OP *op, OP *own)
+{
+    const char *label = op_class(op) == OPclass_PVOP ? cPVOPx(op)->op_pv : NULL;
+    OP *p, *k, *prev;
+    for (p = op_parent(op); p; p = op_parent(p)) {
+        const char *has;
+        if (p == own) return NULL;
+        if (!SON_IS(p, OP_LEAVELOOP)) continue;
+        if (!label || !*label) return p;
+        if (!op_parent(p)) continue;
+        for (prev = NULL, k = SON_FIRST(op_parent(p)); k && k != p; k = OpSIBLING(k)) prev = k;
+        if (k && prev && op_class(prev) == OPclass_COP && strEQ((has = CopLABEL(cCOPx(prev))) ? has : "", label)) return p;
+    }
+    return NULL;
+}
+
+/* The ops of the loop whose body begins at start: those that reach it again,
+ * or all it reaches (all, or when none does). In the order they are met. */
+void
+son_loop_cycle(pTHX_ OP *start, bool all, son_ops *l)
+{
+    typedef struct { SSize_t from, next; } edge_t;       /* into an op: from another, and the edge before */
+    son_ops met = { NULL, 0, 0 }, inside = { NULL, 0, 0 };
+    son_map *at = son_map_new(aTHX), *in = NULL;         /* op -> its place in met, from 1 */
+    edge_t *edge;
+    SSize_t *into, *stack, i, edges = 0, cap = 256, n;
+    bool *back, any = FALSE;
+    OP *own = start, *next_to = NULL;
+
+    while (own && !IS_ONE(own, OP_LEAVELOOP, OP_GREPWHILE, OP_MAPWHILE)) own = op_parent(own);
+    if (own && SON_IS(own, OP_LEAVELOOP) && op_class(SON_FIRST(own)) == OPclass_LOOP) next_to = cLOOPx(SON_FIRST(own))->op_nextop;
+    if (!next_to) next_to = start;
+
+#define MEET(o) do { void **p_ = son_map_at(aTHX_ at, (o), NULL); \
+        if (!*p_) { son_push_op(aTHX_ &met, (o)); *p_ = INT2PTR(void *, met.n); } to = PTR2IV(*p_) - 1; } while (0)
+    Newx(edge, cap, edge_t);
+    {
+        SSize_t to;
+        SSize_t from, *head, heads = 256;
+        Newxz(head, heads, SSize_t);
+        MEET(start);
+        for (from = 0; from < met.n; from++) {
+            OP *op = met.a[from], *succ[3], *inner = NULL;
+            int ns = 0;
+            if (IS_ONE(op, OP_NEXT, OP_LAST, OP_REDO) && (inner = jump_loop(aTHX_ op, own))) {
+                OP *first = SON_FIRST(inner);
+                const bool loop = op_class(first) == OPclass_LOOP;
+                succ[ns++] = SON_IS(op, OP_LAST) || !loop ? inner->op_next
+                    : SON_IS(op, OP_NEXT) ? cLOOPx(first)->op_nextop : cLOOPx(first)->op_redoop;
+            }
+            else if (SON_IS(op, OP_NEXT)) succ[ns++] = next_to;
+            else if (!IS_ONE(op, OP_LAST, OP_RETURN, OP_DIE)) {
+                succ[ns++] = op->op_next;
+                if (op_class(op) == OPclass_LOGOP) succ[ns++] = cLOGOPx(op)->op_other;
+                if (SON_IS(op, OP_REDO)) succ[ns++] = start;
+            }
+            for (i = 0; i < ns; i++) {
+                if (!succ[i]) continue;
+                MEET(succ[i]);
+                if (to >= heads) {
+                    const SSize_t was = heads;
+                    while (to >= heads) heads *= 2;
+                    Renew(head, heads, SSize_t);
+                    Zero(head + was, heads - was, SSize_t);
+                }
+                if (edges + 1 >= cap) Renew(edge, cap *= 2, edge_t);
+                edge[++edges] = (edge_t){ from, head[to] };       /* (from 1: 0 ends a list) */
+                head[to] = edges;
+            }
+        }
+        into = head;
+    }
+#undef MEET
+    Newxz(back, met.n, bool);
+    Newx(stack, met.n, SSize_t);
+    n = 0;
+    stack[n++] = 0;
+    back[0] = TRUE;
+    while (n) {
+        SSize_t e;
+        for (e = into[stack[--n]]; e; e = edge[e].next)
+            if (!back[edge[e].from]) {
+                back[edge[e].from] = any = TRUE;
+                stack[n++] = edge[e].from;
+            }
+    }
+    if (!any) all = TRUE;
+    if (own) {
+        in = son_map_new(aTHX);
+        son_subtree_ops(aTHX_ own, &inside);
+        for (i = 0; i < inside.n; i++) *son_map_at(aTHX_ in, inside.a[i], NULL) = own;
+    }
+    for (i = 0; i < met.n; i++)
+        if ((all || back[i]) && (!in || son_map_find(in, met.a[i], NULL))) son_push_op(aTHX_ l, met.a[i]);
+    son_map_free(aTHX_ at);
+    if (in) son_map_free(aTHX_ in);
+    Safefree(met.a);
+    Safefree(inside.a);
+    Safefree(edge);
+    Safefree(into);
+    Safefree(stack);
+    Safefree(back);
+}
+
+/* p's child that holds w, or NULL */
+static OP *
+child_holding(const OP *p, OP *w)
+{
+    OP *up;
+    for (; (up = op_parent(w)); w = up)
+        if (up == p) return w;
+    return NULL;
+}
+
+bool
+son_runs_only_after(OP *op, OP *w)
+{
+    OP *c = op, *p, *k, *wc;
+    bool must = FALSE;                   /* the truth of c is what it ran */
+    for (; (p = op_parent(c)); c = p) {
+        const bool first  = SON_HAS_KIDS(p) && SON_FIRST(p) == c;
+        const bool branch = IS_BRANCH(p) || IS_ONE(p, OP_ANDASSIGN, OP_ORASSIGN, OP_DORASSIGN);
+        const bool is_and = IS_ONE(p, OP_AND, OP_ANDASSIGN);
+        if ((wc = child_holding(p, w))) {
+            if (branch) {
+                if (!first) return FALSE;
+                return !must || is_and || (SON_IS(p, OP_COND_EXPR) && OpSIBLING(SON_FIRST(p)) == wc);
+            }
+            if (must) return FALSE;
+            for (k = OpSIBLING(c); k; k = OpSIBLING(k))
+                if (k == wc) return TRUE;
+            return FALSE;
+        }
+        if (branch) {
+            if (is_and) must = must || !first;
+            else if (!first || must) return FALSE;
+        }
+        else if (IS_ONE(p, OP_GREPWHILE, OP_MAPWHILE, OP_LEAVETRY, OP_LEAVEEVAL, OP_LEAVETRYCATCH, OP_SUBST, OP_SUBSTCONT, OP_ONCE,
+                        OP_RANGE, OP_FLIP, OP_FLOP) || (must && !SON_IS(p, OP_NULL)))
+            return FALSE;
+    }
+    return FALSE;
+}
+
+/* whether o, a `my`, is in a branch of its own statement or block */
+static bool
+is_conditional(OP *c)
+{
+    OP *p;
+    for (; (p = op_parent(c)); c = p) {
+        if (IS_BRANCH(p) && SON_FIRST(p) != c) return TRUE;
+        if (IS_ONE(p, OP_LEAVE, OP_SCOPE, OP_LINESEQ, OP_LEAVELOOP, OP_LEAVESUB, OP_LEAVETRY, OP_LEAVEEVAL, OP_GREPWHILE, OP_MAPWHILE))
+            return FALSE;
+    }
+    return FALSE;
+}
+
+/* whether nothing o is in can run it twice */
+static bool
+runs_once(OP *o)
+{
+    while ((o = op_parent(o)))
+        if (!IS_ONE(o, OP_LINESEQ, OP_NEXTSTATE, OP_NULL, OP_LEAVE, OP_ENTER, OP_SCOPE, OP_AND, OP_OR, OP_DOR, OP_ANDASSIGN, OP_ORASSIGN,
+                    OP_DORASSIGN, OP_COND_EXPR, OP_AASSIGN, OP_SASSIGN, OP_PADSV_STORE, OP_LIST, OP_PUSHMARK))
+            return FALSE;
+    return TRUE;
+}
+
+/* how many `my`s of targ under root are under a condition; and, when any is,
+ * whether a write runs where none has, and whether each runs once at most */
+SSize_t
+son_conditional_intros(pTHX_ OP *root, PADOFFSET targ, bool main, bool *other, bool *once)
+{
+    son_ops ops = { NULL, 0, 0 }, intro = { NULL, 0, 0 }, write = { NULL, 0, 0 };
+    SSize_t i, j;
+    const U8 split_lex = OPpSPLIT_LEX | OPpSPLIT_ASSIGN;
+    son_subtree_ops(aTHX_ root, &ops);
+    for (i = 0; i < ops.n; i++) {
+        OP *o = ops.a[i];
+        const bool pad = IS_ONE(o, OP_PADSV, OP_PADAV, OP_PADHV);
+        if (SON_IS(o, OP_SPLIT)) {
+            if ((o->op_private & split_lex) != split_lex || cPMOPx(o)->op_pmreplrootu.op_pmtargetoff != targ) continue;
+        }
+        else if (SON_IS(o, OP_PADRANGE)) {
+            if (targ < o->op_targ || targ >= o->op_targ + (o->op_private & OPpPADRANGE_COUNTMASK)) continue;
+        }
+        else if (o->op_targ != targ || !(pad || IS_ONE(o, OP_PADSV_STORE, OP_AELEMFAST_LEX))) continue;
+        if (o->op_private & OPpLVAL_INTRO) {
+            if (is_conditional(o)) son_push_op(aTHX_ &intro, o);
+        }
+        else if (!pad || (o->op_flags & OPf_MOD)) {
+            OP *p = op_parent(o);
+            if (!(IS_ONE(o, OP_PADAV, OP_PADHV) && p && !(p->op_flags & OPf_MOD)
+                  && ((SON_IS(o, OP_PADHV) && (o->op_private & OPpPADHV_ISKEYS)) || IS_ONE(p, OP_KEYS, OP_VALUES, OP_EACH))))
+                son_push_op(aTHX_ &write, o);
+        }
+    }
+    *other = FALSE;
+    for (i = 0; intro.n && i < write.n && !*other; i++) {
+        for (j = 0; j < intro.n && !son_runs_only_after(intro.a[j], write.a[i]); j++) ;
+        *other = j == intro.n;
+    }
+    *once = main;
+    for (i = 0; i < intro.n && *once; i++) *once = runs_once(intro.a[i]);
+    i = intro.n;
+    Safefree(ops.a);
+    Safefree(intro.a);
+    Safefree(write.a);
+    return i;
+}
