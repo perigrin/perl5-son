@@ -72,6 +72,10 @@ sub ask ( $about, $name, @a ) {
     my @said = map { text($_) } $name eq 'summary' && !$@ ? $r[0]->@* : @r;
     @said = sort @said if $name =~ /\A(?:summary|(?:op|subtree|callee)_effects)\z/;
     say "$about $name: ", $@ ? 'dies ' . $@ =~ s/ at .*//sr : join ' ', @said;
+    # (where one value is wanted: an array returned is its count. A list of effects is asked only whether it has any)
+    return @r if $@ || $name eq 'summary';
+    my $one = $M->can($name)->(@a);
+    say "  as one: ", $name =~ /_effects\z|\A_stores\z/ ? ( $one ? 'some' : 'none' ) : text($one);
     return @r;
 }
 my @named_loc = ( { loc => 'U', key => '*', reshape => 0 }, { loc => 'R:hash', key => 'a', reshape => 0 }, { loc => 'R:array', key => '*', reshape => 1 }, { loc => 'P', key => 0, reshape => 0 },

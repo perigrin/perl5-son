@@ -162,6 +162,9 @@ class_stash(pTHX_ SV *ref)
     return HvSTASH_IS_CLASS(stash) ? stash : NULL;
 }
 
+/* a Perl sub's `return @list` where one value is wanted is the list's length */
+#define COUNT_IF_ONE(n, free) STMT_START { if (GIMME_V == G_SCALAR) { const IV count_ = (n); free; XSRETURN_IV(count_); } } STMT_END
+
 MODULE = SoN  PACKAGE = SoN::FieldInfo
 
 BOOT:
@@ -697,6 +700,7 @@ _target_effects(cv, op, how = NULL)
             default: son_callee_effects(aTHX_ cv, o, &e); break;
             }
         SPAGAIN;
+        COUNT_IF_ONE(e.n, Safefree(e.a));
         EXTEND(SP, e.n);
         for (i = 0; i < e.n; i++) PUSHs(son_store_sv(aTHX_ &e.a[i]));
         Safefree(e.a);
@@ -714,6 +718,7 @@ op_effects(cv, op)
         av = son_stores_av(aTHX_ ix ? son_subtree_effects(aTHX_ cv, op) : son_op_effects(aTHX_ cv, op));
         SPAGAIN;
         n = av_count(av);
+        COUNT_IF_ONE(n, NOOP);
         EXTEND(SP, n);
         for (i = 0; i < n; i++) PUSHs(AvARRAY(av)[i]);
 
@@ -872,6 +877,7 @@ _find_loop_cycle(start, all)
         SSize_t i;
         if (!start) croak("_find_loop_cycle: no op");
         son_loop_cycle(aTHX_ start, all, &l);
+        COUNT_IF_ONE(l.n, Safefree(l.a));
         EXTEND(SP, l.n);
         for (i = 0; i < l.n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
         Safefree(l.a);
@@ -1018,6 +1024,7 @@ _walk_subtree(b, opaque = NULL)
                     for (k = SON_FIRST(l.a[i]); k; k = OpSIBLING(k)) son_push_op(aTHX_ &l, k);
             }
         }
+        COUNT_IF_ONE(l.n, Safefree(l.a));
         EXTEND(SP, l.n);
         for (i = 0; i < l.n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
         Safefree(l.a);
@@ -1039,6 +1046,9 @@ _later_siblings(op)
         case 2: son_alias_list_items(aTHX_ op, &l); break;
         default: son_entersub_args(aTHX_ op, ix == 4, &l);
         }
+        /* (a map's items are a slice, whose one value is its last; no list, or no call, has none and not 0) */
+        if (!(ix == 2 && (!l.n || !SON_IS(op, OP_ENTERITER))) && !(ix == 3 && !SON_IS(op, OP_ENTERSUB)))
+            COUNT_IF_ONE(l.n, Safefree(l.a));
         EXTEND(SP, l.n);
         for (i = 0; i < l.n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
         Safefree(l.a);
@@ -1170,6 +1180,7 @@ _ops_named(b, ...)
         son_subtree_ops(aTHX_ son_op(aTHX_ b), &l);
         for (i = 0; i < l.n; i++)
             if (want[l.a[i]->op_type]) l.a[n++] = l.a[i];
+        COUNT_IF_ONE(n, Safefree(l.a));
         EXTEND(SP, n);
         for (i = 0; i < n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
         Safefree(l.a);

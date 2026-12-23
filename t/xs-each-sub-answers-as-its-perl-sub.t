@@ -40,7 +40,8 @@ sub text ($v) {
          : ref $v eq 'HASH'  ? '{' . join( ',', map { "$_=" . text( $v->{$_} ) } sort keys %$v ) . '}'
          : ref $v eq 'ARRAY' ? '[' . join( ',', map { text($_) } @$v ) . ']' : "'$v'";
 }
-sub answer ( $f, @a ) { my @r = eval { $f->(@a) }; return $@ ? "dies: $@" : join ' ', map { text($_) } @r }
+# (in both contexts: a Perl sub returning an array counts it where one value is wanted)
+sub answer ( $f, @a ) { my @r = eval { $f->(@a) }; return "dies: $@" if $@; return join ' ', map { text($_) } scalar $f->(@a), @r }
 
 sub same_over ( $pkg, $name, $asks, $spell ) {
     my $perl = ported($pkg)->{$name};
@@ -67,7 +68,7 @@ subtest EffectTable => sub {
     same_over( $T, $_, \@names, $name )
         for qw(known faults effect writes reads_state on_chain reads_at_version is_version stores_operands reads_its_operands);
     same_over( $T, 'on_chain', [ map { [ @$_, lvalue => 1 ] } @names ], $name );
-    same_over( $T, 'names', [ [] ], sub { 'names' } );
+    is( join( ' ', $T->can('names')->() ), join( ' ', ported($T)->{names}->() ), 'names' );    # (`return sort` as one value is undefined)
     same_over( $T, 'format_stores', [ map { [$_] } '%n', '%%n', '%d', 'a%ln', '%2$n', '%-5hhn', '%%%n', '%', '', '%zn', '%vd%n', "%\n%n", '%lln', '%xn' ], sub ($f) { $f } );
 
     # (each op the module's own rules tell apart, spelled in code)
@@ -120,7 +121,7 @@ subtest FromOptree => sub {
     cmp_ok( scalar keys %$answers, '>', 100, 'cycles of many kinds' );
 
     $answers = same_over( $T, '_runs_only_after', [ ( map { my $a = $_; map { [ $a, $_ ] } @own } grep { state $n = 0; $n++ % 4 == 0 } @own ) ], $op );
-    is( join( ' ', sort keys %$answers ), "'0' '1'", 'some run only after, some do not' );
+    is( join( ' ', sort keys %$answers ), "'0' '0' '1' '1'", 'some run only after, some do not' );
 
     my @asks;
     for my $r ( B::main_root(), @ROOTS ) {
