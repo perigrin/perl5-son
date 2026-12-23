@@ -2906,22 +2906,30 @@ class SoN::FromOptree 0.01 {
         my @e = grep { defined } $named, $any;
         my $key = ( grep { ( $_->{key} // '' ) ne ( $e[0]{key} // '' ) } @e ) ? undef : $e[0]{key};
         my $k = defined $key ? ( sort { $a <=> $b } map { $_->{k} } @e )[0] : 0;
+        die "GAP: a sub that reads \@_ after elements may have been removed from an array is not yet lowered"
+          . " -- perl's \@_ does not own them, and a removed one reads undef\n"
+            if _args_read_after_removal( $cv, $k, $key, $named && $ELEMENTS_REMOVED );
+        return;
+    }
+    # _args_read_after_removal($cv, $k, $key, $calls) -> whether $cv may read @_
+    # once what it holds may be freed: after an op that removes an array's
+    # elements (the first $k shifts of the array $key free none), or, $calls,
+    # after a call.
+    sub _args_read_after_removal ( $cv, $k, $key, $calls ) {
         my ( %seen, @work ) = ();
         @work = ( [ $cv->START, 0 ] );   # (shifts so far; 'S' once what it holds may be freed)
         while ( my $w = shift @work ) {
             my ( $o, $n ) = @$w;
             next unless $o && $$o && !$seen{ $$o . ':' . $n }++;
-            die "GAP: a sub that reads \@_ after elements may have been removed from an array is not yet lowered"
-              . " -- perl's \@_ does not own them, and a removed one reads undef\n"
-                if $n eq 'S' && _is_args_array( $cv, $o );
+            return 1 if $n eq 'S' && _is_args_array( $cv, $o );
             if ( $n ne 'S' && _removes_array_elements( $cv, $o ) ) {
                 $n = $k && $o->name eq 'shift' && ( _array_key( $cv, $o->first ) // '' ) eq $key && $n + 1 <= $k ? $n + 1 : 'S';
             }
-            $n = 'S' if $named && $ELEMENTS_REMOVED && $o->name eq 'entersub';
+            $n = 'S' if $calls && $o->name eq 'entersub';
             push @work, [ $o->next, $n ];
             push @work, [ $o->other, $n ] if $o->can('other');
         }
-        return;
+        return 0;
     }
     my $PKG_SCALAR_SCANNED = 0;
     my %PKG_SCALAR_CV;          # CV address => 1: its ops have been read
@@ -20510,7 +20518,7 @@ class SoN::FromOptree 0.01 {
         return 0 unless $$k && $k->name =~ /\A(?:padsv|gvsv|rv2sv)\z/;
         my $p = eval { $op->parent };
         $p = $p->parent while $p && $$p && $p->name eq q{null};
-        return $p && $$p && $p->name eq q{ref};
+        return $p && $$p && $p->name eq q{ref} ? 1 : 0;
     }
 
     sub _iterator_references ($cv, $root, $key) {

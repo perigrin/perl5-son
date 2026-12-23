@@ -12,6 +12,15 @@
 #define SON_IS(o, t)     ((o)->op_type == (t))
 #define SON_FIRST(o)     (cUNOPx(o)->op_first)
 #define SON_HAS_KIDS(o)  ((o)->op_flags & OPf_KIDS)
+/* whether o's type is one of these */
+static inline bool
+son_one_of(const OP *o, const U16 *types)
+{
+    for (; *types != OP_max; types++)
+        if (SON_IS(o, *types)) return TRUE;
+    return FALSE;
+}
+#define SON_ONE_OF(o, ...) son_one_of((o), (const U16[]){ __VA_ARGS__, OP_max })
 
 /* son_optree.c */
 OP  *son_op(pTHX_ SV *b);           /* the op a B::OP names, or NULL */
@@ -123,6 +132,22 @@ bool    son_stores_its_targ(pTHX_ OP *o);
 bool    son_vivifies_foreach_list(OP *o);
 void    son_entersub_args(pTHX_ OP *op, bool invocant, son_ops *l);
 SSize_t son_conditional_intros(pTHX_ OP *root, PADOFFSET targ, bool main, bool *other, bool *once);
+
+/* son_writes.c: SoN::FromOptree, what an op or a loop's body may write (a variable: its pad slot, or "$main::x") */
+SV  *son_gvsv_key(pTHX_ OP *o);                       /* mortal, or NULL */
+SV  *son_enteriter_key(pTHX_ OP *o);
+bool son_op_writes_key(pTHX_ OP *o, SV *key);
+bool son_demoted_rebinds(OP *op, bool values);
+bool son_body_writes(pTHX_ OP *start, SV *key, bool all, bool values, bool stores);
+HV  *son_may_write_targs(pTHX_ OP *start);            /* mortal */
+bool son_is_args_array(pTHX_ CV *cv, OP *o);
+SV  *son_array_key(pTHX_ CV *cv, OP *o);              /* mortal, or NULL */
+bool son_removes_elements(pTHX_ CV *cv, OP *o);
+bool son_args_after_removal(pTHX_ CV *cv, IV k, SV *key, bool calls);
+bool son_kind_only_ref(OP *o);
+bool son_in_straight_line(OP *o);
+HV  *son_mutated_slots(pTHX_ OP *root);               /* mortal */
+IV   son_exec_cycle(pTHX_ OP *op);
 
 /* son_step.c: SoN::FromOptree, what the walk asks of each op */
 void son_step_boot(pTHX);

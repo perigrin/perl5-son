@@ -127,6 +127,7 @@ sub graphs ($round) {
     asked( 'returns', sub { $g->returns } );
     asked( 'start', sub { $g->start } );
     asked( 'merge nothing', sub { $g->merge(undef) } );
+    asked( 'reachable', sub { my $r = SoN::FromOptree::_graph_of_reachable(@$_); $r->start, $r->returns, $r->nodes } ) for [ $MADE[0], $MADE[-1] ], [ pick(@MADE), pick(@MADE) ], [ $MADE[0], undef ];
     my ($end) = ( grep { $_->operation eq 'Return' } @MADE, $MADE[-1] )[0];
     my $h = SoN::IR::Graph->new( start => $MADE[0], returns => [ $end, undef ], schedule => { a => 1 } );
     asked( 'given', sub { $h->start, $h->returns, $h->schedule->{a}, $h->nodes } );

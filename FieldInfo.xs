@@ -1042,6 +1042,137 @@ _later_siblings(op)
         for (i = 0; i < l.n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
         Safefree(l.a);
 
+int
+_op_writes_key(op, key)
+    SonOp *op
+    SV *key
+    CODE:
+        RETVAL = son_op_writes_key(aTHX_ op, key);
+    OUTPUT:
+        RETVAL
+
+int
+_body_writes(start, key, all = TRUE, values = FALSE, stores = FALSE)
+    SonOp *start
+    SV *key
+    bool all
+    bool values
+    bool stores
+    CODE:
+        RETVAL = son_body_writes(aTHX_ start, key, all, values, stores);
+    OUTPUT:
+        RETVAL
+
+int
+_demoted_rebinds(op, values = FALSE)
+    SonOp *op
+    bool values
+    CODE:
+        RETVAL = son_demoted_rebinds(op, values);
+    OUTPUT:
+        RETVAL
+
+SV *
+_gvsv_key(op)
+    SonOp *op
+    ALIAS:
+        _enteriter_key = 1
+    CODE:
+        RETVAL = ix ? son_enteriter_key(aTHX_ op) : son_gvsv_key(aTHX_ op);
+        RETVAL = RETVAL ? SvREFCNT_inc_simple_NN(RETVAL) : newSV(0);
+    OUTPUT:
+        RETVAL
+
+SV *
+_may_write_targs(start)
+    SonOp *start
+    CODE:
+        RETVAL = newRV_inc((SV *)son_may_write_targs(aTHX_ start));
+    OUTPUT:
+        RETVAL
+
+int
+_is_args_array(cv, op)
+    SonCv *cv
+    SonOp *op
+    ALIAS:
+        _removes_array_elements = 1
+    CODE:
+        RETVAL = ix ? son_removes_elements(aTHX_ cv, op) : son_is_args_array(aTHX_ cv, op);
+    OUTPUT:
+        RETVAL
+
+SV *
+_array_key(cv, op)
+    SonCv *cv
+    SV *op
+    CODE:
+        RETVAL = son_array_key(aTHX_ cv, son_op(aTHX_ op));
+        RETVAL = RETVAL ? SvREFCNT_inc_simple_NN(RETVAL) : newSV(0);
+    OUTPUT:
+        RETVAL
+
+int
+_args_read_after_removal(cv, k, key, calls)
+    SonCv *cv
+    IV k
+    SV *key
+    bool calls
+    CODE:
+        RETVAL = son_args_after_removal(aTHX_ cv, k, key, calls);
+    OUTPUT:
+        RETVAL
+
+int
+_kind_only_ref(op)
+    SonOp *op
+    ALIAS:
+        _in_straight_line = 1
+    CODE:
+        RETVAL = ix ? son_in_straight_line(op) : son_kind_only_ref(op);
+    OUTPUT:
+        RETVAL
+
+SV *
+_mutated_aggregate_slots(cv, root = NULL)
+    SonCv *cv
+    SV *root
+    CODE:
+        RETVAL = newRV_inc((SV *)son_mutated_slots(aTHX_ root && SvOK(root) ? son_op(aTHX_ root) : son_root(aTHX_ cv)));
+    OUTPUT:
+        RETVAL
+
+IV
+_exec_cycle(op)
+    SonOp *op
+    CODE:
+        RETVAL = son_exec_cycle(aTHX_ op);
+    OUTPUT:
+        RETVAL
+
+void
+_ops_named(b, ...)
+    SV *b
+    PPCODE:
+        static HV *types;            /* name -> its type */
+        bool want[MAXO + 1] = { FALSE };
+        son_ops l = { NULL, 0, 0 };
+        SSize_t i, n = 0;
+        if (!types) {
+            types = newHV();
+            for (i = 0; i < MAXO; i++) (void)hv_store(types, PL_op_name[i], strlen(PL_op_name[i]), newSViv(i), 0);
+        }
+        for (i = 1; i < items; i++) {
+            HE *he = hv_fetch_ent(types, ST(i), 0, 0);
+            if (he) want[SvIVX(HeVAL(he))] = TRUE;
+        }
+        son_subtree_ops(aTHX_ son_op(aTHX_ b), &l);
+        for (i = 0; i < l.n; i++)
+            if (want[l.a[i]->op_type]) l.a[n++] = l.a[i];
+        EXTEND(SP, n);
+        for (i = 0; i < n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
+        Safefree(l.a);
+
 MODULE = SoN  PACKAGE = SoN::XS::SoN::Serialize::JSON
 
 SV *

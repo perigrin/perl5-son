@@ -2,15 +2,7 @@
  * ABOUTME: the `my`s under a condition. The Perl subs say what each is for. */
 #include "son.h"
 
-/* whether o's type is one of a list ended by OP_max */
-static bool
-is_one(const OP *o, const U16 *types)
-{
-    for (; *types != OP_max; types++)
-        if (SON_IS(o, *types)) return TRUE;
-    return FALSE;
-}
-#define IS_ONE(o, ...) is_one((o), (const U16[]){ __VA_ARGS__, OP_max })
+#define IS_ONE SON_ONE_OF
 #define IS_BRANCH(o)   IS_ONE(o, OP_AND, OP_OR, OP_DOR, OP_COND_EXPR)
 
 /* the leaveloop of the loop a next, last or redo leaves; NULL for own's, or none */

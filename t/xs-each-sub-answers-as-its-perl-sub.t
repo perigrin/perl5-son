@@ -161,6 +161,101 @@ subtest FromOptree => sub {
     same_over( $T, '_strip_null', [ [undef], [ $own[0]->sibling ] ], sub (@) { 'no op' } );
     my $lists = sub ($o) { $o->name eq 'list' || $o->name eq 'null' };
     same_over( $T, '_walk_subtree', [ [ $own[0]->sibling ], map { ( [$_], [ $_, $lists ] ) } @ROOTS[ -40 .. -1 ] ], $op );
+
+    # WHAT A LOOP'S BODY MAY WRITE, a sub's array it takes elements from, and the cycles of the exec order
+    my $writes = sub ( $s, $t, $u, @a ) {
+        our ( $G, $H, @GA, %GH ); my ( %h, @b, $r, $x, $y );
+        for my $i (@a) { chomp $i; $s = $i; $t .= $i; $u = $s + $t; my ( $p, $q, $w ) = @b; ( $x, $y ) = ( 1, 2 ); $r = \$x; push @b, $i; @b = (); $h{$i} = 1; $G = $i; $GA[0] = 1; @GA = ( 1, 2 ); %GH = () }
+        for my $i (@a) { $i =~ s/a/b/; $i =~ tr/a/b/; $s =~ s/a/b/r; $t =~ s/x/y/ if $u; $u and $t =~ tr/x/y/; $x = $s =~ s/a/b/r; ( $y // 1 ) || s/q/r/ }
+        for (@a) { s/a/b/; tr/a/b/; $_ = 1; $_ .= 'x'; $_ += 1; $_++; --$_; f0($_); $s = $_ . $t; f0( \$_ ) }
+        for my $i (@a) { for my $j ( $i, $s ) { $j = 1 } for my $k ( $t, $u ) { f0($k) } for ( $x, $y ) { $_++ } map { $_++ } $G, $r; my @g = grep { $_ } $H; for our $z ( $G ) { $z = 2 } for $H ( $s ) { $H .= 'y' } }
+        while ( my $l = shift @a ) { $l++; $$r = 1; $GA[0] = $G =~ tr/a/b/; $s .= "a$l$t"; $t = "a$s$l"; $u x= 2; $u **= 2; $u ||= 1; $u //= 2; $u &&= 3; $x = -$s; $y = $s . $t; $x = $y; chop( $x, $y ); chomp $u; $x = chomp( my $m = $s ); undef $s; ( $s ? $t : $u ) = 4 }
+        while ( my ( $k, $v ) = each %h ) { delete $h{$k}; for ( @$r, @{ $s->{x} } ) { $_ = $v } for my $e (@$t) { f0($e) } map { f0($_) } @$u; ++$h{$v}; my $j = join $s, $t, $k; $j = sprintf $s, $t; last if exists $h{$j} }
+        for my $n ( 1 .. 10 ) { next if $n % 2; $s = $n; local $_ = $n; local $G = 3; local @GA = 1; read STDIN, $t, 3; $GH{$n}{x} = $a[$n]; $x = $GA[$n]; ( $x, $GH{a}, @b ) = f0($n); $n = 3 if $x; if ($s) { $y = 1; return } elsif ( $s =~ s/a// ) { $y-- } }
+        for ( my $c = 0; $c < 3; $c++ ) { $s = $c; my $st = sub { $s }; ( $s, $t ) = ( $t, $s ); \my $al; bless $r, $s; $r->{$s} = $c; $r->[$c]++; @$r = 1; vec( $s, 1, 1 ) = 1; substr( $t, 1, 1 ) = 'x'; pos($u) = 1; keys(%h) = 5; $G =~ s/a/b/; $H++; $main::X{a} .= 'b' }
+        do { $s = 1 } while $t--; $_ = 2 for $x, $y; $s++ for @a; { $t = 3; redo if $s } ( $s, my @z ) = splice @a, 1; f0( undef $s ); 1 while 1; sort { $a <=> $b } @b; return;
+    };
+    my $takes = do { no feature "signatures"; sub {
+        my $f = shift; my @l = @_; my @k = (1); our @O = 2; my $v = $_[1]; shift @k; $v = $_[0]; shift @k; f0( $k[0], @_ ); $v .= $_[2] if @_; pop @O; splice @l, 1, 1; shift @O; $v = @_; @k = (); undef @l; undef $f; ( $v, @k ) = 1; ( $v, $f ) = @_; shift @{$f}; shift; f0(@$f); $v = $_[0];
+        if ($v) { shift @l } else { $v = $_[3] } while ( shift @O ) { $v = $_[1]; my @fresh = ( 1, 2 ); f0(@fresh) } return @_;
+    } };
+    my @frees = do {
+        no feature "signatures";
+        sub { my @k; shift @k; my $v = $_[0]; shift @k; $v = $_[1]; shift @k; $v = $_[2] },
+        sub { my @k; shift @k; shift @k; my $v = $_[1] },
+        sub { our @O; shift @O; my $v = $_[0]; f0(1); $v = $_[1] },
+        sub { my $v = $_[0]; f0(1); $v .= $_[1] },
+        sub { shift @_; my $v = $_[0]; splice @_, 1, 1; @_ = (); pop @_; undef @_; $v = $_[1] },
+        sub { my @k; pop @k if @k; return @_ },
+    };
+    my $aggs = sub ( $s, @a ) {
+        my ( @p, %q, @r, %t, @u, %v, @w, @x, @y, %z, @i, @j );
+        push @p, 1; $q{a} = 1; $r[0][1] = 2; my $ref = \%t; $ref = \@u if $s; $ref = \$w[0]; $#x = 3; f0( \( @y, %z ) ); for my $e (@i) { f0($e) } for my $e (@j) { f0(1) } my $k = ref \$s; f0( $w[1], $v{a} ); delete $v{b};
+        return $ref, \@p, sub { \@a };
+    };
+    my %CV_OF = map { ${ $_->ROOT } => $_ } my @cvs = map { B::svref_2object($_) } $writes, $takes, $aggs, @frees, $places, $spelled, \&subs_of, grep { ref $_ eq 'CODE' } map { $T->can($_) } sort grep { /\A_/ && defined &{"${T}::$_"} } do { no strict 'refs'; keys %{"${T}::"} };
+    @cvs = grep { ${ $_->ROOT } } @cvs;
+    cmp_ok( scalar @cvs, '>', 500, 'subs to ask about' );
+    my %said;
+    for my $cv ( B::main_cv(), @cvs ) {
+        state $nth = 0;
+        my $mine  = $nth++ < 13;
+        my $root  = $$cv == ${ B::main_cv() } ? B::main_root() : $cv->ROOT;
+        my @under = SoN::FromOptree::_subtree_ops($root);
+        next if !$mine && @under > 6000;
+        local $SoN::FromOptree::OPS_CV = $cv;
+        my ( @keyed, %body, %targ );
+        for my $o (@under) {
+            my $gv = $o->name =~ /\A(?:gvsv|gv)\z/ ? SoN::FromOptree::_gvsv_key($o) : undef;
+            $targ{ $o->targ } = 1 if $o->name =~ /\Apadsv/ && $o->targ;
+            my $sv = $o->name eq 'rv2sv' && ( $o->flags & B::OPf_KIDS ) && $o->first->name eq 'gv' ? SoN::FromOptree::_gvsv_key( $o->first ) : undef;
+            push @keyed, map { [ $o, $_ ] } grep { $_ } $o->targ, '$main::_', '$main::nope', $gv, $sv;
+            $body{$$_} = $_ for grep { $$_ } $o->name eq 'enteriter' ? map { $_->name eq 'and' ? $_->other : () } $o->next->next : $o->name =~ /\A(?:grepwhile|mapwhile|and|or|cond_expr)\z/ ? $o->other : ();
+        }
+        my @starts = map { $body{$_} } sort { $a <=> $b } keys %body;
+        @starts = @starts[ 0 .. 5 ] if !$mine && @starts > 6;
+        my @keys = ( '$main::_', $mine ? ( '$SoN::FromOptree::G', '$main::G', '$main::H', '$main::z' ) : (), ( sort { $a <=> $b } keys %targ )[ 0 .. ( $mine ? 40 : 3 ) ] );
+        @keys = grep { defined } @keys;
+        for my $taken ( undef, { map { $_ => 1 } grep { $_ % 2 } keys %targ } ) {
+            local $SoN::FromOptree::ADDR_TAKEN = $taken;
+            my @asks = (
+                _op_writes_key => \@keyed,
+                _body_writes => [ map { my $b = $_; map { my $k = $_; ( [ $b, $k ], [ $b, $k, 0 ], [ $b, $k, 1, 1 ], [ $b, $k, 1, 0, 1 ] ) } @keys } @starts ],
+                _may_write_targs => [ map { [$_] } @starts ],
+                $taken ? () : (
+                    _demoted_rebinds => [ map { ( [$_], [ $_, 1 ] ) } @under ],
+                    _enteriter_key   => [ map { [$_] } grep { $_->name eq 'enteriter' } @under ],
+                    _gvsv_key        => [ map { [$_] } @under ],
+                    _is_args_array   => [ map { [ $cv, $_ ] } @under ],
+                    _array_key       => [ map { [ $cv, $_ ] } @under ],
+                    _removes_array_elements   => [ map { [ $cv, $_ ] } @under ],
+                    _mutated_aggregate_slots  => [ [$cv], map { [ $cv, $_ ] } $root, @starts ],
+                    _kind_only_ref   => [ map { [$_] } @under ],
+                    _in_straight_line => [ map { [$_] } @under ],
+                    _exec_cycle      => [ map { [$_] } @under ],
+                    _ops_named       => [ [ $root, 'padsv' ], [ $root, qw(entersub const nextstate) ], [ $root, qw(const nextstate no_such_op) ] ],
+                    _args_read_after_removal => [ map { my $calls = $_; [ $cv, 0, undef, $calls ], map { my $k = $_; map { [ $cv, $k, $_, $calls ] } 'my:@k', 'our:SoN::FromOptree::O', 'our:main::O' } 1, 2 } 0, 1 ],
+                ),
+            );
+            while ( my ( $f, $asks ) = splice @asks, 0, 2 ) {
+                my $perl = ported($T)->{$f} or $said{$f} = 0, next;
+                my $xs = $T->can($f);
+                for my $ask (@$asks) {
+                    my ( $want, $got ) = ( answer( $perl, @$ask ), answer( $xs, @$ask ) );
+                    $said{$f}{$want}++;
+                    push $said{"$f wrong"}->@*, join( ' ', map { ref $_ ? eval { $_->name } // ref $_ : $_ // 'undef' } @$ask ) . ": perl $want, C $got" if $want ne $got;
+                }
+            }
+            local $SoN::FromOptree::NO_LOOP_VIV = 1;
+            if ( $mine && ported($T)->{_op_writes_key} ) { $_->[0]->name eq 'padsv' and answer( ported($T)->{_op_writes_key}, @$_ ) ne answer( $T->can('_op_writes_key'), @$_ ) and push $said{'_op_writes_key wrong'}->@*, 'NO_LOOP_VIV' for @keyed }
+        }
+    }
+    for my $f (qw(_op_writes_key _body_writes _may_write_targs _demoted_rebinds _enteriter_key _gvsv_key _is_args_array _array_key _removes_array_elements
+                  _mutated_aggregate_slots _kind_only_ref _in_straight_line _exec_cycle _ops_named _args_read_after_removal)) {
+        my @wrong = ( $said{"$f wrong"} // [] )->@*;
+        is( join( "\n", @wrong[ 0 .. ( $#wrong > 4 ? 4 : $#wrong ) ] ), '', "$f answers alike" );
+        cmp_ok( scalar keys %{ $said{$f} || {} }, '>', 1, "$f is ported, and has more than one thing to say" );
+    }
 };
 
 # SON_PP=1 runs the Perl producer whole.

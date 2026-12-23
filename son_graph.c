@@ -699,21 +699,13 @@ son_graph_nodes(pTHX_ SV *graph)
 
 #define GRAPH graph_t *g = (graph_t *)object_of(aTHX_ ST(0), &graph_vtbl, "graph")
 
-XS(xs_graph_new)
+static SV *
+graph_new(pTHX_ SV *start, SV *returns, SV *schedule)
 {
-    dXSARGS;
     graph_t *g;
-    SV *start = NULL, *returns = NULL, *schedule = NULL, *self;
+    SV *self;
     AV *list;
     SSize_t i;
-    for (i = 1; i < items; i += 2) {
-        const char *name = SvPV_nolen(ST(i));
-        SV *v = i + 1 < items ? ST(i + 1) : &PL_sv_undef;
-        if      (strEQ(name, "start"))    start    = v;
-        else if (strEQ(name, "returns"))  returns  = v;
-        else if (strEQ(name, "schedule")) schedule = v;
-        else croak("Unrecognized parameters for \"SoN::IR::Graph\" constructor: %s", name);
-    }
     if (returns && !list_of(returns)) croak("a graph's returns are a list");
     Newxz(g, 1, graph_t);
     self = new_object(aTHX_ "SoN::IR::Graph", &graph_vtbl, g);
@@ -724,7 +716,23 @@ XS(xs_graph_new)
     add_seed(aTHX_ g, g->start);
     list = list_of(g->returns);
     for (i = 0; i <= AvFILLp(list); i++) add_seed(aTHX_ g, AvARRAY(list)[i]);
-    ST(0) = self;
+    return self;
+}
+
+XS(xs_graph_new)
+{
+    dXSARGS;
+    SV *start = NULL, *returns = NULL, *schedule = NULL;
+    SSize_t i;
+    for (i = 1; i < items; i += 2) {
+        const char *name = SvPV_nolen(ST(i));
+        SV *v = i + 1 < items ? ST(i + 1) : &PL_sv_undef;
+        if      (strEQ(name, "start"))    start    = v;
+        else if (strEQ(name, "returns"))  returns  = v;
+        else if (strEQ(name, "schedule")) schedule = v;
+        else croak("Unrecognized parameters for \"SoN::IR::Graph\" constructor: %s", name);
+    }
+    ST(0) = graph_new(aTHX_ start, returns, schedule);
     XSRETURN(1);
 }
 
@@ -734,6 +742,59 @@ edges_changed(pTHX_ SV *graph)
     if (SvTRUE(VAR(kept))) (void)hv_delete_ent((HV *)SvRV(VAR(kept)), sv_2mortal(newSVuv(PTR2UV(SvRV(graph)))), G_DISCARD, 0);
 }
 
+/* puts n in, and gives NULL; or the member of n's content already in */
+static SV *
+merge_node(pTHX_ graph_t *g, son_node *n)
+{
+    SV *key;
+    U32 hash = 0;
+    HE *he;
+    if (n->id->a_call) {
+        key  = n->id->sv;
+        hash = n->id->hash;
+    }
+    else {
+        key = son_content_hash(aTHX_ n);
+        if ((he = hv_fetch_ent(g->cache, key, 0, 0))) return HeVAL(he);
+    }
+    (void)hv_store_ent(g->cache, key, son_node_handle(aTHX_ n), hash);
+    return NULL;
+}
+
+/* SoN::FromOptree::_graph_of_reachable: the graph of all that start and ret reach, by an input or a consumer */
+XS(xs_graph_reachable)
+{
+    dXSARGS;
+    nodes_t stack = { NULL, 0, 0 };
+    AV *returns;
+    SV *self;
+    graph_t *g;
+    son_node *n;
+    SSize_t i;
+    if (items != 2) croak_xs_usage(cv, "start, ret");
+    returns = newAV();
+    av_push(returns, newSVsv(ST(1)));
+    self = graph_new(aTHX_ ST(0), sv_2mortal(newRV_noinc((SV *)returns)), NULL);
+    g = (graph_t *)object_of(aTHX_ self, &graph_vtbl, "graph");
+    walk++;
+    for (i = 0; i < 2; i++)
+        if ((n = son_node_of(ST(i)))) push_node(aTHX_ &stack, n);
+    while (stack.n) {
+        n = stack.a[--stack.n];
+        if (n->id->in == walk) continue;
+        n->id->in = walk;
+        (void)merge_node(aTHX_ g, n);
+        each_input(aTHX_ n, -1, &stack);
+        for (i = 0; i <= AvFILLp(n->consumers); i++) {
+            son_node *c = son_node_of(AvARRAY(n->consumers)[i]);
+            if (c) push_node(aTHX_ &stack, c);
+        }
+    }
+    Safefree(stack.a);
+    ST(0) = self;
+    XSRETURN(1);
+}
+
 XS(xs_graph_merge)
 {
     dXSARGS;
@@ -741,24 +802,11 @@ XS(xs_graph_merge)
     if (items != 2) croak_xs_usage(cv, "graph, node");
     {
         GRAPH;
-        SV *key;
-        U32 hash = 0;
-        HE *he;
+        SV *had;
         if (!(n = son_node_of(ST(1)))) XSRETURN_EMPTY;
         edges_changed(aTHX_ ST(0));
-        if (n->id->a_call) {
-            key  = n->id->sv;
-            hash = n->id->hash;
-        }
-        else {
-            key = son_content_hash(aTHX_ n);
-            if ((he = hv_fetch_ent(g->cache, key, 0, 0))) {
-                ST(0) = sv_mortalcopy(HeVAL(he));
-                XSRETURN(1);
-            }
-        }
-        (void)hv_store_ent(g->cache, key, son_node_handle(aTHX_ n), hash);
-        ST(0) = ST(1);
+        had = merge_node(aTHX_ g, n);
+        ST(0) = had ? sv_mortalcopy(had) : ST(1);
         XSRETURN(1);
     }
 }
@@ -852,6 +900,7 @@ son_graphs_boot(pTHX)
     method(aTHX_ "SoN::XS::SoN::IR::NodeFactory::remove_node", xs_remove_node, 0);
     method(aTHX_ "SoN::XS::SoN::IR::Graph::new", xs_graph_new, 0);
     method(aTHX_ "SoN::XS::SoN::IR::Graph::merge", xs_graph_merge, 0);
+    method(aTHX_ "SoN::XS::SoN::FromOptree::_graph_of_reachable", xs_graph_reachable, 0);
     method(aTHX_ "SoN::XS::SoN::IR::Graph::members", xs_graph_ask, G_MEMBERS);
     method(aTHX_ "SoN::XS::SoN::IR::Graph::start", xs_graph_ask, G_START);
     method(aTHX_ "SoN::XS::SoN::IR::Graph::returns", xs_graph_ask, G_RETURNS);
