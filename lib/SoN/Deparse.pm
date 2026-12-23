@@ -1848,6 +1848,14 @@ class SoN::Deparse 0.01 {
         for my $c ( $self->_nodes_in_order ) {
             push $consumers{$_}->@*, $c for ( $c->{inputs} // [] )->@*;
         }
+        # A VALUE COPIED OUT OF @_ (`my ($n) = @_`), not an alias handed on
+        # (that one is a `place`): its temporary is the `my` perl has, so any
+        # consumer may take it.
+        my $args_copy = sub ($n) {
+            ( $n->{op} // '' ) eq 'Subscript' && !( $n->{fields} // {} )->{place}
+                && ( ( $nodes->{ ( $n->{inputs} // [] )->[0] // -1 } // {} )->{op} // '' ) eq 'ArgsSource'
+                && ( ( $nodes->{ ( $n->{inputs} // [] )->[1] // -1 } // {} )->{op} // '' ) eq 'Constant';
+        };
         my $safe_read = sub ($id) {
             for my $c ( ( $consumers{$id} // [] )->@* ) {
                 my $op = $c->{op} // '';
@@ -2704,6 +2712,8 @@ class SoN::Deparse 0.01 {
                 next if defined $n->{control_in} || exists $bound{ $n->{id} };
                 my @in = ( $n->{inputs} // [] )->@*;
                 next unless defined $self->_mem_input($n);
+                # (one copied out of @_ at the sub's entry is bound there, below)
+                next if $args_copy->($n) && ( ( $nodes->{ $in[-1] } // {} )->{op} // '' ) eq 'MemStart';
                 # A FOREACH ALIAS'S READ BY INDEX -- the arm a hole takes, an
                 # `exists` over the same element choosing it -- is perl's alias
                 # read where it is used: `$h{ k($x) } = $x` reads the right side
@@ -3091,7 +3101,7 @@ class SoN::Deparse 0.01 {
             # where its aggregate does not exist.
             next unless ( $consumers{ $n->{id} } // [] )->@*;
             # (a class name is a string of its own: nothing aliases it)
-            next unless $class_read || $safe_read->( $n->{id} );
+            next unless $class_read || $args_copy->($n) || $safe_read->( $n->{id} );
             # MEMORY BY ITS NAME (memory_input), not by _is_memory: a call
             # that is a memory barrier produces a version without consuming
             # one, so _is_memory does not recognise it, and a read after it is
@@ -3189,7 +3199,8 @@ class SoN::Deparse 0.01 {
             # has happened by then, and its operand is an aggregate. A loop
             # after it reads the store that took it as a memory version, and
             # that marked the Count as read under the loop.
-            next if $under_loop{ $n->{id} } && !($rop eq 'Count' && $at_entry);
+            # So is a value copied out of @_ there.
+            next if $under_loop{ $n->{id} } && !( $at_entry && ( $rop eq 'Count' || $args_copy->($n) ) );
             if ( $at_entry ) {
                 my $in_prologue = sub ($id) {
                     my $c  = $nodes->{$id} // {};
@@ -3206,6 +3217,7 @@ class SoN::Deparse 0.01 {
                     return 1 if $rop eq 'Count' && $op eq 'FieldAccess'
                         && $self->_expr($id) =~ /\A[\@%]\w+\z/;
                     return ( $op eq 'Constant'
+                       || ( $op eq 'ArgsSource' && $args_copy->($n) )
                        || ( $op eq 'LexicalAccess' && ( $c->{fields} // {} )->{shared} )
                        || $op eq 'EntryDef'
                        || ( $op eq 'Ref' && ( $c->{inputs} // [] )->@* == 1
@@ -3232,7 +3244,8 @@ class SoN::Deparse 0.01 {
             while ( @queue && !$shadowed ) {
                 my $id = shift @queue;
                 next if $seen{$id}++;
-                for my $c ( ( $ctrl_next{$id} // [] )->@* ) {
+                # (into a loop's body too: `my $y = $a[0]; for (...) { $a[0]++ } $y`)
+                for my $c ( ( $arm_next{$id} // [] )->@* ) {
                     # A COUNT IS SHADOWED ONLY BY A CALL ON THE CHAIN. A call
                     # with no memory input is not one the Count's version
                     # orders it against: `undef *v` carries none, and bound
