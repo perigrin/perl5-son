@@ -272,6 +272,14 @@ SV  *son_metaclass(pTHX_ const son_node *n);          /* an EntryDef's */
 /* son_graph.c: SoN::IR::NodeFactory, SoN::IR::Graph */
 void son_graphs_boot(pTHX);
 AV  *son_graph_nodes(pTHX_ SV *graph);                /* its nodes in order, not the caller's */
+son_node *son_factory_make(pTHX_ SV *factory, const char *op, son_args *a);
+son_node *son_factory_make_cfg(pTHX_ SV *factory, const char *op, const son_args *a);
+U32   son_new_walk(void);                             /* a mark no id has yet, for its `in` or `out` */
+SV   *son_new_object(pTHX_ const char *class, const MGVTBL *vtbl, void *p);           /* a mortal reference */
+void *son_object_of(pTHX_ SV *sv, const MGVTBL *vtbl, const char *what);              /* its p; croaks for another's */
+
+/* son_sim.c: SoN::FromOptree::StackSim */
+void son_sim_boot(pTHX);
 
 /* son_wire.c: SoN::Serialize::JSON */
 void son_wire_boot(pTHX);

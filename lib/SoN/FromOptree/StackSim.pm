@@ -375,4 +375,6 @@ class SoN::FromOptree::StackSim 0.01 {
     }
 }
 
+SoN::XS::overlay('SoN::FromOptree::StackSim');
+
 1;

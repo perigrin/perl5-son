@@ -42,8 +42,8 @@ static GV *may_die, *made_may_die, *site, *strict_refs, *whole_deref_dies, *on_v
 static GV *eval_id, *in_eval_body, *current_package, *iter_element, *pinned;
 #define VAR(gv) (GvSV(gv) ? GvSV(gv) : &PL_sv_undef)
 
-static SV *
-new_object(pTHX_ const char *class, const MGVTBL *vtbl, void *p)
+SV *
+son_new_object(pTHX_ const char *class, const MGVTBL *vtbl, void *p)
 {
     SV *body = newSV_type(SVt_PVMG);
     sv_magicext(body, NULL, PERL_MAGIC_ext, vtbl, (const char *)p, 0);
@@ -52,13 +52,16 @@ new_object(pTHX_ const char *class, const MGVTBL *vtbl, void *p)
     return sv_2mortal(newRV_noinc(body));
 }
 
-static void *
-object_of(pTHX_ SV *sv, const MGVTBL *vtbl, const char *what)
+void *
+son_object_of(pTHX_ SV *sv, const MGVTBL *vtbl, const char *what)
 {
     const MAGIC *mg = SvROK(sv) && SvTYPE(SvRV(sv)) >= SVt_PVMG ? mg_findext(SvRV(sv), PERL_MAGIC_ext, vtbl) : NULL;
     if (!mg) croak("not a %s", what);
     return mg->mg_ptr;
 }
+
+#define new_object son_new_object
+#define object_of  son_object_of
 
 /* --- the factory --- */
 
@@ -505,6 +508,20 @@ make(pTHX_ factory_t *f, SV *op, son_args *a)
     return n;
 }
 
+#define FACTORY(sv) ((factory_t *)object_of(aTHX_ (sv), &factory_vtbl, "node factory"))
+
+son_node *
+son_factory_make(pTHX_ SV *factory, const char *op, son_args *a)
+{
+    return make(aTHX_ FACTORY(factory), sv_2mortal(newSVpv(op, 0)), a);
+}
+
+son_node *
+son_factory_make_cfg(pTHX_ SV *factory, const char *op, const son_args *a)
+{
+    return make_cfg(aTHX_ FACTORY(factory), sv_2mortal(newSVpv(op, 0)), a);
+}
+
 XS(xs_factory_new)
 {
     dXSARGS;
@@ -528,7 +545,7 @@ XS(xs_make)
     int i;
     if (items < 2) croak_xs_usage(cv, "factory, op, ...");
     if (items % 2) croak("Odd name/value argument for subroutine '%s'", GvNAME(CvGV(cv)));
-    f = (factory_t *)object_of(aTHX_ ST(0), &factory_vtbl, "node factory");
+    f = FACTORY(ST(0));
     for (i = 2; i < items; i += 2) {
         (void)SvPV_nolen(ST(i));
         son_arg_set(&a, ST(i), ST(i + 1));
@@ -581,6 +598,12 @@ push_node(pTHX_ nodes_t *l, son_node *n)
 }
 
 static U32 walk;                   /* this walk's mark on the ids it has met */
+
+U32
+son_new_walk(void)
+{
+    return ++walk;
+}
 
 static void
 meet(pTHX_ nodes_t *members, son_node *n)
