@@ -1,6 +1,7 @@
 - [T2 runtime IR is a single-quoted string](t2-runtime-ir-is-a-single-quoted-string.md) — an apostrophe in an IR comment in Runtime.pm breaks the module; write \'
 - [A RED case must fail on clean HEAD](a-red-case-must-fail-on-clean-head.md) — a refusal can need a combination of facts; check the test on a HEAD worktree
 - [The producer owns T1](the-producer-owns-t1.md) — rulings of 2026-12-22 and 23: the loader only inflates a valid T1; no XS (POSIX, XSLoader) in T2; a red test is not out of date until its answer is checked
+- [POSIX cases wait for POSIX support](posix-cases-wait-for-posix-support.md) — the owner: delete tests of what is ruled out for now, do not keep them red; nine cases to put back, and from which commit
 - [Without the peephole, sort and swap run wrong](without-the-peephole-sort-and-swap-run-wrong.md) — code run at compile time needs two rpeep steps; FieldInfo.xs does them
 - [Push only pu](push-only-pu.md) — the owner: "only push pu"; fast-forward it, no work-branch push
 - [Self-host loop and gate tiers](self-host-loop-and-gate-tiers.md) — fix the lightest failing t/ file; check census + corpus-gate + deparse; ratchet +1 pushes; suites/probes on demand
