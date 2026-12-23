@@ -65,6 +65,17 @@ sub private_checker ($wire) {
         }
         return undef;
     };
+    # (each call that may run a sub: [ graph, call ])
+    my $callers;
+    my $callers_of = sub ($h) {
+        unless ($callers) {
+            $callers = {};
+            for my $g ( keys %by ) {
+                for my $c ( grep { $sub_call->($_) } values $by{$g}->%* ) { push $callers->{$_}->@*, [ $g, $c ] for ( $callees->($c) // [] )->@* }
+            }
+        }
+        return ( $callers->{$h} // [] )->@*;
+    };
     # (V14'S OWN NAMES for what a node accesses: a package variable by its
     # full name, a lexical one by its symbol whatever graph names it (two
     # subs' `my $x` are taken for one: the safe side), an element by its
@@ -346,16 +357,12 @@ sub private_checker ($wire) {
             # scalar nothing refers to, not an element, a dereference or a
             # choice among them)
             || ( !grep {
-                my $g = $_;
-                grep {
-                    my $c = $_;
-                    ( grep { $_ eq $h } ( $callees->($c) // [] )->@* )
-                        && grep { my $a = $by{$g}{$_}; !$a || $a->{op} =~ /\A(?:PostfixDeref|TernaryExpr|Phi|CellRead|FieldAccess|Slice|ArgsSource)\z/
-                               || $a->{op} =~ /\A(?:LexicalAccess|EntryDef)\z/ && $named_reachable->($a)
-                               || $a->{op} eq 'Subscript' && $elem_reachable->( $g, $a ) }
-                           grep { defined && !ref } ( $c->{inputs} // [] )->@*
-                } grep { $sub_call->($_) } values $by{$g}->%*
-            } keys %by ) ? 1 : 0;
+                my ( $g, $c ) = @$_;
+                grep { my $a = $by{$g}{$_}; !$a || $a->{op} =~ /\A(?:PostfixDeref|TernaryExpr|Phi|CellRead|FieldAccess|Slice|ArgsSource)\z/
+                       || $a->{op} =~ /\A(?:LexicalAccess|EntryDef)\z/ && $named_reachable->($a)
+                       || $a->{op} eq 'Subscript' && $elem_reachable->( $g, $a ) }
+                    grep { defined && !ref } ( $c->{inputs} // [] )->@*
+            } $callers_of->($h) ) ? 1 : 0;
     };
     return ( $private, $args_read_only, $add, $stores_nothing );
 }

@@ -122,16 +122,12 @@ sub promote ($data) {
         # sub writes, or a choice among reads. A literal or a new reference
         # no store of the sub reaches.)
         $blocked ||= keys $p->writes($h)->%* && grep {
-            my $g = $_;
-            grep {
-                my $c = $_;
-                ( grep { $_ eq $h } ( $p->callees( $g, $c ) // [] )->@* )
-                    && grep { my $id = $_; my $a = $p->node( $g, $id ) // ( map { $_->[1] } grep { $_->[1]{id} == $id } ( $new{$g} // [] )->@* )[0];
-                             my $src = $a ? $p->src( $g, $a ) : undef;
-                             !$a || $a->{op} =~ /\A(?:TernaryExpr|Phi)\z/ || defined $src && grep { $p->conflict( $src, $_ ) } keys $p->writes($h)->%* }
-                       grep { defined && !ref } ( $c->{inputs} // [] )->@*
-            } grep { SoN::AliasProof::is_sub_call($_) } $p->nodes($g)
-        } $p->graphs;
+            my ( $g, $c ) = @$_;
+            grep { my $id = $_; my $a = $p->node( $g, $id ) // ( map { $_->[1] } grep { $_->[1]{id} == $id } ( $new{$g} // [] )->@* )[0];
+                   my $src = $a ? $p->src( $g, $a ) : undef;
+                   !$a || $a->{op} =~ /\A(?:TernaryExpr|Phi)\z/ || defined $src && grep { $p->conflict( $src, $_ ) } keys $p->writes($h)->%* }
+                grep { defined && !ref } ( $c->{inputs} // [] )->@*
+        } $p->callers($h);
         my ($start) = grep { $_->{op} eq 'MemStart' } $p->nodes($h);
         for my $as ( grep { $_->{op} eq 'Assign' && ( $_->{fields} // {} )->{record} } $p->nodes($h) ) {
             $STATS{'record-place'}++, next if $blocked;

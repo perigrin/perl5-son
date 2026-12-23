@@ -46,7 +46,7 @@ sub new ( $class, $wire ) {
 
 sub graphs ($s)            { return sort keys $s->{g}->%* }
 sub node ( $s, $g, $id )   { return defined $id && !ref $id ? $s->{by}{$g}{$id} : undef }
-sub nodes ( $s, $g )       { return sort { $a->{id} <=> $b->{id} } values $s->{by}{$g}->%* }
+sub nodes ( $s, $g )       { return ( $s->{sorted}{$g} //= [ sort { $a->{id} <=> $b->{id} } values $s->{by}{$g}->%* ] )->@* }
 sub consumers ( $s, $g, $n ) { return ( $s->{cons}{$g}{ $n->{id} } // [] )->@* }
 sub _f ($n)                { return $n->{fields} // {} }
 sub is_sub_call ($n)       { return $n->{op} eq 'Call' && ( _f($n)->{dispatch_kind} // '' ) ne 'builtin' }
@@ -216,6 +216,17 @@ sub callees ( $s, $g, $c ) {
         return @t ? \@t : undef;
     }
     return undef;
+}
+
+# callers($h) -> ( [ graph, call ] ... ): the calls that may run sub $h
+sub callers ( $s, $h ) {
+    unless ( $s->{callers} ) {
+        $s->{callers} = {};
+        for my $g ( $s->graphs ) {
+            for my $c ( grep { is_sub_call($_) } $s->nodes($g) ) { push $s->{callers}{$_}->@*, [ $g, $c ] for ( $s->callees( $g, $c ) // [] )->@* }
+        }
+    }
+    return ( $s->{callers}{$h} // [] )->@*;
 }
 
 # writes($h) -> { source => 1 } a sub may store, through every call it makes
