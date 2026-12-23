@@ -98,6 +98,8 @@ bool son_place_of(pTHX_ CV *cv, OP *o, son_place *p);
 bool son_array_place(pTHX_ CV *cv, PADOFFSET targ, son_place *p);
 bool son_aggregate_place(pTHX_ CV *cv, OP *o, son_place *p);
 const char *son_conflict(pTHX_ const son_place *p, const son_store *e, SSize_t n);   /* NULL for none */
+int  son_stores_loc(pTHX_ CV *cv, OP *o, SV *loc);
+bool son_arg_localized(pTHX_ CV *cv, OP *call, bool places, bool elems, SV *only);
 void son_mderef(pTHX_ CV *cv, OP *o, son_place *p);   /* a multideref's levels (Safefree p->l) */
 /* as perl sees them */
 SV  *son_store_sv(pTHX_ const son_store *e);          /* one hash an effect, for good */
@@ -121,6 +123,16 @@ bool    son_stores_its_targ(pTHX_ OP *o);
 bool    son_vivifies_foreach_list(OP *o);
 void    son_entersub_args(pTHX_ OP *op, bool invocant, son_ops *l);
 SSize_t son_conditional_intros(pTHX_ OP *root, PADOFFSET targ, bool main, bool *other, bool *once);
+
+/* son_step.c: SoN::FromOptree, what the walk asks of each op */
+void son_step_boot(pTHX);
+U32  son_step_cases(pTHX_ OP *o);
+bool son_flag_on(pTHX_ OP *o, const char *name);
+bool son_is_a_local(pTHX_ OP *o);
+bool son_whole_deref_may_die(OP *o);
+bool son_reads_through_ref(OP *o);
+bool son_readonly_off_wire(pTHX_ OP *o);
+bool son_readonly_unmarked(pTHX_ OP *o);
 
 /* the nodes, their stamps, factory and graphs */
 #include "son_node.h"

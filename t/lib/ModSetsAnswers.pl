@@ -40,6 +40,8 @@ sub spell_places ( $h, $i, @a ) {
     my ( @l, %m, $y ); my $r = \@l; my $s = sub { $m{a} };
     return $l[0], $l[$i], $l[-1], $m{a}, $m{$i}, $h->{a}{b}, $h->[1][$i], $$h{x}, $h->{a}[0]{$i}, $G[0], $G{a}, $G{a}[1], $_[0], $_[1]{a}, $R->{x}, $$R[0]{y}, $a[0], ${ $h->{a} }{b}, $fa[0], $fh{x}, $o::p{q}, $y->[0], &{ $h->{c} }(1)->[2], "$h->{a}$l[1]";
 }
+sub loc_elem { local $G{a} = 1; return } sub loc_all { local %G; local $R; return } sub loc_ref { local $G{a} = 1; my $r = \$_[0]; return $r } sub loc_deep { loc_ref( $_[0] ); return loc_all() }
+sub loc_calls { my $o = shift; loc_elem( $G{a} ); loc_all( $G{a}, $R ); loc_ref( $G{a} ); loc_deep( $G{a} ); loc_elem($R); loc_all($o); $o->( $G{a} ); return }
 package K { sub run ( $self, $v ) { $self->{v} = $v; $self->more; $_[0] = 1; return } sub more ($self) { $main::G{more} = 1; $self->{l}[1] = 2 } sub TIEARRAY { bless [] } }
 use experimental 'class';
 class KC { field $n = 0; field @l; method bump ($by) { $n += $by; push @l, $by; $self->note($n); return $n } method note ($v) { $l[0] = $v; $main::R = $v } }
@@ -96,10 +98,12 @@ for my $cv (@cvs) {
             if ( $n =~ /\Apad/ ) { ask( $at, '_lex', $cv, $o->targ ); ask( $at, 'array_place', $cv, $o->targ ) }
             if ( $n =~ /\A(?:entersub|goto|entereval|require|tie)\z/ ) {
                 ask( $at, $_, $cv, $o ) for qw(_site callee_effects call_stores_through_args stores_invocant arg_stored_by_call _returns_copies);
-                ask( $at, 'arg_localized_by_call', $cv, $o, 1 );
+                ask( $at, 'arg_localized_by_call', $cv, $o, @$_ )
+                    for [1], [0], [ 1, 1 ], [ 1, 0, 'N:$main::_' ], [ 1, 0, qr/\AN:\$/ ], [ 0, 1, qr/\AL:/ ];
             }
             ask( $at, $_, $o ) for qw(_is_call _is_local);
             if ( $n =~ /\A(?:lineseq|entersub|leaveloop|enteriter|sassign|mapwhile)\z/ ) { push @effects, ask( $at, $_, $cv, $o ) for qw(op_effects subtree_effects own_effects) }
+            if ( $n =~ /\A(?:lineseq|enteriter|entersub)\z/ ) { ask( $at, 'stores_loc', $cv, $o, $_ ) for 'N:$main::_', 'U', map { $_->{loc} } ( SoN::FromOptree::ModSets::_stores( $cv, $o ), grep { ref eq q{HASH} } @effects > 3 ? @effects[ -3 .. -1 ] : () ) }
         }
         push @effects, ( ask( $who, 'summary', $cv ) )[0]->@*;
     }

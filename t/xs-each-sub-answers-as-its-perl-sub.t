@@ -133,21 +133,27 @@ subtest FromOptree => sub {
     cmp_ok( scalar keys %$answers, '>', 3, '_conditional_intros has more than one thing to say' );
 
     # WHERE AN OP STANDS: its consumer, its siblings, the operands under it
+    sub lvalue_elem : lvalue { $_[0]{a} } sub lvalue_list : lvalue { my @l = @_; @l }
     my $places = sub ( $s, $h, @a ) {
         for my $x ( $s, @a, ( $s ? $a[0] : $a[1] ), values %$h ) { $x = $x ? 1 : 2 }
         my @m = map { $_ + 1 } grep { $_ } @a, ( $s, 1 ); my @n = map { ; $_ => 1 } reverse sort @a;
         f0( $s, ( $a[0] || $a[1] ), ( $h->{x}, @a ), scalar(@a), "$s", $s ? $a[0] : 1 ); $s->m( $s, @a ); &f0( $s // 1 ); &f0; f0(); $s->();
         for my $e ( @{ $s->{list} }, @$s ) { push @$e, 1 } for ( @{ $s || [] } ) { $_ = 1 } for ( keys %{ $h->{x} }, values %{ $s ? $h : $s } ) { f0($_) }
         printf "%s %s", $a[0], ( $s and $a[1] ); my $v = $s + $a[0]; $v = $s . $a[0]; $v = length $s; $v = -$s; $v = sprintf '%s', $s ? $a[0] : $a[1];
+        f0( $s += 1, $s .= 'x', ++$a[0], $s = 2, $h->{x} -= 1, index( $s, 'a' ) >= 0, rindex( $s, 'a' ) == -1, ( $s =~ /x/g ), my $new = 3 );
+        for ( $s + 1 .. $a[0] + 1 ) { f0($_) } { local $_ = 1; local $h->{x} = 2; our ( @G, %G ); local ( $G[0], @G ) = 1; local $G{a} .= 'x'; for our $p ( $s + 1 ) { f0($p) } }
+        f0( scalar( $s + 1 ), !$s, defined $s, undef, "a$s", exists $h->{x}, [], @{ $s->{l} }, @{ ; do { $s } }, \@{ $h->{x} }, keys @{ $h->{x} }, $s->@{ 0, 1 } ); my @sp = split /,/, $s; ( $a[1] ) = split /,/, $s;
         print( ( ( $s, $a[1] ), $a[2] ) ); return ( join( ',', $s, @a ), ( splice @a, 0, 1 ), \( $s, @a ), \$s );
     };
-    ops_under( B::svref_2object($places)->ROOT );
+    ops_under( B::svref_2object($_)->ROOT ) for \&lvalue_elem, \&lvalue_list, $places;
     @own = SoN::FromOptree::_subtree_ops( $ROOTS[-1] );
-    my @asked = ( @own, grep { state $n = 0; $n++ % 4 == 0 } @OPS );
-    for my $f (qw(_strip_null _strip_null_up _aliasing_consumer _operand_consumer _later_siblings _is_call_argument_op _stores_its_targ _vivifies_a_foreach_list _entersub_args)) {
+    my @asked = ( ( map { SoN::FromOptree::_subtree_ops($_) } @ROOTS[ -3 .. -1 ] ), grep { state $n = 0; $n++ % 4 == 0 } @OPS );
+    for my $f (qw(_strip_null _strip_null_up _aliasing_consumer _operand_consumer _later_siblings _is_call_argument_op _stores_its_targ _vivifies_a_foreach_list _entersub_args
+                  _step_cases _is_a_local _op_whole_deref_may_die _op_reads_through_ref _readonly_off_the_wire _readonly_unmarked)) {
         $answers = same_over( $T, $f, [ map { [$_] } @asked ], $op );
         cmp_ok( scalar keys %{ $answers // {} }, '>', 1, "$f has more than one thing to say" );
     }
+    same_over( $T, '_flag_on', [ map { my $o = $_; map { [ $o, $_ ] } qw(OPpDEREF OPpLVAL_DEFER OPpMAYBE_LVSUB OPpLVAL_INTRO OPpSPLIT_LEX OPpTRUEBOOL OPpINDEX_BOOLNEG OPpTARGET_MY) } @asked ], $op );
     my $of = sub ($re) { [ map { [$_] } grep { ( $_->flags & B::OPf_KIDS ) && $_->name =~ $re } @asked, @OPS ] };
     same_over( $T, '_operand_kids', [ map { [$_] } grep { $_->flags & B::OPf_KIDS } @asked ], $op );
     same_over( $T, '_alias_list_item_ops',       $of->(qr/\A(?:enteriter|mapstart|grepstart)\z/), $op );

@@ -171,6 +171,7 @@ BOOT:
     son_nodes_boot(aTHX);
     son_graphs_boot(aTHX);
     son_wire_boot(aTHX);
+    son_step_boot(aTHX);
 
 PROTOTYPES: DISABLE
 
@@ -782,6 +783,32 @@ call_stores_through_args(cv, op, key = NULL)
         SPAGAIN;
         PUSHs(sv_2mortal(newSViv(n)));
 
+void
+stores_loc(cv, op, loc)
+    SonCv *cv
+    SonOp *op
+    SV *loc
+    PPCODE:
+        int stored;
+        PUTBACK;
+        stored = son_stores_loc(aTHX_ cv, op, loc);
+        SPAGAIN;
+        PUSHs(sv_2mortal(newSViv(stored)));
+
+void
+arg_localized_by_call(cv, call, places, elems = NULL, only = NULL)
+    SonCv *cv
+    SonOp *call
+    SV *places
+    SV *elems
+    SV *only
+    PPCODE:
+        bool is;
+        PUTBACK;
+        is = son_arg_localized(aTHX_ cv, call, cBOOL(SvTRUE(places)), elems && SvTRUE(elems), only && SvOK(only) ? only : NULL);
+        SPAGAIN;
+        PUSHs(sv_2mortal(newSViv(is)));
+
 # Places.
 void
 place(cv, op)
@@ -923,6 +950,37 @@ _stores_its_targ(op)
     SonOp *op
     CODE:
         RETVAL = son_stores_its_targ(aTHX_ op);
+    OUTPUT:
+        RETVAL
+
+UV
+_step_cases(op)
+    SonOp *op
+    CODE:
+        RETVAL = son_step_cases(aTHX_ op);
+    OUTPUT:
+        RETVAL
+
+int
+_flag_on(op, flag)
+    SonOp *op
+    const char *flag
+    CODE:
+        RETVAL = son_flag_on(aTHX_ op, flag);
+    OUTPUT:
+        RETVAL
+
+int
+_is_a_local(op)
+    SonOp *op
+    ALIAS:
+        _op_whole_deref_may_die = 1
+        _op_reads_through_ref   = 2
+        _readonly_off_the_wire  = 3
+        _readonly_unmarked      = 4
+    CODE:
+        RETVAL = ix == 0 ? son_is_a_local(aTHX_ op) : ix == 1 ? son_whole_deref_may_die(op) : ix == 2 ? son_reads_through_ref(op)
+               : ix == 3 ? son_readonly_off_wire(aTHX_ op) : son_readonly_unmarked(aTHX_ op);
     OUTPUT:
         RETVAL
 

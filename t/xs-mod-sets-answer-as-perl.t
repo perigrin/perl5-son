@@ -26,6 +26,6 @@ diag "perl: $want[$_]   C: ", $got[$_] // 'nothing' for @wrong[ 0 .. ( $#wrong >
 # (and it is C that answered)
 require SoN::FromOptree;
 ok( $SoN::XS::PERL{"SoN::FromOptree::ModSets::$_"}, "$_ runs in C" )
-    for qw(_stores _target_effects _lex place aggregate_place _site summary op_effects subtree_effects own_effects callee_effects stores_var stores_invocant conflict);
+    for qw(stores_loc arg_localized_by_call _stores _target_effects _lex place aggregate_place _site summary op_effects subtree_effects own_effects callee_effects stores_var stores_invocant conflict);
 
 done_testing;

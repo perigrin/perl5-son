@@ -1202,7 +1202,7 @@ class SoN::FromOptree 0.01 {
     sub _op_whole_deref_may_die ($op) {
         return 0 unless $op->name =~ /\A(?:rv2av|rv2hv)\z/ && ( $op->flags & B::OPf_KIDS() ) && ${ $op->first };
         return 0 if $op->flags & ( B::OPf_REF() | B::OPf_MOD() );
-        return _deref_operand($op)->name !~ /\A(?:gv|const|anonlist|anonhash|s?refgen)\z/;
+        return _deref_operand($op)->name !~ /\A(?:gv|const|anonlist|anonhash|s?refgen)\z/ ? 1 : 0;
     }
     # _op_pins_a_read($op) -> true for an op whose step makes a read through a
     # reference that _may_die_through_ref pins, where an arm holding it must
@@ -1757,9 +1757,8 @@ class SoN::FromOptree 0.01 {
         my $body = $op->name eq 'enteriter' ? $op->sibling : $op->first->sibling;
         return 0 unless $body && $$body;
         local $SoN::FromOptree::ModSets::KEEP_OWN = 1;
-        my %loc = map { ( $_->{loc} => 1 ) } SoN::FromOptree::ModSets::subtree_effects( $cv, $body );
-        return 1 if $loc{$key};
-        return 0 unless $loc{U} || $loc{P} || $loc{'R:scalar'};
+        my $stored = SoN::FromOptree::ModSets::stores_loc( $cv, $body, $key );
+        return $stored == 2 ? 1 : 0 unless $stored == 1;
         return 1 unless $op->name eq 'enteriter' && $op->targ;   # (`$_`, a package variable: any callee may)
         return scalar( grep { $_->name eq 'anoncode'
                               # (what a call hands on is its arguments: `$s->()` only runs $s)
@@ -7553,7 +7552,7 @@ class SoN::FromOptree 0.01 {
     # read-only yes, no or undef (EffectTable) as a value the wire does not
     # mark read-only: a bare `undef` is a Constant, which chalk keeps read-only
     sub _readonly_off_the_wire ($o) {
-        return B::SoN::EffectTable::may_push_readonly($o) && !( $o->name eq 'undef' && !( $o->flags & B::OPf_KIDS ) );
+        return B::SoN::EffectTable::may_push_readonly($o) && !( $o->name eq 'undef' && !( $o->flags & B::OPf_KIDS ) ) ? 1 : 0;
     }
     # _readonly_unmarked($op) -> true for such an op whose value is not marked
     # ReadOnly (_mark_readonly): its consumer does not alias it (it is under a
@@ -8980,7 +8979,59 @@ class SoN::FromOptree 0.01 {
         return ( $sim->defined_total, Scalar::Util::refaddr( $sim->memory ) // 0,
                  Scalar::Util::refaddr( $sim->control ) // 0 );
     }
-    sub _step ($cv, $op, $sim, $factory, $opmap, $ctx) {
+    # _step_cases($op) -> WHICH OF THE STEP'S RARE RULES THE OP MAY NEED, by what
+    # the op alone says, as bits: nearly every op needs none.
+    #     1  a refusal (_refuse_step)         2  a `local`
+    #     4  stores its targ                  8  a storing op (_what_it_stores)
+    #    16  a boolean index                 32  its result is its target (_alias_result_target)
+    #    64  an operand read by alias (_note_alias_operand)
+    #   128  a new scalar its consumer aliases (_mark_copy)
+    #   256  perl's yes, no or undef, aliased (_mark_readonly)
+    #   512  has operands to read again (_reread_alias_operand_stored_later)
+    #  1024  may dereference a value of another kind (_deref_kind_dies)
+    #  2048  _op_whole_deref_may_die       4096  _op_reads_through_ref
+    sub _step_cases ($op) {
+        my ( $n, $want, $kids ) = ( $op->name, $op->flags & 3, $op->flags & B::OPf_KIDS );
+        my $case = 0;
+        $case |= 1 if $op->private & B::OPpLVAL_INTRO() || $n =~ /\A(?:aelemfast|multideref|sprintf|prtf|multiconcat|enteriter)\z/
+            || $n eq 'entersub' && _flag_on( $op, 'OPpDEREF' ) || grep { !$FLAG_READERS{$_}{$n} && _flag_on( $op, $_ ) } @FLAGS;
+        $case |= 2 if _is_a_local($op);
+        $case |= 4 if $op->targ && _stores_its_targ($op);
+        $case |= 8 if _what_it_stores($op);
+        $case |= 16 if $n =~ /\Ar?index\z/ && ( _flag_on( $op, 'OPpTRUEBOOL' ) || _flag_on( $op, 'OPpINDEX_BOOLNEG' ) );
+        $case |= 32 if $want != 1 && ( $n eq 'padsv_store'
+            || $n eq 'sassign' && $kids && !( $op->private & B::OPpASSIGN_BACKWARDS() )
+            || $op->targ && _flag_on( $op, 'OPpTARGET_MY' )
+            || $n =~ /\A(?:i_)?pre(?:inc|dec)\z/ && $kids
+            || ( $op->flags & B::OPf_STACKED ) && ( B::class($op) eq 'BINOP' && $n !~ /\A(?:sassign|sort|aassign)\z/ || $n eq 'multiconcat' && $kids ) );
+        $case |= 64 if $want != 1
+            && $n =~ /\A(?:padsv|gvsv|rv2sv|[ah]slice|(?:pad|rv2)[ah]v|values|aelem|helem|multideref|aelemfast_lex)\z/;
+        if ( $want != 1 ) {
+            my $up = $op;
+            $up = $up->parent while ${ $up->parent } && $up->parent->name eq q{scalar};
+            my $c = _aliasing_consumer($up) ? $up->parent : undef;
+            $c = $c->parent while $c && $$c && $c->name =~ /\A(?:null|list)\z/ && ${ $c->parent };
+            $case |= 128 if $c && !( $c->name eq 'enteriter' && ${ $up->parent } == $$c )
+                && $n ne 'gv' && !B::SoN::EffectTable::may_push_readonly($op) && B::SoN::EffectTable::pushes_new_value($op);
+        }
+        $case |= 256 if _readonly_off_the_wire($op) && !_readonly_unmarked($op);
+        $case |= 512 if $kids && !$op->isa('B::LOGOP')
+            && $n !~ /\A(?:leave|enter|lineseq|scope|entersub|pushmark|refgen|srefgen|null|list)/
+            && $n !~ /\A(?:subst|trans|transr|chomp|chop|schomp|schop|undef|pos|vec|local)\z/;
+        $case |= 1024 if $kids && $n =~ /\A(?:rv2[ahs]v|aelem|helem|aslice|hslice|exists|av2arylen|delete|kvaslice|kvhslice)\z/;
+        $case |= 2048 if _op_whole_deref_may_die($op);
+        $case |= 4096 if _op_reads_through_ref($op);
+        return $case;
+    }
+    # _has_lvalue_subs() -> true when the program has an :lvalue sub
+    my %HAS_LVALUE_SUBS;    # (by the list of its subs)
+    sub _has_lvalue_subs () {
+        my $subs = SoN::FromOptree::ModSets::_user_subs();
+        return $HAS_LVALUE_SUBS{ refaddr($subs) } //= grep( { $_->CvFLAGS & B::CVf_LVALUE } map { @$_ } values %$subs ) ? 1 : 0;
+    }
+    # _refuse_step($cv, $op): the shapes no handler lowers, refused by name
+    # before the op's handler runs
+    sub _refuse_step ( $cv, $op ) {
         _local_shape_gap($op) if $op->private & B::OPpLVAL_INTRO();
         # A FUSED ELEMENT OF A PACKAGE ARRAY is the peephole's, in code perl
         # compiled before B::SoN turned it off (DynaLoader, loaded at
@@ -9024,23 +9075,28 @@ class SoN::FromOptree 0.01 {
             if $op->name eq q{entersub} && _flag_on( $op, q{OPpDEREF} )
             && do { my $s = eval { _entersub_callee_cv( $cv, $op ) };
                     $s && $$s && $s->isa(q{B::CV}) ? $s->CvFLAGS & B::CVf_LVALUE
-                        : grep { $_->CvFLAGS & B::CVf_LVALUE } map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* };
+                        : _has_lvalue_subs() };
+        return;
+    }
+    sub _step ($cv, $op, $sim, $factory, $opmap, $ctx) {
+        my $case = _step_cases($op);
+        _refuse_step( $cv, $op ) if $case & 1;
         # (a `local` of an element at program scope is a plain store: the
         # aelem/helem handler reads that, _restored_at_program_end)
-        my $local = _is_a_local($op) && !( $op->name =~ /\A[ah]elem\z/ && _restored_at_program_end( $cv, $op ) )
+        my $local = $case & 2 && !( $op->name =~ /\A[ah]elem\z/ && _restored_at_program_end( $cv, $op ) )
             ? scalar( ( $ctx->{local_saves} // [] )->@* ) + 1 : 0;
-        my $targmy = _stores_its_targ($op) && $op->targ
+        my $targmy = $case & 4
             ? [ $sim->defined_count( $op->targ ), Scalar::Util::refaddr( $sim->memory ) // 0 ] : undef;
-        my $target = _alias_result_target($op, $sim);
+        my $target = $case & 32 ? _alias_result_target($op, $sim) : undef;
         my $top    = $sim->peek_node;
-        my $stores = _what_it_stores($op);
+        my $stores = $case & 8 ? _what_it_stores($op) : undef;
         my @was = $stores ? _store_marks($sim) : ();
-        my @r = _step_op($cv, $op, $sim, $factory, $opmap, $ctx);
+        my @r = _step_op($cv, $op, $sim, $factory, $opmap, $ctx, $case);
         return @r unless ( $r[1] // '' ) eq 'handled';
         die "GAP: " . $op->name . " stores ($stores) and its handler made no store -- no slot rebound, no memory"
           . " moved, nothing put on the chain -- so it is not yet lowered\n"
             if $stores && join( ',', @was ) eq join( ',', _store_marks($sim) );
-        _boolean_index( $op, $sim, $factory, $top );
+        _boolean_index( $op, $sim, $factory, $top ) if $case & 16;
         die "GAP: `local` on " . $op->name . " (a symbolic name, a dereference, a glob expression) is not yet lowered -- no"
           . " handler saves and restores it\n"
             if $local && scalar( ( $ctx->{local_saves} // [] )->@* ) < $local;
@@ -9050,8 +9106,8 @@ class SoN::FromOptree 0.01 {
         $SUBSTR_STORED{$$op} = $sim->memory
             if $op->name eq q{sassign} && _strip_null( $op->last )->name eq q{substr} && blessed( $sim->memory )
             && $sim->memory->isa(q{SoN::IR::Node::Call}) && ( $sim->memory->name // q{} ) eq q{substr};
-        _note_alias_operand($cv, $op, $sim, $target, $factory);
-        _mark_readonly( $cv, $op, $sim, $factory, $top );
+        _note_alias_operand($cv, $op, $sim, $target, $factory) if $target || $case & 64;
+        _mark_readonly( $cv, $op, $sim, $factory, $top ) if $case & ( 128 | 256 );
         return @r;
     }
 
@@ -9110,7 +9166,7 @@ class SoN::FromOptree 0.01 {
         return;
     }
 
-    sub _step_op ($cv, $op, $sim, $factory, $opmap, $ctx) {
+    sub _step_op ($cv, $op, $sim, $factory, $opmap, $ctx, $case) {
         # (not a store's target: `$a[1] = 1` is a STORE, not a FETCH)
         # (NOR IN A BRANCH ARM WITHOUT ITS OWN PROJ: a select merges no control,
         # and pinned there the read forked the chain -- "a control node with 2
@@ -9120,11 +9176,11 @@ class SoN::FromOptree 0.01 {
         # whatever takes it -- `\@$n`, `f(@$n{a})`, `sprintf "%s", %$n` (audit
         # 8 R1): the node it makes, or its element's, slice's or exists', is
         # pinned where it stands with its site, as a read of the wrong kind is.
-        local $KIND_DIES = _deref_kind_dies($op, $sim);
-        local $SoN::IR::NodeFactory::WHOLE_DEREF_DIES = _op_whole_deref_may_die($op) || $KIND_DIES;
+        local $KIND_DIES = $case & 1024 ? _deref_kind_dies($op, $sim) : 0;
+        local $SoN::IR::NodeFactory::WHOLE_DEREF_DIES = $case & 2048 || $KIND_DIES;
         # (A DIVISION is never a store's target: sprintf flags its arguments
         # OPf_MOD, and `sprintf("%d", 1/$d)` floated -- final audit 2026-11-24)
-        local $SoN::IR::NodeFactory::ON_VALUE = ( !( $op->flags & B::OPf_MOD() ) || $KIND_DIES || _op_reads_through_ref($op) || _op_takes_an_element($op)
+        local $SoN::IR::NodeFactory::ON_VALUE = ( !( $op->flags & B::OPf_MOD() ) || $KIND_DIES || $case & 4096 || _op_takes_an_element($op)
                                                   || $op->name =~ /\A(?:i_)?(?:divide|modulo)\z/ ) && ( ( $ctx->{mode} // '' ) ne 'branch' || $ARM_PINS ) ? sub ($n) { local $PIN_OP = $op; _pin_tied_read($sim, $n) } : undef;
         my $name = $op->name;
         my $mode = $ctx->{mode};
@@ -9165,7 +9221,7 @@ class SoN::FromOptree 0.01 {
             return ($op->next, 'handled');
         }
 
-        _reread_alias_operand_stored_later($cv, $op, $sim, $factory, $opmap, $ctx);
+        _reread_alias_operand_stored_later($cv, $op, $sim, $factory, $opmap, $ctx) if $case & 512;
         # `defined &NAME` ASKS WHETHER THE SUB EXISTS, known here when the
         # program cannot change it (_sub_defined_known). It was Defined(the
         # name string): always true -- `defined &nope` printed y for perl's n.

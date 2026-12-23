@@ -1029,6 +1029,13 @@ sub callee_effects ( $cv, $call ) {
 # its own ops' stores, a foreach, map or grep's writes through its iterator
 # into its list, and its calls' (audit 2, K7).
 sub subtree_effects ( $cv, $op ) { return ( $UNDER_ALL{"$$cv $$op"} //= [ _find_subtree_effects( $cv, $op ) ] )->@* }
+
+# stores_loc($cv, $op, $loc) -> 2 when $op's subtree may store $loc by its name,
+# 1 when it may store what it does not name, else 0
+sub stores_loc ( $cv, $op, $loc ) {
+    my %at = map { ( $_->{loc} => 1 ) } subtree_effects( $cv, $op );
+    return $at{$loc} ? 2 : $at{U} || $at{P} || $at{'R:scalar'} ? 1 : 0;
+}
 sub _find_subtree_effects ( $cv, $op ) {
     local $KEEP_OWN = 1;
     my ( @e, @loops, %stored );

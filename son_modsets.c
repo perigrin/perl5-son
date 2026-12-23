@@ -1670,3 +1670,144 @@ son_site_sv(pTHX_ son_site *s)
     }
     return s->perl;
 }
+
+/* 2 when o's subtree may store loc by its name, 1 when it may store what it does not name */
+int
+son_stores_loc(pTHX_ CV *cv, OP *o, SV *loc)
+{
+    const int l = son_name(aTHX_ loc);
+    const son_stores *e = son_subtree_effects(aTHX_ cv, o);
+    int stored = 0;
+    SSize_t i;
+    for (i = 0; i < e->n; i++) {
+        if (e->a[i].loc == l) return 2;
+        if (e->a[i].loc == UNKNOWN || e->a[i].loc == ARGS || e->a[i].loc == R_SCALAR) stored = 1;
+    }
+    return stored;
+}
+
+/* What a sub's own ops localize: a variable or an element by name, an element's only,
+ * and whether it takes a reference to an $_[N]. */
+typedef struct { locs_t whole, elems; bool aliased; } local_t;
+static son_map *localizes;
+
+static const local_t *
+localized(pTHX_ CV *cv)
+{
+    local_t *l;
+    son_ops ops = { NULL, 0, 0 };
+    SSize_t i, j;
+    if (!localizes) localizes = son_map_new(aTHX);
+    if ((l = (local_t *)*son_map_at(aTHX_ localizes, cv, NULL))) return l;
+    Newxz(l, 1, local_t);
+    son_subtree_ops(aTHX_ son_root(aTHX_ cv), &ops);
+    for (i = 0; i < ops.n; i++) {
+        OP *o = ops.a[i];
+        switch (o->op_type) {
+        case OP_GVSV: case OP_RV2SV: case OP_RV2AV: case OP_RV2HV: case OP_HELEM: case OP_AELEM: case OP_MULTIDEREF: {
+            son_stores e = { NULL, 0, 0, NULL };
+            if (!(o->op_private & OPpLVAL_INTRO)) break;
+            WITH_KEEP_OWN;
+            son_target_effects(aTHX_ cv, o, TRUE, &e);
+            LEAVE;
+            for (j = 0; j < e.n; j++) {
+                if (!SON_IS(o, OP_MULTIDEREF)) add_loc(aTHX_ &l->whole, e.a[j].loc);
+                if (SON_IS(o, OP_HELEM) || SON_IS(o, OP_AELEM) || SON_IS(o, OP_MULTIDEREF)) add_loc(aTHX_ &l->elems, e.a[j].loc);
+            }
+            Safefree(e.a);
+            break;
+        }
+        case OP_REFGEN: case OP_SREFGEN: {
+            son_ops in = { NULL, 0, 0 };
+            if (l->aliased) break;
+            son_subtree_ops(aTHX_ o, &in);
+            for (j = 0; j < in.n && !l->aliased; j++) {
+                son_place p;
+                if (!strnEQ(SON_NAME(in.a[j]), "aelem", 5)) continue;
+                l->aliased = son_place_of(aTHX_ cv, in.a[j], &p) && p.n && p.l[0].loc == ARGS;
+                Safefree(p.l);
+            }
+            Safefree(in.a);
+        }
+        }
+    }
+    Safefree(ops.a);
+    *son_map_at(aTHX_ localizes, cv, NULL) = l;
+    return l;
+}
+
+bool
+son_arg_localized(pTHX_ CV *cv, OP *call, bool places, bool elems, SV *only)
+{
+    son_ops args = { NULL, 0, 0 };
+    son_stores e = { NULL, 0, 0, NULL };
+    locs_t locs = { NULL, 0, 0 };
+    const son_site **todo = NULL;
+    son_map *seen;
+    bool is = FALSE, whole = FALSE, aliased = places;
+    SSize_t i, j, n = 0, cap = 0;
+
+    call_args(aTHX_ call, &args);
+    for (i = 0; i < args.n; i++) {
+        if (elems)
+            switch (son_strip_null(args.a[i])->op_type) {
+            case OP_AELEM: case OP_HELEM: case OP_MULTIDEREF: case OP_AELEMFAST: case OP_AELEMFAST_LEX: break;
+            default: continue;
+            }
+        son_target_effects(aTHX_ cv, args.a[i], TRUE, &e);
+    }
+    Safefree(args.a);
+    for (i = 0; i < e.n; i++) {
+        const name_t *l = &names[e.a[i].loc];
+        if (l->what != 'N' && l->what != 'L') continue;
+        if (only) {
+            if (SvROK(only)) {
+                STRLEN len;
+                char *s = SvPV(l->sv, len);
+                REGEXP *re = SvRX(only);
+                if (!re) croak("arg_localized_by_call: neither a location nor a pattern of them");
+                if (!pregexec(re, s, s + len, s, 0, l->sv, 1)) continue;
+            }
+            else if (!sv_eq(l->sv, only)) continue;
+        }
+        add_loc(aTHX_ &locs, e.a[i].loc);
+    }
+    Safefree(e.a);
+    if (!locs.n) return FALSE;
+
+    seen = son_map_new(aTHX);
+#define TODO(s) STMT_START { if (n == cap) { cap = cap ? cap * 2 : 32; Renew(todo, cap, const son_site *); } todo[n++] = (s); } STMT_END
+    TODO(son_site_of(aTHX_ cv, call));
+    for (i = 0; i < n && !is; i++) {
+        const son_site *s = todo[i];
+        if (s->unknown) {
+            /* (any code the program runs that localizes it, or a package not read whole) */
+            for (j = 0; j < locs.n && !is; j++) {
+                SV *got = ask_perl(aTHX_ "SoN::FromOptree::_localized_anywhere", NULL, names[locs.a[j]].sv, 0);
+                is = got && SvTRUE(got);
+            }
+            continue;
+        }
+        for (j = 0; j < s->ncvs; j++) {
+            const local_t *l;
+            const locs_t *by;
+            const direct_t *d;
+            SSize_t k;
+            void **at = son_map_at(aTHX_ seen, s->cvs[j], NULL);
+            if (*at) continue;
+            *at = s->cvs[j];
+            l  = localized(aTHX_ s->cvs[j]);
+            by = elems ? &l->elems : &l->whole;
+            for (k = 0; k < by->n && !whole; k++) whole = has_loc(&locs, by->a[k]);
+            if (l->aliased) aliased = TRUE;
+            d = direct(aTHX_ s->cvs[j]);
+            for (k = 0; k < d->nsites; k++) TODO(d->sites[k]);
+        }
+        if (whole && aliased) is = TRUE;
+    }
+#undef TODO
+    son_map_free(aTHX_ seen);
+    Safefree(todo);
+    Safefree(locs.a);
+    return is;
+}
