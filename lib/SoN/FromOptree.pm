@@ -925,14 +925,14 @@ class SoN::FromOptree 0.01 {
             ( my $nm = $pn->PV // next ) =~ s/\A[\$\@%]//;
             $slot{$i} = "${nm}__state_${sub}_$i";
         }
-        $slot{ $_->targ } = "once__state_${sub}_" . $_->targ for grep { $_->name eq 'once' } _subtree_ops($root);
+        $slot{ $_->targ } = "once__state_${sub}_" . $_->targ for _ops_named( $root, 'once' );
         return \%slot;
     }
 
     sub _refuse_bare_state ($root, $is_program, $state = {}) {
         return unless $root && $$root;
-        for my $op (_subtree_ops($root)) {
-            next unless $op->name =~ /\Apad[ash]v\z/ && ($op->private & 192) == 192;   # OPpLVAL_INTRO|OPpPAD_STATE
+        for my $op (_ops_named($root, qw(padav padsv padhv))) {
+            next unless ($op->private & 192) == 192;   # OPpLVAL_INTRO|OPpPAD_STATE
             next if $state->{ $op->targ };
             next if $is_program && _in_straight_line($op);
             my $p = $op->parent;
@@ -945,7 +945,7 @@ class SoN::FromOptree 0.01 {
 
     sub _refuse_fatal_warnings ($root) {
         return unless $root && $$root;
-        for my $cop (grep { $_->name eq 'nextstate' || $_->name eq 'dbstate' } _subtree_ops($root)) {
+        for my $cop (_ops_named($root, qw(nextstate dbstate))) {
             my $w = eval { $cop->warnings } or next;
             next if ref($w) eq 'B::SPECIAL' || !$w->can('PV');
             my $bits = $w->PV // next;
@@ -959,8 +959,7 @@ class SoN::FromOptree 0.01 {
     sub _tied_aggregates ($cv, $root) {
         my %t;
         return \%t unless $root && $$root;
-        my @ops = _subtree_ops($root);
-        for my $op (grep { $_->name eq 'tie' && ( $_->flags & B::OPf_KIDS() ) } @ops) {
+        for my $op (grep { $_->flags & B::OPf_KIDS() } _ops_named($root, 'tie')) {
             my ($var) = grep { $_->name ne 'pushmark' }
                 map { my @k; for (my $k = $op->first; $$k; $k = $k->sibling) { push @k, $k } @k } $op;
             next unless $var;
@@ -977,7 +976,7 @@ class SoN::FromOptree 0.01 {
             }
         }
         # A REFERENCE TO ONE reads it where nothing here can order the calls.
-        for my $op (grep { $_->name =~ /\A(?:s?refgen)\z/ } @ops) {
+        for my $op (%t ? _ops_named($root, qw(srefgen refgen)) : ()) {
             for my $k (grep { $$_ } map { my @k; my $c = $_->first; $c = $c->first while $$c && $c->name eq 'null' && ${ $c->first }; for (; $$c; $c = $c->sibling) { push @k, $c } @k } grep { $_->can('first') && ${ $_->first } } $op) {
                 die "GAP: a reference to a tied aggregate is not yet lowered -- reads through it could not be ordered as the calls they are\n"
                     if $k->name =~ /\Apad[ah]v\z/ && $t{ $k->targ };
@@ -1519,8 +1518,8 @@ class SoN::FromOptree 0.01 {
     sub _hash_slots_written ($root) {
         my %slot;
         return \%slot unless $root && $$root;
-        for my $op (_subtree_ops($root)) {
-            next unless $op->name eq 'padhv' && $op->targ;
+        for my $op (_ops_named($root, 'padhv')) {
+            next unless $op->targ;
             # (a slice stored to, or deleted: the hash is its rvalue operand)
             my $sl = $op->parent;
             if ($$sl && $sl->name =~ /\A(?:kv)?hslice\z/
@@ -1873,7 +1872,7 @@ class SoN::FromOptree 0.01 {
         my $targ = $lhs[0]->targ;
         return 0 if $ADDR_TAKEN && $ADDR_TAKEN->{$targ};    # (a closure reads it)
         my $root = $$cv == ${ B::main_cv() } ? B::main_root() : $cv->ROOT;
-        return !grep { $_->name =~ /\Apad[ah]v\z/ && $_->targ == $targ && $$_ != ${ $lhs[0] } } _subtree_ops($root);
+        return !grep { $_->targ == $targ && $$_ != ${ $lhs[0] } } _ops_named($root, qw(padav padhv));
     }
 
     # (a method's invocant is $_[0] to it, as an argument is)
@@ -2360,9 +2359,9 @@ class SoN::FromOptree 0.01 {
         $root //= eval { $cv->ROOT };
         return \%taken unless $root && $$root;
 
-        my $visit;
-        $visit = sub ($op) {
-            return unless ref($op) && $$op;
+        # (every op a rule below asks about)
+        for my $op ( _ops_named( $root, qw(anoncode entereval srefgen rv2sv refgen entersub enteriter mapstart grepstart
+                poptry leavetry match qr subst pos substr trans) ) ) {
 
             # A CAPTURE ALIASES ITS SLOT EXACTLY AS `\\$x` DOES. Measured:
             #
@@ -2650,20 +2649,14 @@ class SoN::FromOptree 0.01 {
             if ($op->name eq 'trans' && $op->can('targ') && $op->targ) {
                 $taken{ $op->targ } = 1;
             }
-
-            return unless $op->flags & 4;   # OPf_KIDS
-            for (my $k = $op->first; ref($k) && $$k; $k = $k->sibling) {
-                $visit->($k);
-            }
-        };
-        $visit->($root);
+        }
 
         # A FOREACH ITEM THE BODY STORES BY NAME, under a `my` iterator: perl's
         # alias reads the item as it then is. The iterator and each such `my`
         # item live in memory, so the iterator is its element, read where it
         # is read (_translate_foreach_array's $iter_is_element) -- eighth
         # final audit, R5: `for my $e ($x) { $x .= "a"; print $e }` was `1`.
-        for my $e ( $STALE_ALIAS_SCAN ? () : grep { $_->name eq 'enteriter' && !( $_->flags & 64 ) || $_->name =~ /\A(?:map|grep)start\z/ } _subtree_ops($root) ) {
+        for my $e ( $STALE_ALIAS_SCAN ? () : grep { $_->name ne 'enteriter' || !( $_->flags & 64 ) } _ops_named( $root, qw(enteriter mapstart grepstart) ) ) {
             local $ADDR_TAKEN = \%taken;
             local $STALE_ALIAS_SCAN = [];
             eval { _refuse_aliased_call_list( $cv, $e ); 1 } and next;
@@ -3407,8 +3400,8 @@ class SoN::FromOptree 0.01 {
                 && !($pn->FLAGS & (B::PADNAMEf_FIELD() | B::PADNAMEf_OUR()));
         };
         my %slot;
-        for my $op (_subtree_ops($root)) {
-            next unless $op->name eq 'sort' && ($op->flags & 64)   # OPf_STACKED
+        for my $op (_ops_named($root, 'sort')) {
+            next unless ($op->flags & 64)   # OPf_STACKED
                 && ${ $op->first } && ${ $op->first->sibling }
                 && ($op->first->sibling->flags & 4);
             my $block = $op->first->sibling->first;
@@ -3438,8 +3431,7 @@ class SoN::FromOptree 0.01 {
         return () unless $root && $$root;
         my $names = eval { $cv->PADLIST->ARRAYelt(0) } or return ();
         my %own = map { $_ => 1 } _sort_block_aggregates($cv, $root, 1);   # (and the scalars its sort blocks only read)
-        for my $op (_subtree_ops($root)) {
-            next unless $op->name eq 'anoncode';
+        for my $op (_ops_named($root, 'anoncode')) {
             for my $cap (_anoncode_capture_info($cv, $op)) {
                 my $i  = $cap->{outer_idx} or next;
                 my $pn = $names->ARRAYelt($i);
@@ -3571,6 +3563,7 @@ class SoN::FromOptree 0.01 {
     # variable counts only with $with_iter (a reference to one is to the
     # element it aliases, not to a fresh variable) -- or over a range, which
     # aliases no element: perl makes its iterator anew each pass (audit 4, X1).
+    my %RENEWS;    # root -> _what_it_renews, the optree unchanging (_subtree_ops)
     sub _renewed_per_pass ($cv, $op, $with_iter, @captures) {
         return () unless @captures;
         my $reach = sub ($from) {
@@ -3586,10 +3579,14 @@ class SoN::FromOptree 0.01 {
         return () unless $after->{$$op};    # on no cycle: built once
 
         my $root = $$cv == ${ B::main_cv() } ? B::main_root() : $cv->ROOT;
+        my $renews = $RENEWS{ $$root . ( $with_iter ? ' iter' : '' ) } //= _what_it_renews( $root, $with_iter );
+        return map { $_->{name} } grep {
+            grep { $after->{$$_} && $reach->($_)->{$$op} } ($renews->{ $_->{outer_idx} } // [])->@*
+        } @captures;
+    }
+    sub _what_it_renews ($root, $with_iter) {
         my %renews;    # slot -> [ops that give it a fresh variable]
-        my @q = ($root);
-        while (my $o = shift @q) {
-            next unless ref($o) && $$o;
+        for my $o ( _subtree_ops($root) ) {
             if ($o->name eq 'enteriter') {
                 push $renews{ $o->targ }->@*, $o->next
                     if $with_iter || ( ( $o->flags & B::OPf_STACKED() ) && _foreach_list_items($o) == 2 );
@@ -3598,12 +3595,8 @@ class SoN::FromOptree 0.01 {
                 push $renews{$_}->@*, $o for $o->targ .. $o->targ + ($o->private & 0x7f) - 1;
             }
             elsif ($o->targ && ($o->private & 0x80)) { push $renews{ $o->targ }->@*, $o }
-            next unless $o->flags & 4;    # OPf_KIDS
-            for (my $k = $o->first; ref($k) && $$k; $k = $k->sibling) { push @q, $k }
         }
-        return map { $_->{name} } grep {
-            grep { $after->{$$_} && $reach->($_)->{$$op} } ($renews{ $_->{outer_idx} } // [])->@*
-        } @captures;
+        return \%renews;
     }
 
     # $START_STATE: the body walked is B::SoN's store of a followed module's
@@ -7819,7 +7812,7 @@ class SoN::FromOptree 0.01 {
         for (; $$k; $k = $k->sibling) { $end = $k }
         return undef unless $end && $end->name eq 'last' && $end->isa('B::PVOP')
             && length( $end->pv // '' );
-        return undef if grep { $_->name =~ /\A(?:return|goto)\z/ } _subtree_ops($root);
+        return undef if _ops_named($root, qw(return goto));
         return $end;
     }
 
@@ -8754,21 +8747,20 @@ class SoN::FromOptree 0.01 {
         # (an :lvalue sub's value is the place, not its value)
         OPpMAYBE_LVSUB => {},
     );
+    my @FLAGS = sort keys %FLAG_READERS;
     # _flag_on($op, $flag) -> true when $op's private bits say $flag, by
     # B::Op_private's name for the bit on this op (a bit means other things
     # on other ops)
+    my %FLAG_MASK;    # flag -> { op name -> its bits, 0 for none }
     sub _flag_on ($op, $flag) {
-        require B::Op_private;
-        my $bits = $B::Op_private::bits{ $op->name } or return 0;
-        for my $b ( keys %$bits ) {
-            my $d = $bits->{$b};
-            if ( ref $d ) {
-                return ( $op->private & $d->{bitmask} ) ? 1 : 0 if ( $d->{mask_def} // '' ) eq $flag;
-                next;
-            }
-            return ( $op->private & ( 1 << $b ) ) ? 1 : 0 if $d eq $flag;
-        }
-        return 0;
+        my $mask = $FLAG_MASK{$flag}{ $op->name } //= do {
+            require B::Op_private;
+            my $bits = $B::Op_private::bits{ $op->name } // {};
+            my ($m) = map { ref $_->[1] ? $_->[1]{bitmask} : 1 << $_->[0] }
+                grep { ( ref $_->[1] ? $_->[1]{mask_def} // '' : $_->[1] ) eq $flag } map { [ $_, $bits->{$_} ] } keys %$bits;
+            $m // 0;
+        };
+        return $mask && ( $op->private & $mask ) ? 1 : 0;
     }
     # _store_into_targ($cv, $op, $sim, $factory, $ctx, $node): the store of an
     # OPpTARGET_MY op's value into the `my` its targ names, as the generic
@@ -8880,7 +8872,7 @@ class SoN::FromOptree 0.01 {
           . " last match when it is read\n"
             if $op->name eq 'enteriter' && grep( { _capture_var( $cv, _strip_null($_) ) } _alias_list_item_ops($op) )
             && grep { $_->name =~ /\A(?:match|subst|split|entersub|entereval|dofile|require)\z/ } _subtree_ops( $op->parent );
-        for my $flag ( sort keys %FLAG_READERS ) {
+        for my $flag (@FLAGS) {
             die "GAP: " . $op->name . " carries $flag, which no handler reads, so what it stores is not yet lowered\n"
                 if !$FLAG_READERS{$flag}{ $op->name } && _flag_on( $op, $flag );
         }
@@ -10583,7 +10575,7 @@ class SoN::FromOptree 0.01 {
                 && _strip_null( $op->first )->name ne 'gv') {
             my $t = _ref_kind_type( $sim->peek_node );
             my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
-            my $opens = $t eq 'Undef' && grep { $_->name =~ /\A(?:open|open_dir|socket|accept|pipe_op|sysopen|sockpair)\z/ } _subtree_ops($root);
+            my $opens = $t eq 'Undef' && ( () = _ops_named($root, qw(open open_dir socket accept pipe_op sysopen sockpair)) );
             unless ( $t =~ /Glob|\A(?:Unknown|Scalar|Object|BlessedRef)\z/ || $opens || $t eq 'Str' && !( $op->private & 2 ) ) {   # OPpHINT_STRICT_REFS
                 # PERL DIES HERE, with a message its stamp (and a constant's
                 # value) settles: a die, and a dead glob handed on.
@@ -18135,9 +18127,9 @@ class SoN::FromOptree 0.01 {
         # (an element or a slice of it, or the array flattened: each element)
         my $elems = sub ($o) { grep { $_->name =~ /\A(?:aelem|aslice)\z/ && ( $_->flags & B::OPf_KIDS ) && grep( { $mine->($_) } _operand_kids_of_list($_) )
                                       || $mine->($_) && ( $_->flags & B::OPf_PARENS() ) } _subtree_ops($o) };
-        for my $op ( _subtree_ops($root) ) {
+        for my $op ( _ops_named($root, qw(srefgen refgen entersub)) ) {
             my $n = $op->name;
-            next unless $n =~ /\A(?:srefgen|refgen|entersub)\z/ && ( $op->flags & B::OPf_KIDS );
+            next unless ( $op->flags & B::OPf_KIDS );
             # (`\@a` is the array, which an assignment refills: not an element)
             return 1 if $elems->($op) || $n eq 'entersub' && grep { $mine->($_) } _subtree_ops($op);
         }
@@ -18154,7 +18146,7 @@ class SoN::FromOptree 0.01 {
         my $names_it = sub ($op) {
             grep { $_->name eq 'padav' && $_->targ == $targ } _subtree_ops($op);
         };
-        for my $op (_subtree_ops($root)) {
+        for my $op (_ops_named($root, qw(entereval srefgen refgen anoncode entersub))) {
             my $name = $op->name;
             return 0 if $name eq 'entereval';
             return 0 if $name =~ /\A(?:srefgen|refgen)\z/ && $names_it->($op);
@@ -18295,7 +18287,7 @@ class SoN::FromOptree 0.01 {
             ( grep { $_->name =~ /\A(?:shift|pop|splice|push|unshift)\z/ && ( !( $_->flags & B::OPf_KIDS ) || $is_args->( $_->first ) )
                     || $_->name eq 'aassign' && grep( { $is_args->($_) } _list_kids( $_->last ) )
                     || $_->name eq 'av2arylen' && ( $_->flags & B::OPf_MOD ) && $is_args->( $_->first )
-                } _subtree_ops($root) ) ? 1 : 0;
+                } _ops_named($root, qw(shift pop splice push unshift aassign av2arylen)) ) ? 1 : 0;
         };
     }
 
@@ -20245,6 +20237,19 @@ class SoN::FromOptree 0.01 {
         return ( $UNDER{$$root} //= [ _walk_subtree($root) ] )->@* unless $opaque;
         return _walk_subtree( $root, $opaque );
     }
+    # _ops_named($root, @names) -> the ops of those names under $root, in
+    # _subtree_ops' order: one read of the optree serves every rule that asks.
+    my %NAMED;    # root -> { name -> [ [ place, op ] ... ] }
+    sub _ops_named ($root, @names) {
+        my $by = $NAMED{$$root} //= do {
+            my ( %by, $i );
+            push $by{ $_->name }->@*, [ $i++, $_ ] for _subtree_ops($root);
+            \%by;
+        };
+        my @hit = map { ( $by->{$_} // [] )->@* } @names;
+        @hit = sort { $a->[0] <=> $b->[0] } @hit if @names > 1;
+        return map { $_->[1] } @hit;
+    }
     sub _walk_subtree ($root, $opaque = undef) {
         my @all;
         my @q = ($root);
@@ -20298,15 +20303,14 @@ class SoN::FromOptree 0.01 {
     sub _iterator_references ($cv, $root, $key) {
         return grep {
             my $ref = $_;
-            ($ref->name eq q{srefgen} || $ref->name eq q{refgen})
-                && !_kind_only_ref($ref)
+            !_kind_only_ref($ref)
                 && ${$ref->first}
                 && (grep { _names_iterator($cv, $_, $key) }
                         _subtree_ops($ref->first, sub ($o) {
                             $o->name eq q{entersub} }))
                 && !_only_as_a_condition($cv, $ref->first, $key)
                 && !_only_as_a_subscript($cv, $ref->first, $key)
-        } _subtree_ops($root);
+        } _ops_named($root, qw(srefgen refgen));
     }
 
     # _only_as_a_subscript($cv, $root, $key) -> true when every read of the
@@ -20329,8 +20333,7 @@ class SoN::FromOptree 0.01 {
     # over the ternary does not reach: `\($c ? $a[0] : $z)` refers to an arm.
     sub _only_as_a_condition ($cv, $root, $key) {
         my %cond;
-        for my $o (_subtree_ops($root)) {
-            next unless $o->name eq q{cond_expr};
+        for my $o (_ops_named($root, 'cond_expr')) {
             $cond{ ${$_} } = 1 for _subtree_ops($o->first);
         }
         return !grep { _names_iterator($cv, $_, $key) && !$cond{ ${$_} } }
@@ -20591,8 +20594,8 @@ class SoN::FromOptree 0.01 {
         return 0 if SoN::FromOptree::ModSets::_referenced($cv)->{$targ};
         my $root = SoN::FromOptree::ModSets::_root($cv) or return 0;
         my $agg = $hash ? 'padhv' : 'padav';
-        for my $o ( _subtree_ops($root) ) {
-            next unless $o->name eq $agg && $o->targ == $targ;
+        for my $o ( _ops_named($root, $agg) ) {
+            next unless $o->targ == $targ;
             my $up = $o->parent; $up = $up->parent while $$up && $up->name eq 'null';
             next unless $$up;
             return 0 if $up->name =~ /\A(?:shift|pop|splice|undef)\z/;
@@ -20798,7 +20801,7 @@ class SoN::FromOptree 0.01 {
     # other than at its end or by a `next`: a return, a goto, a `last` or
     # `redo` of this loop, or any loop control naming a label.
     sub _pass_may_leave_early ($root) {
-        for my $o ( _subtree_ops($root) ) {
+        for my $o ( _ops_named($root, qw(return goto dump last next redo)) ) {
             my $n = $o->name;
             return 1 if $n =~ /\A(?:return|goto|dump)\z/;
             next unless $n =~ /\A(?:last|next|redo)\z/;
@@ -30173,7 +30176,7 @@ class SoN::FromOptree 0.01 {
         # (an unknown call reaches it only where the sub took a reference)
         if ( $n =~ /\A(?:shift|pop|splice|delete)\z/ ) {
             my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
-            my $refs = !$root || grep { $_->name =~ /\A(?:s?refgen)\z/ } _subtree_ops($root);
+            my $refs = !$root || ( () = _ops_named($root, qw(srefgen refgen)) );
             return scalar grep { $_->{loc} eq 'R:scalar' || $_->{loc} eq 'P' || $refs && $_->{loc} eq 'U' } @$eff;
         }
         my $loc;
@@ -31246,7 +31249,7 @@ class SoN::FromOptree 0.01 {
             for my $owner ( B::main_cv(), map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* ) {
                 my $root = $$owner == ${ B::main_cv() } ? B::main_root() : eval { $owner->ROOT };
                 next unless $root && $$root;
-                for my $o ( grep { $_->name eq 'anoncode' } _subtree_ops($root) ) {
+                for my $o ( _ops_named($root, 'anoncode') ) {
                     my $a = eval { _anoncode_cv( $owner, $o ) };
                     $by{'*anon*'} = 1 if !$a || !$$a || ( $a->CvFLAGS & B::CVf_LVALUE );
                 }
@@ -31311,14 +31314,14 @@ class SoN::FromOptree 0.01 {
         my $inner = _anoncode_cv( $cv, $op ) or return 1;
         my $root = eval { $inner->ROOT };
         return 1 unless $root && $$root;
-        return scalar grep { $_->name eq 'entereval' || $_->name eq 'anoncode' && _capture_may_write( $inner, $_, $c->{inner_idx} ) }
-            _subtree_ops($root);
+        return scalar grep { $_->name eq 'entereval' || _capture_may_write( $inner, $_, $c->{inner_idx} ) }
+            _ops_named($root, qw(entereval anoncode));
     }
     sub _lexical_bound_once_to_closure ($cv, $targ) {
         my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
         return undef unless $root && $$root;
         my ($code, $writes) = (undef, 0);
-        for my $op (_subtree_ops($root)) {
+        for my $op (_ops_named($root, qw(padsv_store sassign padsv anoncode entereval))) {
             my $name = $op->name;
             # `my $f = sub {...}`: a padsv_store once peepholed, and before
             # that -- as the walk sees it -- an sassign onto the padsv.

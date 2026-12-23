@@ -209,7 +209,12 @@ sub effects ( $s, $g, $n, $read_at = undef ) {
 sub callees ( $s, $g, $c ) {
     my ( $k, $name ) = ( _f($c)->{dispatch_kind} // '', _f($c)->{name} // '' );
     return $s->{g}{$name} ? [$name] : undef if $k eq 'direct';
-    if ( $k eq 'method' ) { my @t = grep { /::\Q$name\E\z/ } keys $s->{g}->%*; return @t ? \@t : undef }
+    if ( $k eq 'method' ) {
+        # (by the name after the last `::`; a qualified method name is matched whole)
+        unless ( $s->{named} ) { push $s->{named}{ s/\A.*:://sr }->@*, $_ for grep { /::/ } keys $s->{g}->%* }
+        my @t = $name =~ /:/ ? grep { /::\Q$name\E\z/ } keys $s->{g}->%* : ( $s->{named}{$name} // [] )->@*;
+        return @t ? \@t : undef;
+    }
     return undef;
 }
 

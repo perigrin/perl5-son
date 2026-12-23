@@ -469,6 +469,8 @@ sub _start_up_refusal {
     # (what the program reads of a module: a sub of it the program reaches
     # by its calls, a variable a reached graph names)
     my $gm = _graph_modules($graphs);
+    my %named;    # the name after the last `::` -> graphs
+    push $named{ s/\A.*:://sr }->@*, $_ for keys %$graphs;
     my %reads;
     my @q = ( $graphs->{'main::__PROGRAM__'}, map { $_->[1] } @$phases );
     my %seen;
@@ -491,12 +493,13 @@ sub _start_up_refusal {
                 # (a method by its name, any class's -- but `import`, which a
                 # class of the program's own may define and call by hand)
                 next if $name =~ /\A(?:un)?import\z/;
-                my @hit  = grep { $_ eq $name || /::\Q$name\E\z/ } keys %$graphs;
+                my @hit  = $name =~ /:/ ? grep { $_ eq $name || /::\Q$name\E\z/ } keys %$graphs : ( $named{$name} // [] )->@*;
                 for my $h (@hit) { $reads{ $gm->{$h} } = 1 if defined $gm->{$h}; push @q, $graphs->{$h} }
             }
         }
     }
     no strict 'refs';
+    _ask_start_up( grep { defined && -f && /\.pm\z/ } @$mods{ sort keys %$mods } ) unless $why;
     for my $m ( sort keys %$mods ) {
         last if $why;
         my $f = $mods->{$m};
@@ -546,13 +549,26 @@ sub _start_up_refusal {
 
 # _start_up_of($file) -> what a followed module's file-level code does beyond
 # plain package data (B::SoN::StartUp's lines), compiled again in a child.
+my %START_UP_OF;
 sub _start_up_of {
     my ($file) = @_;
-    state %memo;
-    return $memo{$file}->@* if $memo{$file};
+    _ask_start_up($file);
+    return $START_UP_OF{$file}->@*;
+}
+
+# _ask_start_up(@files) -> asks it of each not asked yet, four children at a time.
+sub _ask_start_up {
+    my @files = grep { !$START_UP_OF{$_} } @_;
     local $ENV{PERL5LIB} = join ':', grep { !ref } @INC;
-    my $out = qx{"$^X" -MO=-q,SoN::StartUp "$file" 2>/dev/null};
-    return ( $memo{$file} = [ map { s/\ASTARTUP //r } grep { /\ASTARTUP / } split /\n/, $out // '' ] )->@*;
+    while ( my @four = splice @files, 0, 4 ) {
+        my @out = map { my $h; open( $h, '-|', qq{"$^X" -MO=-q,SoN::StartUp "$_" 2>/dev/null} ) ? $h : undef } @four;
+        for my $i ( 0 .. $#four ) {
+            my @lines = $out[$i] ? readline( $out[$i] ) : ();
+            chomp @lines;
+            $START_UP_OF{ $four[$i] } = [ map { s/\ASTARTUP //r } grep { /\ASTARTUP / } @lines ];
+        }
+    }
+    return;
 }
 
 # _foreign_stores($cv) -> [ 'store', package ] for each package scalar,

@@ -54,10 +54,15 @@ sub private_checker ($wire) {
         for my $n ( values $by{$g}->%* ) { push $cons{$g}{$_}->@*, $n for grep { defined && !ref } ( $n->{inputs} // [] )->@* }
     }
     my $sub_call = sub ($n) { $n->{op} eq 'Call' && ( _fields($n)->{dispatch_kind} // '' ) ne 'builtin' };
+    my %named;    # the name after the last `::` -> graphs
+    push $named{ s/\A.*:://sr }->@*, $_ for grep { /::/ } keys $m->%*;
     my $callees  = sub ($c) {
         my ( $k, $name ) = ( _fields($c)->{dispatch_kind} // '', _fields($c)->{name} // '' );
         return $m->{$name} ? [$name] : undef if $k eq 'direct';
-        if ( $k eq 'method' ) { my @t = grep { /::\Q$name\E\z/ } keys $m->%*; return @t ? \@t : undef }
+        if ( $k eq 'method' ) {
+            my @t = $name =~ /:/ ? grep { /::\Q$name\E\z/ } keys $m->%* : ( $named{$name} // [] )->@*;
+            return @t ? \@t : undef;
+        }
         return undef;
     };
     # (V14'S OWN NAMES for what a node accesses: a package variable by its

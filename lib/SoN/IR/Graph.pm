@@ -221,12 +221,13 @@ class SoN::IR::Graph {
                 }
                 if ($n->can('consumers')) {
                     for my $c ($n->consumers()->@*) {
-                        push @neighbors, $c if $in_cache->($c);
+                        push @neighbors, $c if !( blessed($c) && exists $member{ $c->id() } ) && $in_cache->($c);
                     }
                 }
                 for my $nb (@neighbors) {
-                    next if exists $member{ $nb->id() };
-                    $member{ $nb->id() } = $nb;
+                    my $id = $nb->id();
+                    next if exists $member{$id};
+                    $member{$id} = $nb;
                     push @next_frontier, $nb;
                 }
             }
@@ -248,7 +249,6 @@ class SoN::IR::Graph {
         # heap-bounded stack growth).
         my @order;
         my %visited;
-        my %temp;
         my @stack;
         # Root order must be deterministic across process runs, not just
         # within one: `values %cache` iterates in Perl's per-process
@@ -262,9 +262,7 @@ class SoN::IR::Graph {
         # Sort by id for a stable root order; this changes nothing about
         # which nodes are visited (membership), only the order two
         # structurally-isomorphic graphs are walked in.
-        for my $root (sort { $a->id() cmp $b->id() } values %member) {
-            push @stack, [$root, 0];
-        }
+        push @stack, [$member{$_}, 0] for sort keys %member;
 
         # Helper: collect the producer nodes of $n (its predecessors) in
         # the order the recursive version would have visited them --
@@ -304,18 +302,13 @@ class SoN::IR::Graph {
             my ($n, $phase) = $frame->@*;
             next unless blessed($n);
 
-            if ($phase == 1) {
-                # Finalize: post-order emit.
-                delete $temp{$n->id()};
-                $visited{$n->id()} = 1;
+            if ($phase == 1) {    # Finalize: post-order emit.
                 push @order, $n;
                 next;
             }
 
-            # phase == 0: pre-visit.
-            next if $visited{$n->id()};
-            next if $temp{$n->id()};
-            $temp{$n->id()} = 1;
+            # phase == 0: pre-visit (a node on its way, or emitted: seen)
+            next if $visited{$n->id()}++;
 
             # Push our finalize-frame first so it's processed AFTER
             # all children — LIFO stack means children pop first.
