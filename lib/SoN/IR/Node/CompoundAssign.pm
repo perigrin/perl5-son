@@ -15,3 +15,5 @@ class SoN::IR::Node::CompoundAssign :isa(SoN::IR::Value) {
         return join('|', 'CompoundAssign', "op=$op", $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::CompoundAssign');

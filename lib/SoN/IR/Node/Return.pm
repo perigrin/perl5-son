@@ -43,3 +43,5 @@ class SoN::IR::Node::Return :isa(SoN::IR::Node) {
     # it had two. `inputs->[-1]` was an arity assumption nothing recorded.
     method scalar_value() { return $self->inputs->[1] }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Return');

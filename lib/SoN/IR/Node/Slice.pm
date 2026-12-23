@@ -36,3 +36,5 @@ class SoN::IR::Node::Slice :isa(SoN::IR::Node::Aggregate) {
         return join('|', $self->SUPER::content_hash(), $index_count, $kind // '', $vivify ? 'viv' : '');
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Slice');

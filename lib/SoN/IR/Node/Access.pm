@@ -14,3 +14,5 @@ class SoN::IR::Node::Access :isa(SoN::IR::Value) {
     field $place  :param :reader = 0;
     field $vivify :param :reader = 0;
 }
+
+SoN::XS::overlay('SoN::IR::Node::Access');

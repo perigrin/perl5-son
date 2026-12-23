@@ -10,3 +10,5 @@ class SoN::IR::Node::StrGt :isa(SoN::IR::Node::BinOp) {
     method operation() { 'StrGt' }
     method op_str()    { 'gt' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::StrGt');

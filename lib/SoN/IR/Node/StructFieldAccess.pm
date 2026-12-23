@@ -10,3 +10,5 @@ use SoN::IR::Value;
 class SoN::IR::Node::StructFieldAccess :isa(SoN::IR::Value) {
     method operation() { 'StructFieldAccess' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::StructFieldAccess');

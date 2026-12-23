@@ -9,3 +9,5 @@ use SoN::IR::Node::Regex;
 class SoN::IR::Node::RegexMatch :isa(SoN::IR::Node::Regex) {
     method operation() { 'RegexMatch' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::RegexMatch');

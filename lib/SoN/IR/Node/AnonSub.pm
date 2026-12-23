@@ -41,3 +41,5 @@ class SoN::IR::Node::AnonSub :isa(SoN::IR::Value) {
         return join('|', 'AnonSub', "anon_id=$anon_id", $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::AnonSub');

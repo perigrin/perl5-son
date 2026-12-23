@@ -14,3 +14,5 @@ use SoN::IR::Value;
 class SoN::IR::Node::Copy :isa(SoN::IR::Value) {
     method operation() { 'Copy' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Copy');

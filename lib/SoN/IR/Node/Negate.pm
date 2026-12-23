@@ -10,3 +10,5 @@ class SoN::IR::Node::Negate :isa(SoN::IR::Node::UnaryOp) {
     method operation() { 'Negate' }
     method op_str()    { '-' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Negate');

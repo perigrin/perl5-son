@@ -169,3 +169,5 @@ class SoN::IR::Node::Call :isa(SoN::IR::Value) {
         return;
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Call');

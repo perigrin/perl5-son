@@ -37,3 +37,5 @@ class SoN::IR::Node::RegexSubst :isa(SoN::IR::Node::Regex) {
             $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::RegexSubst');

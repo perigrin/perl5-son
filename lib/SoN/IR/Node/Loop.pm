@@ -78,3 +78,5 @@ class SoN::IR::Node::Loop :isa(SoN::IR::Node) {
         return;
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Loop');

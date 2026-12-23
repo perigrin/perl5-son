@@ -21,3 +21,5 @@ class SoN::IR::Node::Constant :isa(SoN::IR::Value) {
             (defined $flags ? "flags=$flags" : ()));
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Constant');

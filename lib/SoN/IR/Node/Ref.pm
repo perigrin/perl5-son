@@ -43,3 +43,5 @@ class SoN::IR::Node::Ref :isa(SoN::IR::Node::UnaryOp) {
             $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Ref');

@@ -10,3 +10,5 @@ class SoN::IR::Node::DefinedOr :isa(SoN::IR::Node::BinOp) {
     method operation() { 'DefinedOr' }
     method op_str()    { '//' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::DefinedOr');

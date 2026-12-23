@@ -17,3 +17,5 @@ class SoN::IR::Node::RegexCapture :isa(SoN::IR::Value) {
         return join('|', 'RegexCapture', "n=$n", $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::RegexCapture');

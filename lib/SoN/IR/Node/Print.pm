@@ -35,3 +35,5 @@ class SoN::IR::Node::Print :isa(SoN::IR::Node) {
             $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Print');

@@ -38,3 +38,5 @@ class SoN::IR::Node::Exists :isa(SoN::IR::Node::Access) {
             $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Exists');

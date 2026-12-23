@@ -10,3 +10,5 @@ class SoN::IR::Node::StrCmp :isa(SoN::IR::Node::BinOp) {
     method operation() { 'StrCmp' }
     method op_str()    { 'cmp' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::StrCmp');

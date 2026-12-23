@@ -12,4 +12,6 @@ class SoN::IR::Node::Exc :isa(SoN::IR::Node) {
     method operation() { 'Exc' }
 }
 
+SoN::XS::overlay('SoN::IR::Node::Exc');
+
 1;

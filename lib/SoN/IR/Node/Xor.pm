@@ -10,3 +10,5 @@ class SoN::IR::Node::Xor :isa(SoN::IR::Node::BinOp) {
     method operation() { 'Xor' }
     method op_str()    { 'xor' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Xor');

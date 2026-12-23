@@ -10,3 +10,5 @@ class SoN::IR::Node::RightShift :isa(SoN::IR::Node::BinOp) {
     method operation() { 'RightShift' }
     method op_str()    { '>>' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::RightShift');

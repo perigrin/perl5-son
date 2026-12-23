@@ -21,3 +21,5 @@ class SoN::IR::Node::Complement :isa(SoN::IR::Node::UnaryOp) {
     method operation() { 'Complement' }
     method op_str()    { '~' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Complement');

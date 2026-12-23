@@ -10,3 +10,5 @@ class SoN::IR::Node::StrNe :isa(SoN::IR::Node::BinOp) {
     method operation() { 'StrNe' }
     method op_str()    { 'ne' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::StrNe');

@@ -10,3 +10,5 @@ class SoN::IR::Node::Not :isa(SoN::IR::Node::UnaryOp) {
     method operation() { 'Not' }
     method op_str()    { '!' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Not');

@@ -55,3 +55,5 @@ class SoN::IR::Node::Phi :isa(SoN::IR::Value) {
         $value->add_consumer($self) if defined $value;
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Phi');

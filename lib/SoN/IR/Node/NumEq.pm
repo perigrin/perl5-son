@@ -10,3 +10,5 @@ class SoN::IR::Node::NumEq :isa(SoN::IR::Node::BinOp) {
     method operation() { 'NumEq' }
     method op_str()    { '==' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::NumEq');

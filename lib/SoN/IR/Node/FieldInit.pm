@@ -17,4 +17,6 @@ class SoN::IR::Node::FieldInit :isa(SoN::IR::Value) {
     }
 }
 
+SoN::XS::overlay('SoN::IR::Node::FieldInit');
+
 1;

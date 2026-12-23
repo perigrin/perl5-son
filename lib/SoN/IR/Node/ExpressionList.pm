@@ -18,3 +18,5 @@ class SoN::IR::Node::ExpressionList :isa(SoN::IR::Value) {
         return ref($first) eq 'ARRAY' ? $first : [];
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::ExpressionList');

@@ -10,3 +10,5 @@ class SoN::IR::Node::StrEq :isa(SoN::IR::Node::BinOp) {
     method operation() { 'StrEq' }
     method op_str()    { 'eq' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::StrEq');

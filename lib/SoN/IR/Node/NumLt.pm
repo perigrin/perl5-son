@@ -10,3 +10,5 @@ class SoN::IR::Node::NumLt :isa(SoN::IR::Node::BinOp) {
     method operation() { 'NumLt' }
     method op_str()    { '<' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::NumLt');

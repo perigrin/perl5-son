@@ -10,3 +10,5 @@ class SoN::IR::Node::And :isa(SoN::IR::Node::BinOp) {
     method operation() { 'And' }
     method op_str()    { '&&' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::And');

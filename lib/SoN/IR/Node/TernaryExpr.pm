@@ -17,3 +17,5 @@ class SoN::IR::Node::TernaryExpr :isa(SoN::IR::Value) {
 
     method operation() { 'TernaryExpr' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::TernaryExpr');

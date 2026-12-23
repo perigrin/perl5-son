@@ -26,3 +26,5 @@ class SoN::IR::Node::ListAssign :isa(SoN::IR::Node) {
     method names()   { return $self->inputs->[0] }
     method init()    { return $self->inputs->[1] }
 }
+
+SoN::XS::overlay('SoN::IR::Node::ListAssign');

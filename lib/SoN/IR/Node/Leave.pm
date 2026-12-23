@@ -14,4 +14,6 @@ class SoN::IR::Node::Leave :isa(SoN::IR::Node) {
     method operation() { 'Leave' }
 }
 
+SoN::XS::overlay('SoN::IR::Node::Leave');
+
 1;

@@ -16,3 +16,5 @@ class SoN::IR::Node::FieldAccess :isa(SoN::IR::Node::Access) {
         return join('|', 'FieldAccess', "field_index=$field_index", "field_stash=$field_stash", $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::FieldAccess');

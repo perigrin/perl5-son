@@ -9,3 +9,5 @@ use SoN::IR::Node;
 class SoN::IR::Node::TryCatch :isa(SoN::IR::Node) {
     method operation() { 'TryCatch' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::TryCatch');

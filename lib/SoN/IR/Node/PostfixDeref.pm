@@ -30,3 +30,5 @@ class SoN::IR::Node::PostfixDeref :isa(SoN::IR::Value) {
         return join('|', 'PostfixDeref', "sigil=$sigil", ($copy ? 'copy' : ()), ( defined $line ? ( 'site', $eval_id // '', $file, $line, $strict ? 'strict' : '', $package // '' ) : () ), $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::PostfixDeref');

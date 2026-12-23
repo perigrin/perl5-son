@@ -10,3 +10,5 @@ class SoN::IR::Node::LeftShift :isa(SoN::IR::Node::BinOp) {
     method operation() { 'LeftShift' }
     method op_str()    { '<<' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::LeftShift');

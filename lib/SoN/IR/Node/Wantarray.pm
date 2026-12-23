@@ -36,3 +36,5 @@ class SoN::IR::Node::Wantarray :isa(SoN::IR::Node::Access) {
         return join('|', 'Wantarray', $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Wantarray');

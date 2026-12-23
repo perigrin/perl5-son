@@ -10,3 +10,5 @@ class SoN::IR::Node::StrLe :isa(SoN::IR::Node::BinOp) {
     method operation() { 'StrLe' }
     method op_str()    { 'le' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::StrLe');

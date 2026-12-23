@@ -10,3 +10,5 @@ class SoN::IR::Node::Concat :isa(SoN::IR::Node::BinOp) {
     method operation() { 'Concat' }
     method op_str()    { '.' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Concat');

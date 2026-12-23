@@ -10,3 +10,5 @@ class SoN::IR::Node::Power :isa(SoN::IR::Node::BinOp) {
     method operation() { 'Power' }
     method op_str()    { '**' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Power');

@@ -10,3 +10,5 @@ class SoN::IR::Node::NumNe :isa(SoN::IR::Node::BinOp) {
     method operation() { 'NumNe' }
     method op_str()    { '!=' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::NumNe');

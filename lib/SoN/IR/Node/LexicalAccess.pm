@@ -84,3 +84,5 @@ class SoN::IR::Node::LexicalAccess :isa(SoN::IR::Node::Access) {
             ($shared ? 'shared' : ()), ($fresh_each_pass ? 'fresh' : ()), $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::LexicalAccess');

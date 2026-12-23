@@ -53,3 +53,5 @@ class SoN::IR::Node::Count :isa(SoN::IR::Node::Access) {
     method operation() { 'Count' }
     method op_str()    { 'count' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Count');

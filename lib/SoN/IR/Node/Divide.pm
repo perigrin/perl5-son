@@ -23,3 +23,5 @@ class SoN::IR::Node::Divide :isa(SoN::IR::Node::BinOp) {
     }
     method op_str()    { '/' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Divide');

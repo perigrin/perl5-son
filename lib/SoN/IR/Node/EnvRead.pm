@@ -18,3 +18,5 @@ class SoN::IR::Node::EnvRead :isa(SoN::IR::Value) {
         return join('|', 'EnvRead', "key=$key", $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::EnvRead');

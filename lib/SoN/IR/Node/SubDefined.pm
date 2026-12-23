@@ -22,3 +22,5 @@ class SoN::IR::Node::SubDefined :isa(SoN::IR::Value) {
             'unless=' . join(',', @$unless), $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::SubDefined');

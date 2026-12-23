@@ -38,3 +38,5 @@ use SoN::IR::Node::UnaryOp;
 class SoN::IR::Node::RegexSubstCount :isa(SoN::IR::Node::UnaryOp) {
     method operation() { 'RegexSubstCount' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::RegexSubstCount');

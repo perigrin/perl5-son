@@ -8,3 +8,5 @@ use SoN::IR::Value;
 
 class SoN::IR::Node::Aggregate :isa(SoN::IR::Value) {
 }
+
+SoN::XS::overlay('SoN::IR::Node::Aggregate');

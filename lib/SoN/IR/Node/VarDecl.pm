@@ -28,3 +28,5 @@ class SoN::IR::Node::VarDecl :isa(SoN::IR::Node) {
     method name()    { return $self->inputs->[0] }
     method init()    { return $self->inputs->[1] }
 }
+
+SoN::XS::overlay('SoN::IR::Node::VarDecl');

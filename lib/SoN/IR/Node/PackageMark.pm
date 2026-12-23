@@ -17,3 +17,5 @@ class SoN::IR::Node::PackageMark :isa(SoN::IR::Node) {
 
     method operation() { 'PackageMark' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::PackageMark');

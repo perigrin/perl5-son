@@ -10,3 +10,5 @@ class SoN::IR::Node::Add :isa(SoN::IR::Node::BinOp) {
     method operation() { 'Add' }
     method op_str()    { '+' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Add');

@@ -23,4 +23,6 @@ class SoN::IR::Node::LocalAlias :isa(SoN::IR::Value) {
     }
 }
 
+SoN::XS::overlay('SoN::IR::Node::LocalAlias');
+
 1;

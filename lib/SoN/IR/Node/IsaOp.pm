@@ -10,3 +10,5 @@ class SoN::IR::Node::IsaOp :isa(SoN::IR::Node::BinOp) {
     method operation() { 'IsaOp' }
     method op_str()    { 'isa' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::IsaOp');

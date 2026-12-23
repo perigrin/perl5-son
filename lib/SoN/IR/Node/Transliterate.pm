@@ -31,3 +31,5 @@ class SoN::IR::Node::Transliterate :isa(SoN::IR::Value) {
             "flags=$flags", $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Transliterate');

@@ -27,3 +27,5 @@ class SoN::IR::Node::CellWrite :isa(SoN::IR::Value) {
             $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::CellWrite');

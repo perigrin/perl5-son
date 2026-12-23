@@ -31,3 +31,5 @@ class SoN::IR::Node::CellParam :isa(SoN::IR::Node::Access) {
             $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::CellParam');

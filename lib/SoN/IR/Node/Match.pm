@@ -20,3 +20,5 @@ class SoN::IR::Node::Match :isa(SoN::IR::Node::BinOp) {
             ( $code_bodies ? "code=" . join(',', @$code_bodies) : () ));
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Match');

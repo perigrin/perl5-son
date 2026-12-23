@@ -19,3 +19,5 @@ class SoN::IR::Node::Chomp :isa(SoN::IR::Value) {
         return join('|', 'Chomp', "kind=$kind", $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Chomp');

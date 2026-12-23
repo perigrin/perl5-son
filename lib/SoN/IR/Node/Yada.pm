@@ -10,3 +10,5 @@ class SoN::IR::Node::Yada :isa(SoN::IR::Node::BinOp) {
     method operation() { 'Yada' }
     method op_str()    { '...' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Yada');

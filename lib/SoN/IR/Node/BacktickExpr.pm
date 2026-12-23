@@ -9,3 +9,5 @@ use SoN::IR::Value;
 class SoN::IR::Node::BacktickExpr :isa(SoN::IR::Value) {
     method operation() { 'BacktickExpr' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::BacktickExpr');

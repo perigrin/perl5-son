@@ -10,3 +10,5 @@ class SoN::IR::Node::NotMatch :isa(SoN::IR::Node::BinOp) {
     method operation() { 'NotMatch' }
     method op_str()    { '!~' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::NotMatch');

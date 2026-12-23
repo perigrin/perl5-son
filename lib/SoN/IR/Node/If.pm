@@ -48,3 +48,5 @@ class SoN::IR::Node::If :isa(SoN::IR::Node) {
         return;
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::If');

@@ -19,3 +19,5 @@ class SoN::IR::Node::ReadOnly :isa(SoN::IR::Value) {
         return join('|', 'ReadOnly', "if_false=$if_false", $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::ReadOnly');

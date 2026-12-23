@@ -21,3 +21,5 @@ class SoN::IR::Node::BitAnd :isa(SoN::IR::Node::BinOp) {
     method operation() { 'BitAnd' }
     method op_str()    { '&' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::BitAnd');

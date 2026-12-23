@@ -3,6 +3,7 @@
 use 5.42.0;
 use utf8;
 use experimental 'class';
+use SoN ();
 no warnings 'experimental::class';
 
 use Scalar::Util qw(blessed);
@@ -677,3 +678,5 @@ sub SoN::IR::NodeFactory::is_statement_node {
     return 1 if $op eq 'VarDecl';
     return exists $SoN::IR::NodeFactory::STATEMENT_EFFECT_OPS{$op} ? 1 : 0;
 }
+
+SoN::XS::overlay('SoN::IR::NodeFactory');

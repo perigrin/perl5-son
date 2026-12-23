@@ -22,3 +22,5 @@ class SoN::IR::Node::Lvalue :isa(SoN::IR::Node::Access) {
         return join('|', 'Lvalue', "kind=$kind", "site=$site", $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Lvalue');

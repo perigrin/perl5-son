@@ -16,4 +16,6 @@ class SoN::IR::Node::NewObject :isa(SoN::IR::Value) {
     }
 }
 
+SoN::XS::overlay('SoN::IR::Node::NewObject');
+
 1;

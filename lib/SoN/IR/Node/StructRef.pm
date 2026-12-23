@@ -10,3 +10,5 @@ use SoN::IR::Value;
 class SoN::IR::Node::StructRef :isa(SoN::IR::Value) {
     method operation() { 'StructRef' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::StructRef');

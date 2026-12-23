@@ -20,3 +20,5 @@ class SoN::IR::Node::Subscript :isa(SoN::IR::Node::Access) {
             $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Subscript');

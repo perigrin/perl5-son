@@ -10,3 +10,5 @@ class SoN::IR::Node::NumGt :isa(SoN::IR::Node::BinOp) {
     method operation() { 'NumGt' }
     method op_str()    { '>' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::NumGt');

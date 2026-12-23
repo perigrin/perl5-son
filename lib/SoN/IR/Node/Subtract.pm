@@ -10,3 +10,5 @@ class SoN::IR::Node::Subtract :isa(SoN::IR::Node::BinOp) {
     method operation() { 'Subtract' }
     method op_str()    { '-' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Subtract');

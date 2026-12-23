@@ -19,3 +19,5 @@ class SoN::IR::Node::BinOp :isa(SoN::IR::Value) {
         die "Subclass must implement op_str()";
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::BinOp');

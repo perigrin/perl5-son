@@ -45,3 +45,5 @@ class SoN::IR::Node::ArrayLiteral :isa(SoN::IR::Node::Aggregate) {
 
     method operation() { 'ArrayLiteral' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::ArrayLiteral');

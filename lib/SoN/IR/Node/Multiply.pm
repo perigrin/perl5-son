@@ -10,3 +10,5 @@ class SoN::IR::Node::Multiply :isa(SoN::IR::Node::BinOp) {
     method operation() { 'Multiply' }
     method op_str()    { '*' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Multiply');

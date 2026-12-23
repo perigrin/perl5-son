@@ -18,3 +18,5 @@ use SoN::IR::Value;
 class SoN::IR::Node::AliasList :isa(SoN::IR::Value) {
     method operation() { 'AliasList' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::AliasList');

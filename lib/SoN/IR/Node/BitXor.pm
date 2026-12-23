@@ -21,3 +21,5 @@ class SoN::IR::Node::BitXor :isa(SoN::IR::Node::BinOp) {
     method operation() { 'BitXor' }
     method op_str()    { '^' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::BitXor');

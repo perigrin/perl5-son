@@ -34,3 +34,5 @@ class SoN::IR::Node::Assign :isa(SoN::IR::Node::BinOp) {
     }
     method op_str()    { '=' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Assign');

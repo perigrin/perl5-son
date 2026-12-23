@@ -27,3 +27,5 @@ use SoN::IR::Node::UnaryOp;
 class SoN::IR::Node::TransliterateCount :isa(SoN::IR::Node::UnaryOp) {
     method operation() { 'TransliterateCount' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::TransliterateCount');

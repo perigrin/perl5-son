@@ -54,4 +54,6 @@ class SoN::IR::Node::Delete :isa(SoN::IR::Value) {
     }
 }
 
+SoN::XS::overlay('SoN::IR::Node::Delete');
+
 1;

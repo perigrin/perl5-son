@@ -48,3 +48,5 @@ class SoN::IR::Node::MakeCell :isa(SoN::IR::Value) {
             $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::MakeCell');

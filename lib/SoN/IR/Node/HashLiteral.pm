@@ -45,3 +45,5 @@ class SoN::IR::Node::HashLiteral :isa(SoN::IR::Node::Aggregate) {
 
     method operation() { 'HashLiteral' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::HashLiteral');

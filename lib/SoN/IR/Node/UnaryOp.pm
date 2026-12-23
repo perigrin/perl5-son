@@ -17,3 +17,5 @@ class SoN::IR::Node::UnaryOp :isa(SoN::IR::Value) {
         die "Subclass must implement op_str()";
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::UnaryOp');

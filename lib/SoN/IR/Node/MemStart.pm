@@ -9,3 +9,5 @@ use SoN::IR::Node;
 class SoN::IR::Node::MemStart :isa(SoN::IR::Node) {
     method operation() { 'MemStart' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::MemStart');

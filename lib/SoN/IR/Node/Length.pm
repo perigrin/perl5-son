@@ -19,3 +19,5 @@ class SoN::IR::Node::Length :isa(SoN::IR::Node::UnaryOp) {
         return join('|', 'Length', ($bytes ? 'bytes' : ()), $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Length');

@@ -10,3 +10,5 @@ class SoN::IR::Node::RefType :isa(SoN::IR::Node::UnaryOp) {
     method operation() { 'RefType' }
     method op_str()    { 'ref' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::RefType');

@@ -3,6 +3,7 @@
 
 use v5.42.0;
 use feature 'class';
+use SoN ();
 no warnings 'experimental::class';
 
 class SoN::IR::Stamp 0.01 {
@@ -249,5 +250,7 @@ class SoN::IR::Stamp 0.01 {
         return SoN::IR::Stamp->new(type => $best_type);
     }
 }
+
+SoN::XS::overlay('SoN::IR::Stamp');
 
 1;

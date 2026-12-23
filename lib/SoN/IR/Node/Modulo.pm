@@ -23,3 +23,5 @@ class SoN::IR::Node::Modulo :isa(SoN::IR::Node::BinOp) {
     }
     method op_str()    { '%' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Modulo');

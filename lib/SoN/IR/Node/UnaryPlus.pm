@@ -10,3 +10,5 @@ class SoN::IR::Node::UnaryPlus :isa(SoN::IR::Node::UnaryOp) {
     method operation() { 'UnaryPlus' }
     method op_str()    { '+' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::UnaryPlus');

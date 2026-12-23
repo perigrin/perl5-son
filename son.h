@@ -108,4 +108,7 @@ void son_place_from(pTHX_ SV *ref, son_place *p);     /* (Safefree p->l) */
 SV  *son_cvs_sv(pTHX_ const son_site *s);
 SV  *son_site_sv(pTHX_ son_site *s);                  /* kept with s */
 
+/* the nodes, their stamps, factory and graphs */
+#include "son_node.h"
+
 #endif

@@ -54,3 +54,5 @@ class SoN::IR::Node::Unwind :isa(SoN::IR::Node) {
     # control_in decoration (set via set_control_in), not through inputs.
     method value() { return $self->inputs->[0] }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Unwind');

@@ -44,3 +44,5 @@ class SoN::IR::Node::EntryDef :isa(SoN::IR::Node::Access) {
             "sigil=$sigil", "symbol=$symbol", $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::EntryDef');

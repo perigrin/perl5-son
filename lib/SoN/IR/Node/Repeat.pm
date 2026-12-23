@@ -10,3 +10,5 @@ class SoN::IR::Node::Repeat :isa(SoN::IR::Node::BinOp) {
     method operation() { 'Repeat' }
     method op_str()    { 'x' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Repeat');

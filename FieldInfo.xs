@@ -167,6 +167,9 @@ MODULE = SoN  PACKAGE = SoN::FieldInfo
 BOOT:
     son_effects_boot(aTHX);
     son_modsets_boot(aTHX);
+    son_stamps_boot(aTHX);
+    son_nodes_boot(aTHX);
+    son_graphs_boot(aTHX);
 
 PROTOTYPES: DISABLE
 

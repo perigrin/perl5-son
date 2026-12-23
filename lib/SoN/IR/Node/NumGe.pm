@@ -10,3 +10,5 @@ class SoN::IR::Node::NumGe :isa(SoN::IR::Node::BinOp) {
     method operation() { 'NumGe' }
     method op_str()    { '>=' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::NumGe');

@@ -28,4 +28,6 @@ class SoN::IR::Node::ElemRestore :isa(SoN::IR::Value) {
     }
 }
 
+SoN::XS::overlay('SoN::IR::Node::ElemRestore');
+
 1;

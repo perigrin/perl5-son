@@ -30,3 +30,5 @@ class SoN::IR::Node::ArgsSource :isa(SoN::IR::Node::Access) {
         return join('|', 'ArgsSource', $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::ArgsSource');

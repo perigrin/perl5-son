@@ -132,4 +132,6 @@ class SoN::IR::Value :isa(SoN::IR::Node) {
     # that is an honest gap or an omission.
 }
 
+SoN::XS::overlay('SoN::IR::Value');
+
 1;

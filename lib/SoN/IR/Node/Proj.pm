@@ -15,3 +15,5 @@ class SoN::IR::Node::Proj :isa(SoN::IR::Node) {
         return join('|', 'Proj', "index=$index", $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Proj');

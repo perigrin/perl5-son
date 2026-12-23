@@ -64,3 +64,5 @@ class SoN::IR::Node::Parameter :isa(SoN::IR::Node::Access) {
             "default_when=$default_when", $self->_serialize_inputs() );
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Parameter');

@@ -3,6 +3,7 @@
 use 5.42.0;
 use utf8;
 use experimental 'class';
+use SoN ();
 no warnings 'experimental::class';
 
 class SoN::IR::Graph {
@@ -327,3 +328,5 @@ class SoN::IR::Graph {
         return [ grep { $_->operation ne 'Phi' || $_->resolved == $_ } @order ];
     }
 }
+
+SoN::XS::overlay('SoN::IR::Graph');

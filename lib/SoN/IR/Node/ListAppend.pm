@@ -43,3 +43,5 @@ class SoN::IR::Node::ListAppend :isa(SoN::IR::Value) {
             $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::ListAppend');

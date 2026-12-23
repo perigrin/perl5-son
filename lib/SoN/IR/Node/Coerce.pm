@@ -28,3 +28,5 @@ class SoN::IR::Node::Coerce :isa(SoN::IR::Value) {
             $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Coerce');

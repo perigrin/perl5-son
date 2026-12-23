@@ -10,3 +10,5 @@ class SoN::IR::Node::NumCmp :isa(SoN::IR::Node::BinOp) {
     method operation() { 'NumCmp' }
     method op_str()    { '<=>' }
 }
+
+SoN::XS::overlay('SoN::IR::Node::NumCmp');

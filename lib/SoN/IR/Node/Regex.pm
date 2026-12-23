@@ -17,3 +17,5 @@ class SoN::IR::Node::Regex :isa(SoN::IR::Value) {
             ( $code_bodies ? "code=" . join(',', @$code_bodies) : () ), $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::Regex');

@@ -3,6 +3,7 @@
 use 5.42.0;
 use utf8;
 use experimental 'class';
+use SoN ();
 
 class SoN::IR::Node {
 
@@ -193,3 +194,5 @@ class SoN::IR::Node {
         return;
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node');

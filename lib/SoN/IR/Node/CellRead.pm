@@ -21,3 +21,5 @@ class SoN::IR::Node::CellRead :isa(SoN::IR::Node::Access) {
         return join('|', 'CellRead', $self->_serialize_inputs());
     }
 }
+
+SoN::XS::overlay('SoN::IR::Node::CellRead');
