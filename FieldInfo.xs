@@ -1,9 +1,10 @@
 /* ABOUTME: Thin XS exposing PadnameFIELDINFO for feature class field metadata. */
-/* ABOUTME: Provides is_field() and field_info() that B:: does not expose. */
+/* ABOUTME: Provides is_field() and field_info() that B:: does not expose, and the glue for
+ * ABOUTME: the producer's C: SoN::XS::PKG::name stands in for the Perl sub PKG::name. */
 
-#include "EXTERN.h"
-#include "perl.h"
-#include "XSUB.h"
+#include "son.h"
+
+typedef OP SonOp;    /* (an OP* the typemap takes from a B::OP; B's own typemap says OP*) */
 
 /* Peephole-optimizer suppression. B::SoN reads the optree, and the peephole
  * pass fuses element access (aelemfast / multideref), list-intro (padrange),
@@ -161,6 +162,9 @@ class_stash(pTHX_ SV *ref)
 }
 
 MODULE = SoN  PACKAGE = SoN::FieldInfo
+
+BOOT:
+    son_effects_boot(aTHX);
 
 PROTOTYPES: DISABLE
 
@@ -463,3 +467,109 @@ exit_now(status)
     int status
     CODE:
         _exit(status);
+
+MODULE = SoN  PACKAGE = SoN::XS::B::SoN::EffectTable
+
+PROTOTYPES: DISABLE
+
+# The builtins' facts, by name.
+int
+known(name)
+    SV *name
+    ALIAS:
+        faults             = 1
+        writes             = 2
+        reads_at_version   = 3
+        is_version         = 4
+        reads_its_operands = 5
+    CODE:
+        const son_effect *e = son_effect_named(aTHX_ name);
+        switch (ix) {
+        case 0:  RETVAL = son_effect_known(e); break;
+        case 1:  RETVAL = e->faults; break;
+        case 2:  RETVAL = son_effect_writes(e); break;
+        case 3:  RETVAL = e->reads == SON_READS_OBJECT_CLASS; break;
+        case 4:  RETVAL = e->own_version || e->version; break;
+        default: RETVAL = e->reads_its_operands; break;
+        }
+    OUTPUT:
+        RETVAL
+
+int
+on_chain(name, ...)
+    SV *name
+    CODE:
+        bool lvalue = FALSE;
+        for (I32 i = 1; i + 1 < items; i += 2)
+            if (strEQ(SvPV_nolen(ST(i)), "lvalue"))
+                lvalue = SvTRUE(ST(i + 1));
+        RETVAL = son_effect_on_chain(son_effect_named(aTHX_ name), lvalue);
+    OUTPUT:
+        RETVAL
+
+const char *
+reads_state(name)
+    SV *name
+    ALIAS:
+        stores_operands = 1
+    CODE:
+        const son_effect *e = son_effect_named(aTHX_ name);
+        RETVAL = ix ? son_operands_name(e->stores_operands) : son_reads_name(e->reads);
+    OUTPUT:
+        RETVAL
+
+SV *
+effect(name)
+    SV *name
+    CODE:
+        const son_effect *e = son_effect_named(aTHX_ name);
+        if (!e->row)
+            XSRETURN_UNDEF;
+        HV *row = newHV();
+        if (e->writes)  (void)hv_stores(row, "writes", newSViv(1));
+        if (e->version) (void)hv_stores(row, "version", newSViv(1));
+        if (e->faults)  (void)hv_stores(row, "faults", newSViv(1));
+        if (e->reads)   (void)hv_stores(row, "reads", newSVpv(son_reads_name(e->reads), 0));
+        RETVAL = newRV_noinc((SV *)row);
+    OUTPUT:
+        RETVAL
+
+void
+names()
+    PPCODE:
+        AV *names = son_effect_names(aTHX);
+        SSize_t n = av_count(names);
+        EXTEND(SP, n);
+        for (SSize_t i = 0; i < n; i++)
+            PUSHs(sv_mortalcopy(AvARRAY(names)[i]));
+
+int
+format_stores(format)
+    SV *format
+    CODE:
+        STRLEN len;
+        const char *s = SvPV(format, len);
+        RETVAL = son_format_stores(s, len);
+    OUTPUT:
+        RETVAL
+
+# What an op stores into or pushes.
+int
+replaces_first(op)
+    SonOp *op
+    ALIAS:
+        pushes_new_value  = 1
+        may_push_readonly = 2
+    CODE:
+        RETVAL = ix == 0 ? son_replaces_first(op) : ix == 1 ? son_pushes_new_value(op) : son_may_push_readonly(op);
+    OUTPUT:
+        RETVAL
+
+void
+bound_target(op)
+    SonOp *op
+    ALIAS:
+        subst_r_target = 1
+    PPCODE:
+        OP *t = ix ? son_subst_r_target(op) : son_bound_target(op);
+        PUSHs(t ? son_b_op(aTHX_ t) : &PL_sv_undef);

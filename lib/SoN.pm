@@ -10,6 +10,24 @@ our $VERSION = '0.01';
 require XSLoader;
 XSLoader::load('SoN', $VERSION);
 
+# THE PRODUCER IS MOVING TO C, a sub at a time. SoN::XS::PKG::name (C) stands
+# in for PKG::name (Perl) and must answer as it does: the Perl sub is the
+# answer key, kept in %SoN::XS::PERL. SON_PP=1 runs the Perl producer whole.
+# Each module calls this once its own subs are compiled.
+our %PERL;    # "PKG::name" -> the Perl sub replaced
+*SoN::XS::PERL = \%PERL;
+
+sub SoN::XS::overlay ($package) {
+    return if $ENV{SON_PP};
+    no strict 'refs';
+    no warnings 'redefine';
+    for my $name ( sort grep { defined &{"SoN::XS::${package}::$_"} } keys %{"SoN::XS::${package}::"} ) {
+        $PERL{"${package}::$name"} = \&{"${package}::$name"};
+        *{"${package}::$name"} = \&{"SoN::XS::${package}::$name"};
+    }
+    return;
+}
+
 1;
 
 __END__

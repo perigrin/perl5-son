@@ -1,7 +1,8 @@
 # ABOUTME: Build script for the SoN distribution.
-# ABOUTME: Uses ExtUtils::MakeMaker to handle XS compilation for FieldInfo.xs.
+# ABOUTME: Uses ExtUtils::MakeMaker to compile FieldInfo.xs and the producer's C, son_*.c.
 
 use v5.42.0;
+use Config;
 use ExtUtils::MakeMaker;
 
 WriteMakefile(
@@ -18,7 +19,9 @@ WriteMakefile(
         'Test2::V0' => '0',
     },
     XS               => { 'FieldInfo.xs' => 'FieldInfo.c' },
-    OBJECT           => 'FieldInfo$(OBJ_EXT)',
+    OBJECT           => join( ' ', map { s/\.\w+\z/\$(OBJ_EXT)/r } 'FieldInfo.xs', sort glob 'son_*.c' ),
+    depend           => { '$(OBJECT)' => 'son.h' },
+    CCFLAGS          => "$Config{ccflags} -Wall -Werror=implicit-function-declaration",
     META_MERGE       => {
         'meta-spec' => { version => 2 },
         resources   => {

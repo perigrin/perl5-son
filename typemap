@@ -1,0 +1,6 @@
+SonOp *	T_SON_OP
+
+INPUT
+T_SON_OP
+	if (!($var = son_op(aTHX_ $arg)))
+	    croak(\"${\($ALIAS ? "%s" : $pname)}: not an op\"${\($ALIAS ? ", GvNAME(CvGV(cv))" : "")})

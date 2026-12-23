@@ -6,6 +6,8 @@ use utf8;
 
 package B::SoN::EffectTable;
 
+use SoN ();
+
 # ONE TABLE, WHERE THERE WERE EIGHT. The audit of 2026-11-19 (REPORT.md 2.3):
 # "Builtins are decided one at a time with no effect table in the producer."
 # SoN::FromOptree held seven sets (%GLOBAL_STATE_BUILTIN, %HANDLE_MEMORY_BUILTIN,
@@ -357,5 +359,7 @@ sub may_push_readonly ($op) {
 
 # names() -> every builtin with a row, sorted (for the tests).
 sub names () { return sort keys %ROW }
+
+SoN::XS::overlay(__PACKAGE__);
 
 1;
