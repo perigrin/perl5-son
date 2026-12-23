@@ -42,6 +42,61 @@ son_start(OP *o)
     return o;
 }
 
+/* A FILE'S MAIN LINE, KEPT. perl runs a required file once and frees its ops
+ * as it leaves (leaveeval, or a `return` at the top of the file, which calls
+ * pp_leaveeval itself). Each is wrapped: a reference to the ops and the CV is
+ * taken first, and the CV given its root and start, which perl leaves unset on
+ * a file's. An op copies its function from PL_ppaddr as it is made, so only
+ * files compiled after keep() are kept. */
+static Perl_ppaddr_t son_real_leaveeval = NULL;
+static Perl_ppaddr_t son_real_return = NULL;
+static AV *son_kept = NULL;
+
+static OP *
+son_keep_file(pTHX_ Perl_ppaddr_t real)
+{
+    I32 i = cxstack_ix, sub;
+    CV *cv;
+    OP *root, *up, *next;
+    AV *one, *pad;
+    PADOFFSET ix;
+
+    while (i >= 0 && CxTYPE(&cxstack[i]) != CXt_EVAL && CxTYPE(&cxstack[i]) != CXt_SUB
+           && CxTYPE(&cxstack[i]) != CXt_FORMAT)
+        i--;
+    if (i < 0 || CxTYPE(&cxstack[i]) != CXt_EVAL || CxOLD_OP_TYPE(&cxstack[i]) != OP_REQUIRE)
+        return real(aTHX);
+
+    cv = cxstack[i].blk_eval.cv;
+    /* (not PL_eval_root: a call_sv under it may have pointed that at its own) */
+    for (root = PL_op; (up = op_parent(root)); )
+        root = up;
+    one = newAV();
+    av_push(one, newSVpv(CopFILE(PL_curcop), 0));
+    av_push(one, newRV_inc((SV *)cv));
+    /* the variables as the file has them: leaving, perl gives its pad a new
+     * one for each a sub captured */
+    pad = newAV();
+    for (ix = 0; ix <= (PADOFFSET)PadMAX(PL_comppad); ix++)
+        av_push(pad, newSVuv(PTR2UV(PL_curpad[ix])));
+    av_push(one, newRV_noinc((SV *)pad));
+    for (sub = i - 1; sub >= 0 && CxTYPE(&cxstack[sub]) != CXt_SUB; sub--)
+        ;
+    av_push(one, sub >= 0 ? newRV_inc((SV *)cxstack[sub].blk_sub.cv) : newSV(0));
+
+    OP_REFCNT_LOCK;
+    (void)OpREFCNT_inc(root);
+    OP_REFCNT_UNLOCK;
+    next = real(aTHX);
+    CvROOT(cv)  = root;
+    CvSTART(cv) = son_start(root);
+    av_push(son_kept, newRV_noinc((SV *)one));
+    return next;
+}
+
+static OP *son_leaveeval(pTHX) { return son_keep_file(aTHX_ son_real_leaveeval); }
+static OP *son_return(pTHX)    { return son_keep_file(aTHX_ son_real_return); }
+
 /* Extract PADNAME* from a B::PADNAME object (an RV to an IV holding the ptr) */
 static PADNAME *
 extract_padname(pTHX_ SV *sv)
@@ -199,6 +254,35 @@ restore_peep()
         if (son_orig_rpeepp) {
             PL_rpeepp = son_orig_rpeepp;
             son_orig_rpeepp = NULL;
+        }
+
+MODULE = SoN  PACKAGE = SoN::FileMain
+
+PROTOTYPES: DISABLE
+
+# Keep the main line of each file required from here on.
+void
+keep()
+    CODE:
+        if (!son_kept) {
+            son_kept = newAV();
+            son_real_leaveeval = PL_ppaddr[OP_LEAVEEVAL];
+            son_real_return    = PL_ppaddr[OP_RETURN];
+            PL_ppaddr[OP_LEAVEEVAL] = son_leaveeval;
+            PL_ppaddr[OP_RETURN]    = son_return;
+        }
+
+# Each file kept, in the order it finished: [ its name, its CV, the address of
+# the variable in each slot of its pad, the CV whose `require` loaded it (a
+# `use`'s BEGIN block) or undef ].
+void
+kept()
+    PPCODE:
+        if (son_kept) {
+            SSize_t n = av_count(son_kept);
+            EXTEND(SP, n);
+            for (SSize_t i = 0; i < n; i++)
+                PUSHs(sv_mortalcopy(*av_fetch(son_kept, i, 0)));
         }
 
 MODULE = SoN  PACKAGE = SoN::ForkServer
