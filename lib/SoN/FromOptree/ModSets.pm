@@ -938,24 +938,36 @@ sub summary ($cv) {
         $CV_OF{$$c} = $c;
         for my $s ( _direct($c)->{sites}->@* ) { push @todo, ( $s->{cvs} // [] )->@* }
     }
-    my %sum = map { $_ => $SUMMARY{$_} } grep { $SUMMARY{$_} } map { $$_ } values %CV_OF;
-    my %set = map { $_ => {} } keys %reach;
-    my $changed = 1;
-    while ($changed) {
-        $changed = 0;
-        for my $a ( sort keys %reach ) {
-            my $c = $CV_OF{$a};
-            my $d = _direct($c);
-            my @new = ( $d->{effects}->@*, map { _site_effects( $c, $_, \%sum ) } $d->{sites}->@* );
-            for my $e (@new) {
-                next if $set{$a}{ _ekey($e) };
-                $set{$a}{ _ekey($e) } = $e;
-                $changed = 1;
+    # Each effect goes once from a sub to each caller of it, in that caller's
+    # terms (_site_effects), until none is new.
+    my ( %set, %callers, @new );
+    my $add = sub ( $a, $k, $e ) {
+        return if exists $set{$a}{$k};
+        $set{$a}{$k} = $e;
+        push @new, [ $a, $k, $e ];
+    };
+    my $hand_on = sub ( $call, $k, $e ) {
+        my ( $a, $site ) = @$call;
+        return $add->( $a, $k, $e ) if $e->{loc} ne 'P';
+        return if $call->[2]++;    # (what it stores through @_: once a call)
+        $add->( $a, _ekey($_), $_ )
+            for ( map { _target_effects( $CV_OF{$a}, $_, 'elems' ) } ( $site->{args} // [] )->@* ), $site->{shares} ? _effect('P') : ();
+    };
+    for my $a ( sort keys %reach ) {
+        my $d = _direct( $CV_OF{$a} );
+        $set{$a} = {};
+        $add->( $a, _ekey($_), $_ ) for $d->{effects}->@*;
+        for my $site ( $d->{sites}->@* ) {
+            if ( $site->{unknown} ) { my $u = _effect('U'); $add->( $a, _ekey($u), $u ); next }
+            my $call = [ $a, $site, 0 ];
+            for my $c ( $site->{cvs}->@* ) {
+                if ( $SUMMARY{$$c} ) { $hand_on->( $call, _ekey($_), $_ ) for $SUMMARY{$$c}->@* }
+                else                 { push $callers{$$c}->@*, $call }
             }
-            $sum{$a} = [ map { $set{$a}{$_} } sort keys $set{$a}->%* ];
         }
     }
-    $SUMMARY{$_} = $sum{$_} for keys %reach;
+    while ( my $n = shift @new ) { $hand_on->( $_, $n->@[ 1, 2 ] ) for ( $callers{ $n->[0] } // [] )->@* }
+    for my $a ( keys %reach ) { $SUMMARY{$a} = [ map { $set{$a}{$_} } sort keys $set{$a}->%* ] }
     return $SUMMARY{$$cv};
 }
 

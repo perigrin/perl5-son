@@ -54,6 +54,7 @@ class SoN::IR::Graph {
     # re-point a statement at the wrong side effect.
     method merge($node) {
         return unless defined $node && blessed($node);
+        $self->edges_changed;
         # Per-call ids are bare "Op#N" tokens; content-hash ids are
         # pipe-joined ("Op|...") and can END in an embedded per-call input
         # id ("LexicalAccess|...|VarDecl#3"), so the suffix alone is not enough.
@@ -130,14 +131,20 @@ class SoN::IR::Graph {
         return \@r;
     }
 
-    # Node lists kept (graph address => list) by a caller that sets this to a
-    # hash while only stamps change, no edges: B::SoN's typing passes. Whoever
-    # changes an edge empties it.
+    # Node lists kept (graph address => [ graph, list ]) by a caller that sets
+    # this to a hash: B::SoN's passes over finished graphs. Whoever changes an
+    # edge drops that graph's (edges_changed). (The graph is held so that its
+    # address names no other.)
     our $KEPT;
 
     method nodes() {
-        return $KEPT ? $KEPT->{ builtin::refaddr($self) } //= $self->_list_nodes : $self->_list_nodes;
+        return $self->_list_nodes unless $KEPT;
+        my $kept = $KEPT->{ builtin::refaddr($self) } //= [ $self, $self->_list_nodes ];
+        return $kept->[1];
     }
+
+    # an edge of this graph changed: its kept list is no longer its nodes
+    method edges_changed() { delete $KEPT->{ builtin::refaddr($self) } if $KEPT; return }
 
     method _list_nodes() {
         # Returns a topologically-sorted list of nodes in this graph.

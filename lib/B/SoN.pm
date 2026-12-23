@@ -405,6 +405,7 @@ sub _translate_program {
     my ($filter) = @_;
     local $SoN::FromOptree::FILE_SHARED = {};
     my ( $graphs, $classes ) = _discover_and_translate($filter);
+    local $SoN::IR::Graph::KEPT = {};    # (what is left only reads them)
     # OPERATOR OVERLOADING BY METHOD NAME rides with its class (audit 8 R25,
     # docs/research/2026-12-05-wire-overload-by-method-name.md): the table, and
     # the walk made `+ - *` of what may be an object an overload_binop. A key
@@ -1021,6 +1022,7 @@ sub _discover_and_translate {
     # refused `sub {...}->()` (its entersub is reached through a null) and
     # `$SIG{__WARN__} = sub {...}` (an Assign that DOES consume the AnonSub).
     # Whether a node is referenced is a fact about the finished graph.
+    local $SoN::IR::Graph::KEPT = {};    # (the graphs are finished: each pass below says what it changes)
     _refuse_orphan_anon_bodies( \%graphs );
 
     _resolve_deferred_stamps( \%graphs, \%classes );
@@ -1229,8 +1231,8 @@ sub _resolve_deferred_stamps {
     # line, instead of needing a second path to type it.
     _readers_read_fields( $graphs, $classes );
 
-    # (from here only _insert_type_coercions changes an edge, and it empties this)
-    local $SoN::IR::Graph::KEPT = {};
+    # (from here only _insert_type_coercions changes an edge)
+    $SoN::IR::Graph::KEPT = {};
 
     # TO A FIXPOINT, because the passes FEED EACH OTHER and no hand-ordering
     # resolves that. Measured: backward inference types `$x` in
@@ -1950,8 +1952,8 @@ sub _insert_type_coercions {
                 $restamp{$gname}{ $node->id } = $node;
             }
         }
+        $graph->edges_changed if $restamp{$gname};
     }
-    $SoN::IR::Graph::KEPT = {} if $inserted && $SoN::IR::Graph::KEPT;
 
     # RE-DERIVE WHAT THE OLD OPERAND DECIDED. A node's stamp was computed while
     # the graph was built, from the operand that is no longer there -- so a node
