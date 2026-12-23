@@ -1,5 +1,5 @@
-# ABOUTME: A string eval shares its frame and can write any lexical in scope unseen: it refuses
-# ABOUTME: whenever one is, unless its code is known here and compiled over them (the program's).
+# ABOUTME: A string eval shares its frame and can write any lexical in scope: known code is compiled
+# ABOUTME: over those it names; made at run time, it may name all (t/wire-an-eval-of-run-time-code-...).
 
 use v5.42.0;
 use Test2::V0;
@@ -27,9 +27,7 @@ sub produce ($src) {
     return (eval { JSON::PP->new->decode($j) }, $err);
 }
 
-my $GAP = qr/GAP: a string eval of code made at run time, with a lexical in scope/;
-
-sub refuses ($src, $name, $why = $GAP) {
+sub refuses ($src, $name, $why) {
     my ($data, $err) = produce($src);
     like $err, $why, "$name: refuses, naming why";
 }
@@ -61,12 +59,12 @@ refuses(q{sub f { my @a = (1); eval q{push @a, 2}; return scalar @a } print f(),
     'an eval pushing onto a lexical array', $IN_SUB);
 refuses(q{my $i = 0; sub f { $i; eval q{$i = 1} } f(); print "i=$i\n";},
     'an eval writing a lexical the sub closes over', $IN_SUB);
-refuses(q{my $i = 0; my $c = '$i' . ($ENV{NO_SUCH_VAR} // ' = 1'); eval $c; print "i=$i\n";},
+round_trips(q{my $i = 0; my $c = '$i' . ($ENV{NO_SUCH_VAR} // ' = 1'); eval $c; print "i=$i\n";},
     'an eval of a computed string');
-refuses(q{sub f { my $i = 0; my $c = $_[0]; eval $c; return $i } print f('$i = 1'), "\n";},
+round_trips(q{sub f { my $i = 0; my $c = $_[0]; eval $c; return $i } print f('$i = 1'), "\n";},
     'an eval of a string a sub is handed');
 
-# NO LEXICAL, NOTHING TO HIDE: the eval stays lowered, as do package variables
+# With no lexical the eval is lowered as it was, as are the package variables
 # it writes (the program-wide demotion already treats them as written).
 round_trips(q{sub h { return eval "1+1" } print h(), "\n";},
     'an eval with no lexical in scope still lowers');

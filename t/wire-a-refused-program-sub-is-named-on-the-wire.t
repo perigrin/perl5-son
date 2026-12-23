@@ -14,13 +14,13 @@ my $dir = tempdir(CLEANUP => 1);
 # gives.
 my $f = "$dir/g.pl";
 open my $fh, '>', $f or die $!;
-print $fh q{package C; sub get { my $x = 7; my $y = eval $_[1]; $y } package main; print C->get('$x'), "\n";};
+print $fh q{package C; sub get { my $x = 7; my $y = eval q{$x}; $y } package main; print C->get('$x'), "\n";};
 close $fh;
 my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
 my $err  = do { local ( @ARGV, $/ ) = "$dir/err"; <> };
 my $wire = JSON::PP->new->decode($json);
 ok !exists $wire->{methods}{'C::get'}, 'C::get is not on the wire';
-like $wire->{refused}{'C::get'}, qr/\AGAP: a string eval of code made at run time/, 'it is in `refused`, by its GAP';
+like $wire->{refused}{'C::get'}, qr/\AGAP: a string eval of code known here, inside a sub/, 'it is in `refused`, by its GAP';
 like $err, qr/B::SoN: skipped C::get: GAP:/, 'and still said on stderr';
 
 done_testing;

@@ -107,8 +107,6 @@ refuses(q{my $i = 0; eval q{warn "w\n"}; print "x\n";},
     'a warn in the string', qr/GAP: a string eval .*holding a warn/);
 refuses(q{sub f { my $i = 1; eval q{$i = shift}; $i } print f(5), "\n";},
     'a string eval inside a sub', qr/GAP: a string eval .*inside a sub/);
-refuses(q{my $n = $ENV{X} // 2; my $r = eval "$n + 1"; print "$r\n";},
-    'a string built at run time (pvm 291)', qr/GAP: a string eval of code made at run time/);
 refuses(q{my $i = 0; for my $k (1, 2) { eval q{$i = $i + $k} } print "$i\n";},
     'a string eval in a loop', qr/GAP: a string eval .*loop/);
 # A NAME THE FILE DECLARES TWICE: the body is matched to the slot in scope,
@@ -130,7 +128,7 @@ refuses(q{use warnings; my $x = 1; my $r = eval q{$x + 1}; print "$r\n";},
     'an eval where warnings are on', qr/GAP: a string eval .*warnings are on/);
 refuses(q{my @a = (1, 2); eval q{push @a, 3}; print "@a\n";},
     'a string naming a lexical array', qr/GAP: a string eval .*naming the lexical array or hash \@a/);
-refuses(q{my $c = q{3*4}; $c = q{1+1}; my $r = eval $c; print "$r\n";},
-    'a lexical written twice is no constant', qr/GAP: a string eval of code made at run time/);
+round_trips(q{my $c = q{3*4}; $c = q{1+1}; my $r = eval $c; print "$r\n";},
+    'a lexical written twice is no constant: run-time code');
 
 done_testing;

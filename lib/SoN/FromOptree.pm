@@ -3486,7 +3486,41 @@ class SoN::FromOptree 0.01 {
             next unless $o->flags & 4;    # OPf_KIDS
             for (my $k = $o->first; ref($k) && $$k; $k = $k->sibling) { push @q, $k }
         }
+        # RUN-TIME CODE, in the file or a sub of it, sees the file's lexicals
+        # through its sub's outside: any of them, named in that sub or not.
+        if ( _evals_run_time_code( _main_cv(), _main_root() ) || grep { _evals_run_time_code($_) } ( $subs->{ ${ _main_cv() } } // [] )->@* ) {
+            $shared{$_} = 1 for _own_lexicals( _main_cv() );
+        }
         return \%shared;
+    }
+
+    # _evals_run_time_code($cv, $root) -> true when $cv, or a closure or lexical
+    # sub made in it, evals a string whose code is not known here.
+    sub _evals_run_time_code ( $cv, $root = eval { $cv->ROOT } ) {
+        if ( $root && $$root ) {
+            for my $op ( _ops_named( $root, qw(entereval anoncode) ) ) {
+                if ( $op->name eq 'anoncode' ) { my $b = _anoncode_cv( $cv, $op ); return 1 if $b && _evals_run_time_code($b); next }
+                my $known = 1;
+                eval { $known = _const_eval( $cv, $op ) || defined _eval_code_string( $cv, $op ); 1 };    # (one refused is known)
+                return 1 unless $known;
+            }
+        }
+        my $names = eval { $cv->PADLIST->ARRAYelt(0) } or return 0;
+        for my $pn ( grep { ref($_) eq 'B::PADNAME' && ( $_->PV // '' ) =~ /\A&./ } $names->ARRAY ) {
+            my $proto = eval { $pn->PROTOCV };
+            return 1 if ref($proto) eq 'B::CV' && _evals_run_time_code($proto);
+        }
+        return 0;
+    }
+
+    # _own_lexicals($cv) -> the pad indexes of the variables $cv itself declares.
+    sub _own_lexicals ($cv) {
+        my $names = eval { $cv->PADLIST->ARRAYelt(0) } or return ();
+        return grep {
+            my $pn = $names->ARRAYelt($_);
+            ref($pn) eq 'B::PADNAME' && ( $pn->PV // '' ) =~ /\A[\$\@%]\w/
+                && !( $pn->FLAGS & ( B::PADNAMEf_OUTER() | B::PADNAMEf_FIELD() | B::PADNAMEf_OUR() ) );
+        } 1 .. $names->MAX;
     }
 
     # _captured_own_aggregates($cv) -> the pad indexes of $cv's own arrays
@@ -3538,6 +3572,7 @@ class SoN::FromOptree 0.01 {
         return () unless $root && $$root;
         my $names = eval { $cv->PADLIST->ARRAYelt(0) } or return ();
         my %own = map { $_ => 1 } _sort_block_aggregates($cv, $root, 1);   # (and the scalars its sort blocks only read)
+        if ( _evals_run_time_code( $cv, $root ) ) { $own{$_} = 1 for _own_lexicals($cv) }    # (and all that run-time code may name)
         for my $op (_ops_named($root, 'anoncode')) {
             for my $cap (_anoncode_capture_info($cv, $op)) {
                 my $i  = $cap->{outer_idx} or next;
@@ -9353,7 +9388,7 @@ class SoN::FromOptree 0.01 {
         if ($name eq 'entereval' && ( my $ev = _const_eval($cv, $op) )) {
             return _lower_const_eval($op, $sim, $factory, $ctx, $ev);
         }
-        _refuse_unseen_lexical_access($cv, $op, $name);
+        _refuse_renamed_in_eval($cv, $op) if $name eq 'entereval';
         _refuse_tie_of_a_stored_lexical($cv, $op) if $name eq 'tie';
 
         # chomp AND chop MUTATE IN PLACE, so the graph must record the store.
@@ -30960,22 +30995,36 @@ class SoN::FromOptree 0.01 {
     # sub's through its GV, or a lexical sub's (`my sub f`, called through a
     # padcv) through _anoncode_cv. undef for a coderef call or a name with no
     # body -- the caller then assumes the worst.
-    # _refuse_unseen_lexical_access($cv, $op, $name) -- dies with a GAP where
-    # code outside the graph can read or write this frame's lexicals.
-    #
-    # A STRING EVAL SHARES ITS FRAME. `my $i = 0; eval q{$i = 1}; print $i`
-    # printed 1 in perl and 0 emitted: the eval wrote $i with no store in the
-    # graph, so the read after it took the binding from before. Any lexical
-    # in the pad counts -- the sub's own, an `our` alias, one it closes over --
-    # since a computed string can name any of them. Package variables are
-    # already demoted for every eval, and an eval with no lexical stays.
-    # (PadWalker does the same from a call, but it is XS: the call says xs
-    # and a backend refuses it there.)
-    #
-    # ONE SITE ON PURPOSE: these are where compiled code would hand off to a
-    # runtime, with the scope bindings here as the state to write back.
-    # ponytail: every pad name counts, not only those in scope at the eval;
-    # narrow to the eval's cop range if a real program needs it.
+    # _refuse_renamed_in_eval($cv, $op) -- RUN-TIME CODE NAMES VARIABLES AS THE
+    # PROGRAM DOES. All it may name are in memory, by name (_evals_run_time_code),
+    # but of two of one name the second is spelled apart (`n__2`), and the wire
+    # does not say which one an eval's `$n` is. Refused by name where it is that one.
+    sub _refuse_renamed_in_eval ($cv, $op) {
+        my $main = _main_cv();
+        my %seen;
+        my $names = $cv->PADLIST->ARRAYelt(0);
+        my @renamed = grep { defined $PAD_SYMBOL{$_} || defined $SHARED_SYMBOL{$_} } _own_lexicals($cv);
+        if (@renamed) {
+            my $seq = ( _cop_before($op) or die "GAP: a string eval of code made at run time, with no statement found around it, is not yet lowered\n" )->cop_seq;
+            my %latest;
+            for my $i ( _own_lexicals($cv) ) {
+                my $pn = $names->ARRAYelt($i);
+                $latest{ $pn->PV } = $i if $seq > $pn->COP_SEQ_RANGE_LOW && $seq <= $pn->COP_SEQ_RANGE_HIGH;
+            }
+            my %is = map { $_ => 1 } @renamed;
+            $seen{$_} = 1 for grep { $is{ $latest{$_} } } keys %latest;
+        }
+        # (in a sub: any two of one name in the file)
+        if ( $$cv != $$main ) {
+            my ( $file, %n ) = $main->PADLIST->ARRAYelt(0);
+            $n{ $file->ARRAYelt($_)->PV }++ for _own_lexicals($main);
+            $seen{$_} = 1 for grep { $n{$_} > 1 } keys %n;
+        }
+        my ($which) = sort keys %seen or return;
+        die "GAP: a string eval of code made at run time, where $which is one of two variables of that name,"
+          . " is not yet lowered -- the wire does not say which it names\n";
+    }
+
     # _fold_string_eval($sim, $factory) -> the value of the string eval whose
     # code is on top of the stack, folded at compile time, or undef: its code is
     # one of a few strings known here (_known_strings), each a pure
@@ -31415,17 +31464,6 @@ class SoN::FromOptree 0.01 {
             return "a $n";
         }
         return undef;
-    }
-
-    sub _refuse_unseen_lexical_access ($cv, $op, $name) {
-        if ($name eq 'entereval') {
-            my $names = eval { $cv->PADLIST->ARRAYelt(0) } or return;
-            my ($seen) = grep { ref($_) eq 'B::PADNAME' && ($_->PV // '') =~ /\A[\$\@%]/ }
-                $names->ARRAY;
-            die "GAP: a string eval of code made at run time, with a lexical in scope (" . $seen->PV
-              . "), can read or write it unseen by the graph\n" if $seen;
-        }
-        return;
     }
 
     # _call_may_return_alias($cv, $entersub) -> true when the call's value

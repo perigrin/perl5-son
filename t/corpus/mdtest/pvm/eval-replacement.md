@@ -65,14 +65,14 @@ main::__PROGRAM__: {start: 0, returns: [15], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2, ~, true], # 3
   [Constant, {const_type: string, value: abc}, ~, ~, Str], # 4
   [Assign, ~, [3, 4], 0, Str, 2, true], # 5
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 5], # 6
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 5, ~, true], # 6
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 7
   [Add, ~, [7, 7], ~, Int], # 8
-  [RegexSubst, {flags: "", pattern: a, replacement: ""}, [6, 8], 5, Str, 5, true], # 9
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 9], # 10
+  [RegexSubst, {flags: "", pattern: a, replacement: ""}, [6, 8], 5, Str, 5, true, true], # 9
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 9, ~, true], # 10
   [Coerce, {from_repr: Unknown, to_repr: Str}, [10], ~, Str], # 11
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 12
   [Concat, ~, [11, 12], ~, Str], # 13
@@ -123,22 +123,22 @@ main::__PROGRAM__: {start: 0, returns: [32], nodes: [
   [Start], # 0
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [MemStart], # 2
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2], # 3
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 2, ~, true], # 3
   [Constant, {const_type: string, value: abc}, ~, ~, Str], # 4
   [Assign, ~, [3, 4], 0, Str, 2, true], # 5
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 5], # 6
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 5], # 7
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 5, ~, true], # 6
+  [EntryDef, {metaclass: Scalar, package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 5, ~, true], # 7
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 8
   [RegexMatch, {flags: "", pattern: b}, [6], ~, Boolean], # 9
   [If, ~, [5, 9], 5], # 10
   [Proj, {index: 0}, [10]], # 11
-  [EntryWrite, ~, [7, 8], 11, Unknown, 5, true], # 12
-  [Call, {dispatch_kind: direct, eval_id: 1, file: "/tmp/ucZOh245UI/case.pl", line: 3, name: main::__PROGRAM__::__EVAL__:3:1, package: main, param_names: [], string_eval: true, want: scalar}, ~, 12, Int, 12, true], # 13
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 13], # 14
-  [EntryWrite, ~, [14, 8], 13, Unknown, 13, true], # 15
+  [EntryWrite, ~, [7, 8], 11, Unknown, 5, true, true], # 12
+  [Call, {dispatch_kind: direct, eval_id: 1, file: "/tmp/qQfPm3wZJI/case.pl", line: 3, name: main::__PROGRAM__::__EVAL__:3:1, package: main, param_names: [], string_eval: true, want: scalar}, ~, 12, Int, 12, true], # 13
+  [EntryDef, {metaclass: Scalar, package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 13, ~, true], # 14
+  [EntryWrite, ~, [14, 8], 13, Unknown, 13, true, true], # 15
   [Exc, ~, [13]], # 16
   [Region, {catch: true, eval_id: 1}, [16]], # 17
-  [EntryWrite, ~, [14, 16], 17, Unknown, 13, true], # 18
+  [EntryWrite, ~, [14, 16], 17, Unknown, 13, true, true], # 18
   [Region, {eval_entry: 11, eval_id: 1}, [15, 18]], # 19
   [Phi, {region: 19}, [13, 1], ~, "Maybe[Int]"], # 20
   [Proj, {index: 1}, [10]], # 21
@@ -146,8 +146,8 @@ main::__PROGRAM__: {start: 0, returns: [32], nodes: [
   [Phi, {region: 22}, [20, 1], ~, "Maybe[Int]"], # 23
   [Phi, {memory: true, region: 19}, [15, 18], ~, Unknown], # 24
   [Phi, {memory: true, region: 22}, [24, 5], ~, Unknown], # 25
-  [RegexSubst, {flags: "", pattern: b, replacement: ""}, [6, 23], 22, Str, 25, true], # 26
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 26], # 27
+  [RegexSubst, {flags: "", pattern: b, replacement: ""}, [6, 23], 22, Str, 25, true, true], # 26
+  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 26, ~, true], # 27
   [Coerce, {from_repr: Unknown, to_repr: Str}, [27], ~, Str], # 28
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 29
   [Concat, ~, [28, 29], ~, Str], # 30
@@ -218,8 +218,37 @@ no operator whose text is "+"
 ```
 
 ```ir
-refused: [
-  "skipped main::__PROGRAM__: GAP: a string eval of code made at run time, with a lexical in scope ($n), can read or write it unseen by the graph"]
+main::__PROGRAM__: {start: 0, returns: [29], nodes: [
+  [Start], # 0
+  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
+  [MemStart], # 2
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: "n"}, ~, ~, Unknown, 2, ~, true], # 3
+  [EnvRead, {key: X}, ~, ~, Str, 2, ~, true], # 4
+  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 5
+  [DefinedOr, ~, [4, 5], ~, Str], # 6
+  [Assign, ~, [3, 6], 0, Str, 2, true], # 7
+  [EntryDef, {metaclass: Scalar, package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 7, ~, true], # 8
+  [Constant, {const_type: string, value: ""}, ~, ~, Str], # 9
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: "n"}, ~, ~, Str, 7, ~, true], # 10
+  [Coerce, {from_repr: Unknown, to_repr: Str}, [10], ~, Str], # 11
+  [Constant, {const_type: string, value: " + 1"}, ~, ~, Str], # 12
+  [Concat, ~, [11, 12], ~, Str], # 13
+  [Coerce, {from_repr: Str, to_repr: Code}, [13], 7, Code], # 14
+  [EntryWrite, ~, [8, 9], 14, Unknown, 7, true, true], # 15
+  [Exc, ~, [14]], # 16
+  [Region, {catch: true, eval_id: 1}, [16]], # 17
+  [EntryWrite, ~, [8, 16], 17, Unknown, 7, true, true], # 18
+  [Region, ~, [15, 18]], # 19
+  [Phi, {memory: true, region: 19}, [15, 18], ~, Unknown], # 20
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: r}, ~, ~, Unknown, 20, ~, true], # 21
+  [Phi, {region: 19}, [14, 1], ~, Unknown], # 22
+  [Assign, ~, [21, 22], 19, Unknown, 20, true], # 23
+  [LexicalAccess, {file: 1, shared: 1, sigil: $, symbol: r}, ~, ~, Str, 23, ~, true], # 24
+  [Coerce, {from_repr: Unknown, to_repr: Str}, [24], ~, Str], # 25
+  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 26
+  [Concat, ~, [25, 26], ~, Str], # 27
+  [Print, ~, [27], 23, "Maybe[Boolean]"], # 28
+  [Return, {implicit: true}, [1], 28, ~, 23]]} # 29
 ```
 
 ## `eval STRING` writes the lexical it shares a frame with
@@ -227,9 +256,10 @@ refused: [
 The evaluated string runs in the enclosing frame, so it can assign any
 lexical in scope -- here `$i` -- and the read after it must see the write.
 Nothing in the optree before the eval says the write happens: the store
-exists only in source the compiler sees at run time. B::SoN refuses an
-eval with a lexical in scope rather than forward `$i`'s value from before
-it, which printed `i=0`.
+exists only in source the compiler sees at run time. B::SoN compiles a
+constant string over the lexicals it names, and keeps every lexical in
+memory where the string is made at run time; forwarding `$i`'s value from
+before the eval printed `i=0`.
 
 ```perl
 my $i = 0;
@@ -251,22 +281,22 @@ main::__PROGRAM__: {start: 0, returns: [25], nodes: [
   [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
   [Constant, {const_type: string, value: "i="}, ~, ~, Str], # 2
   [MemStart], # 3
-  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 3], # 4
+  [LexicalAccess, {sigil: $, symbol: i}, ~, ~, Unknown, 3, ~, true], # 4
   [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 5
   [Assign, ~, [4, 5], 0, Int, 3, true], # 6
-  [MakeCell, {captured_written: true, cell_name: $i}, [1], 6, Ref, 6, true], # 7
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 7], # 8
+  [MakeCell, {captured_written: true, cell_name: $i}, [1], 6, Ref, 6, true, true], # 7
+  [EntryDef, {metaclass: Scalar, package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 7, ~, true], # 8
   [Constant, {const_type: string, value: ""}, ~, ~, Str], # 9
-  [EntryWrite, ~, [8, 9], 7, Unknown, 7, true], # 10
-  [Call, {dispatch_kind: direct, eval_id: 1, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: main::__PROGRAM__::__EVAL__:2:1, package: main, param_names: [], string_eval: true, want: void}, ~, 10, Int, 10, true], # 11
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 11], # 12
-  [EntryWrite, ~, [12, 9], 11, Unknown, 11, true], # 13
+  [EntryWrite, ~, [8, 9], 7, Unknown, 7, true, true], # 10
+  [Call, {dispatch_kind: direct, eval_id: 1, file: "/tmp/qQfPm3wZJI/case.pl", line: 2, name: main::__PROGRAM__::__EVAL__:2:1, package: main, param_names: [], string_eval: true, want: void}, ~, 10, Int, 10, true], # 11
+  [EntryDef, {metaclass: Scalar, package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 11, ~, true], # 12
+  [EntryWrite, ~, [12, 9], 11, Unknown, 11, true, true], # 13
   [Exc, ~, [11]], # 14
   [Region, {catch: true, eval_id: 1}, [14]], # 15
-  [EntryWrite, ~, [12, 14], 15, Unknown, 11, true], # 16
+  [EntryWrite, ~, [12, 14], 15, Unknown, 11, true, true], # 16
   [Region, {eval_entry: 7, eval_id: 1}, [13, 16]], # 17
   [Phi, {memory: true, region: 17}, [13, 16], ~, Unknown], # 18
-  [CellRead, ~, [7], ~, Unknown, 18], # 19
+  [CellRead, ~, [7], ~, Unknown, 18, ~, true], # 19
   [Coerce, {from_repr: Unknown, to_repr: Str}, [19], ~, Str], # 20
   [Concat, ~, [2, 20], ~, Str], # 21
   [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 22
@@ -279,6 +309,6 @@ main::__PROGRAM__::__EVAL__:2:1: {start: 0, returns: [5], nodes: [
   [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
   [CellParam, {index: 0, name: $i}, ~, ~, Ref], # 2
   [MemStart], # 3
-  [CellWrite, ~, [2, 1], 0, Scalar, 3, true], # 4
+  [CellWrite, ~, [2, 1], 0, Scalar, 3, true, true], # 4
   [Return, {implicit: true}, [1], 4, ~, 4]]} # 5
 ```
