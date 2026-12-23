@@ -12,7 +12,7 @@ my $j = decode_json(scalar qx($^X -Ilib -MO=-q,SoN,json $pl 2>/dev/null));
 my (@push, @count);
 my $walk; $walk = sub ($x) {
     if (ref $x eq 'HASH') {
-        if (ref $x->{nodes} eq 'ARRAY' && grep { ( $_->{op} // '' ) eq 'Count' } @{ $x->{nodes} }) {
+        if (ref $x->{nodes} eq 'ARRAY' && grep { ( $_->{op} // '' ) eq 'Call' && ( $_->{fields}{name} // '' ) eq 'push' } @{ $x->{nodes} }) {
             my %n = map { ( $_->{id} => $_ ) } @{ $x->{nodes} };
             @push  = grep { ( $_->{op} // '' ) eq 'Call' && ( $_->{fields}{name} // '' ) eq 'push' } values %n;
             @count = grep { ( $_->{op} // '' ) eq 'Count' } values %n;

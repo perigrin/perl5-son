@@ -931,8 +931,8 @@ class SoN::Deparse 0.01 {
         # A CLASS'S CONSTRUCTOR (its record's `constructor`, K::new) is
         # perl's to make from the class declaration: emitted, it was a sub
         # over the construction nodes.
-        $owned{ $_->{constructor} } = 1
-            for grep { ref $_ eq 'HASH' && defined $_->{constructor} } values $sub_meta->%*;
+        $owned{$_} = 1 for grep { defined } map { $_->@{qw(constructor init_fields)} }
+            grep { ref $_ eq 'HASH' } values $sub_meta->%*;
         # A SUB FROM A FOLLOWED MODULE (its wire entry names the module) is
         # the module's to define: the source's `use` loads it.
         $owned{$_} = 1 for grep { ref $all_methods->{$_} eq 'HASH'

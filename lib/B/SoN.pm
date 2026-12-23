@@ -2931,7 +2931,9 @@ sub _emit_referenced_classes {
 # _emit_constructors($graphs, $classes) — each class's constructor, K::new,
 # as a graph: SoN::MOP's construction protocol (T1's, the same as chalk's)
 # over the class records, written as perl by SoN::MOP::ConstructGraph and
-# translated as any sub is. The class record names it (constructor).
+# translated as any sub is; and its field setup, K::__INITFIELDS, which new
+# calls and a subclass's calls first (perl's initfields). The class record
+# names both (constructor, init_fields).
 sub _emit_constructors {
     my ( $graphs, $classes ) = @_;
     my $mop = SoN::MOP->new;
@@ -2957,10 +2959,13 @@ sub _emit_constructors {
         next unless $classes->{ $k->name }{is_class};
         my $key = $k->name . '::new';
         try {
-            my $src = SoN::MOP::ConstructGraph->new( class => $k )->source;
-            my $cv  = eval "package SoN::Construct::Src; no strict; no warnings; $src" or die $@;
-            $graphs->{$key} = SoN::FromOptree->translate($cv);
-            $classes->{ $k->name }{constructor} = $key;
+            my $v = SoN::MOP::ConstructGraph->new( class => $k );
+            for ( [ constructor => $key, $v->source ], [ init_fields => $k->name . '::__INITFIELDS', $v->init_source ] ) {
+                my ( $as, $name, $src ) = @$_;
+                my $cv = eval "package SoN::Construct::Src; no strict; no warnings; $src" or die $@;
+                $graphs->{$name} = SoN::FromOptree->translate($cv);
+                $classes->{ $k->name }{$as} = $name;
+            }
         }
         catch ($e) {
             ( my $why = $e ) =~ s/\n.*//s;

@@ -1,5 +1,5 @@
 # ABOUTME: B::SoN builds each class's constructor, K::new, from its MOP (SoN::MOP's protocol):
-# ABOUTME: NewObject, a FieldInit per field in order (param or initializer), ADJUST calls, the object.
+# ABOUTME: NewObject, a call of the class's field setup (K::__INITFIELDS), ADJUST calls, the object.
 use 5.42.0;
 use utf8;
 use Test::More;
@@ -31,12 +31,18 @@ my @n = $g->{nodes}->@*;
 my ($no) = grep { $_->{op} eq 'NewObject' } @n;
 ok $no, 'it makes a NewObject';
 is $no->{fields}{class_name}, 'K', 'of K';
-my @fi = map { "$_->{fields}{field_stash}:$_->{fields}{field_index}" } grep { $_->{op} eq 'FieldInit' } @n;
-is_deeply [ sort @fi ], [ sort 'Base:0', 'K:1', 'K:2', 'K:3' ], 'a FieldInit for each field of the chain, by perl\'s fieldix (as FieldAccess)';
-my @calls = sort map { $_->{fields}{name} } grep { $_->{op} eq 'Call' && ( $_->{fields}{dispatch_kind} // '' ) eq 'direct' } @n;
-is_deeply [ grep { /__(?:DEFAULT|ADJUST)_/ } @calls ],
-    [ sort 'K::__DEFAULT_1', 'K::__DEFAULT_2', 'Base::__ADJUST_0', 'K::__ADJUST_0' ],
-    'it calls each default and each ADJUST by its graph';
+sub inits ($g) { [ sort map { "$_->{fields}{field_stash}:$_->{fields}{field_index}" } grep { $_->{op} eq 'FieldInit' } $g->{nodes}->@* ] }
+sub calls ($g) { [ sort map { $_->{fields}{name} } grep { $_->{op} eq 'Call' && ( $_->{fields}{dispatch_kind} // '' ) eq 'direct' } $g->{nodes}->@* ] }
+is_deeply inits($g), [], 'it sets no field itself';
+is_deeply calls($g), [ sort 'K::__INITFIELDS', 'Base::__ADJUST_0', 'K::__ADJUST_0' ],
+    'it calls the class\'s field setup and each ADJUST by its graph';
+# (perl's initfields: one a class, a subclass's calling its parent's)
+is $w->{classes}{$_}{init_fields}, "${_}::__INITFIELDS", "the record of $_ names its field setup" for qw(Base K);
+my ( $bi, $ki ) = map { $w->{methods}{"${_}::__INITFIELDS"} } qw(Base K);
+ok $bi && $ki, 'each is a graph on the wire' or BAIL_OUT('no __INITFIELDS');
+is_deeply inits($bi), ['Base:0'], 'the parent\'s sets its own field';
+is_deeply inits($ki), [ 'K:1', 'K:2', 'K:3' ], 'the subclass\'s sets its own, by perl\'s fieldix (as FieldAccess)';
+is_deeply calls($ki), [ sort 'Base::__INITFIELDS', 'K::__DEFAULT_1', 'K::__DEFAULT_2' ], 'and calls its parent\'s, and each default by its graph';
 my ($ret) = grep { $_->{op} eq 'Return' } @n;
 ok $ret, 'it returns';
 
