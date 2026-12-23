@@ -23,9 +23,10 @@ my $typing = \&B::SoN::_resolve_deferred_stamps;
     print STDERR "MAXLISTS ", ( sort { $b <=> $a } map { scalar keys %$_ } values %n )[0] // 0, "\n";
     return;
 };
-# (each list made is an array of its own; held, so no address comes twice)
+# (each list made is an array of its own; held, so no address comes twice. Asked for the nodes
+# of one operation, the graph picks them from its whole list: that one is counted)
 my $list = SoN::IR::Graph->can('nodes');
-*SoN::IR::Graph::nodes = sub { my $l = $list->(@_); $n{ builtin::refaddr( $_[0] ) }{ builtin::refaddr($l) } = $l if $in; $l };
+*SoN::IR::Graph::nodes = sub { my $l = $list->( $_[0] ); $n{ builtin::refaddr( $_[0] ) }{ builtin::refaddr($l) } = $l if $in; @_ > 1 ? $list->(@_) : $l };
 1;
 PERL
 

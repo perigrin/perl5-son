@@ -77,3 +77,7 @@ steps) gave 4%, listing nodes by kind 6%. No line of Perl takes 3%. The same
 question asked twice of the same op is at most a tenth: a table of facts will
 not halve it. New work done in Perl for each op is the rest, and is what C is
 for. `_step_op` is 8,664 lines, not the 1,892 its first closing brace suggests.
+
+**B::SoN is a shim to perl, for bootstrapping Chalk** (the owner, 2026-12-23).
+Chalk never compiles it, so any of it may be C, and "Chalk cannot run an XSUB"
+is no argument against that. The rule against XS is for Chalk's own code.
