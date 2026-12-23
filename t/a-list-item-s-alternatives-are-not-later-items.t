@@ -21,6 +21,6 @@ my $pre = 'use v5.42.0; sub ex { $_[0]{why} = "z"; return "e" } sub d { print "@
 is gap("$pre d(\$r->{why} // ex(\$r));\n"),           '', 'the left of // and a right that stores it: lowered (perl prints e)';
 is gap("$pre d(\$r->{why} || ex(\$r));\n"),           '', '...of ||';
 is gap("$pre d(\$r->{n} ? \$r->{why} : ex(\$r));\n"), '', '...an arm of ?: and the other arm';
-like gap( ( $pre =~ s/my \$r = \{\};/my \$r = {why => "a"};/r ) . " d(\$r->{why} // 'q', ex(\$r));\n" ), qr/list item/, 'a later ITEM that stores it: still refused (perl prints z e)';
+is gap( ( $pre =~ s/my \$r = \{\};/my \$r = {why => "a"};/r ) . " d(\$r->{why} // 'q', ex(\$r));\n" ), '', 'a later ITEM that stores it: held where it was pushed (perl prints z e)';
 
 done_testing;

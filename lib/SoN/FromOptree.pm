@@ -850,6 +850,7 @@ class SoN::FromOptree 0.01 {
     # Local to each CV's walk.
     our %SUBSTR_STORED;
     our %ALIAS_OPERAND;   # (see _note_alias_operand)
+    our %HELD_ITEM;       # (see _hold_item)
     our %AGG_OPERAND;     # (an aggregate flattened, or its values: _note_alias_operand, _reread_alias_lists)
     # THE LAST MATCH AFTER A s///: perl's captures are the substitution's
     # where it matched, which no RegexCapture reads (its input is a match):
@@ -2424,7 +2425,7 @@ class SoN::FromOptree 0.01 {
         }
         return 1;
     }
-    sub _address_taken ($cv, $root = undef, $skip_call_args = 0) {
+    sub _address_taken ($cv, $root = undef, $skip_call_args = 0, $only_referenced = 0) {
         my %taken;
         $root //= eval { $cv->ROOT };
         return \%taken unless $root && $$root;
@@ -2718,6 +2719,9 @@ class SoN::FromOptree 0.01 {
             # alone, so it mutates nothing and demoting for it would be a cost
             # with no cause. PMf_NONDESTRUCT is the flag for s///; for tr/// the
             # OP NAME carries it (`transr`).
+            # (ONLY_REFERENCED: who else may reach the variable is asked, and a
+            # store is no reference -- SoN::FromOptree::ModSets)
+            next if $only_referenced;
             if ($op->name eq 'subst' && $op->can('targ') && $op->targ
                     && !($op->pmflags & PMf_NONDESTRUCT)) {
                 $taken{ $op->targ } = 1;
@@ -4309,6 +4313,7 @@ class SoN::FromOptree 0.01 {
                 my $empty = !$rhs_pushed && !$dor_if && _empty_arm_choice($factory, $op, $lhs);
                 my $node = $empty || ($value_phi ? $sim->pop_node : $factory->make('DefinedOr', inputs => [$lhs, $rhs]));
                 $sim->push_node($node);
+                _hold_item( $cv, $op, $sim, $factory );
                 $op = $rhs_end // $op->next;
                 next;
             }
@@ -4803,6 +4808,7 @@ class SoN::FromOptree 0.01 {
                         SoN::IR::Stamp->new(type => 'Boolean'), _guarded_stamp($guard, $rhs) ) );
                 }
                 $sim->push_node($node);
+                _hold_item( $cv, $op, $sim, $factory );
                 $op = $rhs_end // $op->next;
                 next;
             }
@@ -11199,12 +11205,13 @@ class SoN::FromOptree 0.01 {
         for ( my $arg = $call->first; $arg && $$arg; $arg = $arg->sibling ) { push @args, $arg }
         my $assigned = $target ? $passed->( pop @args ) : undef;
         return 0 if $target && !defined $assigned;
-        my %seen;
+        my ( %seen, @seen_ops );
         for my $arg (@args) {
             if (%seen) {
                 for my $o ( _subtree_ops($arg) ) {
                     my $n = $o->name;
-                    return 1 if !$by_alias && $n =~ /\A(?:entersub|entereval|dofile|require)\z/;
+                    return 1 if !$by_alias && $n =~ /\A(?:entersub|entereval|dofile|require)\z/
+                        && grep { _sv_may_be_stored( $cv, $_, [ SoN::FromOptree::ModSets::op_effects( $cv, $o ) ], 1 ) } @seen_ops;
                     return 1 if !$by_alias && $n =~ /\A(?:subst|trans)\z/ && !( $o->flags & B::OPf_STACKED() )
                         && !( $n eq 'trans' && ( $o->private & B::OPpTRANS_IDENTICAL() ) )
                         && grep { /::_\z/ } keys %seen;
@@ -11227,7 +11234,9 @@ class SoN::FromOptree 0.01 {
                 }
             }
             my $k = $passed->($arg);
-            $seen{$k} = 1 if defined $k && ( !$target || $k eq $assigned );
+            next unless defined $k && ( !$target || $k eq $assigned );
+            $seen{$k} = 1;
+            push @seen_ops, _strip_null($arg);
         }
         return 0;
     }
@@ -23181,6 +23190,7 @@ class SoN::FromOptree 0.01 {
                     ((defined $ls && defined $rs && $ls->type ne 'Unknown'
                       && $rs->type ne 'Unknown')
                         ? (stamp => SoN::IR::Stamp::join($ls, $rs)) : ())));
+                _hold_item( $cv, $op, $sim, $factory );
                 $op = $rhs_end;
                 next;
             }
@@ -25894,7 +25904,13 @@ class SoN::FromOptree 0.01 {
         return defined $break_projs ? $FN_EXITS : [];
     }
 
-    sub _handle_cond_expr ($cv, $op, $sim, $factory, $opmap, $visited, $exits = undef, $loop = undef) {
+    sub _handle_cond_expr ($cv, $op, $sim, $factory, @rest) {
+        my $depth = $sim->stack_depth;   # (its condition, which its value replaces)
+        my @r = _walk_cond_expr( $cv, $op, $sim, $factory, @rest );
+        _hold_item( $cv, $op, $sim, $factory ) if ( $r[1] // '' ) ne 'exited' && $sim->stack_depth == $depth && ( $op->flags & 3 ) != 1;
+        return @r;
+    }
+    sub _walk_cond_expr ($cv, $op, $sim, $factory, $opmap, $visited, $exits = undef, $loop = undef) {
         local $SoN::IR::NodeFactory::ON_VALUE;   # (a select merges no control: see _step)
         # A LIST-context ternary (`print $c ? "y" : "n"`) whose arms each produce
         # exactly ONE value is the same select shape as a scalar-context ternary:
@@ -26227,7 +26243,7 @@ class SoN::FromOptree 0.01 {
             my $list_arms = $alloc_value && (@true_rest || @false_rest);
             # (one a foreach, map or grep aliases: a place-select of the arms'
             # lists, each item its place -- _alias_list_items)
-            $place_select ||= $list_arms && ( $op->flags & B::OPf_MOD() ) && _aliasing_loop_of($op) ? 1 : 0;
+            $place_select ||= $list_arms && ( ( $op->flags & B::OPf_MOD() ) && _aliasing_loop_of($op) || _item_to_hold( $cv, $op ) ) ? 1 : 0;
             if ($list_arms) {
                 die "GAP: a ternary list arm passed by alias (a call argument, a"
                   . " reference or a foreach list) is not yet lowered\n"
@@ -26803,7 +26819,13 @@ class SoN::FromOptree 0.01 {
         return $elem;
     }
 
-    sub _short_circuit_as_branch ($cv, $op, $sim, $factory, $opmap, $visited,
+    sub _short_circuit_as_branch ($cv, $op, $sim, $factory, @rest) {
+        my $depth = $sim->stack_depth;   # (its left side, which its value replaces)
+        my $end   = _walk_short_circuit( $cv, $op, $sim, $factory, @rest );
+        _hold_item( $cv, $op, $sim, $factory ) if ( $op->flags & 3 ) >= 2 && $sim->stack_depth == $depth;
+        return $end;
+    }
+    sub _walk_short_circuit ($cv, $op, $sim, $factory, $opmap, $visited,
                                   $loop_node, $break_projs, $in_loop, $exits = undef) {
         local $SoN::IR::NodeFactory::ON_VALUE;   # (a select merges no control: see _step)
         my $name = $op->name;
@@ -27184,6 +27206,7 @@ class SoN::FromOptree 0.01 {
                 $sim->push_node($factory->make(
                     { and => 'And', or => 'Or', dor => 'DefinedOr' }->{$name},
                     inputs => [$lhs, $rhs]));
+                _hold_item( $cv, $op, $sim, $factory );
                 $op = $rhs_end;
                 next;
             }
@@ -29683,6 +29706,10 @@ class SoN::FromOptree 0.01 {
     # pushed an SV, how its consumer reads it again.
     sub _note_alias_operand ( $cv, $op, $sim, $target, $factory = undef ) {
         return if ( $op->flags & 3 ) == 1 || !$sim->stack_depth;   # (void)
+        if ( !$target && $factory && $op->name =~ /\A(?:aelem|helem|multideref|aelemfast(?:_lex)?|rv2sv)\z/ ) {
+            _hold_item( $cv, $op, $sim, $factory );
+            return if $HELD_ITEM{$$op};
+        }
         my $depth = $sim->stack_depth - 1;
         my $top   = $sim->node_at($depth);
         return unless blessed($top);
@@ -30117,6 +30144,7 @@ class SoN::FromOptree 0.01 {
     # the SV, read now), and a list of aliases (sort, grep, reverse: map copies) or an
     # :lvalue sub's value. Undef where there is nothing to read again.
     sub _alias_passed_through ( $cv, $p, $sim, $factory, $ctx, $k, $later = undef ) {
+        return undef if $HELD_ITEM{$$p};
         $later //= [ _later_siblings($k) ];
         my $n = $p->name;
         my $last = sub ($o) { my $l = $o->first; $l = $l->sibling while ${ $l->sibling }; _strip_null($l) };
@@ -30424,7 +30452,7 @@ class SoN::FromOptree 0.01 {
         }
         for my $t ( 0 .. $#l ) {
             my $o = $l[$t];
-            next if $skip->{$$o};    # (read where its consumer reads it: a call's place)
+            next if $skip->{$$o} || $HELD_ITEM{ ${ _strip_null( $ops->[ $of[$t] ] ) } };    # (read where its consumer reads it: a call's place)
             next if B::SoN::EffectTable::pushes_new_value($o) || $o->name =~ /\A(?:pushmark|null|pad[ah]v|rv2[ah]v|[ah]slice|kv[ah]slice)\z/
                 || $o->name eq 'entersub' && !_call_may_return_alias( $cv, $o );
             die "GAP: a list item perl hands on as an SV (" . $o->name . ") is read when the list is used, after a later item"
@@ -30548,6 +30576,7 @@ class SoN::FromOptree 0.01 {
         my $eff = [];
         for my $j ( 0 .. $#a ) {
             my $top = _strip_null( $a[$j] );
+            next if $HELD_ITEM{$$top};
             # (a place the walk passes: a variable, an element, an assignment's target)
             next if !_capture_var( $cv, $top ) && ( $top->name =~ /\A(?:padsv|gvsv|rv2sv|aelem|helem|multideref|aelemfast(?:_lex)?|pad[ah]v|rv2[ah]v|[ah]slice|kv[ah]slice|padsv_store|sassign|(?:i_)?pre(?:inc|dec)|method_named|method|rv2cv|gv)\z/
                 && $named_sv->($top) || defined _arg_place_target( $a[$j] ) );
@@ -30736,6 +30765,7 @@ class SoN::FromOptree 0.01 {
             my $p    = _strip_null( $items->[$i] );
             my $n    = $p->name;
             my $elem = $n =~ /\A(?:aelem|helem|multideref|aelemfast(?:_lex)?)\z/;
+            next if $HELD_ITEM{$$p};
             next unless $elem || $o{arrays} && $n =~ /\A(?:pad|rv2)av\z/ && ( $p->flags & 3 ) != 2;
             # (a folded `1..3` is a constant array: no op names it to move it)
             next if $n eq 'rv2av' && ( $p->flags & B::OPf_KIDS ) && _strip_null( $p->first )->name eq 'const';
@@ -30837,6 +30867,131 @@ class SoN::FromOptree 0.01 {
         return undef unless blessed($n) && ( $n isa SoN::IR::Node::EntryDef || $n isa SoN::IR::Node::LexicalAccess || $n isa SoN::IR::Node::PostfixDeref )
             && ( $n->sigil // '' ) eq '@' && defined $n->mem_in;
         return $factory->make( 'AliasList', inputs => [$n], mem => $n->mem_in, stamp => SoN::IR::Stamp->new(type => 'List') );
+    }
+
+    # AN ITEM OF A LIST -- a call's arguments, `[...]`, `{...}`, a join's, a
+    # map's or grep's -- is the scalar perl pushed, read when the list is used:
+    # `[ $h{a}, $code->() ]` holds what the code left in it, wherever a
+    # shift moved it. Where a later item runs code nothing can be said of, the
+    # item is that scalar, held: an AliasList of its place, made where it is
+    # pushed. (An element that is not there is undef, and stays so: perl
+    # pushed no scalar of the container's.)
+    # %HELD_ITEM: the item's op address -> it is; the refusals by name of an
+    # item read too late do not ask of it (son_lists.c reads it too).
+    my %ITEM_TO_HOLD;   # cv:op address -> [the list's op] or 0 (the optree does not change)
+    sub _item_to_hold ( $cv, $op ) {
+        return $ITEM_TO_HOLD{ $$cv . ':' . $$op } //= _asks_to_be_held( $cv, $op );
+    }
+    sub _asks_to_be_held ( $cv, $op ) {
+        my ( $p, @later ) = ($op);
+        while (1) {
+            push @later, _later_siblings($p);
+            my $up = eval { $p->parent };
+            return 0 unless $up && $$up;
+            last if $up->name !~ /\A(?:null|list)\z/;
+            $p = $up;
+        }
+        my $list = $p->parent;
+        my $n    = $list->name;
+        return 0 unless $n =~ /\A(?:entersub|anonlist|anonhash|join|mapstart|grepstart)\z/;
+        # (a map's block runs over what is on the stack: later than each item)
+        if ( $n =~ /start\z/ ) {
+            my $block = $list->first->sibling;
+            return 0 if !$$block || $$block == $$p;
+            push @later, $block;
+        }
+        return 0 unless @later;
+        my @kids = $n eq 'entersub' ? _entersub_args_and_invocant($list) : grep { $_->name ne 'pushmark' } _operand_kids_of_list($list);
+        # (an invocant, a join's separator: one scalar, not an item)
+        return 0 if ( $n eq 'join' || $n eq 'entersub' && grep { $_->name =~ /\Amethod/ } map { _strip_null($_) } _later_siblings( $kids[-1] ), @later )
+            && @kids && ${ _strip_null( $kids[0] ) } == $$op;
+        my @eff = map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @later;
+        if ( $op->name =~ /\A(?:aelem|helem|multideref|aelemfast(?:_lex)?|rv2sv)\z/ ) {
+            my $pl = SoN::FromOptree::ModSets::place( $cv, $op );
+            my @moves = _unmoving_pushes_dropped( $pl, grep { $_->{reshape} || $_->{loc} eq 'U' } @eff ) or return 0;
+            # (a package scalar's -- `$_` bound to a loop's item -- is the
+            # glob's own: no store elsewhere frees it)
+            return [$list] if $op->name eq 'rv2sv' && _strip_null( $op->first )->name eq 'gv';
+            return ( $pl ? ( SoN::FromOptree::ModSets::conflict( $pl, \@moves ) // '' ) eq 'unknown' : !grep { $_->{loc} ne 'U' } @moves ) ? [$list] : 0;
+        }
+        my @leaves = _handed_on_leaves($op);
+        # (a whole array or hash is no one scalar: its loop walks it)
+        return 0 if grep { $_->name =~ /\A(?:(?:pad|rv2)[ah]v|[ah]slice)\z/ && ( $_->flags & 3 ) != 2 } @leaves;
+        my @stored = grep { !B::SoN::EffectTable::pushes_new_value($_) && _later_may_store_sv( $cv, $_, \@later ) } @leaves;
+        # (an element a later item is seen to remove may be freed: refused still)
+        return 0 if !@stored || grep { my $pl = SoN::FromOptree::ModSets::place( $cv, $_ ); $pl && ( SoN::FromOptree::ModSets::conflict( $pl, \@eff ) // '' ) eq 'reshape' }
+            grep { $_->name =~ /\A(?:aelem|helem|multideref|aelemfast(?:_lex)?)\z/ } @stored;
+        return [$list];
+    }
+    # _hold_item($cv, $op, $sim, $factory): after the item's op ran
+    sub _hold_item ( $cv, $op, $sim, $factory ) {
+        my $in = _item_to_hold( $cv, $op ) or return;
+        return if !$sim->stack_depth || !defined $sim->memory;
+        # (a class field's scalar, told from its arrays by the op that reads it)
+        my %scalar = map { ( $_->field_stash . ':' . $_->field_index => 1 ) } grep { defined } map { _field_slot( $cv, $_->targ, $factory ) }
+            grep { $_->name eq 'padsv' && $_->targ } _handed_on_leaves($op);
+        my $missing = $in->[0]->name eq 'entersub' ? 'deferred' : $in->[0]->name =~ /start\z/ ? 'made' : 'undef';
+        my $list    = SoN::IR::Stamp->new(type => 'List');
+        my $holds   = sub ( $n, $mem ) {
+            my $held = _held_scalar( $n, $factory, $mem, \%scalar, $missing ) or return;
+            $held = $factory->make( 'ArrayLiteral', inputs => [$held], stamp => $list ) unless ( $held->stamp // '' ) eq 'List';
+            return $factory->make( 'AliasList', inputs => [$held], mem => $mem, stamp => $list );
+        };
+        my ( $n, $mem ) = ( $sim->node_at( $sim->stack_depth - 1 ), $sim->memory );
+        my $held;
+        # (A CHOICE WHOSE ARM HAS AN EFFECT is a merge: each way in holds its
+        # own scalar, at its own memory)
+        if ( blessed($n) && $n->operation eq 'Phi' && $n->region && $n->region->operation eq 'Region' ) {
+            my $merged = $mem->operation eq 'Phi' && $mem->region && $mem->region == $n->region;
+            my @in     = $n->inputs->@*;
+            my @way    = map { $holds->( $in[$_], $merged ? $mem->inputs->[$_] : $mem ) // return } 0 .. $#in;
+            my $preds  = $n->predecessors;
+            $held = $factory->make( 'Phi', inputs => \@way, region => $n->region, stamp => $list, ( $preds && @$preds ? ( predecessors => [@$preds] ) : () ) );
+        }
+        else { $held = $holds->( $n, $mem ) or return }
+        $sim->pop_node;
+        $sim->push_node($held);
+        $HELD_ITEM{$$op} = 1;
+        return;
+    }
+    # _held_scalar($node, $factory, $mem, \%scalar_fields, $missing) -> the place
+    # $node read, of each arm of a choice its own, of what is no variable the
+    # value; undef where a variable has no place the wire can name. $missing:
+    # what an element that is not there is, `deferred` (a call's: made by a
+    # store), `made` (a map's), or `undef`.
+    sub _held_scalar ( $n, $factory, $mem, $scalar, $missing ) {
+        return undef unless blessed($n);
+        my $sub  = sub ($x) { _held_scalar( $x, $factory, $mem, $scalar, $missing ) };
+        my $kind = $n->operation;
+        if ( $kind =~ /\A(?:TernaryExpr|DefinedOr|Or)\z/ ) {
+            my @in  = $n->v1_inputs->@*;
+            my $c   = $kind eq 'DefinedOr' ? $factory->make( 'Defined', inputs => [ $in[0] ] ) : $in[0];
+            my @arm = map { $sub->($_) } $kind eq 'TernaryExpr' ? @in[ 1, 2 ] : @in;
+            return undef if grep { !defined } @arm;
+            my $r = _make_ternary( $factory, $c, @arm );
+            $r->set_stamp( $n->stamp ) if $n->stamp && $r->operation eq 'TernaryExpr';
+            return $r;
+        }
+        if ( $kind eq 'ArrayLiteral' && !defined $n->symbol && ( $n->stamp // '' ) eq 'List' ) {
+            my @in = map { $sub->($_) } $n->v1_inputs->@*;
+            return undef if grep { !defined } @in;
+            return $factory->make( 'ArrayLiteral', inputs => \@in, stamp => $n->stamp );
+        }
+        return $n if $n->can('place') && $n->place;
+        if ( $kind eq 'Subscript' ) {
+            my $pl = _alias_place( $n, $factory, vivify => $missing eq 'made' );
+            return $pl unless $missing eq 'undef';
+            my $there = $factory->make( 'Exists', kind => $n->kind, inputs => [ $n->v1_inputs->@[ 0, 1 ] ], mem => $mem, stamp => SoN::IR::Stamp->new(type => 'Boolean') );
+            return _make_ternary( $factory, $there, $pl, _undef_constant($factory) );
+        }
+        if ( $kind eq 'FieldAccess' ) {
+            return undef unless $scalar->{ $n->field_stash . ':' . $n->field_index };
+            return $factory->make( 'FieldAccess', field_index => $n->field_index, field_stash => $n->field_stash, place => 1 );
+        }
+        my $pl = _alias_place( $n, $factory );
+        return $pl if $pl;
+        return undef if $n isa SoN::IR::Node::Access || $n isa SoN::IR::Node::PostfixDeref || $kind =~ /\A(?:Phi|And)\z/;
+        return $n;
     }
 
     # _mark_list_mutated($list): a store through a foreach, map or grep alias

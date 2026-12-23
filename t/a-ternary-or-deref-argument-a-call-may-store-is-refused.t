@@ -21,7 +21,6 @@ like stderr_of($_), $gap, "refused: $_" for
     'my $x = 1; my $y = 2; my $z = 1; sub g { $x = 9; "@_" } print g(($z ? $x : $y)), "\n";',
     'my $x = 1; my $r = \$x; sub g { $x = 9; "@_" } print g($$r), "\n";',
     'my $x = 1; my @r = (\$x); sub g { $x = 9; "@_" } print g(${$r[0]}), "\n";',
-    'my $x = 1; my $z = 0; sub f { "@_" } print f(($z ? 0 : $x), $x = 9), "\n";',
     'my $x = 1; my $z = 0; sub g { $x = 9; "@_" } my $f = \&g; print $f->(($z ? 0 : $x)), "\n";',
     'sub h { my $x = 1; my $z = 0; my $f = sub { $x = 9; "@_" }; $f->(($z ? 0 : $x)) } print h(), "\n";',
     # (an arm that is a new value, `[]`, beside a variable the callee stores)
@@ -29,6 +28,8 @@ like stderr_of($_), $gap, "refused: $_" for
 
 # a callee that stores nothing the argument names stays lowered
 unlike stderr_of($_), qr/GAP/, "not refused: $_" for
+    # (stored by a later argument: held where it was pushed)
+    'my $x = 1; my $z = 0; sub f { "@_" } print f(($z ? 0 : $x), $x = 9), "\n";',
     'my $x = 1; my $z = 0; sub g { "@_" } print g(($z ? 0 : $x)), "\n";',
     'my $x = 1; my $r = \$x; sub g { "@_" } print g($$r), "\n";',
     'our $x = 1; sub g { "@_" } print g($x), "\n";',

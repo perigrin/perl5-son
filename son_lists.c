@@ -14,7 +14,7 @@
 #define IS_HASH(o)   IS_ONE(o, OP_PADHV, OP_RV2HV)
 
 static int ANY_KEY, UNKNOWN, ARGS, MAIN_ARGS, R_SCALAR;
-static GV *mutated_literals;
+static GV *mutated_literals, *held_item;
 static son_map *signed_only, *takes_refs, *may_match;      /* of a sub, or a body: 1 no, 2 yes */
 
 /* (a refusal croaks past what it was working on)
@@ -415,6 +415,16 @@ are_alternatives(OP *a, OP *b)
     return a && (IS_BRANCH(a) || SON_IS(a, OP_COND_EXPR));
 }
 
+/* whether the item is held where it was pushed (%HELD_ITEM) */
+static bool
+is_held(pTHX_ OP *o)
+{
+    char key[TYPE_DIGITS(UV) + 1];
+    HV *held = GvHV(held_item);
+    return held && HvUSEDKEYS(held)
+        && hv_exists(held, key, my_snprintf(key, sizeof key, "%" UVuf, PTR2UV(son_strip_null(o))));
+}
+
 void
 son_refuse_list_stored_later(pTHX_ CV *cv, const son_ops *ops, const son_ops *skip)
 {
@@ -430,6 +440,7 @@ son_refuse_list_stored_later(pTHX_ CV *cv, const son_ops *ops, const son_ops *sk
         while (t >= end[i]) i++;
         if (has_op(skip, o) || son_pushes_new_value(o) || IS_ONE(o, OP_PUSHMARK, OP_NULL) || IS_ARRAY(o) || IS_HASH(o) || IS_SLICE(o)) continue;
         if (t == l.n - 1 && i == ops->n - 1) continue;           /* (nothing is later) */
+        if (is_held(aTHX_ ops->a[i])) continue;
         if (SON_IS(o, OP_ENTERSUB) && !son_call_may_return_alias(aTHX_ cv, o)) continue;
         later.n = 0;
         for (u = t + 1; u < l.n; u++)
@@ -463,6 +474,7 @@ son_refuse_moved_handed_on(pTHX_ CV *cv, const son_ops *items, int how, const so
         const bool elem = IS_ELEM(p);
         bool found, moves;
         son_place pl;
+        if (is_held(aTHX_ p)) continue;
         if (!elem && !((how & SON_ARRAYS) && IS_ARRAY(p) && WANT(p) != OPf_WANT_SCALAR)) continue;
         if (SON_IS(p, OP_RV2AV) && SON_HAS_KIDS(p) && SON_IS(son_strip_null(SON_FIRST(p)), OP_CONST)) continue;
         all.n = 0;
@@ -740,6 +752,7 @@ son_refuse_args_handed_on(pTHX_ CV *cv, OP *call)
     for (j = 0; j < a.n; j++) {
         OP *top = son_strip_null(a.a[j]);
         bool as_place;
+        if (is_held(aTHX_ top)) continue;
         if (!son_capture_var(aTHX_ cv, top)
             && (IS_ONE(top, OP_PADSV, OP_GVSV, OP_PADSV_STORE, OP_SASSIGN, OP_METHOD_NAMED, OP_METHOD, OP_RV2CV, OP_GV)
                 || IS_ELEM(top) || IS_ARRAY(top) || IS_HASH(top) || IS_SLICE(top) || IS_PREINC(top)
@@ -803,6 +816,7 @@ son_lists_boot(pTHX)
     R_SCALAR  = NAMED("R:scalar");
 #undef NAMED
     mutated_literals = gv_fetchpvs("SoN::FromOptree::MUTATED_LITERALS", GV_ADDMULTI, SVt_PVHV);
+    held_item   = gv_fetchpvs("SoN::FromOptree::HELD_ITEM", GV_ADDMULTI, SVt_PVHV);
     signed_only = son_map_new(aTHX);
     takes_refs  = son_map_new(aTHX);
     may_match   = son_map_new(aTHX);

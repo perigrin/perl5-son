@@ -138,7 +138,7 @@ sub _lex ( $cv, $targ ) {
 my %REFERENCED;
 sub _referenced ($cv) {
     return $REFERENCED{$$cv} //= do {
-        my $t = _fo('_address_taken')->( $cv, _root($cv), 1 );
+        my $t = _fo('_address_taken')->( $cv, _root($cv), 1, 1 );
         # (AND ITS ARRAYS AND HASHES `\@a`, `\%h`, `\(@a)` reach: _address_taken
         # marks scalars only -- seventh final audit, V1: `(@a, c(\@a))`)
         my $root = _root($cv);

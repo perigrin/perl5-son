@@ -379,9 +379,9 @@ for my $src (
         "a field read in a list arm: $src");
 }
 # (A LIST ARM'S ITEMS ARE HANDED ON, read when join runs -- after a later
-# operand's call stores the field: refused by name)
-refuses(q{use feature "class"; no warnings; class P { field $x = 1; method s { $x = 2; "c" } method m ($c) { return join "|", ($c ? ("s", $x) : ()), $self->s } } print P->new->m(1), "\n";},
-    qr/GAP: an SV operand handed on by \?:/, 'a field in a list arm, stored by a later operand');
+# operand's call stores the field: held where it was pushed)
+graph_of(q{use feature "class"; no warnings; class P { field $x = 1; method s { $x = 2; "c" } method m ($c) { return join "|", ($c ? ("s", $x) : ()), $self->s } } print P->new->m(1), "\n";});
+unlike producer_stderr(), qr/GAP:/, 'a field in a list arm, stored by a later operand: built';
 
 # PRINT SEPARATES ITS LIST WITH $, as perl's does.
 for my $src (

@@ -9095,6 +9095,14 @@ class SoN::Deparse 0.01 {
             # holds references to them. Its loop counts and indexes it each
             # pass; rendered as the array, those read the array live
             # (`1,3 left 1` for perl's `1,2,3 left 0`).
+            # (an item of a list a loop walks, or whose scalars are taken at the
+            # same memory: in place, as the list's other items are)
+            my $users = sub ($x) { grep { my $u = $_; grep { defined && !ref && $_ == $x->{id} } ( $u->{inputs} // [] )->@* } $self->_nodes_in_order };
+            my @lists = $users->($n);
+            my @takers = map { $users->($_) } @lists;
+            return $self->_expr( $in[0] )
+                if !$alias_refs{ $n->{id} } && @takers && !( grep { $_->{op} ne 'ArrayLiteral' || defined( ( $_->{fields} // {} )->{symbol} ) } @lists )
+                && !grep { $_->{op} !~ /\A(?:Count|Subscript)\z/ && ( $_->{op} ne 'AliasList' || $_->{inputs}[-1] != $in[-1] ) } @takers;
             die "GAP: an AliasList (scalars taken before a loop) no loop walks is not yet rendered\n"
                 unless $alias_refs{ $n->{id} };
             $text = $alias_refs{ $n->{id} } =~ /\Astale/ ? '\\(' . $self->_expr( $in[0] ) . ')'
