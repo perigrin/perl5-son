@@ -1239,15 +1239,42 @@ sub _refuse_orphan_anon_bodies {
 # The literal-subscript pass runs last and joins the chain rather than starting
 # it: an aggregate's elements may themselves be calls or field reads, so it wants
 # those already stamped.
+# _set_type($graph, $node, $type) -- every type these passes set goes through
+# here, so a graph says how many it was given: a pass that reads nothing beyond
+# the graph has nothing to add until that moves (_settled).
+my %TYPES_SET;    # graph address => how many
+sub _set_type {
+    my ( $graph, $node, $type ) = @_;
+    $node->set_stamp( SoN::IR::Stamp->new( type => $type ) );
+    $TYPES_SET{ Scalar::Util::refaddr($graph) }++;
+    return;
+}
+
+# _settled($pass, $graph) -> true when no type was set in $graph since $pass
+# last began on it; else $pass begins on it now.
+my %BEGUN;    # pass => graph address => the types set in it then
+sub _settled {
+    my ( $pass, $graph ) = @_;
+    my $at    = Scalar::Util::refaddr($graph);
+    my $types = $TYPES_SET{$at} // 0;
+    return 1 if ( $BEGUN{$pass}{$at} // -1 ) == $types;
+    $BEGUN{$pass}{$at} = $types;
+    return 0;
+}
+
 # _untyped($graph) -> its nodes still stamped Unknown, in nodes() order. The
 # passes only fill an Unknown, so each asks the ones the last left, not every
 # node; the one that takes a stamp back (_insert_type_coercions) empties it.
-my %UNTYPED;    # graph address => [ nodes ]
+my %UNTYPED;    # graph address => [ the types set in it when listed, nodes ]
 sub _untyped {
     my ($graph) = @_;
-    my $was = $UNTYPED{ Scalar::Util::refaddr($graph) } // $graph->nodes;
-    return ( $UNTYPED{ Scalar::Util::refaddr($graph) }
-            = [ grep { my $s = $_->stamp; $s && $s->type eq 'Unknown' } @$was ] )->@*;
+    my $at    = Scalar::Util::refaddr($graph);
+    my $types = $TYPES_SET{$at} // 0;
+    my $was   = $UNTYPED{$at};
+    return $was->[1]->@* if $was && $was->[0] == $types;
+    my $left = [ grep { my $s = $_->stamp; $s && $s->type eq 'Unknown' } ( $was ? $was->[1] : $graph->nodes )->@* ];
+    $UNTYPED{$at} = [ $types, $left ];
+    return @$left;
 }
 
 my %TYPED_OPERANDS;    # graph address => [ [ node, input, the type it wants ] ... ]
@@ -1261,7 +1288,7 @@ sub _resolve_deferred_stamps {
     _readers_read_fields( $graphs, $classes );
 
     # (from here only _insert_type_coercions changes an edge)
-    %UNTYPED = %TYPED_OPERANDS = ();
+    %UNTYPED = %TYPED_OPERANDS = %TYPES_SET = %BEGUN = ();
 
     # TO A FIXPOINT, because the passes FEED EACH OTHER and no hand-ordering
     # resolves that. Measured: backward inference types `$x` in
@@ -1448,7 +1475,7 @@ sub _floor_subscripts {
                 my $st = $mem->stamp;
                 if ( $st && $st->type ne 'Unknown'
                      && $st->type !~ /\A(?:Array|Hash|List)\z/ ) {
-                    $node->set_stamp( SoN::IR::Stamp->new( type => $st->type ) );
+                    _set_type( $graph, $node, $st->type );
                     next;
                 }
             }
@@ -1456,7 +1483,7 @@ sub _floor_subscripts {
             # Threaded to something that cannot say -- a MemStart, a Phi, or a
             # store whose own type is undetermined. One element is one scalar
             # slot, which stays true whatever it holds.
-            $node->set_stamp( SoN::IR::Stamp->new( type => 'Scalar' ) );
+            _set_type( $graph, $node, 'Scalar' );
         }
     }
     return;
@@ -1556,7 +1583,7 @@ sub _floor_list_assigns {
                 next unless $rt eq 'Array' || $rt eq 'Hash' || $rt eq 'List';
             }
 
-            $node->set_stamp( SoN::IR::Stamp->new( type => $lub ) );
+            _set_type( $graph, $node, $lub );
         }
     }
     return;
@@ -1595,7 +1622,7 @@ sub _floor_package_globals {
             next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
 
             my $type = $BY_SIGIL{ $node->sigil // '' } or next;
-            $node->set_stamp( SoN::IR::Stamp->new( type => $type ) );
+            _set_type( $graph, $node, $type );
         }
     }
     return;
@@ -1644,7 +1671,7 @@ sub _floor_element_removals {
 
             my $type = B::SoN::TypeLibrary::result_for( [ 'Call', $name ] )
                 // next;
-            $node->set_stamp( SoN::IR::Stamp->new( type => $type ) );
+            _set_type( $graph, $node, $type );
         }
     }
     return;
@@ -1682,7 +1709,7 @@ sub _stamp_field_reads {
                         ( $cls->{fields} // [] )->@*;
             next unless $rec && defined $rec->{type} && $rec->{type} ne 'Unknown';
 
-            $node->set_stamp( SoN::IR::Stamp->new( type => $rec->{type} ) );
+            _set_type( $graph, $node, $rec->{type} );
         }
     }
     return;
@@ -1822,7 +1849,7 @@ sub _stamp_reader_accessors {
                 next unless ( $node->field_index // -1 ) == ( $f->{fieldix} // -2 );
                 next unless ( $node->field_stash // '' ) eq $cname;
                 next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
-                $node->set_stamp( SoN::IR::Stamp->new( type => $ftype ) );
+                _set_type( $graph, $node, $ftype );
                 $changed++;
             }
 
@@ -2013,7 +2040,7 @@ sub _insert_type_coercions {
     for my $gname ( sort keys %restamp ) {
         for my $node ( values $restamp{$gname}->%* ) {
             my $type = _derived_type($node) or next;
-            $node->set_stamp( SoN::IR::Stamp->new( type => $type ) );
+            _set_type( $graphs->{$gname}, $node, $type );
             $touched{$gname} = 1;
         }
     }
@@ -2052,11 +2079,11 @@ sub _insert_type_coercions {
             next unless $node->isa('SoN::IR::Node::Call');
             my $name = $node->can('name') ? ( $node->name // '' ) : '';
             next unless $stale_callee{$name};
-            $node->set_stamp( SoN::IR::Stamp->new( type => 'Unknown' ) );
+            _set_type( $graph, $node, 'Unknown' );
         }
     }
 
-    %UNTYPED = () if $inserted;    # (stamps taken back, above)
+    %UNTYPED = %BEGUN = () if $inserted;    # (stamps taken back and edges changed, above)
     return $inserted;
 }
 
@@ -2143,7 +2170,7 @@ sub _stamp_calls_from_callees {
             my $type = _callee_return_type( $node, $classes, $graphs );
             next unless defined $type && $type ne 'Unknown';
 
-            $node->set_stamp( SoN::IR::Stamp->new( type => $type ) );
+            _set_type( $graph, $node, $type );
         }
     }
     return;
@@ -2192,6 +2219,7 @@ sub _stamp_literal_subscripts {
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
+        next if _settled( '_stamp_literal_subscripts', $graph );
         for my $node ( _untyped($graph) ) {
             next unless $node->isa('SoN::IR::Node::Subscript');
             next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
@@ -2199,7 +2227,7 @@ sub _stamp_literal_subscripts {
             my $type = _literal_element_type($node);
             next unless defined $type;
 
-            $node->set_stamp( SoN::IR::Stamp->new( type => $type ) );
+            _set_type( $graph, $node, $type );
         }
     }
     return;
@@ -2386,6 +2414,7 @@ sub _stamp_merges {
         my $changed = 0;
         for my $gname ( sort keys $graphs->%* ) {
             my $graph = $graphs->{$gname} or next;
+            next if _settled( '_stamp_merges', $graph );
             for my $node ( _untyped($graph) ) {
                 next unless _is_merge_node($node);
                 next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
@@ -2410,7 +2439,7 @@ sub _stamp_merges {
                 }
                 next unless $ok && $joined && $joined->type ne 'Unknown';
 
-                $node->set_stamp( SoN::IR::Stamp->new( type => $joined->type ) );
+                _set_type( $graph, $node, $joined->type );
                 $changed++;
             }
         }
@@ -2441,6 +2470,7 @@ sub _stamp_derived {
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
+        next if _settled( '_stamp_derived', $graph );
         for my $node ( _untyped($graph) ) {
             next unless $node->isa('SoN::IR::Value');
             next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
@@ -2448,7 +2478,7 @@ sub _stamp_derived {
             my $type = _derived_type($node);
             next unless defined $type;
 
-            $node->set_stamp( SoN::IR::Stamp->new( type => $type ) );
+            _set_type( $graph, $node, $type );
         }
     }
     return;
@@ -2701,7 +2731,7 @@ sub _infer_backward {
             # the use, not a fact about the container.
             my $declared = _declared_slot_type($node);
             if ( $declared && $declared->type =~ /\A(?:Array|Hash)\z/ ) {
-                $node->set_stamp($declared);
+                _set_type( $graph, $node, $declared->type );
                 next;
             }
             my $want = $required{ $node->id } or next;
@@ -2719,7 +2749,7 @@ sub _infer_backward {
             # that materialises coercions rather than stamping a bottom.
             next if $result->type eq 'None' || $result->type eq 'Unknown';
 
-            $node->set_stamp( SoN::IR::Stamp->new( type => $result->type ) );
+            _set_type( $graph, $node, $result->type );
         }
     }
     return;
