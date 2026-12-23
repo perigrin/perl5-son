@@ -138,10 +138,10 @@ class SoN::IR::Graph {
     # address names no other.)
     our $KEPT;
 
-    method nodes() {
-        return $self->_list_nodes unless $KEPT;
-        my $kept = $KEPT->{ builtin::refaddr($self) } //= [ $self, $self->_list_nodes ];
-        return $kept->[1];
+    # nodes() -> every node; nodes($op) -> those of that operation, in the same order
+    method nodes($op = undef) {
+        my $all = $KEPT ? ( $KEPT->{ builtin::refaddr($self) } //= [ $self, $self->_list_nodes ] )->[1] : $self->_list_nodes;
+        return defined $op ? [ grep { $_->operation eq $op } @$all ] : $all;
     }
 
     # an edge of this graph changed: its kept list is no longer its nodes

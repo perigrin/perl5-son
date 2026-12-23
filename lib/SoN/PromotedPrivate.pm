@@ -53,6 +53,13 @@ sub private_checker ($wire) {
     for my $g ( keys %by ) {
         for my $n ( values $by{$g}->%* ) { push $cons{$g}{$_}->@*, $n for grep { defined && !ref } ( $n->{inputs} // [] )->@* }
     }
+    # (graph -> its nodes of the few kinds asked about once an argument: no pass changes a node's kind)
+    my ( %takers, %args_of );
+    my $note = sub ( $g, $n ) {
+        push $takers{$g}->@*, $n if $n->{op} =~ /\A(?:Ref|MakeCell|AnonSub)\z/;
+        $args_of{$g}{ $n->{id} } = 1 if $n->{op} eq 'ArgsSource';
+    };
+    for my $g ( keys %by ) { $note->( $g, $_ ) for values $by{$g}->%* }
     my $sub_call = sub ($n) { $n->{op} eq 'Call' && ( _fields($n)->{dispatch_kind} // '' ) ne 'builtin' };
     my %named;    # the name after the last `::` -> graphs
     push $named{ s/\A.*:://sr }->@*, $_ for grep { /::/ } keys $m->%*;
@@ -215,7 +222,7 @@ sub private_checker ($wire) {
         my $f = _fields($a);
         return 0 unless $a->{op} eq 'LexicalAccess' && ( $f->{sigil} // '' ) eq '$' && !$f->{shared} && defined $f->{symbol};
         my $name = '$' . $f->{symbol};
-        for my $n ( values $by{$g}->%* ) {
+        for my $n ( ( $takers{$g} // [] )->@* ) {
             if ( $n->{op} eq 'Ref' ) {
                 my $t = $by{$g}{ $n->{inputs}[0] // '' } or return 0;
                 # (only a reference to another variable, named by its node, is harmless)
@@ -260,8 +267,8 @@ sub private_checker ($wire) {
         }
         return undef if $mine;
         for my $h (@$t) {
-            my %args = map { ( $_->{id} => 1 ) } grep { $_->{op} eq 'ArgsSource' } values $by{$h}->%*;
-            for my $r ( grep { defined $_->{mem_in} && grep { defined && !ref && $args{$_} } ( $_->{inputs} // [] )->@* } values $by{$h}->%* ) {
+            my $args = $args_of{$h} or next;
+            for my $r ( grep { defined $_->{mem_in} && grep { defined && !ref && $args->{$_} } ( $_->{inputs} // [] )->@* } values $by{$h}->%* ) {
                 my $why = $between->( $h, $r->{mem_in}, undef, sub ( $vn, $ = undef ) { $quiet->( $h, $vn, $s ) } );
                 return "$h reads \@_ after $why, which may store it" if defined $why;
             }
@@ -271,7 +278,7 @@ sub private_checker ($wire) {
     # (SoN::Promote hands each node it makes to the checker as it makes it:
     # a call's input it rewrote must name a node the checker knows -- one it
     # did not know read as nothing, and the pass and V14 answered differently)
-    my $add = sub ( $g, $n ) { $by{$g}{ $n->{id} } = $n };
+    my $add = sub ( $g, $n ) { $by{$g}{ $n->{id} } = $n; $note->( $g, $n ) };
     # $stores_nothing->($sub): V14'S RULE FOR A PARAMETER RECORD (fifth final
     # audit, vt59). The record binds each `my` to the argument as passed, an
     # alias; a store by the sub may reach one before the `my` is read. True

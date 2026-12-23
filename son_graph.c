@@ -840,7 +840,7 @@ XS(xs_graph_ask)
 {
     dXSARGS;
     dXSI32;
-    if (items != 1) croak_xs_usage(cv, "graph");
+    if (items != 1 && !(ix == G_NODES && items == 2)) croak_xs_usage(cv, "graph");
     {
         GRAPH;
         SV *self = ST(0), *r = &PL_sv_undef;
@@ -879,6 +879,15 @@ XS(xs_graph_ask)
             r = sv_mortalcopy(g->schedule);
             break;
         case G_NODES:
+            if (items == 2 && SvOK(ST(1))) {
+                AV *all = son_graph_nodes(aTHX_ self);
+                const int kind = son_kind_of(aTHX_ ST(1));
+                SSize_t i;
+                r = sv_2mortal(newRV_noinc((SV *)(av = newAV())));
+                for (i = 0; i <= AvFILLp(all); i++)
+                    if ((int)son_node_of(AvARRAY(all)[i])->kind == kind) av_push(av, newSVsv(AvARRAY(all)[i]));
+                break;
+            }
             r = sv_2mortal(newRV_inc((SV *)son_graph_nodes(aTHX_ self)));
             break;
         case G_EDGES_CHANGED:

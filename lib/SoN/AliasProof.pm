@@ -373,7 +373,7 @@ sub arg_private ( $s, $g, $c, $i, $src = undef ) {
     for my $h (@$t) {
         return "$h hands \@_ on, takes a reference into it or stores through it" if $s->args_escape($h);
         # (each read of @_ at a version: $_[N], a shift, a list assign of it)
-        my %args = map { ( $_->{id} => 1 ) } grep { $_->{op} eq 'ArgsSource' } values $s->{by}{$h}->%*;
+        my %args = ( $s->{args_of}{$h} //= { map { ( $_->{id} => 1 ) } grep { $_->{op} eq 'ArgsSource' } values $s->{by}{$h}->%* } )->%* or next;
         for my $r ( grep { defined $_->{mem_in} && grep { defined && !ref && $args{$_} } ( $_->{inputs} // [] )->@* } values $s->{by}{$h}->%* ) {
             my $why = $s->stored_between( $h, $r->{mem_in}, undef, $src );
             return "$h reads \@_ after $why" if $why;

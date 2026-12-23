@@ -536,8 +536,8 @@ sub _start_up_refusal {
     }
     unless ($why) {
         for my $b ( grep { $_->[0] eq 'BEGIN' } @$phases ) {
-            for my $n ( $b->[1]->nodes->@* ) {
-                next unless ref($n) && $n->isa('SoN::IR::Node::Call') && ( $n->dispatch_kind // '' ) eq 'direct';
+            for my $n ( $b->[1]->nodes('Call')->@* ) {
+                next unless ( $n->dispatch_kind // '' ) eq 'direct';
                 my ( $pkg, $sub ) = ( $n->name // '' ) =~ /\A(.+)::(\w+)\z/ or next;
                 next if $sub =~ /\A(?:un)?import\z/ || !$mods->{$pkg} || $FILE_GRAPHS{ $mods->{$pkg} };    # (its file's code is before it)
                 $why = "a BEGIN block of the program calling a followed module's sub ($pkg\::$sub)";
@@ -620,8 +620,7 @@ sub _module_start_state {
     no strict 'refs';
     my %named;    # "sigil pkg name" => [ graph names ]
     for my $g ( sort keys %$graphs ) {
-        for my $n ( $graphs->{$g}->nodes->@* ) {
-            next unless ref($n) && $n->isa('SoN::IR::Node::EntryDef');
+        for my $n ( $graphs->{$g}->nodes('EntryDef')->@* ) {
             my ( $pkg, $sym, $sig ) = map { scalar eval { $n->$_ } } qw(package symbol sigil);
             next unless defined $pkg && defined $sym && $pkg ne 'main' && $sym =~ /\A\w+\z/;
             next unless _stash_is_followed( $pkg, \%{"${pkg}::"} ) || $START_UP_PKGS{$pkg};
@@ -673,7 +672,7 @@ sub _module_start_state {
         # time is one name on the wire)
         my %names_of;
         for my $g ( keys %$graphs ) {
-            for my $n ( grep { ref($_) && $_->isa('SoN::IR::Node::EntryDef') && ( eval { $_->sigil } // '' ) eq '$' } $graphs->{$g}->nodes->@* ) {
+            for my $n ( grep { ( eval { $_->sigil } // '' ) eq '$' } $graphs->{$g}->nodes('EntryDef')->@* ) {
                 my ( $pkg, $sym ) = map { scalar eval { $n->$_ } } qw(package symbol);
                 next unless defined $pkg && defined $sym && $sym =~ /\A[A-Za-z_]\w*\z/;
                 my $stash = \%{"${pkg}::"};
@@ -685,8 +684,8 @@ sub _module_start_state {
             }
         }
         for my $g ( sort keys %$graphs ) {
-            for my $n ( $graphs->{$g}->nodes->@* ) {
-                next unless ref($n) && $n->isa('SoN::IR::Node::EntryDef') && ( eval { $n->sigil } // '' ) eq '$';
+            for my $n ( $graphs->{$g}->nodes('EntryDef')->@* ) {
+                next unless ( eval { $n->sigil } // '' ) eq '$';
                 my ( $pkg, $sym ) = map { scalar eval { $n->$_ } } qw(package symbol);
                 next unless defined $pkg && defined $sym && length $sym;
                 my $why = $seen{"$pkg\0$sym"} //= do {
@@ -740,9 +739,9 @@ sub _module_start_state {
     my %init = map { $_->[0] => 1 } @lines;
     for my $b ( grep { $_->[0] eq 'BEGIN' } @$phases ) {
         my %target = map { ( Scalar::Util::refaddr( $_->inputs->[0] ) => 1 ) }
-            grep { ref $_ && $_->isa('SoN::IR::Node::EntryWrite') } $b->[1]->nodes->@*;
-        for my $n ( $b->[1]->nodes->@* ) {
-            next unless ref $n && $n->isa('SoN::IR::Node::EntryDef') && !$target{ Scalar::Util::refaddr($n) };
+            $b->[1]->nodes('EntryWrite')->@*;
+        for my $n ( $b->[1]->nodes('EntryDef')->@* ) {
+            next unless !$target{ Scalar::Util::refaddr($n) };
             my $k = join ' ', $n->sigil // '$', $n->package // '', $n->symbol // '';
             $refuse{$k} = ( $k =~ s/\A(\S) (\S+) (\S+)\z/$1$2::$3/r ) . ', read by a BEGIN block of the program' if $init{$k};
         }
@@ -783,8 +782,7 @@ sub _module_file_lexicals {
     my ( $graphs, $lit ) = @_;
     my %named;    # "file\0sigil.symbol" => [ graph names ]
     for my $g ( sort keys %$graphs ) {
-        for my $n ( $graphs->{$g}->nodes->@* ) {
-            next unless ref($n) && $n->isa('SoN::IR::Node::LexicalAccess');
+        for my $n ( $graphs->{$g}->nodes('LexicalAccess')->@* ) {
             my $f = $n->file;
             next unless $f && $f ne '1' && !$FILE_GRAPHS{$f};    # (its own code sets it)
             my $k = join "\0", $f, $n->sigil . $n->symbol;
@@ -1194,8 +1192,7 @@ sub _resolve_glob_slots {
         my $graph = $graphs->{$gname} or next;
         my @unresolved;
 
-        for my $node ( $graph->nodes->@* ) {
-            next unless $node->operation eq 'EntryWrite';
+        for my $node ( $graph->nodes('EntryWrite')->@* ) {
             my @in = ( $node->v1_inputs // [] )->@*;
             my $entry = $in[0] or next;
             next unless $entry->operation eq 'EntryDef';
@@ -1540,8 +1537,7 @@ sub _floor_subscripts {
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
-        for my $node ( $graph->nodes->@* ) {
-            next unless $node->isa('SoN::IR::Node::Subscript');
+        for my $node ( $graph->nodes('Subscript')->@* ) {
             next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
             my @in = ( $node->v1_inputs // [] )->@*;
             # (A COPY OF AN ARGUMENT OF @_ stays untyped, as a parameter of the record
@@ -1648,8 +1644,7 @@ sub _floor_list_assigns {
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
-        for my $node ( $graph->nodes->@* ) {
-            next unless $node->isa('SoN::IR::Node::Assign');
+        for my $node ( $graph->nodes('Assign')->@* ) {
 
             # AN Array/List STAMP HERE IS THE RHS ECHOING THROUGH, not a
             # narrowing to protect. A list assign's TARGETS are scalars --
@@ -1722,8 +1717,7 @@ sub _floor_package_globals {
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
-        for my $node ( $graph->nodes->@* ) {
-            next unless $node->isa('SoN::IR::Node::EntryDef');
+        for my $node ( $graph->nodes('EntryDef')->@* ) {
             next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
 
             my $type = $BY_SIGIL{ $node->sigil // '' } or next;
@@ -1767,8 +1761,7 @@ sub _floor_element_removals {
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
-        for my $node ( $graph->nodes->@* ) {
-            next unless $node->isa('SoN::IR::Node::Call');
+        for my $node ( $graph->nodes('Call')->@* ) {
             next unless ( $node->dispatch_kind // '' ) eq 'builtin';
             my $name = $node->name // '';
             next unless $name eq 'shift' || $name eq 'pop';
@@ -1948,8 +1941,7 @@ sub _stamp_reader_accessors {
             # only INSIDE the fixpoint -- and a `:param` with no default is not
             # typed until _floor_param_fields, which runs after it. This pass is
             # in the post-floor chain, so it is what closes that case.
-            for my $node ( $graph->nodes->@* ) {
-                next unless $node->isa('SoN::IR::Node::FieldAccess');
+            for my $node ( $graph->nodes('FieldAccess')->@* ) {
                 next unless ( $node->field_index // -1 ) == ( $f->{fieldix} // -2 );
                 next unless ( $node->field_stash // '' ) eq $cname;
                 next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
@@ -2190,8 +2182,7 @@ sub _insert_type_coercions {
     # those and let it answer again from the record it owns.
     for my $gname ( %stale_callee ? sort keys $graphs->%* : () ) {
         my $graph = $graphs->{$gname} or next;
-        for my $node ( $graph->nodes->@* ) {
-            next unless $node->isa('SoN::IR::Node::Call');
+        for my $node ( $graph->nodes('Call')->@* ) {
             my $name = $node->can('name') ? ( $node->name // '' ) : '';
             next unless $stale_callee{$name};
             _set_type( $graph, $node, 'Unknown' );
@@ -2756,8 +2747,7 @@ sub _infer_backward {
         # a Parameter, or a variable `my (...) = @_` or `shift` binds.
         my %param;       # symbol => 1
         my %raw_sym;     # symbol => 1: a place of it is taken as it is
-        for my $node ( $graph->nodes->@* ) {
-            next unless $node->operation eq 'Assign';
+        for my $node ( $graph->nodes('Assign')->@* ) {
             my @in = ( $node->v1_inputs // [] )->@*;
             my $src = $in[-1];
             my $from_args = Scalar::Util::blessed($src) && ( $src->operation eq 'ArgsSource'
@@ -3208,8 +3198,7 @@ sub _plain_parent_named {
         }
     }
     my @found;
-    for my $node ( $prog->nodes->@* ) {
-        next unless $node->operation eq 'EntryWrite';
+    for my $node ( $prog->nodes('EntryWrite')->@* ) {
         my ( $entry, $value ) = ( $node->v1_inputs // [] )->@*;
         next unless $entry && $entry->operation eq 'EntryDef'
             && ( eval { $entry->sigil } // '' ) eq '@'
@@ -3393,8 +3382,7 @@ sub _referenced_class_names {
         # this class in the filter" but "is this graph user code".
         next if _is_producer_graph($key);
 
-        for my $node ( $graphs->{$key}->nodes->@* ) {
-            next unless $node->operation eq 'Call';
+        for my $node ( $graphs->{$key}->nodes('Call')->@* ) {
             next unless ( $node->dispatch_kind // '' ) eq 'method';
             my $cname = $node->class_name // next;
             $names{$cname} = 1;

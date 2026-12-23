@@ -123,6 +123,7 @@ sub graphs ($round) {
     my $g = SoN::IR::Graph->new;
     for my $n ( grep { rand() < 0.2 } @MADE ) { my ($m) = asked( 'merge', sub { $g->merge($n) } ); say $m == $n ? '  itself' : '  another' }
     asked( 'nodes', sub { $g->nodes } );
+    asked( "nodes $_", sub { $g->nodes($_) } ) for qw(Constant EntryDef Call Phi Node NoSuch);
     asked( 'members', sub { [ sort map { $_->id } $g->members->@* ] } );
     asked( 'returns', sub { $g->returns } );
     asked( 'start', sub { $g->start } );
