@@ -4,6 +4,7 @@
 
 #include "son.h"
 
+typedef CV SonCv;    /* (a CV* from a B::CV) */
 typedef OP SonOp;    /* (an OP* the typemap takes from a B::OP; B's own typemap says OP*) */
 
 /* Peephole-optimizer suppression. B::SoN reads the optree, and the peephole
@@ -165,6 +166,7 @@ MODULE = SoN  PACKAGE = SoN::FieldInfo
 
 BOOT:
     son_effects_boot(aTHX);
+    son_modsets_boot(aTHX);
 
 PROTOTYPES: DISABLE
 
@@ -573,3 +575,255 @@ bound_target(op)
     PPCODE:
         OP *t = ix ? son_subst_r_target(op) : son_bound_target(op);
         PUSHs(t ? son_b_op(aTHX_ t) : &PL_sv_undef);
+
+MODULE = SoN  PACKAGE = SoN::XS::SoN::FromOptree::ModSets
+
+PROTOTYPES: DISABLE
+
+# Each asks perl code what is still perl: the stack is handed over and taken back.
+void
+_lex(cv, targ)
+    SonCv *cv
+    UV targ
+    PPCODE:
+        int loc;
+        bool own;
+        if (son_lex(aTHX_ cv, targ, &loc, &own)) {
+            EXTEND(SP, 2);
+            PUSHs(sv_mortalcopy(son_name_sv(loc)));
+            PUSHs(sv_2mortal(newSViv(own)));
+        }
+
+SV *
+_gv_key(sigil, gv)
+    SV *sigil
+    SV *gv
+    CODE:
+        SV *g = SvOK(gv) ? son_sv(aTHX_ gv) : NULL;
+        int loc = g && isGV_with_GP(g) ? son_gv_loc(aTHX_ *SvPV_nolen(sigil), (GV *)g) : -1;
+        RETVAL = loc < 0 ? newSV(0) : newSVsv(son_name_sv(loc));
+    OUTPUT:
+        RETVAL
+
+SV *
+_const_key(cv, op)
+    SonCv *cv
+    SV *op
+    CODE:
+        RETVAL = newSVsv(son_name_sv(son_const_key(aTHX_ cv, son_op(aTHX_ op))));
+    OUTPUT:
+        RETVAL
+
+void
+_sv_of(cv, op)
+    SonCv *cv
+    SonOp *op
+    PPCODE:
+        SV *sv = son_sv_of(aTHX_ cv, op);
+        PUSHs(sv ? son_b_sv(aTHX_ sv) : &PL_sv_undef);
+
+void
+_root(cv)
+    SonCv *cv
+    PPCODE:
+        OP *o = son_root(aTHX_ cv);
+        PUSHs(o ? son_b_op(aTHX_ o) : &PL_sv_undef);
+
+void
+_strip(op)
+    SonOp *op
+    PPCODE:
+        PUSHs(son_b_op(aTHX_ son_strip_null(op)));
+
+void
+_container(cv, op)
+    SonCv *cv
+    SonOp *op
+    PPCODE:
+        int loc;
+        OP *holder;
+        if (son_container(aTHX_ cv, op, &loc, &holder)) {
+            op = son_strip_null(op);
+            EXTEND(SP, 2);
+            PUSHs(loc < 0 ? &PL_sv_undef : sv_mortalcopy(son_name_sv(loc)));
+            /* (a lexical of no name: its Perl says one undef) */
+            if (loc >= 0 || !(SON_IS(op, OP_PADAV) || SON_IS(op, OP_PADHV)))
+                PUSHs(holder ? son_b_op(aTHX_ holder) : &PL_sv_undef);
+        }
+
+void
+_mderef(cv, op)
+    SonCv *cv
+    SonOp *op
+    PPCODE:
+        son_place p;
+        SV *place;
+        if (SON_IS(op, OP_MULTIDEREF)) {
+            son_mderef(aTHX_ cv, op, &p);
+            place = son_place_sv(aTHX_ &p);
+            EXTEND(SP, 2);
+            PUSHs(sv_mortalcopy(*hv_fetchs((HV *)SvRV(place), "levels", 0)));
+            PUSHs(p.holder < 0 ? &PL_sv_undef : sv_mortalcopy(son_name_sv(p.holder)));
+            Safefree(p.l);
+        }
+
+# Effects, a list of them.
+void
+_target_effects(cv, op, how = NULL)
+    SonCv *cv
+    SV *op
+    SV *how
+    ALIAS:
+        _stores        = 1
+        own_effects    = 2
+        callee_effects = 3
+    PPCODE:
+        son_stores e = { NULL, 0, 0, NULL };
+        OP *o = son_op(aTHX_ op);
+        SSize_t i;
+        PUTBACK;
+        if (o || !ix)
+            switch (ix) {
+            case 0:  son_target_effects(aTHX_ cv, o, !how || strEQ(SvPV_nolen(how), "whole"), &e); break;
+            case 1:  son_stores_of(aTHX_ cv, o, &e); break;
+            case 2:  son_own_effects(aTHX_ cv, o, &e); break;
+            default: son_callee_effects(aTHX_ cv, o, &e); break;
+            }
+        SPAGAIN;
+        EXTEND(SP, e.n);
+        for (i = 0; i < e.n; i++) PUSHs(son_store_sv(aTHX_ &e.a[i]));
+        Safefree(e.a);
+
+void
+op_effects(cv, op)
+    SonCv *cv
+    SonOp *op
+    ALIAS:
+        subtree_effects = 1
+    PPCODE:
+        AV *av;
+        SSize_t i, n;
+        PUTBACK;
+        av = son_stores_av(aTHX_ ix ? son_subtree_effects(aTHX_ cv, op) : son_op_effects(aTHX_ cv, op));
+        SPAGAIN;
+        n = av_count(av);
+        EXTEND(SP, n);
+        for (i = 0; i < n; i++) PUSHs(AvARRAY(av)[i]);
+
+void
+summary(cv)
+    SonCv *cv
+    PPCODE:
+        AV *av;
+        PUTBACK;
+        av = son_stores_av(aTHX_ son_summary(aTHX_ cv));
+        SPAGAIN;
+        PUSHs(sv_2mortal(newRV_inc((SV *)av)));
+
+# Calls.
+void
+_site(cv, op)
+    SonCv *cv
+    SonOp *op
+    PPCODE:
+        SV *s;
+        PUTBACK;
+        s = son_site_sv(aTHX_ son_site_of(aTHX_ cv, op));
+        SPAGAIN;
+        PUSHs(s);
+
+void
+_callees(cv, op)
+    SonCv *cv
+    SonOp *op
+    PPCODE:
+        son_site s;
+        bool known;
+        Zero(&s, 1, son_site);
+        PUTBACK;
+        known = son_callees(aTHX_ cv, op, &s);
+        SPAGAIN;
+        if (known) {
+            EXTEND(SP, 2);
+            PUSHs(sv_2mortal(son_cvs_sv(aTHX_ &s)));
+            PUSHs(sv_2mortal(newSViv(s.shares)));
+        }
+        Safefree(s.cvs);
+
+int
+_is_call(op)
+    SonOp *op
+    ALIAS:
+        _is_local = 1
+    CODE:
+        RETVAL = ix ? son_is_local(op) : son_is_call(op);
+    OUTPUT:
+        RETVAL
+
+void
+call_stores_through_args(cv, op, key = NULL)
+    SonCv *cv
+    SonOp *op
+    SV *key
+    ALIAS:
+        stores_invocant = 1
+        _returns_copies = 2
+        stores_var      = 3
+    PPCODE:
+        IV n;
+        if (ix == 3 && !key) croak("stores_var: no variable");
+        PUTBACK;
+        n = ix == 0 ? son_call_stores_through_args(aTHX_ cv, op) : ix == 1 ? (IV)son_stores_invocant(aTHX_ cv, op)
+          : ix == 2 ? (IV)son_returns_copies(aTHX_ cv, op) : son_stores_var(aTHX_ cv, op, key);
+        SPAGAIN;
+        PUSHs(sv_2mortal(newSViv(n)));
+
+# Places.
+void
+place(cv, op)
+    SonCv *cv
+    SonOp *op
+    ALIAS:
+        aggregate_place = 1
+    PPCODE:
+        son_place p;
+        bool is;
+        PUTBACK;
+        is = ix ? son_aggregate_place(aTHX_ cv, op, &p) : son_place_of(aTHX_ cv, op, &p);
+        SPAGAIN;
+        PUSHs(is ? son_place_sv(aTHX_ &p) : &PL_sv_undef);
+        Safefree(p.l);
+
+void
+array_place(cv, targ)
+    SonCv *cv
+    UV targ
+    PPCODE:
+        son_place p;
+        bool is;
+        PUTBACK;
+        is = son_array_place(aTHX_ cv, targ, &p);
+        SPAGAIN;
+        PUSHs(is ? son_place_sv(aTHX_ &p) : &PL_sv_undef);
+        Safefree(p.l);
+
+void
+conflict(place, effects)
+    SV *place
+    SV *effects
+    PPCODE:
+        son_place p;
+        son_store *e;
+        const char *worst;
+        AV *av;
+        SSize_t i, n;
+        if (!SvROK(effects) || SvTYPE(SvRV(effects)) != SVt_PVAV) croak("conflict: not a list of effects");
+        av = (AV *)SvRV(effects);
+        n = av_count(av);
+        Newx(e, n + 1, son_store);
+        SAVEFREEPV(e);
+        for (i = 0; i < n; i++) son_store_from(aTHX_ AvARRAY(av)[i], &e[i]);
+        son_place_from(aTHX_ place, &p);
+        worst = son_conflict(aTHX_ &p, e, n);
+        Safefree(p.l);
+        PUSHs(worst ? sv_2mortal(newSVpv(worst, 0)) : &PL_sv_undef);

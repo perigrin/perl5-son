@@ -1,6 +1,10 @@
 SonOp *	T_SON_OP
+SonCv *	T_SON_CV
 
 INPUT
 T_SON_OP
 	if (!($var = son_op(aTHX_ $arg)))
 	    croak(\"${\($ALIAS ? "%s" : $pname)}: not an op\"${\($ALIAS ? ", GvNAME(CvGV(cv))" : "")})
+T_SON_CV
+	if (!($var = (SonCv *)son_sv(aTHX_ $arg)) || (SvTYPE($var) != SVt_PVCV && SvTYPE($var) != SVt_PVFM))
+	    croak(\"${\($ALIAS ? "%s" : $pname)}: not a sub\"${\($ALIAS ? ", GvNAME(CvGV(cv))" : "")})

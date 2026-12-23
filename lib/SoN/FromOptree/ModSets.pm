@@ -10,6 +10,7 @@ use B;
 use B::Op_private;
 use mro ();
 use B::SoN::EffectTable;
+use SoN ();
 
 # WHY. perl pushes an element operand as the element itself, so the op that
 # consumes it reads it after every later operand has run:
@@ -1203,5 +1204,7 @@ sub conflict ( $place, $effects ) {
     }
     return $worst || undef;
 }
+
+SoN::XS::overlay(__PACKAGE__);
 
 1;

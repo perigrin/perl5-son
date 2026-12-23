@@ -17,6 +17,24 @@
 OP  *son_op(pTHX_ SV *b);           /* the op a B::OP names, or NULL */
 SV  *son_b_op(pTHX_ OP *o);         /* a new mortal B::OP (its class as B's) */
 OP  *son_strip_null(OP *o);         /* under each null wrapping one op only */
+SV  *son_sv(pTHX_ SV *b);           /* the SV a B::SV names; NULL for none or a B::SPECIAL */
+SV  *son_b_sv(pTHX_ SV *sv);        /* a new mortal B::SV (its class as B's) */
+OP  *son_root(pTHX_ CV *cv);        /* its body, or NULL (an XS sub) */
+PADNAME *son_padname(pTHX_ CV *cv, PADOFFSET targ);   /* or NULL */
+SV  *son_pad_sv(pTHX_ CV *cv, PADOFFSET ix);          /* the first pad's, or NULL */
+GV  *son_op_gv(pTHX_ CV *cv, OP *o);                  /* the glob a gv op names, or NULL */
+CV  *son_gv_cv(pTHX_ GV *gv);                         /* a sub with a body, or NULL */
+
+typedef struct { OP **a; SSize_t n, cap; } son_ops;   /* (Safefree a) */
+void son_push_op(pTHX_ son_ops *l, OP *o);
+void son_subtree_ops(pTHX_ OP *root, son_ops *l);     /* breadth first, as _walk_subtree */
+
+/* A map from a pair of pointers, for what is worked out once of an op or a sub. */
+typedef struct son_map son_map;
+son_map *son_map_new(pTHX);
+void     son_map_free(pTHX_ son_map *m);
+void   **son_map_at(pTHX_ son_map *m, const void *a, const void *b);   /* its place (NULL in it when new), good until the next */
+void   **son_map_find(son_map *m, const void *a, const void *b);       /* or NULL */
 
 /* son_effects.c: B::SoN::EffectTable */
 enum son_reads   { SON_READS_NOTHING, SON_READS_HANDLE, SON_READS_STACK, SON_READS_VARIABLE,
@@ -45,5 +63,49 @@ OP  *son_bound_target(OP *o);
 OP  *son_subst_r_target(OP *o);
 bool son_pushes_new_value(OP *o);
 bool son_may_push_readonly(OP *o);
+
+/* son_modsets.c: SoN::FromOptree::ModSets */
+typedef struct { int loc, key; bool reshape, grows; } son_store;
+typedef struct { son_store *a; SSize_t n, cap; SV *perl; } son_stores;    /* perl: its answer as an array, made once */
+typedef struct { int loc, key; char kind; signed char refd; } son_level;  /* kind: a h; refd: -1 not known */
+typedef struct { son_level *l; SSize_t n; int holder; bool has_holder; } son_place;    /* holder: a loc, or -1 */
+typedef struct { bool unknown, shares; CV **cvs; SSize_t ncvs; son_ops args; SV *perl; } son_site;
+
+void son_modsets_boot(pTHX);
+int  son_name(pTHX_ SV *sv);                /* a location or key as a number */
+SV  *son_name_sv(int id);
+bool son_lex(pTHX_ CV *cv, PADOFFSET targ, int *loc, bool *own);
+int  son_gv_loc(pTHX_ char sigil, GV *gv);  /* -1 for none */
+SV  *son_sv_of(pTHX_ CV *cv, OP *o);
+int  son_const_key(pTHX_ CV *cv, OP *o);
+bool son_container(pTHX_ CV *cv, OP *o, int *loc, OP **holder);
+void son_target_effects(pTHX_ CV *cv, OP *o, bool whole, son_stores *e);
+void son_stores_of(pTHX_ CV *cv, OP *o, son_stores *e);
+son_site   *son_site_of(pTHX_ CV *cv, OP *o);
+bool        son_callees(pTHX_ CV *cv, OP *o, son_site *s);
+bool        son_returns_copies(pTHX_ CV *cv, OP *o);
+son_stores *son_summary(pTHX_ CV *cv);
+son_stores *son_op_effects(pTHX_ CV *cv, OP *o);
+son_stores *son_subtree_effects(pTHX_ CV *cv, OP *o);
+void son_own_effects(pTHX_ CV *cv, OP *o, son_stores *e);
+void son_callee_effects(pTHX_ CV *cv, OP *o, son_stores *e);
+bool son_is_call(const OP *o);
+bool son_is_local(OP *o);
+IV   son_stores_var(pTHX_ CV *cv, OP *o, SV *key);
+bool son_stores_invocant(pTHX_ CV *cv, OP *o);
+IV   son_call_stores_through_args(pTHX_ CV *cv, OP *o);
+bool son_place_of(pTHX_ CV *cv, OP *o, son_place *p);
+bool son_array_place(pTHX_ CV *cv, PADOFFSET targ, son_place *p);
+bool son_aggregate_place(pTHX_ CV *cv, OP *o, son_place *p);
+const char *son_conflict(pTHX_ const son_place *p, const son_store *e, SSize_t n);   /* NULL for none */
+void son_mderef(pTHX_ CV *cv, OP *o, son_place *p);   /* a multideref's levels (Safefree p->l) */
+/* as perl sees them */
+SV  *son_store_sv(pTHX_ const son_store *e);          /* one hash an effect, for good */
+AV  *son_stores_av(pTHX_ son_stores *e);              /* kept with e */
+void son_store_from(pTHX_ SV *ref, son_store *e);
+SV  *son_place_sv(pTHX_ const son_place *p);
+void son_place_from(pTHX_ SV *ref, son_place *p);     /* (Safefree p->l) */
+SV  *son_cvs_sv(pTHX_ const son_site *s);
+SV  *son_site_sv(pTHX_ son_site *s);                  /* kept with s */
 
 #endif
