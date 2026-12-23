@@ -83,6 +83,8 @@ typedef struct { bool unknown, shares; CV **cvs; SSize_t ncvs; son_ops args; SV 
 void son_modsets_boot(pTHX);
 int  son_name(pTHX_ SV *sv);                /* a location or key as a number */
 SV  *son_name_sv(int id);
+bool son_name_is_index(int id);             /* all digits */
+SV  *son_ask_perl(pTHX_ const char *name, CV *cv, SV *arg, I32 flags);     /* PKG::name($cv, ARG); NULL when undef */
 bool son_lex(pTHX_ CV *cv, PADOFFSET targ, int *loc, bool *own);
 int  son_gv_loc(pTHX_ char sigil, GV *gv);  /* -1 for none */
 SV  *son_sv_of(pTHX_ CV *cv, OP *o);
@@ -148,6 +150,27 @@ bool son_kind_only_ref(OP *o);
 bool son_in_straight_line(OP *o);
 HV  *son_mutated_slots(pTHX_ OP *root);               /* mortal */
 IV   son_exec_cycle(pTHX_ OP *op);
+
+/* son_lists.c: SoN::FromOptree's list rules (what perl hands on as an SV is read when its list is used) */
+enum { SON_ARRAYS = 1, SON_REPORT = 2, SON_SNAP = 4, SON_HASH_CELLS = 8 };
+void son_lists_boot(pTHX);
+void son_kids_of_list(pTHX_ OP *o, son_ops *l);
+bool son_handed_on_leaves(pTHX_ OP *o, son_ops *l);   /* whether they are a list's */
+bool son_copied_leaves(pTHX_ OP *o, son_ops *l);
+bool son_top_leaves(pTHX_ OP *o, son_ops *l);
+bool son_reread_by_consumer(pTHX_ OP *o);
+OP  *son_assign_target(pTHX_ OP *o);                  /* or NULL */
+OP  *son_scalar_gv_op(OP *o);
+OP  *son_arg_place_target(pTHX_ OP *o);
+bool son_assigns_one_array(pTHX_ OP *o);
+bool son_capture_var(pTHX_ CV *cv, OP *o);
+IV   son_call_may_return_alias(pTHX_ CV *cv, OP *o);
+IV   son_sv_may_be_stored(pTHX_ CV *cv, OP *p, const son_stores *e, bool matches);
+IV   son_later_may_store_sv(pTHX_ CV *cv, OP *p, const son_ops *later);
+void son_refuse_list_stored_later(pTHX_ CV *cv, const son_ops *ops, const son_ops *skip);
+void son_refuse_moved_handed_on(pTHX_ CV *cv, const son_ops *items, int how, const son_stores *after, son_ops *moved);
+void son_refuse_hash_values_stored(pTHX_ CV *cv, const son_ops *items, const son_stores *callee, SV *sim);
+void son_refuse_args_handed_on(pTHX_ CV *cv, OP *call);
 
 /* son_step.c: SoN::FromOptree, what the walk asks of each op */
 void son_step_boot(pTHX);

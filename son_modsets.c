@@ -68,6 +68,7 @@ son_name(pTHX_ SV *sv)
 }
 
 SV *son_name_sv(int id) { return names[id].sv; }
+bool son_name_is_index(int id) { return names[id].index; }
 
 static int name_pv(pTHX_ const char *s) { return son_name(aTHX_ newSVpvn_flags(s, strlen(s), SVs_TEMP)); }
 
@@ -120,8 +121,8 @@ push_one(pTHX_ son_stores *e, const son_store *s)
 /* --- what is still Perl: called by name --------------------------------- */
 
 /* PKG::name($cv, ARG), a scalar; NULL when undef. (ARG NULL: none) */
-static SV *
-ask_perl(pTHX_ const char *name, CV *cv, SV *arg, I32 flags)
+SV *
+son_ask_perl(pTHX_ const char *name, CV *cv, SV *arg, I32 flags)
 {
     dSP;
     SV *got;
@@ -146,7 +147,7 @@ is_referenced(pTHX_ CV *cv, PADOFFSET targ)
     SV **v;
     int len;
     if (!hv) {
-        SV *got = ask_perl(aTHX_ "SoN::FromOptree::ModSets::_referenced", cv, NULL, 0);
+        SV *got = son_ask_perl(aTHX_ "SoN::FromOptree::ModSets::_referenced", cv, NULL, 0);
         hv = (HV *)SvREFCNT_inc(SvRV(got));
         *son_map_at(aTHX_ referenceds, cv, NULL) = hv;
     }
@@ -678,7 +679,7 @@ method_callees(pTHX_ CV *cv, OP *c, OP *items, son_site *s)
             name = p + 2;
             break;
         }
-    by   = (HV *)SvRV(ask_perl(aTHX_ "SoN::FromOptree::ModSets::_user_subs", NULL, NULL, 0));
+    by   = (HV *)SvRV(son_ask_perl(aTHX_ "SoN::FromOptree::ModSets::_user_subs", NULL, NULL, 0));
     got  = hv_fetch(by, name, SvUTF8(sv) ? -(I32)len : (I32)len, 0);
     subs = got && SvROK(*got) ? (AV *)SvRV(*got) : NULL;
     /* (`$self->m` in a method of a closed feature class reaches that class's m alone) */
@@ -746,7 +747,7 @@ son_callees(pTHX_ CV *cv, OP *call, son_site *s)
     case OP_METHOD_NAMED: case OP_METHOD_SUPER: case OP_METHOD_REDIR: case OP_METHOD_REDIR_SUPER:
         return method_callees(aTHX_ cv, c, items, s);
     case OP_PADCV:         /* A LEXICAL SUB (`my sub f`) */
-        got  = ask_perl(aTHX_ "SoN::FromOptree::_anoncode_cv", cv, son_b_op(aTHX_ c), G_EVAL);
+        got  = son_ask_perl(aTHX_ "SoN::FromOptree::_anoncode_cv", cv, son_b_op(aTHX_ c), G_EVAL);
         code = got ? (CV *)son_sv(aTHX_ got) : NULL;
         return code && SvTYPE(code) == SVt_PVCV && son_root(aTHX_ code) && one_callee(aTHX_ s, code, shares);
     }
@@ -754,7 +755,7 @@ son_callees(pTHX_ CV *cv, OP *call, son_site *s)
         return one_callee(aTHX_ s, son_gv_cv(aTHX_ son_op_gv(aTHX_ cv, in ? in : c)), shares);
     /* A CODE REF in a lexical the sub stores once, with a sub it names. */
     if (SON_IS(c, OP_PADSV) || (in && SON_IS(in, OP_PADSV))) {
-        got = ask_perl(aTHX_ "SoN::FromOptree::ModSets::_code_ref_of", cv, sv_2mortal(newSVuv((in ? in : c)->op_targ)), 0);
+        got = son_ask_perl(aTHX_ "SoN::FromOptree::ModSets::_code_ref_of", cv, sv_2mortal(newSVuv((in ? in : c)->op_targ)), 0);
         return got && one_callee(aTHX_ s, (CV *)son_sv(aTHX_ got), shares);
     }
     return FALSE;
@@ -1783,7 +1784,7 @@ son_arg_localized(pTHX_ CV *cv, OP *call, bool places, bool elems, SV *only)
         if (s->unknown) {
             /* (any code the program runs that localizes it, or a package not read whole) */
             for (j = 0; j < locs.n && !is; j++) {
-                SV *got = ask_perl(aTHX_ "SoN::FromOptree::_localized_anywhere", NULL, names[locs.a[j]].sv, 0);
+                SV *got = son_ask_perl(aTHX_ "SoN::FromOptree::_localized_anywhere", NULL, names[locs.a[j]].sv, 0);
                 is = got && SvTRUE(got);
             }
             continue;

@@ -165,6 +165,31 @@ class_stash(pTHX_ SV *ref)
 /* a Perl sub's `return @list` where one value is wanted is the list's length */
 #define COUNT_IF_ONE(n, free) STMT_START { if (GIMME_V == G_SCALAR) { const IV count_ = (n); free; XSRETURN_IV(count_); } } STMT_END
 
+/* the ops of an array of B's */
+static void
+ops_from(pTHX_ SV *ref, son_ops *l)
+{
+    SSize_t i;
+    if (!SvROK(ref) || SvTYPE(SvRV(ref)) != SVt_PVAV) croak("not a list of ops");
+    for (i = 0; i < av_count((AV *)SvRV(ref)); i++) {
+        SV **b = av_fetch((AV *)SvRV(ref), i, 0);
+        OP *o  = b ? son_op(aTHX_ *b) : NULL;
+        if (!o) croak("not an op in a list of ops");
+        son_push_op(aTHX_ l, o);
+    }
+}
+
+/* the effects of an array of them */
+static void
+stores_from(pTHX_ SV *ref, son_stores *e)
+{
+    SSize_t i;
+    if (!SvROK(ref) || SvTYPE(SvRV(ref)) != SVt_PVAV) croak("not a list of effects");
+    e->n = e->cap = av_count((AV *)SvRV(ref));
+    Newx(e->a, e->cap + 1, son_store);
+    for (i = 0; i < e->n; i++) son_store_from(aTHX_ *av_fetch((AV *)SvRV(ref), i, 1), &e->a[i]);
+}
+
 MODULE = SoN  PACKAGE = SoN::FieldInfo
 
 BOOT:
@@ -176,6 +201,7 @@ BOOT:
     son_wire_boot(aTHX);
     son_step_boot(aTHX);
     son_steps_boot(aTHX);
+    son_lists_boot(aTHX);
     son_types_boot(aTHX);
     son_sim_boot(aTHX);
 
@@ -1053,6 +1079,168 @@ _later_siblings(op)
         EXTEND(SP, l.n);
         for (i = 0; i < l.n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
         Safefree(l.a);
+
+void
+_handed_on_leaves(op)
+    SonOp *op
+    ALIAS:
+        _copied_leaves = 1
+        _top_leaves    = 2
+    PPCODE:
+        son_ops l = { NULL, 0, 0 };
+        SSize_t i;
+        if (ix == 0 ? son_handed_on_leaves(aTHX_ op, &l) : ix == 1 ? son_copied_leaves(aTHX_ op, &l) : son_top_leaves(aTHX_ op, &l))
+            COUNT_IF_ONE(l.n, Safefree(l.a));
+        EXTEND(SP, l.n);
+        for (i = 0; i < l.n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
+        Safefree(l.a);
+
+void
+_operand_kids_of_list(b)
+    SV *b
+    PPCODE:
+        son_ops l = { NULL, 0, 0 };
+        SSize_t i;
+        son_kids_of_list(aTHX_ son_op(aTHX_ b), &l);
+        if (l.n) COUNT_IF_ONE(l.n, Safefree(l.a));
+        EXTEND(SP, l.n);
+        for (i = 0; i < l.n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
+        Safefree(l.a);
+
+SV *
+_assign_target(op)
+    SonOp *op
+    ALIAS:
+        _arg_place_target = 1
+        _scalar_gv_op     = 2
+    CODE:
+        op = ix == 0 ? son_assign_target(aTHX_ op) : ix == 1 ? son_arg_place_target(aTHX_ op) : son_scalar_gv_op(op);
+        RETVAL = op ? newSVsv(son_b_op(aTHX_ op)) : newSV(0);
+    OUTPUT:
+        RETVAL
+
+int
+_reread_by_consumer(op)
+    SonOp *op
+    ALIAS:
+        _assigns_one_array = 1
+    CODE:
+        RETVAL = ix ? son_assigns_one_array(aTHX_ op) : son_reread_by_consumer(aTHX_ op);
+    OUTPUT:
+        RETVAL
+
+# Each may ask perl code what is still perl.
+void
+_capture_var(cv, op)
+    SonCv *cv
+    SonOp *op
+    ALIAS:
+        _call_may_return_alias = 1
+        _refuse_args_handed_on = 2
+    PPCODE:
+        IV is = 0;
+        PUTBACK;
+        if (ix == 2) son_refuse_args_handed_on(aTHX_ cv, op);
+        else is = ix ? son_call_may_return_alias(aTHX_ cv, op) : son_capture_var(aTHX_ cv, op);
+        SPAGAIN;
+        if (ix != 2) mXPUSHi(is);
+
+void
+_sv_may_be_stored(cv, op, effects, matches)
+    SonCv *cv
+    SonOp *op
+    SV *effects
+    bool matches
+    PPCODE:
+        son_stores e = { NULL, 0, 0, NULL };
+        IV n;
+        stores_from(aTHX_ effects, &e);
+        PUTBACK;
+        n = son_sv_may_be_stored(aTHX_ cv, op, &e, matches);
+        SPAGAIN;
+        Safefree(e.a);
+        mXPUSHi(n);
+
+void
+_later_may_store_sv(cv, op, later)
+    SonCv *cv
+    SonOp *op
+    SV *later
+    PPCODE:
+        son_ops l = { NULL, 0, 0 };
+        IV n;
+        ops_from(aTHX_ later, &l);
+        PUTBACK;
+        n = son_later_may_store_sv(aTHX_ cv, op, &l);
+        SPAGAIN;
+        Safefree(l.a);
+        mXPUSHi(n);
+
+# skip: { op address => 1 }
+void
+_refuse_list_stored_later(cv, ops, skip = NULL)
+    SonCv *cv
+    SV *ops
+    SV *skip
+    PPCODE:
+        son_ops l = { NULL, 0, 0 }, s = { NULL, 0, 0 };
+        ops_from(aTHX_ ops, &l);
+        if (skip && SvROK(skip)) {
+            HE *he;
+            hv_iterinit((HV *)SvRV(skip));
+            while ((he = hv_iternext((HV *)SvRV(skip)))) son_push_op(aTHX_ &s, INT2PTR(OP *, SvUV(hv_iterkeysv(he))));
+        }
+        PUTBACK;
+        son_refuse_list_stored_later(aTHX_ cv, &l, &s);
+        SPAGAIN;
+        Safefree(l.a);
+        Safefree(s.a);
+
+# arrays, report, snap, hash_cells => 0|1, after => \@effects
+void
+_refuse_moved_handed_on(cv, list, ...)
+    SonCv *cv
+    SV *list
+    PPCODE:
+        son_ops l = { NULL, 0, 0 }, moved = { NULL, 0, 0 };
+        son_stores after = { NULL, 0, 0, NULL };
+        SSize_t i;
+        int how = 0;
+        for (i = 2; i + 1 < items; i += 2) {
+            const char *n = SvPV_nolen(ST(i));
+            SV *v = ST(i + 1);
+            if (strEQ(n, "after")) { if (SvROK(v)) { Safefree(after.a); stores_from(aTHX_ v, &after); } }
+            else if (SvTRUE(v))
+                how |= strEQ(n, "arrays") ? SON_ARRAYS : strEQ(n, "report") ? SON_REPORT : strEQ(n, "snap") ? SON_SNAP
+                     : strEQ(n, "hash_cells") ? SON_HASH_CELLS : 0;
+        }
+        ops_from(aTHX_ list, &l);
+        PUTBACK;
+        son_refuse_moved_handed_on(aTHX_ cv, &l, how, &after, &moved);
+        SPAGAIN;
+        Safefree(l.a);
+        Safefree(after.a);
+        COUNT_IF_ONE(moved.n, Safefree(moved.a));
+        EXTEND(SP, moved.n);
+        for (i = 0; i < moved.n; i++) mPUSHi(PTR2IV(moved.a[i]));
+        Safefree(moved.a);
+
+void
+_refuse_hash_values_stored(cv, list, callee = NULL, sim = NULL)
+    SonCv *cv
+    SV *list
+    SV *callee
+    SV *sim
+    PPCODE:
+        son_ops l = { NULL, 0, 0 };
+        son_stores e = { NULL, 0, 0, NULL };
+        ops_from(aTHX_ list, &l);
+        if (callee && SvROK(callee)) stores_from(aTHX_ callee, &e);
+        PUTBACK;
+        son_refuse_hash_values_stored(aTHX_ cv, &l, &e, sim && SvROK(sim) ? sim : NULL);
+        SPAGAIN;
+        Safefree(l.a);
+        Safefree(e.a);
 
 int
 _op_writes_key(op, key)

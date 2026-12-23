@@ -475,3 +475,5 @@
 - [A lexical sub's captures live in its clone](a-lexical-subs-captures-live-in-its-clone.md) — file-level `my sub`: translate the PROTOCV, read captured file lexicals through the clone a method holds
 - [The producer moves to C a sub at a time](the-producer-moves-to-c-a-sub-at-a-time.md) — SON_PP=1 is the answer key; pin the hash seed, sort address-ordered answers, mutate the C once
 - [XS modules will be pre-compiled for Chalk](xs-modules-will-be-precompiled-for-chalk.md) — our versions of high-river CPAN modules behind XSLoader/DynaLoader, later; refused by name until then
+- [Port what moves straight across, then stop](port-what-moves-straight-across-then-stop.md) — no 100x target any more; the peephole hook and any redesign wait for the owner; ordinary chalk tests are no faster (loading B::SoN is 0.21s of 0.26s)
+- [An answer key must not call the port](an-answer-key-must-not-call-the-port.md) — the kept Perl sub calls ported helpers by name; t/lib/InPerl.pm puts them back; delete the .o before a mutant's make

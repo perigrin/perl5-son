@@ -5,6 +5,8 @@ use Test::More;
 use B ();
 use B::SoN ();
 use B::SoN::EffectTable ();
+use lib 't/lib';
+use InPerl ();
 
 # The subs of $pkg ported, and the Perl sub each replaced.
 sub ported ($pkg) { return { map { s/\A\Q$pkg\E:://r => $SoN::XS::PERL{$_} } grep { /\A\Q$pkg\E::\w+\z/ } keys %SoN::XS::PERL } }
@@ -48,6 +50,9 @@ sub same_over ( $pkg, $name, $asks, $spell ) {
     unless ($perl) { fail("$pkg\::$name is ported"); return {} }
     my $xs = $pkg->can($name);
     isnt( $xs, $perl, "$pkg\::$name runs in C" );
+    # (a Perl sub that calls itself asks itself, not the C)
+    no strict 'refs'; no warnings 'redefine';
+    local *{"${pkg}::$name"} = $perl;
     my ( @wrong, %answers );
     for my $ask (@$asks) {
         my ( $want, $got ) = ( answer( $perl, @$ask ), answer( $xs, @$ask ) );
@@ -150,7 +155,8 @@ subtest FromOptree => sub {
     @own = SoN::FromOptree::_subtree_ops( $ROOTS[-1] );
     my @asked = ( ( map { SoN::FromOptree::_subtree_ops($_) } @ROOTS[ -3 .. -1 ] ), grep { state $n = 0; $n++ % 4 == 0 } @OPS );
     for my $f (qw(_strip_null _strip_null_up _aliasing_consumer _operand_consumer _later_siblings _is_call_argument_op _stores_its_targ _vivifies_a_foreach_list _entersub_args
-                  _step_cases _is_a_local _op_whole_deref_may_die _op_reads_through_ref _readonly_off_the_wire _readonly_unmarked)) {
+                  _step_cases _is_a_local _op_whole_deref_may_die _op_reads_through_ref _readonly_off_the_wire _readonly_unmarked
+                  _handed_on_leaves _copied_leaves _top_leaves _reread_by_consumer _assign_target _arg_place_target _scalar_gv_op _assigns_one_array _operand_kids_of_list)) {
         $answers = same_over( $T, $f, [ map { [$_] } @asked ], $op );
         cmp_ok( scalar keys %{ $answers // {} }, '>', 1, "$f has more than one thing to say" );
     }
@@ -214,6 +220,8 @@ subtest FromOptree => sub {
             $body{$$_} = $_ for grep { $$_ } $o->name eq 'enteriter' ? map { $_->name eq 'and' ? $_->other : () } $o->next->next : $o->name =~ /\A(?:grepwhile|mapwhile|and|or|cond_expr)\z/ ? $o->other : ();
         }
         my @starts = map { $body{$_} } sort { $a <=> $b } keys %body;
+        # (the operands of each op that takes a list, as the lists rules are asked of them)
+        my @lists = map { [ SoN::FromOptree::_operand_kids($_) ] } grep { ( $_->flags & B::OPf_KIDS ) && $_->name =~ /\A(?:list|null|print|say|join|sprintf|push|anonlist|anonhash|reverse|sort|return|aassign)\z/ } @under;
         @starts = @starts[ 0 .. 5 ] if !$mine && @starts > 6;
         my @keys = ( '$main::_', $mine ? ( '$SoN::FromOptree::G', '$main::G', '$main::H', '$main::z' ) : (), ( sort { $a <=> $b } keys %targ )[ 0 .. ( $mine ? 40 : 3 ) ] );
         @keys = grep { defined } @keys;
@@ -234,6 +242,13 @@ subtest FromOptree => sub {
                     _kind_only_ref   => [ map { [$_] } @under ],
                     _in_straight_line => [ map { [$_] } @under ],
                     _exec_cycle      => [ map { [$_] } @under ],
+                    _capture_var     => [ map { [ $cv, $_ ] } @under ],
+                    _call_may_return_alias     => [ map { [ $cv, $_ ] } grep { $_->name eq 'entersub' } @under ],
+                    _later_may_store_sv        => [ map { [ $cv, $_, [ SoN::FromOptree::_later_siblings($_) ] ] } @under ],
+                    _refuse_list_stored_later  => [ map { my $l = $_; ( [ $cv, $l ], @$l ? [ $cv, $l, { ${ SoN::FromOptree::_strip_null( $l->[0] ) } => 1 } ] : () ) } @lists ],
+                    _refuse_moved_handed_on    => [ map { my $l = $_; map { [ $cv, $l, @$_ ] } [], [ arrays => 1 ], [ arrays => 1, report => 1 ], [ arrays => 1, snap => 1, hash_cells => 1 ] } @lists ],
+                    _refuse_hash_values_stored => [ map { [ $cv, $_ ] } @lists ],
+                    _refuse_args_handed_on     => [ map { [ $cv, $_ ] } grep { $_->name eq 'entersub' } @under ],
                     _ops_named       => [ [ $root, 'padsv' ], [ $root, qw(entersub const nextstate) ], [ $root, qw(const nextstate no_such_op) ] ],
                     _args_read_after_removal => [ map { my $calls = $_; [ $cv, 0, undef, $calls ], map { my $k = $_; map { [ $cv, $k, $_, $calls ] } 'my:@k', 'our:SoN::FromOptree::O', 'our:main::O' } 1, 2 } 0, 1 ],
                 ),
@@ -242,7 +257,7 @@ subtest FromOptree => sub {
                 my $perl = ported($T)->{$f} or $said{$f} = 0, next;
                 my $xs = $T->can($f);
                 for my $ask (@$asks) {
-                    my ( $want, $got ) = ( answer( $perl, @$ask ), answer( $xs, @$ask ) );
+                    my ( $want, $got ) = ( $f =~ /_refuse_|_may_/ ? InPerl::in_perl( sub { answer( $perl, @$ask ) } ) : answer( $perl, @$ask ), answer( $xs, @$ask ) );
                     $said{$f}{$want}++;
                     push $said{"$f wrong"}->@*, join( ' ', map { ref $_ ? eval { $_->name } // ref $_ : $_ // 'undef' } @$ask ) . ": perl $want, C $got" if $want ne $got;
                 }
@@ -252,7 +267,8 @@ subtest FromOptree => sub {
         }
     }
     for my $f (qw(_op_writes_key _body_writes _may_write_targs _demoted_rebinds _enteriter_key _gvsv_key _is_args_array _array_key _removes_array_elements
-                  _mutated_aggregate_slots _kind_only_ref _in_straight_line _exec_cycle _ops_named _args_read_after_removal)) {
+                  _mutated_aggregate_slots _kind_only_ref _in_straight_line _exec_cycle _ops_named _args_read_after_removal
+                  _capture_var _call_may_return_alias _later_may_store_sv _refuse_list_stored_later _refuse_moved_handed_on _refuse_hash_values_stored _refuse_args_handed_on)) {
         my @wrong = ( $said{"$f wrong"} // [] )->@*;
         is( join( "\n", @wrong[ 0 .. ( $#wrong > 4 ? 4 : $#wrong ) ] ), '', "$f answers alike" );
         cmp_ok( scalar keys %{ $said{$f} || {} }, '>', 1, "$f is ported, and has more than one thing to say" );
