@@ -162,6 +162,7 @@ subtest FromOptree => sub {
     }
     same_over( $T, '_flag_on', [ map { my $o = $_; map { [ $o, $_ ] } qw(OPpDEREF OPpLVAL_DEFER OPpMAYBE_LVSUB OPpLVAL_INTRO OPpSPLIT_LEX OPpTRUEBOOL OPpINDEX_BOOLNEG OPpTARGET_MY) } @asked ], $op );
     my $of = sub ($re) { [ map { [$_] } grep { ( $_->flags & B::OPf_KIDS ) && $_->name =~ $re } @asked, @OPS ] };
+    same_over( $T, '_operands_read', [ map { [$_] } grep { $_->flags & B::OPf_KIDS } @asked ], $op );
     same_over( $T, '_operand_kids', [ map { [$_] } grep { $_->flags & B::OPf_KIDS } @asked ], $op );
     same_over( $T, '_alias_list_item_ops',       $of->(qr/\A(?:enteriter|mapstart|grepstart)\z/), $op );
     same_over( $T, '_entersub_args_and_invocant', $of->(qr/\Aentersub\z/),                        $op );

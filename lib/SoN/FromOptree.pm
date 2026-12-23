@@ -7657,7 +7657,7 @@ class SoN::FromOptree 0.01 {
         _foreach_arrays_to_copy( $cv, $op, \@eff ) if $op->name eq 'enteriter';
         _refuse_hash_values_stored( $cv, \@items );
         # (and one a reference is taken to)
-        $SNAP_LIST{$$op} = 1 if _its_alias_is_referenced( $cv, $op ) && _listed_as_aliases( $cv, $op );
+        $SNAP_LIST{$$op} = 1 if _listed_as_aliases( $cv, $op ) && _its_alias_is_referenced( $cv, $op );
         return unless @eff;
         # (AN ITEM WITH NO PLACE THE WALK KNOWS -- a list assignment's
         # targets, a `do` block's list, `x` -- hands on SVs the body may store:
@@ -7682,8 +7682,8 @@ class SoN::FromOptree 0.01 {
             and grep { my $p = _strip_null($_); $p->name eq 'grepwhile' || $p->name eq 'cond_expr' && _foreach_walking_cond($p)
                        || $p->name =~ /\A(?:reverse|sort)\z/ && grep { $_->name eq 'grepwhile' } _subtree_ops($p) } @items;
         # (a slice's elements, stored through the alias)
-        $SNAP_LIST{$$op} = 1 if _its_alias_is_stored( $cv, $op ) && _listed_as_aliases( $cv, $op )
-            && _strip_null( $items[0] )->name =~ /slice\z/;
+        $SNAP_LIST{$$op} = 1 if _listed_as_aliases( $cv, $op ) && _strip_null( $items[0] )->name =~ /slice\z/
+            && _its_alias_is_stored( $cv, $op );
         # (A SORT'S OR REVERSE'S LIST whose alias the body stores: the scalars
         # it hands on, an AliasList; one beside other items is not yet)
         if ( my @order = grep { $_->name =~ /\A(?:reverse|sort)\z/ && !_hands_on_only_new_values($_) } map { _strip_null($_) } @items
@@ -30093,21 +30093,16 @@ class SoN::FromOptree 0.01 {
         return @k;
     }
 
-    sub _reread_alias_operand_stored_later ($cv, $op, $sim, $factory, $opmap, $ctx, $exit_list = 0) {
-        return unless $op->flags & B::OPf_KIDS;
-        return if $op->isa('B::LOGOP');
-        return if !$exit_list && $op->name =~ /\A(?:leave|enter|lineseq|scope|entersub|pushmark|refgen|srefgen|null|list)/;
-        # (an op that stores into its operand takes it as its target, not a value)
-        return if $op->name =~ /\A(?:subst|trans|transr|chomp|chop|schomp|schop|undef|pos|vec|local)\z/;
-        my $mem = $sim->memory;
+    # _operands_read($op) -> for each of its operand kids, whether its value is
+    # read when $op runs
+    sub _operands_read ($op) {
         my $stacked = ( $op->flags & B::OPf_STACKED ) && $op->name ne 'sassign';
         my @kids = _operand_kids($op);
-        _reread_alias_lists( $cv, \@kids, $sim, $factory );
         # (which kids are operands read when $op runs: not a statement, not
         # the op's own target, which it stores when it runs)
-        my @operand = map {
+        return map {
             my $k = $kids[$_];
-            !( ( $k->flags & 3 ) == 1                             # (a statement, not an operand)
+            ( ( $k->flags & 3 ) == 1                             # (a statement, not an operand)
             # (a store's own target -- but a variable perl marks OPf_MOD only
             # because its consumer may take it as an lvalue, sprintf's, is read)
             # (printf stores none of its operands; perl marks every one OPf_MOD --
@@ -30118,8 +30113,19 @@ class SoN::FromOptree 0.01 {
             || $_ == $#kids && $op->name eq 'sassign'
             # (substr's string is its target where it stores: an lvalue, or a
             # replacement; its offset and length are values -- audit 4, X7)
-            || $_ == 0 && $op->name eq 'substr' && ( ( $op->flags & B::OPf_MOD ) || grep( { $_->name ne 'pushmark' } @kids ) > 3 ) )
+            || $_ == 0 && $op->name eq 'substr' && ( ( $op->flags & B::OPf_MOD ) || grep( { $_->name ne 'pushmark' } @kids ) > 3 ) ) ? 0 : 1
         } 0 .. $#kids;
+    }
+    sub _reread_alias_operand_stored_later ($cv, $op, $sim, $factory, $opmap, $ctx, $exit_list = 0) {
+        return unless $op->flags & B::OPf_KIDS;
+        return if $op->isa('B::LOGOP');
+        return if !$exit_list && $op->name =~ /\A(?:leave|enter|lineseq|scope|entersub|pushmark|refgen|srefgen|null|list)/;
+        # (an op that stores into its operand takes it as its target, not a value)
+        return if $op->name =~ /\A(?:subst|trans|transr|chomp|chop|schomp|schop|undef|pos|vec|local)\z/;
+        my $mem = $sim->memory;
+        my @kids = _operand_kids($op);
+        _reread_alias_lists( $cv, \@kids, $sim, $factory );
+        my @operand = _operands_read($op);
         _refuse_hash_values_stored( $cv, [ map { $kids[$_] } grep { $operand[$_] } 0 .. $#kids ], [], $sim );
         for my $i ( 0 .. $#kids ) {
             my $k = $kids[$i];

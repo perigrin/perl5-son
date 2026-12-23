@@ -3,9 +3,10 @@
 use v5.42.0;
 use Test::More;
 use B ();
-# (compiled before B::SoN, which keeps perl's peephole pass from what comes after it: a multideref)
+# (compiled before B::SoN, which keeps perl's peephole pass from what comes after it: a multideref, a gvsv)
 our ( $G, @GA, %GH );
 sub signed_reads_deep ( $x, @r ) { no warnings; $G = 2; $GH{a} = 1; return $_[0][1] }
+sub reads_a_global ( $x, @r ) { my $y = sprintf( '%d %d', $G, $x ); substr( $x, 0, 1 ) = $G; substr( $x, 0, 1, $G ); return join( $y, $G, $x ) }
 use B::SoN ();
 use lib 't/lib';
 use InPerl ();
@@ -48,13 +49,15 @@ my %program = (
     'a class made'             => sub ( $r, $s, %h ) { Made->new( a => $$r ); Made->new( a => $$r, b => ( $$r = 1 ) ); Made->new(%GH); Made->new( %GH, $GH{a} = 1 ) },
     'a ?: of places'           => sub ( $r, $s ) { my ( $x, $y ); $s->( $r ? $x : $y ); stores_g( $r ? $x : $y ); stores_g( $r ? $G : $y ); known( $r ? $G : $y ); stores_g( $r ? $G : \$y ); my $c = sub { $x }; $s->( $r ? $x : 1 ) },
     'no capture'               => sub ( $r, $s ) { known( $0, $s =~ /a/ ); known( $10, $s =~ /a/ ); known( $&, $s =~ /a/ ); known( $+, $s =~ /a/ ); matches($0) },
+    'operands and targets'     => sub ( $x, $y, @a ) { substr( $x, 0, 1, 'a' ); substr( $x, 0, 1 ) = $y; $y = substr( $x, $y, 1 ); $y = substr( $x, 1 ); $x += $a[0]; $a[0] .= "$x$y"; $G = $x; $a[0] = $y; $y = sprintf( '%s%s', $x, $G ) . join( $x, $y, $G, $a[0] ); printf( '%s', $x, $a[1] ); $y = sprintf( '%d %d %d', $x, $G, $a[0] ); print( $x, $a[1], $G ); push( @a, $x, $y ); $x = $x + $y; $x = $y . $G . $x },
+    'a global read'            => \&reads_a_global,
     'alternatives'             => sub ( $r, $s ) { known( $s ? $G : ( $G = 1 ) ); known( ( $s || $r ), $s = 1 ); known( ( $G // 1 ), $G = 2 ); known( $s && ( $G, $G = 3 ) ); known( ( ( $r ? ++$G : 1 ), 2 ), $G = 3 ) },
     'a list in a do'           => sub ( $r, $s ) { known( do { $r = 1; ( $G, $G = 2 ) } ); known( do { ( $s, $s = 2 ) }, 3 ); known( ( do { my $q = 1; $G } ), $G = 2 ); known( ( do { my $q = 1; $G } ), do { $G = 2; 3 } ); known( $G, do { $G = 2; 3 } ); known( ( $G // 1 ), do { $G = 2; 3 } ); known( scalar( $r, $G ), $G = 2 ) },
     'grep, and s///r'          => sub ( $r, $s, @a ) { known( ( grep { $_ } @a ), $a[0] = 1 ); known( ( grep { $_ } $s ), $s = 1 ); known( ( grep { $_ } $s ), $r = 1 ); known( $s =~ s/a/b/r, $s = 1 ); known( ( $s //= 1 ), $s = 2 ) },
 );
 
 my $T    = 'SoN::FromOptree';
-my @subs = qw(_capture_var _call_may_return_alias _later_may_store_sv _refuse_list_stored_later _refuse_moved_handed_on _refuse_hash_values_stored _refuse_args_handed_on);
+my @subs = qw(_operands_read _capture_var _call_may_return_alias _later_may_store_sv _refuse_list_stored_later _refuse_moved_handed_on _refuse_hash_values_stored _refuse_args_handed_on);
 my %perl = map { $_ => $SoN::XS::PERL{"${T}::$_"} } @subs;
 ok( $perl{$_}, "$_ is ported" ) for @subs;
 
@@ -82,6 +85,7 @@ my @moving  = { loc => 'R:array', key => '*', reshape => 1 };
 for my $what ( sort keys %program ) {
     my $cv = B::svref_2object( $program{$what} );
     for my $o ( SoN::FromOptree::_subtree_ops( $cv->ROOT ) ) {
+        alike( _operands_read      => $what, $o ) if $o->flags & B::OPf_KIDS;
         alike( _capture_var        => $what, $cv, $o );
         alike( _later_may_store_sv => $what, $cv, $o, [ SoN::FromOptree::_later_siblings($o) ] );
         next unless $o->flags & B::OPf_KIDS;

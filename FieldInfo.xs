@@ -1096,6 +1096,18 @@ _handed_on_leaves(op)
         Safefree(l.a);
 
 void
+_operands_read(op)
+    SonOp *op
+    PPCODE:
+        son_ops l = { NULL, 0, 0 };
+        SSize_t i;
+        son_operand_kids(aTHX_ op, &l);
+        COUNT_IF_ONE(l.n, Safefree(l.a));
+        EXTEND(SP, l.n);
+        for (i = 0; i < l.n; i++) mPUSHi(son_operand_read(aTHX_ op, &l, i));
+        Safefree(l.a);
+
+void
 _operand_kids_of_list(b)
     SV *b
     PPCODE:

@@ -128,6 +128,7 @@ OP     *son_strip_null_up(OP *o);
 const char *son_aliasing_consumer(OP *o);
 OP     *son_operand_consumer(OP *o);
 void    son_operand_kids(pTHX_ OP *op, son_ops *l);
+bool    son_operand_read(pTHX_ OP *op, const son_ops *kids, SSize_t i);   /* kids: op's operand kids */
 void    son_alias_list_items(pTHX_ OP *op, son_ops *l);
 bool    son_is_call_argument(OP *o);
 bool    son_stores_its_targ(pTHX_ OP *o);

@@ -280,6 +280,24 @@ son_operand_kids(pTHX_ OP *op, son_ops *l)
     }
 }
 
+/* whether op reads kid i's value when it runs (_operands_read says why) */
+bool
+son_operand_read(pTHX_ OP *op, const son_ops *kids, SSize_t i)
+{
+    OP *k = kids->a[i];
+    SSize_t j, args = 0;
+    if ((k->op_flags & OPf_WANT) == OPf_WANT_VOID) return FALSE;
+    if ((k->op_flags & OPf_MOD) && !SON_IS(op, OP_PRTF)
+        && !(SON_ONE_OF(son_strip_null(k), OP_PADSV, OP_GVSV)
+             && SON_ONE_OF(op, OP_SPRINTF, OP_JOIN, OP_PRINT, OP_SAY, OP_MULTICONCAT))) return FALSE;
+    if (SON_IS(op, OP_SASSIGN)) return i != kids->n - 1;
+    if (i) return TRUE;
+    if (op->op_flags & OPf_STACKED) return FALSE;
+    if (!SON_IS(op, OP_SUBSTR)) return TRUE;
+    for (j = 0; j < kids->n; j++) args += !SON_IS(kids->a[j], OP_PUSHMARK);
+    return !(op->op_flags & OPf_MOD) && args <= 3;
+}
+
 /* the items a foreach, map or grep aliases */
 void
 son_alias_list_items(pTHX_ OP *op, son_ops *l)
