@@ -20,12 +20,12 @@ my ( $in, %n ) = (0);
 my $typing = \&B::SoN::_resolve_deferred_stamps;
 *B::SoN::_resolve_deferred_stamps = sub {
     $in = 1; $typing->(@_); $in = 0;
-    print STDERR "MAXLISTS ", ( sort { $b <=> $a } values %n )[0] // 0, "\n";
+    print STDERR "MAXLISTS ", ( sort { $b <=> $a } map { scalar keys %$_ } values %n )[0] // 0, "\n";
     return;
 };
-my $name = SoN::IR::Graph->can('_list_nodes') ? '_list_nodes' : 'nodes';
-my $list = SoN::IR::Graph->can($name);
-*{"SoN::IR::Graph::$name"} = sub { $n{ builtin::refaddr( $_[0] ) }++ if $in; $list->(@_) };
+# (each list made is an array of its own; held, so no address comes twice)
+my $list = SoN::IR::Graph->can('nodes');
+*SoN::IR::Graph::nodes = sub { my $l = $list->(@_); $n{ builtin::refaddr( $_[0] ) }{ builtin::refaddr($l) } = $l if $in; $l };
 1;
 PERL
 

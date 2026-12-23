@@ -59,7 +59,7 @@ son_type_below(int l, int r)
 int
 son_stamp_meet(int l, int r)
 {
-    int m, o, d, u;
+    int m, o, d;
     if (l == r)               return l;
     if (l == T_None || r == T_None) return T_None;
     if (son_type_below(l, r)) return l;
@@ -69,8 +69,7 @@ son_stamp_meet(int l, int r)
     m = l & MAYBE ? l : r;
     o = l & MAYBE ? r : l;
     d = son_stamp_meet(m & ~MAYBE, o);
-    u = son_stamp_meet(T_Undef, o);
-    return d == T_None ? u : u == T_None ? d : maybe(d);
+    return d == T_None ? son_stamp_meet(T_Undef, o) : d;    /* (never both: they would be each other's) */
 }
 
 int

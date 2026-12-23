@@ -31,4 +31,14 @@ stored another, freed one. Keep the value in a variable first.
 do it. A `method` cannot read such an object, so every method of a class goes
 to C at once.
 
+**Know which producer a check ran.** `-Ilib` alone takes the installed SoN.so,
+which lacks the new C, and falls back to Perl without a word. Put
+`blib/arch` on PERL5LIB (`tools/corpus-roundtrip.pl`, chalk runs); ask
+`$SoN::XS::PERL{"PKG::name"}`. gates.sh built without a new header once and
+passed on Perl; it now stops when the C does not build.
+
+**How fast** (the owner, 2026-12-23): under 100 times perl's own parse now,
+under 10 times in the end; 5s a file was a guess. On that day, roughly:
+Earley.pm 190 times, all of Chalk's lib 335 times.
+
 Related: [[the-producer-owns-t1]]

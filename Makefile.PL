@@ -20,7 +20,7 @@ WriteMakefile(
     },
     XS               => { 'FieldInfo.xs' => 'FieldInfo.c' },
     OBJECT           => join( ' ', map { s/\.\w+\z/\$(OBJ_EXT)/r } 'FieldInfo.xs', sort glob 'son_*.c' ),
-    depend           => { '$(OBJECT)' => 'son.h' },
+    depend           => { '$(OBJECT)' => 'son.h son_node.h' },
     CCFLAGS          => "$Config{ccflags} -Wall -Werror=implicit-function-declaration",
     META_MERGE       => {
         'meta-spec' => { version => 2 },

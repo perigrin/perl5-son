@@ -3,6 +3,7 @@
 use v5.42.0;
 use utf8;
 no warnings;
+$SIG{__WARN__} = sub { };    # (the Perl classes warn of the undefs they are handed)
 use Scalar::Util qw(blessed refaddr);
 use SoN::IR::NodeFactory ();
 use SoN::IR::Graph ();

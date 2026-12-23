@@ -107,7 +107,9 @@ son_node_handle(pTHX_ son_node *n)
 {
     if (!n) return newSV(0);
     if (!n->body) {
-        n->body = newSV_type(SVt_PVMG);
+        /* (its own number inside: a test compares what two references hold) */
+        n->body = newSVuv(PTR2UV(n));
+        SvUPGRADE(n->body, SVt_PVMG);
         sv_magicext(n->body, NULL, PERL_MAGIC_ext, &node_vtbl, (const char *)n, 0);
         /* (sv_bless refuses a class's stash) */
         SvOBJECT_on(n->body);

@@ -270,8 +270,8 @@ trap 'rm -rf "$CHALK_TEST_TMP"' EXIT
 # SoN::ForkServer, which only the built FieldInfo.xs has. Built apart from the
 # snapshot, which stays as it was copied. Without it every wire is -MO's.
 if [ ! -e "$OUT/xs/blib/arch/auto/SoN/SoN.so" ]; then
-    rm -rf "$OUT/xs" && mkdir -p "$OUT/xs/lib" && cp "$P/Makefile.PL" "$P/FieldInfo.xs" "$P/typemap" "$P"/son.h "$P"/son_*.c "$OUT/xs/" && cp "$P/lib/SoN.pm" "$OUT/xs/lib/" &&
-    ( cd "$OUT/xs" && perl Makefile.PL && make ) > "$OUT/xs.log" 2>&1 || echo "$0: the XS did not build ($OUT/xs.log): every wire is -MO's" >&2
+    rm -rf "$OUT/xs" && mkdir -p "$OUT/xs/lib" && cp "$P/Makefile.PL" "$P/FieldInfo.xs" "$P/typemap" "$P"/son*.h "$P"/son_*.c "$OUT/xs/" && cp "$P/lib/SoN.pm" "$OUT/xs/lib/" &&
+    ( cd "$OUT/xs" && perl Makefile.PL && make ) > "$OUT/xs.log" 2>&1 || { echo "$0: the XS did not build ($OUT/xs.log): the gates would run without the C" >&2; exit 2; }
 fi
 [ -e "$OUT/xs/blib/arch/auto/SoN/SoN.so" ] && export SON_XS=$OUT/xs/blib/arch
 export SON_WIRE_SHARE=$OUT/share
