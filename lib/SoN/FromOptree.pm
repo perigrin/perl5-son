@@ -3372,7 +3372,8 @@ class SoN::FromOptree 0.01 {
     }
 
     # _subs_by_outside() -> { address of a file's CV => [ the subs compiled in
-    # it, a class's ADJUST blocks and field initialisers too ] }, of every stash.
+    # it, a class's ADJUST blocks and field initialisers too ] }, of every stash,
+    # and the phase blocks.
     sub _subs_by_outside () {
         my %by;
         my $note = sub ($sub_cv) {
@@ -3410,6 +3411,12 @@ class SoN::FromOptree 0.01 {
                     $note->($sub_cv);
                 }
             }
+        }
+        # A PHASE BLOCK closes over the file's lexicals as a named sub does:
+        # t/test.pl's END reads $planned and the count its subs keep.
+        for my $av ( map { eval { B->can($_)->() } } qw(begin_av init_av check_av unitcheck_av end_av) ) {
+            next unless ref($av) && $av->isa('B::AV');
+            $note->($_) for grep { ref } $av->ARRAY;
         }
         return \%by;
     }
@@ -3449,15 +3456,6 @@ class SoN::FromOptree 0.01 {
         # ops of the program body are enough.
         # A SORT BLOCK OF THE PROGRAM reads the file's aggregates by name.
         # ...and its scalars: one variable with the program's, by name.
-        # A PHASE BLOCK closes over the file's lexicals as a named sub does:
-        # t/test.pl's END reads $planned and the count its subs keep.
-        for my $av ( map { eval { B->can($_)->() } } qw(begin_av init_av check_av unitcheck_av end_av) ) {
-            next unless ref($av) && $av->isa('B::AV');
-            for my $pcv ( $av->ARRAY ) {
-                next unless ref($pcv) && $pcv->isa('B::CV');
-                $shared{$_} = 1 for values %{ _outer_main_slots($pcv) };
-            }
-        }
         $shared{$_} = 1 for _sort_block_aggregates(_main_cv(), _main_root(), 1);
         my @q = eval { _main_root() };
         while (my $o = shift @q) {
@@ -11117,13 +11115,15 @@ class SoN::FromOptree 0.01 {
     # _body_may_delete(@ops) -> true when the ops may delete a hash entry: a
     # delete (or a peeped one, multideref's OPpMULTIDEREF_DELETE), or a call
     # where the program deletes anywhere or runs code it cannot see
-    our %DELETES_SOMEWHERE;    # (by the program, its main_root)
+    our %DELETES_SOMEWHERE;    # (by the file, its main_root; and the subs, which are every file's)
     sub _body_may_delete ( $cv, @ops ) {
         my $del = sub ($o) { $o->name eq 'delete' || $o->name eq 'multideref' && ( $o->private & B::OPpMULTIDEREF_DELETE() ) };
         return 1 if grep { $del->($_) } @ops;
         return 0 unless grep { $_->name =~ /\A(?:entersub|entereval|dofile|require|goto)\z/ } @ops;
-        return 0 unless $DELETES_SOMEWHERE{ ${ _main_root() } } //= grep( { $del->($_) || $_->name =~ /\A(?:entereval|dofile|anoncode)\z/ }
-            map { _subtree_ops($_) } _main_root(), map { $_->ROOT } grep { ${ $_->ROOT } } map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* ) ? 1 : 0;
+        my $any = sub (@roots) { grep( { $del->($_) || $_->name =~ /\A(?:entereval|dofile|anoncode)\z/ } map { _subtree_ops($_) } @roots ) ? 1 : 0 };
+        my $subs = SoN::FromOptree::ModSets::_user_subs();
+        return 0 unless ( $DELETES_SOMEWHERE{ refaddr($subs) } //= $any->( map { $_->ROOT } grep { ${ $_->ROOT } } map { @$_ } values %$subs ) )
+            || ( $DELETES_SOMEWHERE{ ${ _main_root() } } //= $any->( _main_root() ) );
         # (and a call the MOD sets say may: one they cannot see into, or one
         # that reshapes a hash -- a delete, `%h = ...`; a push frees nothing)
         return grep( { $_->{loc} eq q{U} || $_->{reshape} && !$_->{grows} && SoN::FromOptree::ModSets::_kind_of_loc( $_->{loc} ) =~ /\A(?:hash|\?)\z/ }
