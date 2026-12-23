@@ -280,6 +280,13 @@ void *son_object_of(pTHX_ SV *sv, const MGVTBL *vtbl, const char *what);        
 
 /* son_sim.c: SoN::FromOptree::StackSim */
 void son_sim_boot(pTHX);
+void son_sim_push(pTHX_ SV *sim, SV *node);           /* a copy of it */
+void son_sim_mark(pTHX_ SV *sim);
+SSize_t son_sim_depth(pTHX_ SV *sim);
+SV  *son_sim_memory(pTHX_ SV *sim);                   /* the simulator's own */
+SV  *son_sim_lookup(pTHX_ SV *sim, SV *targ);         /* the same; NULL for none */
+void son_sim_define(pTHX_ SV *sim, SV *targ, SV *node);
+
 
 /* son_wire.c: SoN::Serialize::JSON */
 void son_wire_boot(pTHX);

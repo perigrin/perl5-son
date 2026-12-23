@@ -11479,10 +11479,9 @@ class SoN::FromOptree 0.01 {
             # package scalar's EntryDef is.
             # THE SLOT IS THE FIELD, not its binding: `my $old = $n` binds
             # $old to a field read, and $old is no field.
-            my $field = !$is_lvalue && defined $sim->memory && do {
-                my $slot = _make_pad_or_field($cv, $targ, $factory);
-                $slot->isa('SoN::IR::Node::FieldAccess') ? $slot : undef;
-            };
+            my $field = !$is_lvalue && defined $sim->memory
+                && SoN::FieldInfo::is_field( $cv->PADLIST->ARRAYelt(0)->ARRAYelt($targ) )
+                && _make_pad_or_field($cv, $targ, $factory);
             if ($field) {
                 $sim->push_node($factory->make('FieldAccess',
                     field_index => $field->field_index,

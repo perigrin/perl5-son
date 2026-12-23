@@ -68,7 +68,54 @@ bind_value(pTHX_ sim_t *s, SV *targ, SV *node)
     sv_setsv(HeVAL(hv_fetch_ent(s->scope, targ, 1, 0)), node);
 }
 
+/* --- for the step --- */
+
+void son_sim_push(pTHX_ SV *sim, SV *node) { av_push(SIM(sim)->stack, newSVsv(node)); }
+SSize_t son_sim_depth(pTHX_ SV *sim) { return DEPTH(SIM(sim)); }
+SV *son_sim_memory(pTHX_ SV *sim) { return SIM(sim)->held[MEMORY]; }
+
+void
+son_sim_mark(pTHX_ SV *sim)
+{
+    sim_t *s = SIM(sim);
+    push_mark(aTHX_ s, DEPTH(s));
+}
+
+SV *
+son_sim_lookup(pTHX_ SV *sim, SV *targ)
+{
+    HE *he = hv_fetch_ent(SIM(sim)->scope, targ, 0, 0);
+    return he ? HeVAL(he) : NULL;
+}
+
+/* bind it and count it; what waits on the variable (ON_DEFINE) is told */
+void
+son_sim_define(pTHX_ SV *sim, SV *targ, SV *node)
+{
+    sim_t *s  = SIM(sim);
+    SV *count = HeVAL(hv_fetch_ent(s->defined, targ, 1, 0));
+    HE *told  = GvHV(on_define) && HvUSEDKEYS(GvHV(on_define)) ? hv_fetch_ent(GvHV(on_define), targ, 0, 0) : NULL;
+    SV *old   = NULL;
+    sv_setiv(count, SvOK(count) ? SvIVX(count) + 1 : 1);
+    if (told && SvTRUE(HeVAL(told))) {
+        HE *had = hv_fetch_ent(s->scope, targ, 0, 0);
+        old = had ? sv_mortalcopy(HeVAL(had)) : &PL_sv_undef;
+    }
+    bind_value(aTHX_ s, targ, node);
+    if (old) {
+        dSP;
+        PUSHMARK(SP);
+        EXTEND(SP, 3);
+        PUSHs(sim);
+        PUSHs(node);
+        PUSHs(old);
+        PUTBACK;
+        call_sv(HeVAL(told), G_VOID | G_DISCARD);
+    }
+}
+
 /* a copy that lists its keys as perl's { %scope } does (newHVhv keeps the buckets instead) */
+
 static HV *
 copy_scope(pTHX_ sim_t *s)
 {
@@ -463,26 +510,7 @@ XS(xs_sim_put)
     }
     else if (ix == BIND) bind_value(aTHX_ s, ST(1), ST(2));
     else {
-        SV *count = HeVAL(hv_fetch_ent(s->defined, ST(1), 1, 0));
-        HE *told  = GvHV(on_define) && HvUSEDKEYS(GvHV(on_define)) ? hv_fetch_ent(GvHV(on_define), ST(1), 0, 0) : NULL;
-        sv_setiv(count, SvOK(count) ? SvIVX(count) + 1 : 1);
-        if (told && SvTRUE(HeVAL(told))) {
-            HE *had = hv_fetch_ent(s->scope, ST(1), 0, 0);
-            SV *old = had ? sv_mortalcopy(HeVAL(had)) : &PL_sv_undef;
-            bind_value(aTHX_ s, ST(1), ST(2));
-            {
-                dSP;
-                PUSHMARK(SP);
-                EXTEND(SP, 3);
-                PUSHs(ST(0));
-                PUSHs(ST(2));
-                PUSHs(old);
-                PUTBACK;
-                call_sv(HeVAL(told), G_VOID | G_DISCARD);
-            }
-            XSRETURN_EMPTY;
-        }
-        bind_value(aTHX_ s, ST(1), ST(2));
+        son_sim_define(aTHX_ ST(0), ST(1), ST(2));
         XSRETURN_EMPTY;
     }
     ST(0) = ST(2);

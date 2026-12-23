@@ -151,6 +151,7 @@ IV   son_exec_cycle(pTHX_ OP *op);
 
 /* son_step.c: SoN::FromOptree, what the walk asks of each op */
 void son_step_boot(pTHX);
+void son_steps_boot(pTHX);                            /* son_steps.c: the step itself */
 U32  son_step_cases(pTHX_ OP *o);
 bool son_flag_on(pTHX_ OP *o, const char *name);
 bool son_is_a_local(pTHX_ OP *o);
