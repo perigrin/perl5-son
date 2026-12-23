@@ -24,5 +24,11 @@ What parity needs:
 - **Mutate the C once** and see the test fail. That is how the last one showed.
 
 In C: `table[f()]` may read `table` before `f` moves it. Take the index first.
+`SvREFCNT_inc_simple_NN(f())` calls `f` twice: it counted one handle and
+stored another, freed one. Keep the value in a variable first.
+
+`sv_bless` refuses a feature class's stash; `SvOBJECT_on` and `SvSTASH_set`
+do it. A `method` cannot read such an object, so every method of a class goes
+to C at once.
 
 Related: [[the-producer-owns-t1]]
