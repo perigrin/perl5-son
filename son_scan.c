@@ -225,3 +225,131 @@ son_conditional_intros(pTHX_ OP *root, PADOFFSET targ, bool main, bool *other, b
     Safefree(write.a);
     return i;
 }
+
+/* o's first kid, where B's op object has one to give */
+static OP *
+first_kid(pTHX_ OP *o)
+{
+    switch (op_class(o)) {
+    case OPclass_BASEOP: case OPclass_SVOP: case OPclass_PADOP: case OPclass_PVOP: case OPclass_COP:
+        croak("%s has no kids", PL_op_name[o->op_type]);
+    case OPclass_METHOP:
+        return SON_HAS_KIDS(o) ? SON_FIRST(o) : NULL;
+    default:
+        return SON_FIRST(o);
+    }
+}
+
+OP *
+son_strip_null_up(OP *o)
+{
+    OP *p;
+    while (SON_IS(o, OP_NULL) && (p = op_parent(o))) o = p;
+    return o;
+}
+
+/* what aliases the value o hands on: a call, a foreach, a map or a grep; or NULL */
+const char *
+son_aliasing_consumer(OP *o)
+{
+    OP *p = op_parent(o), *up;
+    while (p && IS_ONE(p, OP_NULL, OP_LIST) && (up = op_parent(p))) p = up;
+    if (!p) return NULL;
+    switch (p->op_type) {
+    case OP_ENTERSUB:  return "call";
+    case OP_ENTERITER: return "foreach";
+    case OP_MAPSTART:  return "map";
+    case OP_GREPSTART: return "grep";
+    default:           return NULL;
+    }
+}
+
+/* the op that takes o's value, through what only chooses it; or NULL */
+OP *
+son_operand_consumer(OP *o)
+{
+    OP *p = op_parent(o), *up;
+    while (p && (IS_BRANCH(p) || SON_IS(p, OP_NULL)) && (up = op_parent(p))) p = up;
+    return p;
+}
+
+/* op's kids, those of a list folded into it in the list's place */
+void
+son_operand_kids(pTHX_ OP *op, son_ops *l)
+{
+    OP *k;
+    for (k = first_kid(aTHX_ op); k; k = OpSIBLING(k)) {
+        OP *f = SON_IS(k, OP_NULL) && SON_HAS_KIDS(k) ? SON_FIRST(k) : NULL;
+        if (f && (SON_IS(f, OP_PUSHMARK) || (SON_IS(f, OP_NULL) && f->op_targ == OP_PUSHMARK))) son_operand_kids(aTHX_ k, l);
+        else son_push_op(aTHX_ l, k);
+    }
+}
+
+/* the items a foreach, map or grep aliases */
+void
+son_alias_list_items(pTHX_ OP *op, son_ops *l)
+{
+    OP *k = first_kid(aTHX_ op);
+    if (SON_IS(op, OP_ENTERITER)) {
+        while (k && !(IS_ONE(k, OP_NULL, OP_LIST) && SON_HAS_KIDS(k) && SON_FIRST(k) && SON_IS(SON_FIRST(k), OP_PUSHMARK))) k = OpSIBLING(k);
+        k = k ? OpSIBLING(SON_FIRST(k)) : NULL;
+    }
+    else {
+        if (k) k = OpSIBLING(k);
+        if (k) k = OpSIBLING(k);
+    }
+    for (; k; k = OpSIBLING(k)) son_push_op(aTHX_ l, k);
+}
+
+bool
+son_is_call_argument(OP *o)
+{
+    int up;
+    for (up = 0; up < 6 && (o = op_parent(o)); up++) {
+        if (SON_IS(o, OP_ENTERSUB)) return TRUE;
+        if (IS_ONE(o, OP_SASSIGN, OP_AASSIGN, OP_NEXTSTATE, OP_LEAVE, OP_LINESEQ, OP_SCOPE, OP_AND, OP_OR, OP_COND_EXPR)) return FALSE;
+    }
+    return FALSE;
+}
+
+/* (`my $x` as the target of the op itself; an undef's, which core's table of such ops leaves out) */
+bool
+son_stores_its_targ(pTHX_ OP *o)
+{
+    return (o->op_private & OPpTARGET_MY) && ((PL_opargs[o->op_type] & OA_TARGLEX) || SON_IS(o, OP_UNDEF));
+}
+
+bool
+son_vivifies_foreach_list(OP *o)
+{
+    const U8 deref = o->op_private & OPpDEREF;
+    if (!SON_IS(o, OP_PADSV) || !(o->op_flags & OPf_MOD) || (deref != OPpDEREF_AV && deref != OPpDEREF_HV)) return FALSE;
+    o = op_parent(o);
+    if (!o || !IS_ONE(o, OP_RV2AV, OP_RV2HV)) return FALSE;
+    while (o && IS_ONE(o, OP_RV2AV, OP_RV2HV, OP_VALUES, OP_NULL, OP_LIST, OP_COND_EXPR)) o = op_parent(o);
+    return o && SON_IS(o, OP_ENTERITER);
+}
+
+/* a call's arguments, and with the callee after them (all kids but the
+ * invocant of a list not folded), or the invocant too and no callee */
+void
+son_entersub_args(pTHX_ OP *op, bool invocant, son_ops *l)
+{
+    OP *f, *k;
+    if (!invocant && !SON_IS(op, OP_ENTERSUB)) return;
+    f = first_kid(aTHX_ op);
+    if (invocant) {
+        k = SON_IS(f, OP_PUSHMARK) ? OpSIBLING(f) : SON_HAS_KIDS(f) ? SON_FIRST(f) : NULL;
+        for (; k; k = OpSIBLING(k))
+            if (!SON_IS(k, OP_PUSHMARK)) son_push_op(aTHX_ l, k);
+        if (l->n) l->n--;
+        return;
+    }
+    if (!f) return;
+    if (SON_IS(f, OP_PUSHMARK)) {
+        k = OpSIBLING(f);
+        if (k) k = OpSIBLING(k);
+    }
+    else k = SON_HAS_KIDS(f) ? SON_FIRST(f) : NULL;
+    for (; k; k = OpSIBLING(k)) son_push_op(aTHX_ l, k);
+}

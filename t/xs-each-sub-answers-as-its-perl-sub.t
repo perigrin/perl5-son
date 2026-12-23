@@ -131,6 +131,30 @@ subtest FromOptree => sub {
     $answers = same_over( $T, '_conditional_intros', \@asks, $op );
     note "they say: ", join " | ", sort keys %$answers;
     cmp_ok( scalar keys %$answers, '>', 3, '_conditional_intros has more than one thing to say' );
+
+    # WHERE AN OP STANDS: its consumer, its siblings, the operands under it
+    my $places = sub ( $s, $h, @a ) {
+        for my $x ( $s, @a, ( $s ? $a[0] : $a[1] ), values %$h ) { $x = $x ? 1 : 2 }
+        my @m = map { $_ + 1 } grep { $_ } @a, ( $s, 1 ); my @n = map { ; $_ => 1 } reverse sort @a;
+        f0( $s, ( $a[0] || $a[1] ), ( $h->{x}, @a ), scalar(@a), "$s", $s ? $a[0] : 1 ); $s->m( $s, @a ); &f0( $s // 1 ); &f0; f0(); $s->();
+        for my $e ( @{ $s->{list} }, @$s ) { push @$e, 1 } for ( @{ $s || [] } ) { $_ = 1 } for ( keys %{ $h->{x} }, values %{ $s ? $h : $s } ) { f0($_) }
+        printf "%s %s", $a[0], ( $s and $a[1] ); my $v = $s + $a[0]; $v = $s . $a[0]; $v = length $s; $v = -$s; $v = sprintf '%s', $s ? $a[0] : $a[1];
+        print( ( ( $s, $a[1] ), $a[2] ) ); return ( join( ',', $s, @a ), ( splice @a, 0, 1 ), \( $s, @a ), \$s );
+    };
+    ops_under( B::svref_2object($places)->ROOT );
+    @own = SoN::FromOptree::_subtree_ops( $ROOTS[-1] );
+    my @asked = ( @own, grep { state $n = 0; $n++ % 4 == 0 } @OPS );
+    for my $f (qw(_strip_null _strip_null_up _aliasing_consumer _operand_consumer _later_siblings _is_call_argument_op _stores_its_targ _vivifies_a_foreach_list _entersub_args)) {
+        $answers = same_over( $T, $f, [ map { [$_] } @asked ], $op );
+        cmp_ok( scalar keys %{ $answers // {} }, '>', 1, "$f has more than one thing to say" );
+    }
+    my $of = sub ($re) { [ map { [$_] } grep { ( $_->flags & B::OPf_KIDS ) && $_->name =~ $re } @asked, @OPS ] };
+    same_over( $T, '_operand_kids', [ map { [$_] } grep { $_->flags & B::OPf_KIDS } @asked ], $op );
+    same_over( $T, '_alias_list_item_ops',       $of->(qr/\A(?:enteriter|mapstart|grepstart)\z/), $op );
+    same_over( $T, '_entersub_args_and_invocant', $of->(qr/\Aentersub\z/),                        $op );
+    same_over( $T, '_strip_null', [ [undef], [ $own[0]->sibling ] ], sub (@) { 'no op' } );
+    my $lists = sub ($o) { $o->name eq 'list' || $o->name eq 'null' };
+    same_over( $T, '_walk_subtree', [ [ $own[0]->sibling ], map { ( [$_], [ $_, $lists ] ) } @ROOTS[ -40 .. -1 ] ], $op );
 };
 
 # SON_PP=1 runs the Perl producer whole.

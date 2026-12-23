@@ -869,3 +869,115 @@ _conditional_intros(root, targ, main)
             mPUSHi(other);
             mPUSHi(once);
         }
+
+SV *
+_strip_null(b)
+    SV *b
+    CODE:
+        OP *o = son_op(aTHX_ b);
+        OP *in = son_strip_null(o);
+        if (in != o) b = son_b_op(aTHX_ in);
+        RETVAL = SvREFCNT_inc_simple_NN(b);
+    OUTPUT:
+        RETVAL
+
+SV *
+_strip_null_up(b)
+    SV *b
+    CODE:
+        OP *o = son_op(aTHX_ b);
+        OP *up = o ? son_strip_null_up(o) : NULL;
+        if (up != o) b = son_b_op(aTHX_ up);
+        RETVAL = SvREFCNT_inc_simple_NN(b);
+    OUTPUT:
+        RETVAL
+
+const char *
+_aliasing_consumer(op)
+    SonOp *op
+    CODE:
+        RETVAL = son_aliasing_consumer(op);
+    OUTPUT:
+        RETVAL
+
+const char *
+_operand_consumer(op)
+    SonOp *op
+    CODE:
+        op = son_operand_consumer(op);
+        RETVAL = op ? PL_op_name[op->op_type] : "";
+    OUTPUT:
+        RETVAL
+
+int
+_is_call_argument_op(op)
+    SonOp *op
+    CODE:
+        RETVAL = son_is_call_argument(op);
+    OUTPUT:
+        RETVAL
+
+int
+_stores_its_targ(op)
+    SonOp *op
+    CODE:
+        RETVAL = son_stores_its_targ(aTHX_ op);
+    OUTPUT:
+        RETVAL
+
+int
+_vivifies_a_foreach_list(op)
+    SonOp *op
+    CODE:
+        RETVAL = son_vivifies_foreach_list(op);
+    OUTPUT:
+        RETVAL
+
+void
+_walk_subtree(b, opaque = NULL)
+    SV *b
+    SV *opaque
+    PPCODE:
+        son_ops l = { NULL, 0, 0 };
+        OP *root = son_op(aTHX_ b), *k;
+        SSize_t i;
+        if (opaque && !SvOK(opaque)) opaque = NULL;
+        if (!opaque) son_subtree_ops(aTHX_ root, &l);
+        else if (root) {
+            son_push_op(aTHX_ &l, root);
+            for (i = 0; i < l.n; i++) {
+                bool stop;
+                PUSHMARK(SP);
+                XPUSHs(son_b_op(aTHX_ l.a[i]));
+                PUTBACK;
+                call_sv(opaque, G_SCALAR);
+                SPAGAIN;
+                stop = SvTRUEx(POPs);
+                if (!stop && SON_HAS_KIDS(l.a[i]))
+                    for (k = SON_FIRST(l.a[i]); k; k = OpSIBLING(k)) son_push_op(aTHX_ &l, k);
+            }
+        }
+        EXTEND(SP, l.n);
+        for (i = 0; i < l.n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
+        Safefree(l.a);
+
+void
+_later_siblings(op)
+    SonOp *op
+    ALIAS:
+        _operand_kids = 1
+        _alias_list_item_ops = 2
+        _entersub_args = 3
+        _entersub_args_and_invocant = 4
+    PPCODE:
+        son_ops l = { NULL, 0, 0 };
+        SSize_t i;
+        switch (ix) {
+        case 0: while ((op = OpSIBLING(op))) son_push_op(aTHX_ &l, op); break;
+        case 1: son_operand_kids(aTHX_ op, &l); break;
+        case 2: son_alias_list_items(aTHX_ op, &l); break;
+        default: son_entersub_args(aTHX_ op, ix == 4, &l);
+        }
+        EXTEND(SP, l.n);
+        for (i = 0; i < l.n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
+        Safefree(l.a);

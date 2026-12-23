@@ -111,6 +111,15 @@ SV  *son_site_sv(pTHX_ son_site *s);                  /* kept with s */
 /* son_scan.c: SoN::FromOptree, what it asks of the optree alone */
 void    son_loop_cycle(pTHX_ OP *start, bool all, son_ops *l);
 bool    son_runs_only_after(OP *op, OP *w);
+OP     *son_strip_null_up(OP *o);
+const char *son_aliasing_consumer(OP *o);
+OP     *son_operand_consumer(OP *o);
+void    son_operand_kids(pTHX_ OP *op, son_ops *l);
+void    son_alias_list_items(pTHX_ OP *op, son_ops *l);
+bool    son_is_call_argument(OP *o);
+bool    son_stores_its_targ(pTHX_ OP *o);
+bool    son_vivifies_foreach_list(OP *o);
+void    son_entersub_args(pTHX_ OP *op, bool invocant, son_ops *l);
 SSize_t son_conditional_intros(pTHX_ OP *root, PADOFFSET targ, bool main, bool *other, bool *once);
 
 /* the nodes, their stamps, factory and graphs */
