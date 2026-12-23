@@ -8,15 +8,58 @@
 /* Peephole-optimizer suppression. B::SoN reads the optree, and the peephole
  * pass fuses element access (aelemfast / multideref), list-intro (padrange),
  * and similar into opaque ops that obscure the canonical structure. Replacing
- * PL_rpeepp with a no-op while the target program compiles keeps the optree in
- * its canonical, unfused form. rpeep is an optimization, not a correctness
- * pass, so the optree still executes; we only walk it. */
+ * PL_rpeepp while the target program compiles keeps the optree in its
+ * canonical, unfused form. The optree is still run -- a BEGIN block, a used
+ * module's file -- and rpeep does two things that code is wrong without (see
+ * peep.c): son_needed_peep links a sort's block, and son_aassign has a list
+ * assignment copy what it assigns. */
 static peep_t son_orig_rpeepp = NULL;
+static Perl_ppaddr_t son_real_aassign = NULL;
+
+/* `($x, $y) = ($y, $x)` copies its right side first where rpeep marked it as
+ * sharing variables with its left. Unmarked, each is run as if it were, from a
+ * copy of the op: on the op itself the walk would read the mark, whose bit is
+ * OPpTARGET_MY on others. */
+static OP *
+son_aassign(pTHX)
+{
+    BINOP marked = *cBINOPx(PL_op);
+    marked.op_private |= OPpASSIGN_COMMON_SCALAR | OPpASSIGN_COMMON_AGG;
+    PL_op = (OP *)&marked;
+    return son_real_aassign(aTHX);
+}
 
 static void
-son_noop_rpeep(pTHX_ OP *o)
+son_needed_ops(pTHX_ OP *o)
 {
-    PERL_UNUSED_ARG(o);
+    if (o->op_type == OP_SORT && (o->op_flags & OPf_SPECIAL)) {
+        /* the ex-op over the block says where the block starts, by its
+         * op_next: it is taken out of the way to the sort's items first.
+         * Left there, the block pp_sort runs is the items and the sort
+         * itself, from inside its own comparison, until the stack is gone */
+        OP *mark = cLISTOPo->op_first;
+        OP *nullop = OpSIBLING(mark);
+        if (mark->op_next == nullop) {
+            mark->op_next = nullop->op_next;
+            nullop->op_next = cLISTOPx(cUNOPx(nullop)->op_first)->op_first->op_next;
+        }
+    }
+    if (o->op_flags & OPf_KIDS) {
+        OP *kid;
+        for (kid = cUNOPo->op_first; kid; kid = OpSIBLING(kid))
+            son_needed_ops(aTHX_ kid);
+    }
+}
+
+static void
+son_needed_peep(pTHX_ OP *o)
+{
+    OP *up;
+    if (!o)
+        return;
+    while ((up = op_parent(o)))
+        o = up;
+    son_needed_ops(aTHX_ o);
 }
 
 /* Every op_next in the tree under o that was `from` is `to` (the fork
@@ -245,7 +288,9 @@ suppress_peep()
     CODE:
         if (!son_orig_rpeepp) {
             son_orig_rpeepp = PL_rpeepp;
-            PL_rpeepp = son_noop_rpeep;
+            PL_rpeepp = son_needed_peep;
+            son_real_aassign = PL_ppaddr[OP_AASSIGN];
+            PL_ppaddr[OP_AASSIGN] = son_aassign;
         }
 
 void
@@ -253,6 +298,7 @@ restore_peep()
     CODE:
         if (son_orig_rpeepp) {
             PL_rpeepp = son_orig_rpeepp;
+            PL_ppaddr[OP_AASSIGN] = son_real_aassign;
             son_orig_rpeepp = NULL;
         }
 
