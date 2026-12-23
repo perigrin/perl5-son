@@ -473,3 +473,4 @@
 - [A method-cache entry is not a class's method](a-method-cache-entry-is-not-a-classs-method.md) — `->can` at compile time caches an inherited CV in the subclass stash (GvCVGEN); the class walk skips it
 - [An lvalue ternary a loop aliases is a place-select](an-lvalue-ternary-a-loop-aliases-is-a-place-select.md) — TernaryExpr (List) of the arms' places; only for element-store arms (census 211)
 - [A lexical sub's captures live in its clone](a-lexical-subs-captures-live-in-its-clone.md) — file-level `my sub`: translate the PROTOCV, read captured file lexicals through the clone a method holds
+- [The producer moves to C a sub at a time](the-producer-moves-to-c-a-sub-at-a-time.md) — SON_PP=1 is the answer key; pin the hash seed, sort address-ordered answers, mutate the C once

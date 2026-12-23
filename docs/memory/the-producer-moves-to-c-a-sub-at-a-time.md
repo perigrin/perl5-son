@@ -1,0 +1,28 @@
+---
+name: the-producer-moves-to-c-a-sub-at-a-time
+description: How B::SoN is ported to XS - an overlay replaces each Perl sub, SON_PP=1 is the answer key, and what a parity check has to pin or sort
+metadata:
+  type: project
+---
+
+A C sub `SoN::XS::PKG::name` replaces `PKG::name` when PKG ends with
+`SoN::XS::overlay(__PACKAGE__)`. The Perl stays in `%SoN::XS::PERL`, and
+`SON_PP=1` runs the producer all in Perl: that is the answer key. The port is
+done when the wires are byte-identical, then the Perl bodies go.
+
+What parity needs:
+
+- **Pin the hash order**: `PERL_HASH_SEED=0 PERL_PERTURB_KEYS=0`, or two Perl
+  runs differ from each other.
+- **A summary is in ADDRESS order.** `_ekey` holds a cv's address, so
+  `summary` and `op_effects` come in another order in each process. Compare
+  them sorted; keep the order of `_stores`, `own_effects`, `_target_effects`.
+- **Ask about Chalk's own modules** (`SON_CHALK`), not the producer's: a ported
+  sub has no body to ask about. The owner's call: Chalk is covered completely.
+- **Collect subs with `defined &{...}`**, not `*{...}{CODE}`: perl keeps a sub
+  in the stash as a bare code ref, and most samples went unasked.
+- **Mutate the C once** and see the test fail. That is how the last one showed.
+
+In C: `table[f()]` may read `table` before `f` moves it. Take the index first.
+
+Related: [[the-producer-owns-t1]]
