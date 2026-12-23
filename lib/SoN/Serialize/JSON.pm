@@ -14,6 +14,7 @@ use JSON::PP ();
 # an encoder needs, such as Carp, unusable by the time it has compiled)
 use Sereal::Encoder ();
 use Scalar::Util qw(blessed);
+use SoN ();
 use SoN::Promote ();
 
 # THE WIRE IS VERSION 2 (docs/plans/2026-11-20-wire-v2.md, section 3): `inputs`
@@ -925,5 +926,7 @@ sub _json_booleans ($data, $names = 0) {
     return [ map { _json_booleans($_) } @$data ] if ref $data eq 'ARRAY';
     return $data;
 }
+
+SoN::XS::overlay(__PACKAGE__);
 
 1;

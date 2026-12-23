@@ -98,6 +98,7 @@ static son_node *
 node_arg(pTHX_ SV *sv)
 {
     son_node *n = son_node_of(sv);
+    if (!n && !SvOK(sv)) croak("Can't call method \"id\" on an undefined value");
     if (!n) croak("not a node: %" SVf, SVfARG(sv));
     return n;
 }
@@ -707,8 +708,8 @@ XS(xs_set_region)
 enum { ASK_ID, ASK_INPUTS, ASK_CONSUMERS, ASK_OPERATION, ASK_CLASS, ASK_CONTROL_IN, ASK_MEM_IN, ASK_MEM_OPERAND, ASK_MEM_OUT,
        ASK_V2_ONLY, ASK_RESOLVED, ASK_V1_INPUTS, ASK_TOUCHES_MEMORY, ASK_CONTENT_HASH, ASK_OP_STR, ASK_ITEMS, ASK_METACLASS };
 
-static SV *
-metaclass(pTHX_ const son_node *n)
+SV *
+son_metaclass(pTHX_ const son_node *n)
 {
     static const char *special[][3] = { { "$", "$", "PROCESS_ID" }, { "$", "<", "REAL_USER_ID" }, { "$", "!", "OS_ERROR" },
         { "$", "/", "INPUT_RECORD_SEPARATOR" }, { "%", "SIG", "SIG" }, { "%", "ENV", "ENV" }, { "%", "INC", "INC" } };
@@ -768,7 +769,7 @@ XS(xs_ask)
         r = in && SvROK(in) && SvTYPE(SvRV(in)) == SVt_PVAV ? sv_mortalcopy(in) : sv_2mortal(newRV_noinc((SV *)newAV()));
         break;
     }
-    case ASK_METACLASS:     r = metaclass(aTHX_ n); break;
+    case ASK_METACLASS:     r = son_metaclass(aTHX_ n); break;
     }
     ST(0) = r;
     XSRETURN(1);

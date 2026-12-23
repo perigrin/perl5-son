@@ -42,3 +42,11 @@ under 10 times in the end; 5s a file was a guess. On that day, roughly:
 Earley.pm 190 times, all of Chalk's lib 335 times.
 
 Related: [[the-producer-owns-t1]]
+
+**Look for a repeated scan before porting a small sub.** Rank by inclusive time,
+not only by a sub's own: two whole-program questions asked again for each file
+cost more than twelve small helpers put into C saved. A memo keyed by the file
+hides one when its answer is the program's.
+
+**Break the C on purpose, and count what the sample holds.** A random sample can
+miss a whole rule: the wire test had no loop's Phi until a mutant lived.

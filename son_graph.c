@@ -348,6 +348,8 @@ make_phi(pTHX_ factory_t *f, SV *op, son_args *a)
 {
     SV *region = son_arg(a, "region"), *values = son_arg(a, "values");
     son_node *n;
+    AV *in;
+    SSize_t i;
     son_id *id = next_id(aTHX_ f, op, "");
     son_arg_drop(a, "values");
     if (!region) set(aTHX_ a, "region", &PL_sv_undef);
@@ -355,7 +357,8 @@ make_phi(pTHX_ factory_t *f, SV *op, son_args *a)
     if (values && !son_arg(a, "inputs")) set(aTHX_ a, "inputs", values);
     n = son_node_new(aTHX_ K_Phi, id, a);
     if (region) consumed(aTHX_ n, region);
-    register_inputs(aTHX_ n, values ? list_of(values) : list_of(son_arg(a, "inputs")));
+    if (values && (in = list_of(values))) for (i = 0; i <= AvFILLp(in); i++) consumed(aTHX_ n, AvARRAY(in)[i]);    /* (no value is a list) */
+    else register_inputs(aTHX_ n, list_of(son_arg(a, "inputs")));
     return *son_map_at(aTHX_ f->cache, id, NULL) = n;
 }
 

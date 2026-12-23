@@ -209,6 +209,9 @@ typedef struct {
     bool a_call;            /* "Op#N": a node of its own, not of its content */
     U32 in, out;            /* a graph walk's marks */
     son_node *node;         /* and the member it found under this id */
+    U32 wire;               /* the wire's marks (son_wire.c): the graph met in, */
+    int state;              /* 1 while what it stands on is put before it, 2 after */
+    SSize_t place;          /* and its place on the wire, -1 for none */
 } son_id;
 
 struct son_node {
@@ -264,7 +267,15 @@ int  son_stamp_join(int l, int r);
 int  son_stamp_meet(int l, int r);
 bool son_type_below(int l, int r);
 
+SV  *son_metaclass(pTHX_ const son_node *n);          /* an EntryDef's */
+
 /* son_graph.c: SoN::IR::NodeFactory, SoN::IR::Graph */
 void son_graphs_boot(pTHX);
+
+/* son_wire.c: SoN::Serialize::JSON */
+void son_wire_boot(pTHX);
+SV  *son_wire_graph(pTHX_ SV *graph);                 /* mortal */
+SV  *son_wire_fields(pTHX_ SV *node, SV *places);     /* mortal */
+SV  *son_perl_booleans(pTHX_ SV *data);               /* the caller's */
 
 #endif

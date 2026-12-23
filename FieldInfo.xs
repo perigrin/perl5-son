@@ -170,6 +170,7 @@ BOOT:
     son_stamps_boot(aTHX);
     son_nodes_boot(aTHX);
     son_graphs_boot(aTHX);
+    son_wire_boot(aTHX);
 
 PROTOTYPES: DISABLE
 
@@ -981,3 +982,32 @@ _later_siblings(op)
         EXTEND(SP, l.n);
         for (i = 0; i < l.n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
         Safefree(l.a);
+
+MODULE = SoN  PACKAGE = SoN::XS::SoN::Serialize::JSON
+
+SV *
+_serialize_graph(graph)
+    SV *graph
+    CODE:
+        RETVAL = son_wire_graph(aTHX_ graph);
+        SvREFCNT_inc(RETVAL);
+    OUTPUT:
+        RETVAL
+
+SV *
+_extract_fields(node, places)
+    SV *node
+    SV *places
+    CODE:
+        RETVAL = son_wire_fields(aTHX_ node, places);
+        SvREFCNT_inc(RETVAL);
+    OUTPUT:
+        RETVAL
+
+SV *
+_perl_booleans(data)
+    SV *data
+    CODE:
+        RETVAL = son_perl_booleans(aTHX_ data);
+    OUTPUT:
+        RETVAL
