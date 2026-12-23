@@ -16767,6 +16767,8 @@ class SoN::FromOptree 0.01 {
                         inputs        => [@inputs], mem => $sim->memory,
                         dispatch_kind => 'builtin',
                         name          => $name,
+                        # (what splice yields is its context's: all it removed, or the last)
+                        ($name eq 'splice' && defined _want_of($op) ? (want => _want_of($op)) : ()),
                         (defined $ret_stamp ? (stamp => $ret_stamp) : ()));
                     _place($sim, $call);
                     $sim->push_node($call) if $push_count;
