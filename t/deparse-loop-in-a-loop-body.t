@@ -174,7 +174,7 @@ SRC
 refuses(<<'SRC', $LOCAL, 'local in a nested while');
 our $g=1; for my $i (1..3) { my $j=0; while ($j<1) { local $g = 5; $j++ } $g += $i } print "$g\n";
 SRC
-refuses(<<'SRC', $LOCAL, 'local in a nested foreach');
+round_trips(<<'SRC', 'local in a nested foreach');
 our $g=1; for my $i (1..3) { for my $k (1..1) { local $g = 5; } $g += $i } print "$g\n";
 SRC
 # A CALL PASSED TO A CALL is flagged LVINTRO with no `local` anywhere.

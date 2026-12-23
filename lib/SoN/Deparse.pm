@@ -2031,8 +2031,18 @@ class SoN::Deparse 0.01 {
                 ? $nodes->{ ( $version->{fields} // {} )->{region} // -1 } : undef;
             $region = undef
                 unless $region && ( $region->{op} // '' ) eq 'Region';
-            # The outermost loop whose body holds the version, or its merge.
-            my @loops  = ( $in_loop_body{ $region ? $region->{id} : $in[0] }
+            # The outermost loop whose body holds the version, or its merge, and
+            # no use of the read (one in an outer loop's body, after an inner
+            # loop: bound where the inner one ends).
+            my ( @uq, %us, %used_in ) = ( $n->{id} );
+            while ( defined( my $id = shift @uq ) ) {
+                next if $us{$id}++;
+                for my $c ( ( $consumers{$id} // [] )->@* ) {
+                    if ( defined $c->{control_in} ) { $used_in{$_} = 1 for ( $in_loop_body{ $c->{id} } // [] )->@* }
+                    elsif ( ( $c->{op} // '' ) ne 'Phi' ) { push @uq, $c->{id} }
+                }
+            }
+            my @loops  = grep { !$used_in{$_} } ( $in_loop_body{ $region ? $region->{id} : $in[0] }
                            // [] )->@*;
             my %inside = map { $_ => 1 } @loops;
             my ($loop) = grep {

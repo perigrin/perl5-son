@@ -22700,12 +22700,11 @@ class SoN::FromOptree 0.01 {
                 next;
             }
 
-            # A `local` IN A NESTED BLOCK OR LOOP ends at that construct's
-            # exit, and this walk restores only at its own iteration end: `{
-            # local $g = 9 } $g += $i` printed 0 for 6. A nested loop's own
-            # restore writes back a binding the emission re-reads after the
-            # store (10 for 7), so a nested foreach refuses too.
-            if (($name eq 'enterloop' || $name eq 'enteriter')
+            # A `local` IN A NESTED BLOCK ends at that block's exit, and this
+            # walk restores only at its own iteration end: `{ local $g = 9 }
+            # $g += $i` printed 0 for 6. (A nested foreach's body is walked by
+            # a loop walk of its own, which restores at the end of each pass.)
+            if ($name eq 'enterloop'
                     && ${ $op->parent } && _subtree_localises($op->parent)) {
                 die "GAP: a `local` inside a block or loop nested in a loop"
                   . " body is not yet lowered -- it ends at the inner"
@@ -24149,24 +24148,6 @@ class SoN::FromOptree 0.01 {
     sub _is_deferred_call_argument ($op) {
         return 0 unless $op->private & B::OPpLVAL_DEFER();
         return !($op->name eq 'aelem' && $op->first->name eq 'padav');
-    }
-
-    # Does the arm `local`ize an element (`local $a[0] = 7`)? Bounded like
-    # _arm_has_element_store.
-    sub _arm_localizes_element ($start, $stop, $join = undef) {
-        $stop = _op_addr($stop);
-        my %seen;
-        my @todo = ($start);
-        while (my $op = shift @todo) {
-            next unless $$op && $$op != $stop && !$seen{$$op};
-            next if defined $join && $$op == $join;
-            $seen{$$op} = 1;
-            return 1 if ($op->name eq 'aelem' || $op->name eq 'helem')
-                     && $op->private & B::OPpLVAL_INTRO();
-            push @todo, $op->next;
-            push @todo, $op->other if $op->can('other') && ref($op->other);
-        }
-        return 0;
     }
 
     # Does the arm (op chain from $start up to but excluding $stop) STORE to a
@@ -25682,6 +25663,14 @@ class SoN::FromOptree 0.01 {
             my $consumes = $LOGASSIGN_CONSUMES{$name} || $name eq 'entersub' && _call_copies_its_arguments($cv, $p);
             return 0 unless $LOGASSIGN_PASSES{$name} || $consumes;
             my $is_assign = $name eq 'sassign' || $name eq 'aassign';
+            # A CONDITION IS READ BEFORE ITS ARM RUNS (`out() if $h{k} //= V`):
+            # a ?:'s, or a short-circuit's whose value nothing takes. One handed
+            # on by a short-circuit is handed on where the arm does not run.
+            if ( $name =~ /\A(?:and|or|dor|cond_expr)\z/ && ${ $p->first } == $$o ) {
+                return 1 if $name eq 'cond_expr' || ( $p->flags & B::OPf_WANT ) == B::OPf_WANT_VOID;
+                $o = $p;
+                next;
+            }
             # An earlier STATEMENT left nothing on the stack.
             my $seen = $name eq 'lineseq' || $name eq 'leave' || $name eq 'scope'
                 ? undef : 0;
@@ -26098,12 +26087,6 @@ class SoN::FromOptree 0.01 {
               . " call argument, a reference or a foreach list); the alias is"
               . " not yet lowered\n"
                 if $elem_branch && $want != 1 && $op->flags & B::OPf_MOD() && !$place_select;
-            my $elem_local = $elem_branch
-                && (_arm_localizes_element($op->other, $op->next, $join_addr)
-                 || _arm_localizes_element($op->next, $op->other, $join_addr));
-            die "GAP: a consumed ternary arm localizes an element; its restore"
-              . " is not yet lowered\n"
-                if $elem_local && !$is_void;
             die "GAP: a consumed value-context ternary whose arms store a class"
               . " field is not yet lowered (the arm residual is unstamped, so"
               . " the merged value would silently be Undef)\n"
@@ -26228,9 +26211,6 @@ class SoN::FromOptree 0.01 {
             }
             # AN ELEMENT-STORE ARM'S VALUE is its node: what it reads, it reads at
             # the memory version it names, whatever the arm stores after it.
-            # (An arm that localizes an element pushes nothing: its restore is not
-            # lowered, refused above where the value is used.)
-            $alloc_value = 0 if $elem_local;
             # WHERE IT IS THE STORE ITSELF, THE VALUE IS THE ELEMENT, READ AFTER
             # IT: a tied element's STORE may keep something else, and sassign
             # yields the element, so FETCH decides (`$c ? ($h{a} = 7) : 8` is 70
@@ -27146,6 +27126,12 @@ class SoN::FromOptree 0.01 {
                     if ($rhs_sig // '') eq 'exited'
                     || @rhs_exits
                     || !(defined $rhs_end && ref $rhs_end && $$rhs_end == $stop);
+                # (AN ARM THAT IS `()`, as the main walk takes it)
+                if ( $rhs_sim->stack_depth == $base && ( my $empty = _empty_arm_choice( $factory, $op, $lhs ) ) ) {
+                    $sim->push_node($empty);
+                    $op = $rhs_end;
+                    next;
+                }
                 die "GAP: short-circuit whose arm is not a single value inside"
                   . " an if/else arm not yet lowered\n"
                     unless $rhs_sim->stack_depth == $base + 1;

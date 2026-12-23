@@ -178,9 +178,9 @@ round_trips(q{my @a = (0,5); my $i = 1; for my $c (1,0) { my $x = $c ? ($a[$i] =
 round_trips(q{my @a = (0,0); my $i = 0; for my $c (1,0) { my $x = $c ? ($a[$i+1] = 1) : 8; print "$x @a\n" }},
     'an arithmetic index over a lexical scalar');
 
-# `local` is restored at scope exit, which the store does not model.
+# A `local` in an arm with no block of its own lasts past the arm.
 refuses(q{my @a=(0); for my $c (1,0) { my $x = $c ? (local $a[0] = 7) : 8; print "$x $a[0]\n" }},
-    qr/GAP: a consumed ternary arm localizes an element; its restore is not yet lowered/,
+    qr/GAP: a `local` under a condition/,
     'a local element');
 
 # An lvalue ternary yields the element itself; a merged value is a copy.
