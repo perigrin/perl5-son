@@ -127,8 +127,9 @@ for my $src (
 }
 
 # A CLOSURE BUILT ONCE PER PASS captures that pass's variable -- a `my` in the
-# loop body, or the foreach variable -- and lifted, its body reads one
-# variable by name: every closure read the last pass (perl's 2 became 3).
+# loop body, or the foreach variable -- which the graph says (a cell
+# fresh_each_pass). Lifted, its body reads one variable by name: every closure
+# read the last pass (perl's 2 became 3). Built, and refused where it is spelled.
 for my $src (
     'use v5.36; my @a; for my $i (1..3) { my $j = $i; push @a, sub { $j } } my sub f { $a[1]->() } print f(), "\n";',
     'use v5.36; my @a; for my $i (1..3) { push @a, sub { $i } } my sub f { $a[1]->() } print f(), "\n";',
@@ -138,9 +139,11 @@ for my $src (
     'use v5.36; my @a; my $i = 0; while ($i < 3) { my $j = ++$i; push @a, sub { $j } } print $a[0]->(), "\n";',
     'use v5.36; my @a = map { my $j = $_; sub { $j } } 1..3; print $a[0]->(), "\n";',
 ) {
-    graph_of($src);
-    like producer_stderr(), qr/an anonymous sub closing over \S+ is not yet lowered -- it is built once per pass of a loop/,
-        "refuses: $src";
+    my $data = graph_of($src);
+    unlike producer_stderr(), qr/GAP/, "builds: $src";
+    my $d = SoN::Deparse->new;
+    is $d->render($data), undef, "is not spelled: $src";
+    like $d->gap, qr/an anonymous sub closing over \S+, a variable of each pass of a loop, is not yet rendered/, '... by name';
 }
 
 # A variable declared OUTSIDE the loop is one variable for every pass, and a

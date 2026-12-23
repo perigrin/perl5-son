@@ -49,7 +49,10 @@
 # and CHALK_WORKLIST_OUT to a file under DIR.
 set -u
 
-ROUNDTRIP_MIN=426
+# (426 -> 423: three cases of adjacency-12_packages.md and loading.md load POSIX, whose file runs
+# XSLoader; a followed module's file is code on the wire now, and T2 loads no XS. perigrin,
+# 2026-12-23: POSIX is no pragma or builtin, and XSLoader is out.)
+ROUNDTRIP_MIN=423
 # (430 -> 429, fail closed, fifth audit: the deparser refuses chalk-found-gaps.md case 225 by name,
 # "an element read in a loop is spelled after a store to its aggregate in the same iteration", on
 # the fail-closed wire; Chalk::Target::Perl replaces the deparser. The user accepts SAME -> REFUSED

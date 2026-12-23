@@ -18135,14 +18135,22 @@ class SoN::FromOptree 0.01 {
     # _reshape_reaches_a_viv($enteriter, $x_targ) -> true when, in one pass
     # of the loop body, a reshape or call can run before a vivifying deref of
     # the alias (`map { } @$x`): the deref's store names the element by index
-    # where it runs, perl's the element the pass began with.
-    sub _reshape_reaches_a_viv ($enteriter, $x_targ) {
+    # where it runs, perl's the element the pass began with. (A call proven to
+    # move no element of the list -- `F->new` -- is none.)
+    sub _reshape_reaches_a_viv ($cv, $enteriter, $x_targ) {
+        my @list  = map { _strip_null($_) } _alias_list_item_ops($enteriter);
+        my $place = @list == 1 && $list[0]->name =~ /\A(?:pad|rv2)av\z/ ? SoN::FromOptree::ModSets::aggregate_place( $cv, $list[0] ) : undef;
+        my $moves = sub ($op) {
+            my ( $calls, $reshapes ) = _op_calls_or_reshapes($op);
+            return 1 if $reshapes || $calls && !( $place && $op->name eq 'entersub' );
+            return $calls && ( SoN::FromOptree::ModSets::conflict( $place, [ SoN::FromOptree::ModSets::op_effects( $cv, $op ) ] ) // '' ) =~ /\A(?:reshape|unknown)\z/;
+        };
         my @todo = ${ $enteriter->sibling } ? $enteriter->sibling : ();
         my (%in, @from, %viv);
         while ( my $op = shift @todo ) {
             next unless $$op && !$in{$$op}++;
             if ( $op->flags & B::OPf_KIDS() ) { for ( my $k = $op->first; $$k; $k = $k->sibling ) { push @todo, $k } }
-                        push @from, $op if grep { $_ } _op_calls_or_reshapes($op);
+            push @from, $op if $moves->($op);
             $viv{$$op} = 1 if $op->name eq 'padsv' && $op->targ == $x_targ && _vivifies_a_loop_list($op);
         }
         my %seen;
@@ -21326,7 +21334,7 @@ class SoN::FromOptree 0.01 {
               . " the array (a shift, push, splice, list assign or call) not"
               . " yet lowered\n"
                 if ($body{reshapes} || $body{calls}) && !$unreached
-                && !( $viv_only && !_reshape_reaches_a_viv($enteriter, $x_targ) );
+                && !( $viv_only && !_reshape_reaches_a_viv($cv, $enteriter, $x_targ) );
             # NOR CHANGE ITS ELEMENT BY ANOTHER WAY: a read of the alias is
             # then the element in perl, and the walk reads its own binding
             # (`$x .= "y"; $a[0] = "q"; $s .= $x`: `1y` for perl's `q`).
@@ -21802,21 +21810,16 @@ class SoN::FromOptree 0.01 {
         _restore_iterator_binding($sim, $x_targ, $pre_scope);
         _restore_iterator_on_breaks($x_targ, $pre_scope, \@break_projs, $marks);
 
-        # A WRITE-BACK INTO @_ DOES NOT REACH THE CALLER. Its elements alias
-        # the caller's arguments, and the caller's graph does not see a store
-        # made through them -- measured, `for my $x (@_) { $x *= 2 }` left the
-        # caller's array alone (perl 2 4, emitted 1 2), and so did a write
-        # through `my $r = \$x`. Both write-backs below would be that store,
-        # so either is refused, as an element store into @_ is. So is a write
-        # neither sees -- a callee's `$_[0]++` on an implicit `$_`, a closure
-        # assigning the iterator -- by _iterator_may_be_written; a pass that
-        # only reads the iterator stores nothing, and still translates.
-        die "GAP: a write to a foreach iterator over \@_ is not yet lowered"
-          . " -- \@_ aliases the caller's arguments, which the write-back does"
-          . " not reach\n"
+        # A WRITE OF AN ITERATOR OVER @_ is a store into its element, the
+        # caller's scalar, as `$_[0] = 1` is. A CLOSURE'S is not: its cell is
+        # made of the element's value, a copy, so the store would be lost.
+        # (shortcut: any closure in the body is taken to write it; over a named
+        # array it is built all the same and T2 refuses the cell -- upgrade
+        # both when a capture can be a reference to the element)
+        die "GAP: a write to a foreach iterator over \@_ by a closure is not yet lowered"
+          . " -- its cell would be a copy of the caller's argument\n"
             if $array->can('operation') && $array->operation eq 'ArgsSource'
-            && ($writes_iter
-                || _iterator_may_be_written($cv, $loop_root, $x_targ));
+            && grep { $_->name eq 'anoncode' } _subtree_ops($loop_root);
 
         # A `$_` OR PACKAGE ITERATOR A CALLEE MAY WRITE is read as the element
         # itself, so the write lands in the array -- and a later list read

@@ -122,10 +122,10 @@ my @KNOWN_AT_98 = qw(
     BacktickExpr BinOp BitAnd BitOr BitXor Call CellParam CellRead CellWrite
     Coerce Complement
     CompoundAssign Concat Constant Count Defined DefinedOr Delete Divide ElemRestore EntryDef EntryWrite LocalAlias
-    EnvRead Exc Exists ExpressionList FieldAccess HashLiteral If Interpolate
+    EnvRead Exc Exists ExpressionList FieldAccess FieldInit HashLiteral If Interpolate
     Increment IsaOp Leave LeftShift Length ListAppend ListAssign Loop Match MemStart Modulo
     MakeCell
-    Multiply Negate Not NotMatch NumCmp NumEq NumGe NumGt NumLe NumLt NumNe
+    Multiply Negate NewObject Not NotMatch NumCmp NumEq NumGe NumGt NumLe NumLt NumNe
     Or PackageMark LexicalAccess Parameter Phi PostfixDeref Power Print Proj Range Ref
     RefType Regex RegexCapture RegexMatch RegexSubst RegexSubstCount Transliterate TransliterateCount Chomp ChompValue Copy ReadOnly Lvalue AliasList
     Region Repeat Return
@@ -150,7 +150,7 @@ subtest 'every node class is one or the other, never neither' => sub {
     # is stale" -- and only one of those is interesting. chalk hit the second
     # running this suite against a lib/ snapshot taken one commit before an
     # Exists node landed, and nearly attributed the red to its own change.
-    my $EXPECTED = 114;
+    my $EXPECTED = 116;
     if (scalar @names != $EXPECTED) {
         my %known = map { $_ => 1 } @KNOWN_AT_98;
         my @extra   = grep { !$known{$_} } @names;

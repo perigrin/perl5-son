@@ -120,7 +120,7 @@ SRC
 round_trips(<<'SRC', 'a bare block storing an element in an if arm');
 my %h; for my $i (1..3) { if ($i != 2) { { $h{$i} = $i*$i } } } print join(",", map {"$_=$h{$_}"} sort keys %h), "\n";
 SRC
-refuses(<<'SRC', qr/GAP: untranslatable op inside a guarded arm \(arm stopped at `iter`/, 'a postfix while in a foreach');
+round_trips(<<'SRC', 'a postfix while in a foreach');
 my $s=0; for my $i (1..3) { my $j=0; $j++ while $j < $i; $s += $j } print "$s\n";
 SRC
 

@@ -8409,6 +8409,13 @@ class SoN::Deparse 0.01 {
                 unless exists $all_methods->{$nm};
             if (exists $closure_var{$nm}) { $text = $closure_var{$nm} }
             else {
+            # ITS OWN VARIABLE EACH PASS: the lifted body reads the one of that
+            # name, the last pass's (perl's 2 was 3).
+            for my $c ( map { $nodes->{$_} // () } @in ) {
+                die "GAP: an anonymous sub closing over " . ( $c->{fields}{cell_name} // 'a variable' )
+                  . ", a variable of each pass of a loop, is not yet rendered\n"
+                    if ( $c->{op} // '' ) eq 'MakeCell' && $c->{fields}{fresh_each_pass};
+            }
             # THE BODY IS DEFINED IN main, and a mangled name with no `::`
             # resolves in whatever package the reference is taken in -- inside
             # a `class C { }` block, `\&name` was C::name and the call died.

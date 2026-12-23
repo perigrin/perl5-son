@@ -1,5 +1,5 @@
 # ABOUTME: A reference to a foreach iterator is one to the element perl aliases, in the pass or after it;
-# ABOUTME: over @_, whose elements the caller's graph sees no store into, it is refused by name.
+# ABOUTME: over @_ a write is to the caller's argument, as `$_[0] = 1` is.
 
 use v5.42.0;
 use Test2::V0;
@@ -203,9 +203,8 @@ round_trips(<<'SRC', 'a lexical bound to two closures');
 my @a = (1,2); my $k = sub { $_[0] }; $k = sub { \$_[0] } if @ARGV == 0; my $r; for my $x (@a) { $r = $k->($x) } $$r = 5; print "@a\n";
 SRC
 
-# A FOREACH OVER @_ ALIASES THE CALLER'S ARGUMENTS, and the caller's graph
-# does not see a write-back into @_. Every write form is refused by name.
-my $ARGS = qr/GAP: a write to a foreach iterator over \@_/;
+# A FOREACH OVER @_ ALIASES THE CALLER'S ARGUMENTS: a write of the iterator
+# is a store into @_'s element, which is the caller's scalar.
 for my $case (
     [ 'a write through a reference to the iterator, then a read',   # perl 4 2 4
       'sub f { my $v = 0; for my $x (@_) { my $r = \$x; $$r = $x * 2; $v = $x } return $v } my @a=(1,2); print f(@a), " @a\n";' ],
@@ -227,13 +226,18 @@ for my $case (
       'sub t { $_[0]++ } sub f { my $o=""; for my $x (@_) { my $r = \$x; $o .= t($$r) } return $o } my @a=(1,2); print f(@a), " @a\n";' ],
     [ 'the iterator chopped',
       'sub f { for my $x (@_) { chop $x } return 1 } my @a=(12,23); print f(@a), " @a\n";' ],
+    [ 'an undef made an array by an inner foreach',                 # ARRAY|ARRAY
+      'sub f { for my $x (@_) { for my $y (@$x) { return 0 unless $y } } return 1 } my ($u, $v) = (undef, [1]); f($u, $v); print ref($u), "|", ref($v), "\n";' ],
+    [ 'the iterator written before a last',
+      'sub f { for my $x (@_) { $x .= "!" if $x > 1; last if $x eq "3!" } return 1 } my @a=(1,2,3,4); print f(@a), " @a\n";' ],
 ) {
-    like +(produce($case->[1]))[1], $ARGS, "$case->[0] over \@_: refused by name";
+    round_trips( $case->[1], "$case->[0] over \@_" );
 }
 
-# A closure over the iterator is a fresh variable per pass, refused for that.
+# A closure over the iterator holds the caller's scalar: its cell on the wire
+# is made of the element's value, a copy, so it is refused.
 like +(produce('sub f { for my $x (@_) { sub { $x = 5 }->() } return 1 } my @a=(1,2); print f(@a), " @a\n";'))[1],
-    qr/GAP: an anonymous sub closing over \$x is not yet lowered -- it is built once per pass/,
+    qr/GAP: a write to a foreach iterator over \@_ by a closure is not yet lowered/,
     'the iterator assigned by a closure over @_: refused by name';
 
 # Reading the iterator over @_ writes nothing back.
@@ -267,17 +271,18 @@ SRC
 
 # A LEXICAL SUB CALLEE IS JUDGED BY ITS BODY, as a named one is: one that
 # only reads its argument lets a loop over @_ translate, and one that writes
-# or keeps it refuses.
+# or keeps it reaches the caller's scalar.
 round_trips(<<'SRC', 'a lexical sub reading the iterator over @_');
 use v5.36; my sub c { my ($s) = @_; $s * 2 } sub e { my $t = 0; for my $x (@_) { $t += c($x) } $t } my @a = (1, 2); print e(@a), " @a\n";
 SRC
 round_trips(<<'SRC', 'a lexical sub with a signature, mapped over @_');
 use v5.36; my sub c ($s) { $s =~ s/1/9/; "[$s]" } sub e { join ",", map { c($_) } @_ } my @a = ("a1", "b1"); print e(@a), " @a\n";
 SRC
-like +(produce('use v5.36; my sub w { $_[0]++ } sub e { w($_) for @_; 1 } my @a = (1, 2); e(@a); print "@a\n";'))[1],
-    $ARGS, 'a lexical sub writing the iterator over @_: refused by name';
-like +(produce('use v5.36; my sub r { \$_[0] } our $K; sub e { for my $x (@_) { $K = r($x) } 1 } my @a = (1, 2); e(@a); $$K = 7; print "@a\n";'))[1],
-    qr/$CALL|$ARGS/, 'a lexical sub returning a reference to the iterator over @_: refused by name';
+round_trips(<<'SRC', 'a lexical sub writing the iterator over @_');
+use v5.36; my sub w { $_[0]++ } sub e { w($_) for @_; 1 } my @a = (1, 2); e(@a); print "@a\n";
+SRC
+like +(produce(q{use v5.36; my sub r { \$_[0] } our $K; sub e { for my $x (@_) { $K = r($x) } 1 } my @a = (1, 2); e(@a); $$K = 7; print "@a\n";}))[1],
+    $CALL, 'a lexical sub returning a reference to the iterator over @_: refused by name';
 
 # AN ITERATOR USED ONLY AS A KEY is not what the `\` refers to: `\$h{$x}` is a
 # reference to the element, not to $x (Carp::trusts_directly).

@@ -3093,7 +3093,8 @@ sub _emit_constructors {
             my $v = SoN::MOP::ConstructGraph->new( class => $k );
             for ( [ constructor => $key, $v->source ], [ init_fields => $k->name . '::__INITFIELDS', $v->init_source ] ) {
                 my ( $as, $name, $src ) = @$_;
-                my $cv = eval "package SoN::Construct::Src; no strict; no warnings; $src" or die $@;
+                # (named, not perl's `(eval N)`: that count is of every eval run so far, and it reached the wire)
+                my $cv = eval qq{package SoN::Construct::Src; no strict; no warnings;\n#line 1 "$name"\n$src} or die $@;
                 $graphs->{$name} = SoN::FromOptree->translate($cv);
                 $classes->{ $k->name }{$as} = $name;
             }
