@@ -38,6 +38,8 @@ sub not_wrong ($src, $name) {
     my $d = SoN::Deparse->new;
     my $out = $d->render($data);
     return pass "$name: refused by name" if !defined $out && ( $d->gap // '' ) =~ /\AGAP: |\Ano main::__PROGRAM__ in the graph/;    # (skipped by name: B::SoN says why)
+    my $said = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
+    return pass "$name: a sub refused by name" if !defined $out && $said =~ /^B::SoN: skipped \S+: GAP: /m;
     is run_perl($out), $want, $name or diag "--- emitted ---\n$out";
 }
 

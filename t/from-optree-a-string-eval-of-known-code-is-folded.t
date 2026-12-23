@@ -47,10 +47,8 @@ round_trips(q{my $v = eval q{"a\tb"}; print length($v), "\n";},
 round_trips(q{eval { die "no\n" }; my $v = eval q{"ok"}; print "$v [$@]\n";},
     'a folded eval clears $@');
 
-# NOT KNOWN, OR NOT A PURE LITERAL: still refused by name.
-like producer_stderr(q{my $c = $ENV{C} // 'x'; my $v = eval "\"$c\""; print "$v\n";}),
-    qr/GAP: a string eval/, 'code from a value not known: refused';
-like producer_stderr(q{my $y = 1; foreach my $x ('n', '$y') { print eval "\"$x\"" } print "\n";}),
-    qr/GAP: a string eval/, 'code that would interpolate: refused';
+# NOT KNOWN, OR NOT A PURE LITERAL: not folded, evaluated where it runs.
+round_trips(q{my $c = $ENV{NO_SUCH_VAR} // 'x'; my $v = eval "\"$c\""; print "$v\n";}, 'code from a value not known');
+round_trips(q{my $y = 1; foreach my $x ('n', '$y') { print eval "\"$x\"" } print "\n";}, 'code that would interpolate');
 
 done_testing;
