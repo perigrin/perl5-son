@@ -404,8 +404,8 @@ sub overload_table {
 sub _translate_program {
     my ($filter) = @_;
     local $SoN::FromOptree::FILE_SHARED = {};
+    local $SoN::IR::Graph::KEPT;    # (kept from where the graphs are finished on)
     my ( $graphs, $classes ) = _discover_and_translate($filter);
-    local $SoN::IR::Graph::KEPT = {};    # (what is left only reads them)
     # OPERATOR OVERLOADING BY METHOD NAME rides with its class (audit 8 R25,
     # docs/research/2026-12-05-wire-overload-by-method-name.md): the table, and
     # the walk made `+ - *` of what may be an object an overload_binop. A key
@@ -493,7 +493,8 @@ sub _start_up_refusal {
                 # (a method by its name, any class's -- but `import`, which a
                 # class of the program's own may define and call by hand)
                 next if $name =~ /\A(?:un)?import\z/;
-                my @hit  = $name =~ /:/ ? grep { $_ eq $name || /::\Q$name\E\z/ } keys %$graphs : ( $named{$name} // [] )->@*;
+                my @hit = ( $named{ $name =~ s/\A.*:://sr } // [] )->@*;
+                @hit = grep { $_ eq $name || /::\Q$name\E\z/ } @hit if $name =~ /:/;
                 for my $h (@hit) { $reads{ $gm->{$h} } = 1 if defined $gm->{$h}; push @q, $graphs->{$h} }
             }
         }
@@ -1038,7 +1039,7 @@ sub _discover_and_translate {
     # refused `sub {...}->()` (its entersub is reached through a null) and
     # `$SIG{__WARN__} = sub {...}` (an Assign that DOES consume the AnonSub).
     # Whether a node is referenced is a fact about the finished graph.
-    local $SoN::IR::Graph::KEPT = {};    # (the graphs are finished: each pass below says what it changes)
+    $SoN::IR::Graph::KEPT = {};    # (the graphs are finished: each pass from here on says what it changes)
     _refuse_orphan_anon_bodies( \%graphs );
 
     _resolve_deferred_stamps( \%graphs, \%classes );
@@ -1260,7 +1261,6 @@ sub _resolve_deferred_stamps {
     _readers_read_fields( $graphs, $classes );
 
     # (from here only _insert_type_coercions changes an edge)
-    $SoN::IR::Graph::KEPT = {};
     %UNTYPED = %TYPED_OPERANDS = ();
 
     # TO A FIXPOINT, because the passes FEED EACH OTHER and no hand-ordering
@@ -1275,9 +1275,10 @@ sub _resolve_deferred_stamps {
     # had `Unknown`, and never widens one. The lattice has finite height and the
     # untyped set shrinks monotonically, so the sweep count is bounded by it.
     # The cap is a backstop against a pass that violates that, not a schedule.
-    my $ROUNDS = 8;
+    my $ROUNDS  = 8;
+    my $unknown = _count_unknown_stamps($graphs);
     for my $round ( 1 .. $ROUNDS ) {
-        my $before = _count_unknown_stamps($graphs);
+        my $before = $unknown;
 
         # BACKWARD INFERENCE RUNS LAST. A forward pass derives an ACTUAL
         # type (the field record says Int; the callee return type says Str).
@@ -1299,7 +1300,7 @@ sub _resolve_deferred_stamps {
         # (once: it asks what a graph's edges require, which no stamp changes)
         _infer_backward($graphs) if $round == 1;
 
-        last if _count_unknown_stamps($graphs) == $before;
+        last if ( $unknown = _count_unknown_stamps($graphs) ) == $before;
     }
 
     # AFTER THE FIXPOINT, NOT INSIDE IT. The floor answers `Scalar`, which is
@@ -1315,6 +1316,7 @@ sub _resolve_deferred_stamps {
     _floor_param_fields( $graphs, $classes );
     _floor_package_globals($graphs);
     _floor_list_assigns($graphs);
+    $unknown = _count_unknown_stamps($graphs);
 
 
     # AND RE-RUN THE CHAIN ABOVE IT. A Return whose value is floored must carry
@@ -1348,7 +1350,7 @@ sub _resolve_deferred_stamps {
     # `:param`-field Calls the chain types on its own next round. Inside the
     # loop they are typed, then coerced, then re-derived.
     for my $round ( 1 .. $ROUNDS ) {
-        my $before = _count_unknown_stamps($graphs);
+        my $before = $unknown;
         _rederive_method_return_types( $graphs, $classes );
         _rederive_sub_return_types( $graphs, $classes );
         _stamp_calls_from_callees( $graphs, $classes );
@@ -1369,7 +1371,8 @@ sub _resolve_deferred_stamps {
         # The Unknown count alone cannot see this pass: a Str -> Num repair
         # moves no node off Unknown. So a round that inserted anything is a
         # round that changed something, and the loop must go again.
-        last if !$coerced && _count_unknown_stamps($graphs) == $before;
+        $unknown = _count_unknown_stamps($graphs);
+        last if !$coerced && $unknown == $before;
     }
 
     return;
@@ -1759,6 +1762,7 @@ sub _readers_read_fields {
                         if grep { $_ == $in } @stale;
                 }
             }
+            $graph->edges_changed;
         }
     }
     return;

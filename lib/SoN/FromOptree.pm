@@ -3566,23 +3566,52 @@ class SoN::FromOptree 0.01 {
     my %RENEWS;    # root -> _what_it_renews, the optree unchanging (_subtree_ops)
     sub _renewed_per_pass ($cv, $op, $with_iter, @captures) {
         return () unless @captures;
-        my $reach = sub ($from) {
-            my (%seen, @walk); @walk = ($from);
-            while (defined(my $o = shift @walk)) {
-                next unless ref($o) && $$o && !$seen{$$o}++;
-                push @walk, $o->next;
-                push @walk, $o->other if $o->can('other');
-            }
-            return \%seen;
-        };
-        my $after = $reach->($op->next);
-        return () unless $after->{$$op};    # on no cycle: built once
+        my $cycle = _exec_cycle($op) or return ();    # on no cycle: built once
 
         my $root = $$cv == ${ B::main_cv() } ? B::main_root() : $cv->ROOT;
         my $renews = $RENEWS{ $$root . ( $with_iter ? ' iter' : '' ) } //= _what_it_renews( $root, $with_iter );
         return map { $_->{name} } grep {
-            grep { $after->{$$_} && $reach->($_)->{$$op} } ($renews->{ $_->{outer_idx} } // [])->@*
+            grep { _exec_cycle($_) == $cycle } ($renews->{ $_->{outer_idx} } // [])->@*
         } @captures;
+    }
+    # _exec_next($op) -> [ its name, the ops perl may run after it: next, and
+    # other for a LOGOP ], the optree unchanging (_subtree_ops).
+    my %EXEC_NEXT;
+    sub _exec_next ($op) {
+        return $EXEC_NEXT{$$op} //= [ $op->name, grep { ref && $$_ } $op->next, $op->can('other') ? $op->other : () ];
+    }
+
+    # _exec_cycle($op) -> which cycle of the exec order $op is on, 0 for none:
+    # two ops each of which may run after the other have the same (Tarjan's
+    # strongly connected components, each op visited once a program).
+    my ( %ON_CYCLE, $CYCLES );
+    sub _exec_cycle ($op) {
+        return $ON_CYCLE{$$op} if defined $ON_CYCLE{$$op};
+        my ( %index, %low, @open, @walk );
+        my $enter = sub ($o) {
+            $index{$$o} = $low{$$o} = keys %index;
+            push @open, $$o;
+            my ( undef, @next ) = _exec_next($o)->@*;
+            push @walk, [ $$o, [@next], scalar grep { $$_ == $$o } @next ];
+        };
+        $enter->($op);
+        while (@walk) {
+            my ( $o, $next, $to_itself ) = $walk[-1]->@*;
+            if ( my $n = shift @$next ) {
+                next if defined $ON_CYCLE{$$n};    # (its component is whole)
+                if ( !defined $index{$$n} ) { $enter->($n) }
+                elsif ( $index{$$n} < $low{$o} ) { $low{$o} = $index{$$n} }
+                next;
+            }
+            pop @walk;
+            $low{ $walk[-1][0] } = $low{$o} if @walk && $low{$o} < $low{ $walk[-1][0] };
+            next if $low{$o} != $index{$o};
+            my @one;
+            do { push @one, pop @open } until $one[-1] == $o;
+            my $id = @one > 1 || $to_itself ? ++$CYCLES : 0;
+            $ON_CYCLE{$_} = $id for @one;
+        }
+        return $ON_CYCLE{$$op};
     }
     sub _what_it_renews ($root, $with_iter) {
         my %renews;    # slot -> [ops that give it a fresh variable]
@@ -18554,9 +18583,7 @@ class SoN::FromOptree 0.01 {
         while ( my $op = shift @q ) {
             next unless ref $op && $$op && !$fwd{$$op};
             $fwd{$$op} = $op;
-            my $name = $op->name;
-            my @succ = ( $op->next );
-            push @succ, $op->other if $op->can('other') && ref $op->other;
+            my ( $name, @succ ) = _exec_next($op)->@*;
             # (a `last`, `next` or `redo` of an INNER loop goes on in this
             # one: `if (...) { $all = false; last }` in a nested foreach --
             # chalk's Earley::_run_parse)

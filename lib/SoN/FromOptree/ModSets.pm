@@ -927,48 +927,75 @@ sub _site_effects ( $cv, $site, $sum ) {
     return @e;
 }
 
-# summary($cv) -> [ effects ]: what a call of $cv may store, transitively.
-sub summary ($cv) {
-    return $SUMMARY{$$cv} if $SUMMARY{$$cv};
+# An effect's number: a set of effects is a string of bits, joined with |. .
+my ( %EFFECT_NO, @EFFECT );
+sub _effect_no ($e) { my $k = _ekey($e); return $EFFECT_NO{$k} //= do { push @EFFECT, [ $k, $e ]; $#EFFECT } }
+
+# _reaches($cv) -> { cv address -> what it may store, transitively: [ the bits
+# of its effects, { its own arguments' (P): key -> effect } ] }, $cv's filled.
+my %STORES;
+sub _reaches ($cv) {
+    return \%STORES if $STORES{$$cv};
     # Every sub reachable from $cv, then a fixpoint over them.
     my @todo = ($cv);
     my %reach;
     while ( my $c = shift @todo ) {
-        next if $reach{$$c}++ || $SUMMARY{$$c};
+        next if $STORES{$$c} || $reach{$$c}++;
         $CV_OF{$$c} = $c;
         for my $s ( _direct($c)->{sites}->@* ) { push @todo, ( $s->{cvs} // [] )->@* }
     }
-    # Each effect goes once from a sub to each caller of it, in that caller's
-    # terms (_site_effects), until none is new.
-    my ( %set, %callers, @new );
-    my $add = sub ( $a, $k, $e ) {
-        return if exists $set{$a}{$k};
-        $set{$a}{$k} = $e;
-        push @new, [ $a, $k, $e ];
+    # A sub's effects go to each caller of it whole, but P: that is what the
+    # call's arguments are, in the caller's terms, once a call.
+    my ( %set, %callers );
+    my $add = sub ( $to, @e ) {
+        for my $e (@e) {
+            if ( $e->{loc} eq 'P' ) { $to->[1]{ _ekey($e) } //= $e }
+            else                    { vec( $to->[0], _effect_no($e), 1 ) = 1 }
+        }
     };
-    my $hand_on = sub ( $call, $k, $e ) {
+    my $hand_on = sub ( $call, $from ) {    # -> did the caller's grow?
         my ( $a, $site ) = @$call;
-        return $add->( $a, $k, $e ) if $e->{loc} ne 'P';
-        return if $call->[2]++;    # (what it stores through @_: once a call)
-        $add->( $a, _ekey($_), $_ )
-            for ( map { _target_effects( $CV_OF{$a}, $_, 'elems' ) } ( $site->{args} // [] )->@* ), $site->{shares} ? _effect('P') : ();
+        my $to  = $set{$a};
+        my $was = $to->[0];
+        my $own = keys $to->[1]->%*;
+        $to->[0] |.= $from->[0];
+        $add->( $to, ( map { _target_effects( $CV_OF{$a}, $_, 'elems' ) } ( $site->{args} // [] )->@* ), $site->{shares} ? _effect('P') : () )
+            if $from->[1]->%* && !$call->[2]++;
+        return $to->[0] ne $was || $own != keys $to->[1]->%*;
     };
-    for my $a ( sort keys %reach ) {
-        my $d = _direct( $CV_OF{$a} );
-        $set{$a} = {};
-        $add->( $a, _ekey($_), $_ ) for $d->{effects}->@*;
-        for my $site ( $d->{sites}->@* ) {
-            if ( $site->{unknown} ) { my $u = _effect('U'); $add->( $a, _ekey($u), $u ); next }
+    my @subs = sort keys %reach;
+    for my $a (@subs) { $set{$a} = [ '', {} ]; $add->( $set{$a}, _direct( $CV_OF{$a} )->{effects}->@* ) }
+    for my $a (@subs) {
+        for my $site ( _direct( $CV_OF{$a} )->{sites}->@* ) {
+            if ( $site->{unknown} ) { $add->( $set{$a}, _effect('U') ); next }
             my $call = [ $a, $site, 0 ];
             for my $c ( $site->{cvs}->@* ) {
-                if ( $SUMMARY{$$c} ) { $hand_on->( $call, _ekey($_), $_ ) for $SUMMARY{$$c}->@* }
-                else                 { push $callers{$$c}->@*, $call }
+                if ( $STORES{$$c} ) { $hand_on->( $call, $STORES{$$c} ) }
+                else                { push $callers{$$c}->@*, $call }
             }
         }
     }
-    while ( my $n = shift @new ) { $hand_on->( $_, $n->@[ 1, 2 ] ) for ( $callers{ $n->[0] } // [] )->@* }
-    for my $a ( keys %reach ) { $SUMMARY{$a} = [ map { $set{$a}{$_} } sort keys $set{$a}->%* ] }
-    return $SUMMARY{$$cv};
+    my @grown   = @subs;
+    my %waiting = map { ( $_ => 1 ) } @grown;
+    while ( defined( my $c = shift @grown ) ) {
+        delete $waiting{$c};
+        for my $call ( ( $callers{$c} // [] )->@* ) {
+            push @grown, $call->[0] if $hand_on->( $call, $set{$c} ) && !$waiting{ $call->[0] }++;
+        }
+    }
+    @STORES{@subs} = @set{@subs};
+    return \%STORES;
+}
+
+# summary($cv) -> [ effects ]: what a call of $cv may store, transitively.
+sub summary ($cv) {
+    return $SUMMARY{$$cv} //= do {
+        my ( $bits, $own ) = _reaches($cv)->{$$cv}->@*;
+        my %e = $own->%*;
+        my $b = unpack 'b*', $bits;
+        while ( $b =~ /1/g ) { my ( $k, $e ) = $EFFECT[ pos($b) - 1 ]->@*; $e{$k} = $e }
+        [ @e{ sort keys %e } ];
+    };
 }
 
 # op_effects($cv, $op) -> the effects of the calls in $op's subtree, in $cv's
