@@ -158,10 +158,10 @@ refuses(q{sub f { my @a; push @a, 1, 2; my $s=""; for my $x (@a) { $x = 5; $s .=
 # A REFERENCE TO THE ITERATOR OR A CLOSURE OVER IT outlives the pass: a write
 # through it after the loop reaches perl's element (`1 2` for `9 2`), and a
 # closure saw the last pass (`2,2` for `1,2`).
-refuses(q{sub f { my @a; push @a, 1, 2; my @r; for my $x (@a) { push @r, \$x } ${$r[0]} = 9; print "@a\n" } f();},
-    qr/$UNPROVEN|a reference to a foreach iterator is not yet lowered/, 'a bare array: a reference to the iterator, written after the loop');
-refuses(q{sub f { my @a; push @a, 1, 2; my %h; for my $x (@a) { $h{$x} = \$x } ${$h{1}} = 9; print "@a\n" } f();},
-    qr/$UNPROVEN|a reference to a foreach iterator is not yet lowered/, 'a bare array: a reference to the iterator stored in a hash');
+round_trips(q{sub f { my @a; push @a, 1, 2; my @r; for my $x (@a) { push @r, \$x } ${$r[0]} = 9; print "@a\n" } f();},
+    'a bare array: a reference to the iterator, written after the loop');
+round_trips(q{sub f { my @a; push @a, 1, 2; my %h; for my $x (@a) { $h{$x} = \$x } ${$h{1}} = 9; print "@a\n" } f();},
+    'a bare array: a reference to the iterator stored in a hash');
 refuses(q{sub f { my @a; push @a, 1, 2; my @s; for my $x (@a) { push @s, sub { $x } } print join(",", map { $_->() } @s), "\n" } f();},
     $UNPROVEN, 'a bare array: a closure over the iterator');
 

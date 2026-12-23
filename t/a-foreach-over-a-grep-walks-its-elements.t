@@ -76,13 +76,16 @@ for my $c ( 0, 1 ) {
 {
     my ( $wire, $err ) = produce(q{my @a = (1, 2, 3); my @o; my $c = 1; sub f { $a[2] = 7 } f(), push @o, $_ for $c ? @a : grep { $_ > 1 } @a; print "@o\n";});
     is $err, '', 'the statement-modifier form, over $_: not refused';
+    ( $wire, $err ) = produce(q{my @a = (1, 2, 3); my $c = shift(@ARGV) // 0; my $w = sub { $_[0] .= "w" }; $w->($_) for $c ? @a : grep { $_ > 1 } @a; print "@a\n";});
+    is $err, '', '... each handed to a code value, which may store it: not refused';
 }
 
-# A BODY STORING THROUGH ITS ALIAS stores the element grep handed on in
-# perl; refused by name (the walk printed `1 2 3` for `1 20 30`).
+# A BODY STORING THROUGH ITS ALIAS stores the element grep handed on: the
+# list is its places (round-tripped by a-loop-storing-what-a-grep-or-slice-hands-on-stores-the-element.t).
 {
-    my ( undef, $err ) = produce(q{my @a = (1, 2, 3); for my $x (grep { $_ > 1 } @a) { $x *= 10 } print "@a\n";});
-    like $err, qr/GAP: a foreach over a grep whose body stores its alias/, 'a body storing its alias: refused by name';
+    my ( $wire, $err ) = produce(q{my @a = (1, 2, 3); for my $x (grep { $_ > 1 } @a) { $x *= 10 } print "@a\n";});
+    is $err, '', 'a body storing its alias: not refused';
+    is [ map { [ $_->{op}, $_->{fields}{place} ? 1 : 0 ] } kept($wire) ], [ [ 'Subscript', 1 ] ], '... the grep appends places';
 }
 
 done_testing;

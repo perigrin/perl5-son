@@ -101,7 +101,7 @@ subtest 'two requires of one module stay two nodes' => sub {
 # both compile to `nextstate const lineseq leavesub`. Nothing is being dropped
 # here; there is nothing to drop.
 subtest 'a use leaves no runtime op to lower' => sub {
-    my ($w, $err) = wire('use POSIX (); print 1;', 'use-none');
+    my ($w, $err) = wire('use Text::Tabs (); print 1;', 'use-none');
     unlike $err, qr/GAP:|INTERNAL/, 'it lowers' or return;
     my $prog = nodes_of($w, 'main::__PROGRAM__');
     is scalar(grep { ($_->{name} // '') eq 'require' } $prog->@*), 0,

@@ -758,6 +758,7 @@ class SoN::FromOptree 0.01 {
     # B::SoN's start-up block. Two addresses under one name are two
     # variables the wire would name as one (refused there).
     our %FILE_LEXICALS;
+    our ($START_STATE, $START_FILE);    # (see _translate_from)
     our %LEXSUB_CLONE;    # PROTOCV addr => the clone a method holds (_anoncode_cv)
 
     # A FOREACH ITERATOR ALIASED BY REFERENCE: pad targ => the Ref its pass
@@ -778,7 +779,7 @@ class SoN::FromOptree 0.01 {
     # the scalars a file shares. Returns { this CV's pad index => spelling }.
     sub _shared_scalar_renames ($cv, $is_program) {
         my %rename;
-        my $main  = B::main_cv();
+        my $main  = _main_cv();
         my $names = eval { $main->PADLIST->ARRAYelt(0) } or return \%rename;
         my $shared = _file_lexicals_shared();
         my (%by_name, %main_rename);
@@ -911,7 +912,7 @@ class SoN::FromOptree 0.01 {
     # re-initialisation"), named for its sub so two subs' `$n` are two. A
     # closure's or a lexical sub's state is its clone's: none here, refused.
     sub _state_slots ($cv) {
-        return {} if !$$cv || $$cv == ${ B::main_cv() }
+        return {} if !$$cv || $$cv == ${ _main_cv() }
             || $cv->CvFLAGS & ( B::CVf_ANON() | B::CVf_LEXICAL() | B::CVf_CLONE() | B::CVf_CLONED() );
         my $root = eval { $cv->ROOT };
         my $gv   = eval { $cv->GV };
@@ -1707,17 +1708,29 @@ class SoN::FromOptree 0.01 {
         }
     }
     # _ordered_for_a_loop_storing_its_alias($cv, $op) -> true when $op is under
-    # a sort or reverse in the list of a foreach, map or grep whose body stores
-    # its loop variable: a store into the scalars $op hands on
+    # a sort or reverse (or is what a slice is of) in the list of a foreach, map or grep whose body stores
+    # its loop variable, may take a reference to it, or may store into the
+    # array $op itself: the loop reads the scalars $op hands on, not its values
     sub _ordered_for_a_loop_storing_its_alias ($cv, $o) {
-        my $top = _past_order($o);
+        my $of  = $o->parent;
+        my $top = _past_order( $of && $$of && $of->name =~ /\A[ah]slice\z/ ? $of : $o );
         my $p = $top->parent;
         $p = $p->parent while $p && $$p && $p->name =~ /\A(?:null|list)\z/;
         return 0 unless $p && $$p && $p->name =~ /\A(?:enteriter|mapstart|grepstart)\z/;
         # (listed itself: a store the loop over it makes is marked there, not one through a grep's places)
         return 0 if $$top == $$o && !( $p->name eq 'grepstart' && ( _grep_feeding_grep($p) // _foreach_walking_grep($p) ) );
         return 0 unless grep { ${ _strip_null($_) } == $$top } _alias_list_item_ops($p);
-        return _its_alias_is_stored( $cv, $p );
+        return 1 if _its_alias_is_stored( $cv, $p ) || _its_alias_is_referenced( $cv, $p );
+        my $pl   = SoN::FromOptree::ModSets::aggregate_place( $cv, $o ) or return 1;
+        my $body = $p->name eq 'enteriter' ? $p->sibling : $p->first->sibling;
+        return $body && $$body && SoN::FromOptree::ModSets::conflict( $pl, [ SoN::FromOptree::ModSets::subtree_effects( $cv, $body ) ] ) ? 1 : 0;
+    }
+    # _its_alias_is_referenced($cv, $op) -> true when the body of a foreach
+    # ($op) with a `my` iterator, or a call it hands the iterator to, may take
+    # a reference to it: one to the scalar its list handed on
+    sub _its_alias_is_referenced ($cv, $op) {
+        return 0 unless $op->name eq 'enteriter' && $op->targ;
+        return _iterator_references( $cv, $op->parent, $op->targ ) || _iterator_call_values( $cv, $op->parent, $op->targ ) ? 1 : 0;
     }
     # _its_alias_is_stored($cv, $op) -> true when the body of a foreach, map or
     # grep, or of the foreach that walks what the grep hands on, may store the
@@ -1764,14 +1777,25 @@ class SoN::FromOptree 0.01 {
         my @it = _alias_list_item_ops($op);
         return 0 unless @it == 1;
         my $n = _strip_null( $it[0] )->name;
-        return $n =~ /\A(?:reverse|sort)\z/ || $n eq 'values' && $op->name ne 'enteriter' ? _hands_on_scalars( $cv, $it[0] ) : 0;
+        return $n =~ /\A(?:reverse|sort|[ah]slice)\z/ || $n eq 'values' && $op->name ne 'enteriter' ? _hands_on_scalars( $cv, $it[0] ) : 0;
+    }
+    # _walks_taken_places($cv, $op) -> true when a foreach's ($op) one item is
+    # a grep collecting its elements' places, or a ?: of one and an array
+    # (whose arm is an AliasList): scalars taken before it, stored through
+    sub _walks_taken_places ($cv, $op) {
+        my @i = $op->name eq 'enteriter' ? map { _strip_null($_) } _alias_list_item_ops($op) : ();
+        return 0 unless @i == 1;
+        return _hands_on_scalars( $cv, $i[0] ) if $i[0]->name =~ /\A(?:grepwhile|reverse|sort)\z/;
+        return 0 unless $i[0]->name eq 'cond_expr' && _cond_walked_by_a_storing_foreach( $cv, $i[0] );
+        return !grep { !_hands_on_scalars( $cv, $_ ) } $i[0]->first->sibling, $i[0]->first->sibling->sibling;
     }
     # _hands_on_scalars($cv, $op) -> true when the wire's list for $op is of
     # the scalars perl hands on, all the way down to their arrays and hashes
     sub _hands_on_scalars ($cv, $o) {
         $o = _strip_null($o);
         my $n = $o->name;
-        return 1 if B::SoN::EffectTable::pushes_new_value($o) || $n =~ /\A(?:pad|rv2)av\z/ && ( $o->flags & 3 ) != 2;
+        return 1 if B::SoN::EffectTable::pushes_new_value($o) || $n =~ /\A(?:pad|rv2)av\z/ && ( $o->flags & 3 ) != 2
+            || $n =~ /\A[ah]slice\z/;    # (its elements)
         my @k = grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && $_->flags & B::OPf_SPECIAL ) } _operand_kids_of_list($o);
         return @k && _strip_null( $k[0] )->name =~ /hv\z/ ? 1 : 0 if $n eq 'values';
         if ( $n =~ /\A(?:reverse|sort)\z/ ) {
@@ -1871,7 +1895,7 @@ class SoN::FromOptree 0.01 {
         return 0 unless @lhs == 1 && $lhs[0]->name eq 'padav' && ($lhs[0]->private & 128);   # OPpLVAL_INTRO
         my $targ = $lhs[0]->targ;
         return 0 if $ADDR_TAKEN && $ADDR_TAKEN->{$targ};    # (a closure reads it)
-        my $root = $$cv == ${ B::main_cv() } ? B::main_root() : $cv->ROOT;
+        my $root = $$cv == ${ _main_cv() } ? _main_root() : $cv->ROOT;
         return !grep { $_->targ == $targ && $$_ != ${ $lhs[0] } } _ops_named($root, qw(padav padhv));
     }
 
@@ -1954,7 +1978,7 @@ class SoN::FromOptree 0.01 {
         my $cv = B::svref_2object($coderef);
         die "Not a CODE ref" unless $cv->isa('B::CV');
         _refuse_args_after_removal($cv);
-        return _translate_from($cv, $cv->START);
+        return _in_its_file( $cv, sub { _translate_from( $cv, $cv->START ) } );
     }
 
     # Translate the top-level program (main_root/main_start/main_cv) to a SoN
@@ -1966,12 +1990,53 @@ class SoN::FromOptree 0.01 {
     # 'leavesub') is passed through as program_root so the walk can recognize
     # THAT SPECIFIC leave as the program's exit, without matching every
     # ordinary block-ending leave (see _translate_from's exit check).
+    # THE PROGRAM BEING WALKED: perl's main program, or, while translate_file
+    # runs, a file it loaded ($FILE_MAIN, that file's CV): its statements and
+    # its lexicals are walked as the program's are.
+    our $FILE_MAIN;
+    sub _main_cv ()    { return $FILE_MAIN // B::main_cv() }
+    sub _main_root ()  { return $FILE_MAIN ? $FILE_MAIN->ROOT : B::main_root() }
+    sub _main_start () { return $FILE_MAIN ? $FILE_MAIN->START : B::main_start() }
+
+    # translate_file($file, $cv) -> the graph of a loaded file's own statements
+    # (SoN::FileMain kept its CV), which run once, before the main line.
+    sub translate_file ($class_or_self, $file, $cv, $name) {
+        local $START_STATE = 1;
+        return $class_or_self->in_file( $file, $cv, $name, sub { $class_or_self->translate_root } );
+    }
+
+    # in_file($file, $cv, $name, $code) -> what $code returns, run with the
+    # file's code as the program's: a body lifted from it is walked so too.
+    our $FILE_NAME;
+    sub in_file ($class_or_self, $file, $cv, $name, $code) {
+        local $FILE_MAIN  = $cv;
+        local $FILE_NAME  = $name;
+        local $START_FILE = $file;
+        return $code->();
+    }
+
+    # _in_its_file($cv, $code) -> what $code returns, run with the loaded file
+    # $cv was compiled in as the program, when B::SoN has its code (%FILES:
+    # its CV's address => [ file, CV, name of its graph ]): a module's sub
+    # shares that file's lexicals as one of the program shares the program's.
+    our %FILES;
+    sub _in_its_file ($cv, $code) {
+        my $top = $cv;
+        while ( my $o = eval { $top->OUTSIDE } ) { last unless ref $o eq 'B::CV' && $$o; $top = $o }
+        my $f = $FILES{$$top} or return $code->();
+        return __PACKAGE__->in_file( @$f, $code );
+    }
+
+    # _program_name() -> the name of the graph of the program being walked,
+    # which a body with no enclosing sub is named under.
+    sub _program_name () { return $FILE_NAME // 'main::__PROGRAM__' }
+
     sub translate_root ($class_or_self) {
-        my $cv = B::main_cv;
+        my $cv = _main_cv();
         die "GAP: no top-level program (main_root is empty)\n"
-            unless $$cv && ${ B::main_root() };
-        return _translate_from($cv, B::main_start(),
-            program_root => ${ B::main_root() });
+            unless $$cv && ${ _main_root() };
+        return _translate_from($cv, _main_start(),
+            program_root => ${ _main_root() });
     }
 
     # Translate an INLINE sort comparator body -- the third caller of the shared
@@ -1986,6 +2051,9 @@ class SoN::FromOptree 0.01 {
     # the shared fall-through path makes the last stack value the Return, which
     # is exactly the comparator's result.
     sub translate_sort_body ($class_or_self, $pair) {
+        return _in_its_file( $pair->[0], sub { _translate_sort_body($pair) } );
+    }
+    sub _translate_sort_body ($pair) {
         my ($cv, $start) = $pair->@*;
         die "GAP: a sort comparator body with no start op\n"
             unless $cv && $$cv && $start && $$start;
@@ -1994,10 +2062,10 @@ class SoN::FromOptree 0.01 {
         # its sort blocks only read (one variable in both graphs, the sub's),
         # and the file's it reaches out to -- of which only the last are the file's.
         my ($shared, $file);
-        if ($$cv == ${ B::main_cv() }) { $shared = _file_lexicals_shared() }
+        if ($$cv == ${ _main_cv() }) { $shared = _file_lexicals_shared() }
         else {
             my $o = eval { $cv->OUTSIDE };
-            my $file_cv = $o && $$o && ( $$o == ${ B::main_cv() } || _required_file_cv($o) ) ? $o : undef;
+            my $file_cv = $o && $$o && ( $$o == ${ _main_cv() } || _required_file_cv($o) ) ? $o : undef;
             $file = $file_cv ? { map { $_ => 1 } keys %{ _outer_main_slots($cv, $file_cv) }, keys %{ _anon_aggregate_main_slots($cv) } } : {};
             $shared = { %$file, map { $_ => 1 } _captured_own_aggregates($cv) };
         }
@@ -2009,7 +2077,7 @@ class SoN::FromOptree 0.01 {
         my $pkg = eval { $cv->STASH->NAME } // 'main';
         die "GAP: a sort comparator block that calls a sub which may write \$a or \$b"
           . " is not yet lowered -- they alias the elements, and the body reads them as values\n"
-            if _ab_may_be_written($pkg)
+            if _ab_may_be_written($pkg) && _comparators_calls_may_write_ab( $cv, $start )
             && grep { $_->isa('SoN::IR::Node::Call') && $_->dispatch_kind ne 'builtin' } $graph->nodes->@*;
         return $graph;
     }
@@ -2025,6 +2093,9 @@ class SoN::FromOptree 0.01 {
     # end: its chain runs on to the substcont that closes it, which is where
     # the walk stops and the value left on the stack becomes the Return.
     sub translate_subst_body ($class_or_self, $entry) {
+        return _in_its_file( $entry->[0], sub { _translate_subst_body($entry) } );
+    }
+    sub _translate_subst_body ($entry) {
         my ($cv, $start, $stop, $pattern, $flags) = $entry->@*;
         my $graph = _translate_from($cv, $start,
             stop => $stop, subst_match => [ $pattern, $flags ]);
@@ -2039,6 +2110,9 @@ class SoN::FromOptree 0.01 {
     # one variable with the program's, by name (see _file_lexicals_shared);
     # any other lexical of the scope it runs in has no edge, and refuses.
     sub translate_regex_code_body ($class_or_self, $entry) {
+        return _in_its_file( $entry->[0], sub { _translate_regex_code_body($entry) } );
+    }
+    sub _translate_regex_code_body ($entry) {
         my ($cv, $start, $shared, $what) = $entry->@*;
         my $graph = _translate_from($cv, $start, shared_lexicals => $shared);
         _refuse_outer_reach($graph, $cv, $start, undef, $what // 'a regex code block', $shared);
@@ -2050,7 +2124,7 @@ class SoN::FromOptree 0.01 {
     # second `my $x` is spelled apart (x__2) in the program and not in the
     # body, which bound the other one.
     sub _refuse_twice_declared ($slots, $what) {
-        my $names = B::main_cv()->PADLIST->ARRAYelt(0);
+        my $names = _main_cv()->PADLIST->ARRAYelt(0);
         my %count;
         for my $i (1 .. $names->MAX) {
             my $pn = $names->ARRAYelt($i);
@@ -2094,7 +2168,7 @@ class SoN::FromOptree 0.01 {
     # literal pattern's code blocks name: a padsv, or an op writing one by its
     # targ (`$t .= "x"` is concat[$t]). A temporary's slot has no name.
     sub _code_list_slots ($list) {
-        my $names = B::main_cv()->PADLIST->ARRAYelt(0);
+        my $names = _main_cv()->PADLIST->ARRAYelt(0);
         return { map { ( $_->targ => 1 ) } grep {
             my $pn = $_->can('targ') && $_->targ && $_->name ne 'null' ? $names->ARRAYelt($_->targ) : undef;
             ref($pn) eq 'B::PADNAME' && ( $pn->PV // '' ) =~ /\A[\$\@%]\w/
@@ -2117,12 +2191,12 @@ class SoN::FromOptree 0.01 {
         # The slots its own pad shares with the file: the program's own
         # lexicals for the program's pattern, a sub's (or a qr's) captures of
         # them otherwise.
-        my $main = ${ B::main_cv() };
+        my $main = ${ _main_cv() };
         my $shared = $$run_cv == $main
             ? _code_list_slots($list)
-            : { map { $_ => 1 } keys %{ _outer_main_slots($run_cv, B::main_cv(), 1) } };
+            : { map { $_ => 1 } keys %{ _outer_main_slots($run_cv, _main_cv(), 1) } };
         _refuse_twice_declared($$run_cv == $main ? $shared
-            : { map { $_ => 1 } values %{ _outer_main_slots($run_cv, B::main_cv(), 1) } }, 'a regex code block');
+            : { map { $_ => 1 } values %{ _outer_main_slots($run_cv, _main_cv(), 1) } }, 'a regex code block');
         my @names;
         my $i = 0;
         my $site;
@@ -2154,6 +2228,9 @@ class SoN::FromOptree 0.01 {
     # default that reads a lexical -- an earlier field, a file `my` -- reaches
     # outside its graph and refuses.
     sub translate_field_default ($class_or_self, $cv, $op) {
+        return _in_its_file( $cv, sub { _translate_field_default( $cv, $op ) } );
+    }
+    sub _translate_field_default ($cv, $op) {
         my $start = $op;
         $start = $start->first while ($start->flags & 4) && ${ $start->first };
         my $stop  = ${ $op->next };
@@ -2911,6 +2988,16 @@ class SoN::FromOptree 0.01 {
             map { /\A\$(.+)::[ab]\z/s ? $1 : () } keys %PKG_SCALAR_STORED;
         return scalar grep { _scalar_stored("\$${_}::a") || _scalar_stored("\$${_}::b") || _ab_handed_to_a_writer($_) } sort keys %pkgs;
     }
+    # _comparators_calls_may_write_ab($cv, $start) -> whether a call THIS sort
+    # block makes may store $a or $b: by name, through an argument it hands
+    # on, through a scalar reference, or in code nothing can be said of. What
+    # another sort hands on is that sort's.
+    sub _comparators_calls_may_write_ab ($cv, $start) {
+        my $root = $start;
+        while ( ( my $p = $root->parent ) ) { last if !$$p || $p->name eq 'sort'; $root = $p }
+        return scalar grep { $_->{loc} eq 'U' || $_->{loc} eq 'R:scalar' || $_->{loc} =~ /\AN:\$.*::[ab]\z/s }
+            SoN::FromOptree::ModSets::op_effects( $cv, $root );
+    }
     sub _ab_handed_to_a_writer ($pkg) {
         _package_scalars_written();
         return scalar grep { $_->[2] eq $pkg && _call_may_write_an_argument( $_->[0], $_->[1] ) } @AB_HANDED;
@@ -2948,7 +3035,7 @@ class SoN::FromOptree 0.01 {
 
     sub _scan_cv_package_writes ($cv) {
         return unless ref($cv) && $$cv && !$PKG_SCALAR_CV{$$cv}++;
-        my $root = $$cv == ${ B::main_cv() } ? eval { B::main_root() } : eval { $cv->ROOT };
+        my $root = $$cv == ${ _main_cv() } ? eval { _main_root() } : eval { $cv->ROOT };
         _scan_op_package_writes($root, $cv, 0) if ref($root) && $$root;
         return;
     }
@@ -2970,7 +3057,7 @@ class SoN::FromOptree 0.01 {
         my $name = $op->name;
         # (the program's own body runs while no sub does: only a sub's removal
         # can free what a running sub's @_ holds)
-        $ELEMENTS_REMOVED ||= $$cv != ${ B::main_cv() } && _removes_array_elements($cv, $op);
+        $ELEMENTS_REMOVED ||= $$cv != ${ _main_cv() } && _removes_array_elements($cv, $op);
         _note_args_from_array($cv, $op) if $name eq 'entersub';
         # (a scalar deref of what is no gv, strict refs off: a name made at run time)
         $PKG_SYMBOLIC = 1 if $name eq 'rv2sv' && ( $op->flags & B::OPf_KIDS ) && _strip_null( $op->first )->name ne 'gv'
@@ -3039,7 +3126,7 @@ class SoN::FromOptree 0.01 {
     sub _package_scalars_written () {
         return \%PKG_SCALAR_WRITTEN if $PKG_SCALAR_SCANNED;
 
-        _scan_cv_package_writes(B::main_cv());
+        _scan_cv_package_writes(_main_cv());
 
         # EVERY SUB, not just the program body -- the writer is normally in a
         # sub and the reader in the program, which is the whole point.
@@ -3186,8 +3273,8 @@ class SoN::FromOptree 0.01 {
             return unless $op->flags & 4;
             for (my $k = $op->first; ref($k) && $$k; $k = $k->sibling) { $visit->($k, $cv, $site) }
         };
-        my $root = eval { B::main_root() };
-        $visit->($root, B::main_cv, 'main::__PROGRAM__') if $root && $$root;
+        my $root = eval { _main_root() };
+        $visit->($root, _main_cv(), 'main::__PROGRAM__') if $root && $$root;
         my @stashes = ('main::');
         my %seen_stash;
         while (defined( my $st = shift @stashes )) {
@@ -3281,19 +3368,17 @@ class SoN::FromOptree 0.01 {
     our $FILE_SHARED;
     sub _file_lexicals_shared () {
         return _scan_file_lexicals_shared() unless $FILE_SHARED;
-        return { ( $FILE_SHARED->{ ${ B::main_cv() } } //= _scan_file_lexicals_shared() )->%* };
+        return { ( $FILE_SHARED->{ ${ _main_cv() } } //= _scan_file_lexicals_shared() )->%* };
     }
 
-    # _scan_file_lexicals_shared() -> the same, read off the program.
-    #
-    # EVERY STASH, not only main's. A class's methods live in the class's
-    # stash (`K::zero`) while closing over the file's lexicals all the same,
-    # and scanning %main:: alone missed them: the program folded a read of a
-    # lexical a method increments to its initial value. _outer_main_slots
-    # keeps only subs whose outside is this file, so other files' do not
-    # count.
-    sub _scan_file_lexicals_shared () {
-        my %shared;
+    # _subs_by_outside() -> { address of a file's CV => [ the subs compiled in
+    # it, a class's ADJUST blocks and field initialisers too ] }, of every stash.
+    sub _subs_by_outside () {
+        my %by;
+        my $note = sub ($sub_cv) {
+            my $o = $sub_cv->isa('B::CV') && eval { $sub_cv->OUTSIDE };
+            push $by{$$o}->@*, $sub_cv if $o && $$o;
+        };
         my %seen_stash;
         my @stashes = ('main::');
         no strict 'refs';
@@ -3311,7 +3396,7 @@ class SoN::FromOptree 0.01 {
                 my $code = ref(\$glob) eq 'GLOB' ? *{$glob}{CODE} : ref($glob) eq 'CODE' ? $glob : undef;
                 next unless $code;
                 my $sub_cv = eval { B::svref_2object($code) } or next;
-                $shared{$_} = 1 for values %{ _outer_main_slots($sub_cv) };
+                $note->($sub_cv);
             }
             # A CLASS'S ADJUST BLOCKS AND FIELD INITIALISERS close over the
             # file's lexicals as its methods do, and are in no stash: the
@@ -3322,14 +3407,31 @@ class SoN::FromOptree 0.01 {
                 for my $code ( SoN::ClassAux::adjust_cvs($stash), SoN::ClassAux::initfields_cv($stash) ) {
                     my $sub_cv = ref $code && eval { B::svref_2object($code) } or next;
                     next unless $sub_cv->isa('B::CV');
-                    $shared{$_} = 1 for values %{ _outer_main_slots($sub_cv) };
+                    $note->($sub_cv);
                 }
             }
+        }
+        return \%by;
+    }
+
+    # _scan_file_lexicals_shared() -> the same, read off the program.
+    #
+    # EVERY STASH, not only main's. A class's methods live in the class's
+    # stash (`K::zero`) while closing over the file's lexicals all the same,
+    # and scanning %main:: alone missed them: the program folded a read of a
+    # lexical a method increments to its initial value. _outer_main_slots
+    # keeps only subs whose outside is this file, so other files' do not
+    # count.
+    sub _scan_file_lexicals_shared () {
+        my %shared;
+        my $subs = $FILE_SHARED ? $FILE_SHARED->{subs} //= _subs_by_outside() : _subs_by_outside();
+        for my $sub_cv ( ( $subs->{ ${ _main_cv() } } // [] )->@* ) {
+            $shared{$_} = 1 for values %{ _outer_main_slots($sub_cv) };
         }
         # A LEXICAL SUB DEFINED AT FILE SCOPE is in no stash, but it closes
         # over the file's lexicals exactly as a named sub does: its body is
         # the pad name's PROTOCV, lifted and translated as its own graph.
-        my $names = eval { B::main_cv()->PADLIST->ARRAYelt(0) };
+        my $names = eval { _main_cv()->PADLIST->ARRAYelt(0) };
         for my $i ($names ? (1 .. $names->MAX) : ()) {
             my $pn = $names->ARRAYelt($i);
             next unless ref($pn) eq 'B::PADNAME' && ($pn->PV // '') =~ /\A&./;
@@ -3356,12 +3458,12 @@ class SoN::FromOptree 0.01 {
                 $shared{$_} = 1 for values %{ _outer_main_slots($pcv) };
             }
         }
-        $shared{$_} = 1 for _sort_block_aggregates(B::main_cv(), B::main_root(), 1);
-        my @q = eval { B::main_root() };
+        $shared{$_} = 1 for _sort_block_aggregates(_main_cv(), _main_root(), 1);
+        my @q = eval { _main_root() };
         while (my $o = shift @q) {
             next unless ref($o) && $$o;
             if ($o->name eq 'anoncode') {
-                my $body = _anoncode_cv(B::main_cv(), $o);
+                my $body = _anoncode_cv(_main_cv(), $o);
                 $shared{$_} = 1 for values %{ _anon_aggregate_main_slots($body) };
             }
             # A REGEX CODE BLOCK OF THE PROGRAM is a body of its own over the
@@ -3373,7 +3475,7 @@ class SoN::FromOptree 0.01 {
                     $shared{$_} = 1 for keys %{ _code_list_slots($list) };
                 }
                 elsif (my $acv = eval { $o->pmregexp->qr_anoncv }) {
-                    $shared{$_} = 1 for $$acv ? values %{ _outer_main_slots($acv, B::main_cv(), 1) } : ();
+                    $shared{$_} = 1 for $$acv ? values %{ _outer_main_slots($acv, _main_cv(), 1) } : ();
                 }
             }
             next unless $o->flags & 4;    # OPf_KIDS
@@ -3427,7 +3529,7 @@ class SoN::FromOptree 0.01 {
 
     sub _captured_own_aggregates ($cv) {
         # THE PROGRAM'S CV HAS NO ROOT: its ops hang off main_root.
-        my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
+        my $root = $$cv == ${ _main_cv() } ? _main_root() : eval { $cv->ROOT };
         return () unless $root && $$root;
         my $names = eval { $cv->PADLIST->ARRAYelt(0) } or return ();
         my %own = map { $_ => 1 } _sort_block_aggregates($cv, $root, 1);   # (and the scalars its sort blocks only read)
@@ -3455,7 +3557,7 @@ class SoN::FromOptree 0.01 {
         return \%slots unless ref($cv) && $cv->isa('B::CV')
             && ($cv->CvFLAGS & B::CVf_ANON());
         my $names = eval { $cv->PADLIST->ARRAYelt(0) } or return \%slots;
-        my $main = ${ B::main_cv() };
+        my $main = ${ _main_cv() };
         SLOT: for my $i (1 .. $names->MAX) {
             my $pn = $names->ARRAYelt($i);
             next unless ref($pn) eq 'B::PADNAME' && ($pn->PV // '') =~ /\A[\@%]/;
@@ -3486,7 +3588,7 @@ class SoN::FromOptree 0.01 {
     # given; empty for anything else.
     # $anon_too: a qr's anon CV (its code blocks) counts -- it is made once,
     # where the qr is, and captures the file's variables as a named sub does.
-    sub _outer_main_slots ($cv, $file = B::main_cv(), $anon_too = 0) {
+    sub _outer_main_slots ($cv, $file = _main_cv(), $anon_too = 0) {
         my %slots;
         return \%slots unless ref($cv) && $cv->isa('B::CV')
             && ( $anon_too || !($cv->CvFLAGS & B::CVf_ANON()) );
@@ -3523,14 +3625,14 @@ class SoN::FromOptree 0.01 {
     # such clonecv is found, which proves nothing.
     sub _lexsub_cloned_once ($body) {
         return 0 unless ref($body) eq 'B::CV';
-        my $names = eval { B::main_cv()->PADLIST->ARRAYelt(0) } or return 0;
+        my $names = eval { _main_cv()->PADLIST->ARRAYelt(0) } or return 0;
         my ($slot) = grep {
             my $pn = $names->ARRAYelt($_);
             my $proto = ref($pn) eq 'B::PADNAME' && eval { $pn->PROTOCV };
             ref($proto) eq 'B::CV' && $$proto == $$body;
         } 1 .. $names->MAX;
         return 0 unless $slot;
-        my ($clone, @q) = (undef, B::main_root());
+        my ($clone, @q) = (undef, _main_root());
         while (my $o = shift @q) {
             next unless ref($o) && $$o;
             if ($o->name eq 'clonecv' && $o->targ == $slot) { $clone = $o; last }
@@ -3568,7 +3670,7 @@ class SoN::FromOptree 0.01 {
         return () unless @captures;
         my $cycle = _exec_cycle($op) or return ();    # on no cycle: built once
 
-        my $root = $$cv == ${ B::main_cv() } ? B::main_root() : $cv->ROOT;
+        my $root = $$cv == ${ _main_cv() } ? _main_root() : $cv->ROOT;
         my $renews = $RENEWS{ $$root . ( $with_iter ? ' iter' : '' ) } //= _what_it_renews( $root, $with_iter );
         return map { $_->{name} } grep {
             grep { _exec_cycle($_) == $cycle } ($renews->{ $_->{outer_idx} } // [])->@*
@@ -3631,10 +3733,8 @@ class SoN::FromOptree 0.01 {
     # $START_STATE: the body walked is B::SoN's store of a followed module's
     # start state (B::SoN::_module_start_state), which runs before anything
     # the scan read: its stores are no writer of the program's.
-    our $START_STATE;
     # ...and with it, the followed module's file it stores the lexicals of
     # (B::SoN::_module_file_lexicals).
-    our $START_FILE;
     sub _translate_from ($cv, $start_op, %opts) {
         local $OPS_CV = $cv;
         my $program_root = $opts{program_root};
@@ -3697,7 +3797,7 @@ class SoN::FromOptree 0.01 {
         # already be built as value bindings.
         my $ctx = { mode => 'main', exits => \@exits,
                     addr_taken => _address_taken($cv,
-                        defined $program_root ? B::main_root() : undef),
+                        defined $program_root ? _main_root() : undef),
                     visited => \%visited,
                     # Pre-`local` bindings, restored at scope exit below.
                     local_saves => [],
@@ -3721,7 +3821,7 @@ class SoN::FromOptree 0.01 {
             # one of the program shares the program's (see the padcv arm).
             : { map { $_ => 1 } keys %{ _outer_main_slots($cv,
                     do { my $o = eval { $cv->OUTSIDE };
-                         $o && $$o && _required_file_cv($o) ? $o : B::main_cv() }) },
+                         $o && $$o && _required_file_cv($o) ? $o : _main_cv() }) },
                                 keys %{ _anon_aggregate_main_slots($cv) },
                                 _captured_own_aggregates($cv) } );
         # THE FILE'S among them: all, in the program or a body given its set (a
@@ -3732,7 +3832,7 @@ class SoN::FromOptree 0.01 {
                 # (only a scope whose outside IS the file: a closure in a sub
                 # captures that sub's own, made anew each call)
                 my $o = eval { $cv->OUTSIDE };
-                my $file_cv = $o && $$o && ( $$o == ${ B::main_cv() } || _required_file_cv($o) ) ? $o : undef;
+                my $file_cv = $o && $$o && ( $$o == ${ _main_cv() } || _required_file_cv($o) ) ? $o : undef;
                 $file_cv ? { map { $_ => 1 } keys %{ _outer_main_slots($cv, $file_cv) },
                                             keys %{ _anon_aggregate_main_slots($cv) } } : {};
             };
@@ -3756,15 +3856,15 @@ class SoN::FromOptree 0.01 {
             = { map { $_ => 1 } keys $ctx->{shared_lexicals}->%* };
         local $REFERENCED_SLOTS = {};
         local $MUTATED_SLOTS = _mutated_aggregate_slots($cv,
-            defined $program_root ? B::main_root() : undef);
-        local $HASH_WRITTEN = _hash_slots_written(defined $program_root ? B::main_root() : eval { $cv->ROOT });
-        local %TIED_AGG = _tied_aggregates($cv, defined $program_root ? B::main_root() : eval { $cv->ROOT })->%*;
+            defined $program_root ? _main_root() : undef);
+        local $HASH_WRITTEN = _hash_slots_written(defined $program_root ? _main_root() : eval { $cv->ROOT });
+        local %TIED_AGG = _tied_aggregates($cv, defined $program_root ? _main_root() : eval { $cv->ROOT })->%*;
         local %TIED_SCALAR = ();
         # (not a BEGIN block: it has run, as perl compiled the program, and
         # what it would have died of it has)
-        _refuse_fatal_warnings(defined $program_root ? B::main_root() : eval { $cv->ROOT })
+        _refuse_fatal_warnings(defined $program_root ? _main_root() : eval { $cv->ROOT })
             unless !defined $program_root && ( eval { $cv->GV->NAME } // '' ) eq 'BEGIN';
-        _refuse_bare_state(defined $program_root ? B::main_root() : eval { $cv->ROOT }, defined $program_root, $state);
+        _refuse_bare_state(defined $program_root ? _main_root() : eval { $cv->ROOT }, defined $program_root, $state);
 
         # A FLIP-FLOP'S STATE SLOT STARTS UNDEF, as every pad slot does, and
         # is bound so here: a loop's scout finds carried slots by comparing
@@ -3772,7 +3872,7 @@ class SoN::FromOptree 0.01 {
         # inside the body is never carried, and each pass saw a fresh undef --
         # the flip-flop never stayed on. See _desugar_flip_flop.
         {
-            my $root = defined $program_root ? B::main_root() : eval { $cv->ROOT };
+            my $root = defined $program_root ? _main_root() : eval { $cv->ROOT };
             my @q = ref($root) && $$root ? ($root) : ();
             while (my $o = shift @q) {
                 next unless ref($o) && $$o;
@@ -5133,9 +5233,9 @@ class SoN::FromOptree 0.01 {
         # its own -- `$x` in two files is two variables. A module's start
         # value is read through this CV's pad, where the sub holds the very
         # variable, for B::SoN's start-up block (%FILE_LEXICALS).
-        my $fname = $START_STATE && defined $START_FILE ? $START_FILE
+        my $fname = defined $START_FILE && ( $START_STATE || $FILE_MAIN ) ? $START_FILE
             # (the sub's own CvFILE: the file's CV keeps none once it has run)
-            : do { my $o = eval { $cv->OUTSIDE }; $o && $$o && $$o != ${ B::main_cv() } && _required_file_cv($o) ? ( eval { $cv->FILE } || 1 ) : 1 };
+            : do { my $o = eval { $cv->OUTSIDE }; $o && $$o && $$o != ${ _main_cv() } && _required_file_cv($o) ? ( eval { $cv->FILE } || 1 ) : 1 };
         for my $la ( grep { $_->isa('SoN::IR::Node::LexicalAccess') && $_->shared && $ctx->{file_slots}{ $_->targ // '' } } $graph->members->@* ) {
             $la->set_file($fname);
             next if $fname eq '1' || $START_STATE;
@@ -5272,7 +5372,7 @@ class SoN::FromOptree 0.01 {
             ( ref($gv) eq 'B::GV' && eval { $gv->NAME } )
                 ? sprintf('%s::%s', eval { $gv->STASH->NAME } // 'main',
                                     $gv->NAME)
-                : 'main::__PROGRAM__';
+                : _program_name();
 
         return sprintf('%s::__ANON__:%d:%d', $enclosing, $line, $op->targ);
     }
@@ -6173,7 +6273,7 @@ class SoN::FromOptree 0.01 {
         return $VALUE_USED{"$$cv:$listed"} //= do {
             my $used = 0;
             # (each root with its own CV: a gv op names its glob by that CV's pad)
-            my @roots = ( [ B::main_cv(), B::main_root() ], map { my $c = $_; [ $c, eval { $c->ROOT } ] } map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* );
+            my @roots = ( [ _main_cv(), _main_root() ], map { my $c = $_; [ $c, eval { $c->ROOT } ] } map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* );
             ROOT: for my $rc ( grep { $_->[1] && ${ $_->[1] } } @roots ) {
                 my ( $owner, $r ) = @$rc;
                 for my $o ( _subtree_ops($r) ) {
@@ -7484,7 +7584,7 @@ class SoN::FromOptree 0.01 {
              && _body_may_delete( $cv, map { _subtree_ops($_) } @body ) ) {
             die "GAP: a foreach, map or grep over a hash's values whose body may delete an entry is not yet lowered -- perl's"
               . " alias keeps the deleted value, the wire's is the entry\n"
-                unless _listed_as_aliases( $cv, $op );
+                unless _listed_as_aliases( $cv, $op ) && !grep { _strip_null($_)->name =~ /slice\z/ } _alias_list_item_ops($op);
             $SNAP_LIST{$$op} = 1;   # (`values`: its scalars, whatever becomes of their entries)
         }
         # (a variable, an element or an assignment item is aliased as its
@@ -7516,6 +7616,8 @@ class SoN::FromOptree 0.01 {
         # _foreach_arrays_to_copy)
         _foreach_arrays_to_copy( $cv, $op, \@eff ) if $op->name eq 'enteriter';
         _refuse_hash_values_stored( $cv, [ _alias_list_item_ops($op) ] );
+        # (and one a reference is taken to)
+        $SNAP_LIST{$$op} = 1 if _its_alias_is_referenced( $cv, $op ) && _listed_as_aliases( $cv, $op );
         return unless @eff;
         # (AN ITEM WITH NO PLACE THE WALK KNOWS -- a list assignment's
         # targets, a `do` block's list, `x` -- hands on SVs the body may store:
@@ -7532,11 +7634,16 @@ class SoN::FromOptree 0.01 {
         # stores the element scalar grep handed on, so the array changes; the
         # walk stores its own list's slot, and the array is read as it was --
         # `$x *= 10 for grep {...} @a` printed `1 2 3` for `1 20 30`)
+        # (the one item, of elements: its list is their places, stored through)
         die "GAP: a foreach over a grep whose body stores its alias is not yet lowered -- perl stores the element"
           . " grep handed on, the wire's walk stores a copy\n"
             if $op->name eq 'enteriter' && grep { $_->{loc} eq ( $iter // 'U' ) } @eff
+            and !_walks_taken_places( $cv, $op )
             and grep { my $p = _strip_null($_); $p->name eq 'grepwhile' || $p->name eq 'cond_expr' && _foreach_walking_cond($p)
                        || $p->name =~ /\A(?:reverse|sort)\z/ && grep { $_->name eq 'grepwhile' } _subtree_ops($p) } _alias_list_item_ops($op);
+        # (a slice's elements, stored through the alias)
+        $SNAP_LIST{$$op} = 1 if _its_alias_is_stored( $cv, $op ) && _listed_as_aliases( $cv, $op )
+            && _strip_null( ( _alias_list_item_ops($op) )[0] )->name =~ /slice\z/;
         # (A SORT'S OR REVERSE'S LIST whose alias the body stores: the scalars
         # it hands on, an AliasList; one beside other items is not yet)
         if ( my @order = grep { $_->name =~ /\A(?:reverse|sort)\z/ && !_hands_on_only_new_values($_) } map { _strip_null($_) } _alias_list_item_ops($op)
@@ -7696,9 +7803,17 @@ class SoN::FromOptree 0.01 {
                 : $n =~ /\A(?:pad|rv2)hv\z/ && ( $p->flags & 3 ) != 2 ? $p : undef;
             if ($agg) {
                 my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $agg );
+                my $how = @own ? $pl ? SoN::FromOptree::ModSets::conflict( $pl, \@own ) : 'unknown' : undef;
+                next unless $how;
+                # (not where the body removes elements, by its own op or in a callee naming the container: perl
+                # dies at one freed before its turn. shortcut: a callee removing them through a reference is not
+                # seen -- refused, every body calling a code value was; needs the callee's argument aliases)
+                my $removes = $pl && ( grep( { $_->{reshape} && $_->{loc} !~ /\A(?:R:|U\z)/ && $_->{loc} eq $pl->{levels}[-1]{loc} } @own )
+                    || grep( { $_->name =~ /\A(?:shift|pop|splice|delete|undef|aassign)\z/ } map { _subtree_ops($_) } @body )
+                        && ( SoN::FromOptree::ModSets::conflict( $pl, [ grep { $_->{loc} ne 'U' } @own ] ) // '' ) eq 'reshape' );
+                $SNAP_LIST{$$op} = 1, next if !$removes && _listed_as_aliases( $cv, $op );
                 die "GAP: a foreach, map or grep over a slice or a hash's values, whose body may store one, is not yet"
-                  . " lowered -- perl aliases each element, the wire holds their values\n"
-                    if @own && ( !$pl || SoN::FromOptree::ModSets::conflict( $pl, \@own ) );
+                  . " lowered -- perl aliases each element, the wire holds their values\n";
             }
         }
         for my $k ( _alias_list_item_ops($op) ) {
@@ -8706,7 +8821,7 @@ class SoN::FromOptree 0.01 {
         my ($var) = grep { $_->name ne 'pushmark' }
             map { my @k; for (my $k = $op->first; $$k; $k = $k->sibling) { push @k, $k } @k }
             grep { $op->flags & B::OPf_KIDS() } $op;
-        my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
+        my $root = $$cv == ${ _main_cv() } ? _main_root() : eval { $cv->ROOT };
         # AN ELEMENT OF A TIED HASH OR ARRAY HANDED TO A CALL (`f($h{a})`) is
         # read where perl FETCHes nothing (audit 8 R26): refused. (`$h{a}++`
         # reads it once, pinned once: the increment's own read.) (A multideref names its aggregate in its aux list.)
@@ -8802,7 +8917,7 @@ class SoN::FromOptree 0.01 {
     # _store_into_slot($cv, $targ, $sim, $factory, $ctx, $node, $declares):
     # the store of $node into the `my` scalar $targ, as _store_into_targ's.
     sub _store_into_slot ($cv, $targ, $sim, $factory, $ctx, $node, $declares = 0) {
-        if ( my $param = $ctx->{cell_params}{$targ} ) {
+        if ( my $param = $ctx->{cell_params}{$targ} // $ctx->{cells}{$targ} ) {
             return _place( $sim, $factory->make( 'CellWrite', inputs => [ $param, $node ], mem => $sim->memory ) );
         }
         if ( $ctx->{addr_taken}{$targ} ) {
@@ -10157,7 +10272,7 @@ class SoN::FromOptree 0.01 {
                     my ( $var, $off, $len, $repl ) = @in;
                     $var = $var->inputs->[0] while blessed($var) && $var->operation eq 'Coerce';   # (`our $g`: read as a string)
                     # (the variable: a `my`, a package scalar, a captured `my`'s cell)
-                    if ( blessed($var) && $var->operation =~ /\A(?:LexicalAccess|EntryDef|CellRead|MakeCell)\z/ && ( eval { $var->sigil } // '$' ) eq '$'
+                    if ( blessed($var) && $var->operation =~ /\A(?:LexicalAccess|EntryDef|CellRead|MakeCell|Subscript)\z/ && ( eval { $var->sigil } // '$' ) eq '$'
                          && ( $sub == 1 ? @in == 2 || @in == 3 : @in == 4 ) ) {
                         my $now = defined $sim->memory ? _at_memory( $factory, $var, $sim->memory ) // $var : $var;
                         $len = $factory->make('Length', inputs => [$repl], stamp => SoN::IR::Stamp->new(type => 'Int')) if $sub == 2;
@@ -10169,6 +10284,11 @@ class SoN::FromOptree 0.01 {
                         my $so = _strip_null( $sub == 1 ? $o : $o->last );
                         my ($str) = grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && $_->targ == B::opnumber('pushmark') ) } _operand_kids_of_list($so);
                         $str = _strip_null($str) if $str;
+                        # (AN ELEMENT'S: its array is stored through from here on, as `\$a[1]`'s is)
+                        if ( $str && $str->name =~ /\Aaelem/ ) {
+                            my $agg = $str->name eq 'aelem' ? _strip_null( $str->first ) : $str;
+                            $ctx->{mutated_aggregate}{ $agg->targ } = 1 if $agg->name =~ /\A(?:padav|aelemfast_lex)\z/ && $agg->targ;
+                        }
                         my $fresh = $str && $str->name eq 'padsv' && $str->targ
                             && _renewed_per_pass( $cv, $op, 0, { name => _padname( $cv, $str->targ ), outer_idx => $str->targ } ) ? 1 : 0;
                         $sim->push_node( $factory->make('Ref', inputs => [$sc], lvalue => 'substr', ( $fresh ? ( fresh_each_pass => 1 ) : () ),
@@ -10603,7 +10723,7 @@ class SoN::FromOptree 0.01 {
         if ($name eq 'rv2gv' && $sim->stack_depth > 0 && !( $op->flags & B::OPf_MOD() )
                 && _strip_null( $op->first )->name ne 'gv') {
             my $t = _ref_kind_type( $sim->peek_node );
-            my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
+            my $root = $$cv == ${ _main_cv() } ? _main_root() : eval { $cv->ROOT };
             my $opens = $t eq 'Undef' && ( () = _ops_named($root, qw(open open_dir socket accept pipe_op sysopen sockpair)) );
             unless ( $t =~ /Glob|\A(?:Unknown|Scalar|Object|BlessedRef)\z/ || $opens || $t eq 'Str' && !( $op->private & 2 ) ) {   # OPpHINT_STRICT_REFS
                 # PERL DIES HERE, with a message its stamp (and a constant's
@@ -11002,8 +11122,8 @@ class SoN::FromOptree 0.01 {
         my $del = sub ($o) { $o->name eq 'delete' || $o->name eq 'multideref' && ( $o->private & B::OPpMULTIDEREF_DELETE() ) };
         return 1 if grep { $del->($_) } @ops;
         return 0 unless grep { $_->name =~ /\A(?:entersub|entereval|dofile|require|goto)\z/ } @ops;
-        return 0 unless $DELETES_SOMEWHERE{ ${ B::main_root() } } //= grep( { $del->($_) || $_->name =~ /\A(?:entereval|dofile|anoncode)\z/ }
-            map { _subtree_ops($_) } B::main_root(), map { $_->ROOT } grep { ${ $_->ROOT } } map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* ) ? 1 : 0;
+        return 0 unless $DELETES_SOMEWHERE{ ${ _main_root() } } //= grep( { $del->($_) || $_->name =~ /\A(?:entereval|dofile|anoncode)\z/ }
+            map { _subtree_ops($_) } _main_root(), map { $_->ROOT } grep { ${ $_->ROOT } } map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* ) ? 1 : 0;
         # (and a call the MOD sets say may: one they cannot see into, or one
         # that reshapes a hash -- a delete, `%h = ...`; a push frees nothing)
         return grep( { $_->{loc} eq q{U} || $_->{reshape} && !$_->{grows} && SoN::FromOptree::ModSets::_kind_of_loc( $_->{loc} ) =~ /\A(?:hash|\?)\z/ }
@@ -11319,8 +11439,8 @@ class SoN::FromOptree 0.01 {
             # `$_ += 10 for sort @a` stores @a's elements)
             $ctx->{mutated_aggregate}{$targ} = 1
                 if $name eq 'padav'
-                && ( _operand_consumer($op->parent->name =~ /\A(?:aelem|aslice|kvaslice)\z/ ? $op->parent : _do_value_up($op))
-                    eq 'entersub' || _ordered_for_a_loop_storing_its_alias( $cv, $op ) );
+                && _operand_consumer($op->parent->name =~ /\A(?:aelem|aslice|kvaslice)\z/ ? $op->parent : _do_value_up($op)) eq 'entersub'
+                || _ordered_for_a_loop_storing_its_alias( $cv, $op );
             # A LIST-context read of an existing array as an assignment SOURCE
             # (`my @b = @a`, `my @b = (@a, 4)`) FLATTENS its elements onto the
             # stack, so the trailing aassign collects the N values and builds @b
@@ -12629,7 +12749,7 @@ class SoN::FromOptree 0.01 {
                 # which needs the freed ops, is not asked.
                 my $body = _anoncode_cv($cv, $op);
                 my $outside = $body && eval { $body->OUTSIDE };
-                my $file = $outside && _required_file_cv($outside) ? $outside : B::main_cv();
+                my $file = $outside && _required_file_cv($outside) ? $outside : _main_cv();
                 my %file_slot = map { $_ => 1 } keys %{ _outer_main_slots($body, $file) };
                 my $names = $body && eval { $body->PADLIST->ARRAYelt(0) };
                 my %file_name = map {
@@ -12657,7 +12777,7 @@ class SoN::FromOptree 0.01 {
                     die "GAP: a lexical sub closing over " . join(', ', sort keys %file_name)
                       . " is not yet lowered -- it is cloned inside a loop, once"
                       . " per pass, and its body reads the variable by name\n"
-                        unless $$file != ${ B::main_cv() } || _lexsub_cloned_once($body);
+                        unless $$file != ${ _main_cv() } || _lexsub_cloned_once($body);
                 }
                 my @vars = grep { !/\A&/ && !$file_name{$_} } _anoncode_captures($cv, $op);
                 die "GAP: a lexical sub closing over " . join(', ', @vars)
@@ -18129,9 +18249,9 @@ class SoN::FromOptree 0.01 {
     }
 
     sub _restored_at_program_end ($cv, $op) {
-        return 0 unless $$cv == ${ B::main_cv() };
+        return 0 unless $$cv == ${ _main_cv() };
         for (my $p = $op->parent; ref $p && $$p; $p = $p->parent) {
-            return 1 if $$p == ${ B::main_root() };
+            return 1 if $$p == ${ _main_root() };
             my $was = $p->name eq 'null' && $p->targ
                 ? (B::ppname($p->targ) =~ s/\App_//r) : $p->name;
             return 0 if $was =~ /\A(?:leave|scope|leaveloop|leavetry|leaveeval|leavegiven|leavewhen|leavesub|leavesublv)\z/;
@@ -18150,7 +18270,7 @@ class SoN::FromOptree 0.01 {
     # slice) or hands one to a call (whose @_ aliases it, and which may
     # return `\$_[0]`)
     sub _array_elements_referenced ($cv, $targ) {
-        my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
+        my $root = $$cv == ${ _main_cv() } ? _main_root() : eval { $cv->ROOT };
         return 1 unless $root && $$root;
         my $mine  = sub ($o) { $o = _strip_null($o); $o->name eq 'padav' && $o->targ == $targ };
         # (an element or a slice of it, or the array flattened: each element)
@@ -18170,7 +18290,7 @@ class SoN::FromOptree 0.01 {
         return 0 unless ref $pn eq 'B::PADNAME'
             && !($pn->FLAGS & B::PADNAMEf_OUTER());
         # THE PROGRAM'S OWN CV HAS NO ROOT: its ops hang off main_root.
-        my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
+        my $root = $$cv == ${ _main_cv() } ? _main_root() : eval { $cv->ROOT };
         return 0 unless $root && $$root;
         my $names_it = sub ($op) {
             grep { $_->name eq 'padav' && $_->targ == $targ } _subtree_ops($op);
@@ -18309,7 +18429,7 @@ class SoN::FromOptree 0.01 {
     # it holds: a shift, pop, splice, push or unshift of it, `@_ = ...`, or
     # `$#_ = N`. A copy of @_ made before is the elements there, not @_ after.
     sub _args_change_whole ($cv) {
-        my $root = $$cv == ${ B::main_cv() } ? B::main_root() : $cv->ROOT;
+        my $root = $$cv == ${ _main_cv() } ? _main_root() : $cv->ROOT;
         return do {
             my $is_args = sub ($o) { $o = _strip_null($o); $o->name eq 'rv2av' && ( $o->flags & B::OPf_KIDS ) && _strip_null( $o->first )->name eq 'gv'
                 && ( eval { _op_gv( $cv, _strip_null( $o->first ) )->NAME } // '' ) eq '_' };
@@ -21171,9 +21291,13 @@ class SoN::FromOptree 0.01 {
         # indices not constant reached the wire as a copy, and the body's
         # store went into it (fifth final audit, Q15: `$_ *= 2 for
         # @a[1..$#a]`). Refused by name where the body writes its alias.
+        # (A LIST OF SCALARS TAKEN BEFORE THE LOOP -- an AliasList, a grep's
+        # elements -- is what the body stores through and no reshape moves)
+        my $taken = $array isa SoN::IR::Node::AliasList
+            || _walks_taken_places( $cv, $enteriter );
         die "GAP: a foreach whose body writes its alias, over a slice, is not yet lowered -- the alias is each element"
           . " of the slice\n"
-            if $writes_iter && !$collect
+            if $writes_iter && !$collect && !$taken
             && grep {
                    my $sl = _strip_null($_);
                    my @k  = grep { $$_ } _operand_kids_of_list($sl);
@@ -21183,7 +21307,7 @@ class SoN::FromOptree 0.01 {
                    $sl->name =~ /\A(?:[ah]slice|kv[ah]slice)\z/ && @k && _strip_null( ( _operand_kids_of_list($sl) )[-1] )->name eq 'padav'
                        && grep { $_->name !~ /\A(?:const|pushmark|null|list)\z/ } map { _subtree_ops($_) } @k
                } _alias_list_item_ops($enteriter);
-        if ($writes_iter && !$collect) {
+        if ($writes_iter && !$collect && !$taken) {
             my %body = _loop_body_facts($cv, $enteriter, '');
             my $targ = $array->isa('SoN::IR::Node::LexicalAccess') ? $array->targ
                 : do { my @l = grep { $_->name !~ /\A(?:null|pushmark)\z/ && $$_ != $$enteriter }
@@ -21353,7 +21477,7 @@ class SoN::FromOptree 0.01 {
             # and whether it did is fixed at the top of the pass.
             # A LIST A CALL MADE has no holes, and is no container `exists`
             # can ask about: its reference needs no guard.
-            my $no_holes = $array->can('operation') && $array->operation eq 'ArrayLiteral'
+            my $no_holes = $array isa SoN::IR::Node::AliasList || $array->can('operation') && $array->operation eq 'ArrayLiteral'
                 && !defined(eval { $array->symbol })
                 && !($array->stamp && $array->stamp->type eq 'ArrayRef');
             my $exists;
@@ -21461,7 +21585,20 @@ class SoN::FromOptree 0.01 {
         # dereferenced. Scanned from the leaveloop, which holds every op the
         # iterator is in scope for; a program has no CV root to scan from.
         my $loop_root = $enteriter->parent;
-        if ($x_targ =~ /\A\d+\z/) {
+        # A DEMOTED ITERATOR IS ITS ELEMENT (aliases-as-places): while the
+        # body is walked, its slot is the element `Subscript [list, i]` -- a
+        # read of it reads the element at its version, a store (op-assign,
+        # TARGMY, through `\$x`, a callee's `$_[0]`) stores the element where
+        # it happens, so nothing is written back at the pass's end and a die
+        # leaving the pass leaves the element written (final audit class G).
+        # Over a list of temporaries (no one's variable) the slot is a copy.
+        my $iter_is_element = $demoted_iter && ( !_list_of_temporaries($array) || $ADDR_TAKEN->{"values-alias:$$enteriter"} );
+        # (so a reference to it is to the element, but where the list is a
+        # call's, no place on the wire, or @_, the caller's own scalars: its
+        # graph sees no store made through them)
+        my $ref_is_element = $array isa SoN::IR::Node::AliasList
+            || $iter_is_element && !( $array isa SoN::IR::Node::Call || $array->operation eq 'ArgsSource' );
+        if ($x_targ =~ /\A\d+\z/ && !$ref_is_element) {
             die "GAP: a reference to a foreach iterator is not yet lowered --"
               . " the iterator is a copy written back each pass, and"
               . " the reference can outlive the pass\n"
@@ -21506,14 +21643,6 @@ class SoN::FromOptree 0.01 {
                 ($SHARED_SLOTS && $SHARED_SLOTS->{$x_targ} ? (shared => 1) : ()),
                 mem => $sim->memory);
         };
-        # A DEMOTED ITERATOR IS ITS ELEMENT (aliases-as-places): while the
-        # body is walked, its slot is the element `Subscript [list, i]` -- a
-        # read of it reads the element at its version, a store (op-assign,
-        # TARGMY, through `\$x`, a callee's `$_[0]`) stores the element where
-        # it happens, so nothing is written back at the pass's end and a die
-        # leaving the pass leaves the element written (final audit class G).
-        # Over a list of temporaries (no one's variable) the slot is a copy.
-        my $iter_is_element = $demoted_iter && ( !_list_of_temporaries($array) || $ADDR_TAKEN->{"values-alias:$$enteriter"} );
         # (A LIST A CALL RETURNS -- `values %h`, a grep's -- may be perl's
         # aliases of what the call read: its element is no place on the wire.)
         die "GAP: a written foreach iterator over a list a call returns is not yet lowered -- perl's"
@@ -24587,8 +24716,8 @@ class SoN::FromOptree 0.01 {
         dorassign cond_expr aassign sassign padsv_store list pushmark);
     sub _arm_intro_skip_value ($factory, $targ) {
         my $cv   = $OPS_CV or return undef;
-        my $main = $$cv == ${ B::main_cv() };
-        my $root = $main ? B::main_root() : eval { $cv->ROOT };
+        my $main = $$cv == ${ _main_cv() };
+        my $root = $main ? _main_root() : eval { $cv->ROOT };
         return undef unless $root && $$root;
         my $pn = eval { $cv->PADLIST->ARRAYelt(0)->ARRAYelt($targ) };
         return undef unless ref $pn eq 'B::PADNAME'
@@ -25228,7 +25357,9 @@ class SoN::FromOptree 0.01 {
         # ponytail: a read-only undef element (`$_[0] &&= 1` over a literal
         # undef) dies on the vivify store where perl does not; an Exists test
         # would avoid it, but Exists does not yet render a nested element.
-        unless ($tgt_op->name eq 'padsv' && $tgt_op->targ) {
+        my $var = $tgt_op->name eq 'padsv' && $tgt_op->targ ? $tgt_op->targ
+                : $sim->stack_depth ? _package_scalar( $sim->peek_node ) : undef;
+        unless ($var) {
             my $lvalue = $sim->stack_depth ? $sim->peek_node : undef;
             die "GAP: `$spelling` into something other than a lexical"
               . " scalar or an element\n"
@@ -25345,94 +25476,29 @@ class SoN::FromOptree 0.01 {
             return $op->next;
         }
 
-        my $targ = $tgt_op->targ;
-        # A CLASS FIELD IS STORED, NOT REBOUND -- the same write form
-        # `$field++` and `$field .= ...` are. Rebinding it as a pad
-        # slot dropped `$s //= $x` with no word, and a right side with
-        # an effect refused (chalk's Node/BinOp.pm ADJUST). It takes
-        # the memory slot's path below, reading the field pinned where
-        # it is read rather than a slot at a memory version.
-        my $field_lvalue = do {
-            my $lv = _make_pad_or_field($cv, $targ, $factory);
-            $lv->isa('SoN::IR::Node::FieldAccess') ? $lv : undef;
-        };
-        my $read_field = sub ($s) {
-            my $read = $factory->make_unique('FieldAccess',
-                field_index => $field_lvalue->field_index,
-                field_stash => $field_lvalue->field_stash);
-            _pin($s, $read);
-            return $read;
-        };
-        # A REFERENCED OR SHARED LEXICAL IS A SLOT IN MEMORY, read and
-        # written like any demoted variable -- and `$C //= make()` is
-        # the memo idiom, whose right side must run ONLY when the test
-        # fails. So: the target padsv already pushed the slot's read;
-        # branch on it, walk the right side on the taken arm and store
-        # it there, merge, and read the slot again for the value.
-        # A CAPTURED LEXICAL IS ITS CELL, in the closure (the CellParam) and
-        # in the scope that made it (the MakeCell): the target padsv pushed
-        # that handle, and tested as the value and stored as a pad slot,
-        # `$n ||= 5` branched on the cell itself and wrote a slot nobody
-        # reads. Read and written through the cell, as `=` and `++` are.
-        if (my $cell = $ctx->{cell_params}{$targ} // $ctx->{cells}{$targ}) {
-            $sim->pop_node;   # the handle the target padsv pushed
-            my $read = sub ($s) {
-                $factory->make('CellRead',
-                    inputs => [$cell], mem => $s->memory,
-                    stamp  => SoN::IR::Stamp->new(type => 'Unknown'));
-            };
-            my $current = $read->($sim);
-            my ($set_sim, $if_node) = $branch->($test_of->($current));
-            my $rhs = $walk_rhs->($set_sim);
-            my $write = $factory->make('CellWrite',
-                inputs => [$cell, $rhs], mem => $set_sim->memory);
-            _place($set_sim, $write);
-            $sim->merge($set_sim, $factory, $if_node);
-            $sim->push_node($read->($sim));
-            return $op->next;
-        }
-        if ($ctx->{addr_taken}{$targ} || $field_lvalue) {
-            my $current = $sim->pop_node;
-            $current = $read_field->($sim) if $field_lvalue;
-            my ($set_sim, $if_node) = $branch->($test_of->($current));
-            my $rhs = $walk_rhs->($set_sim);
-            my $slot = sub ($s) {
-                $factory->make('LexicalAccess', targ => $targ,
-                    do { my ($sg, $sy) = _padparts($cv, $targ);
-                         (sigil => $sg, symbol => $sy) },
-                    ($ctx->{shared_lexicals}{$targ} ? (shared => 1) : ()),
-                    mem => $s->memory);
-            };
-            my $write = $factory->make('Assign',
-                inputs => [$field_lvalue // $slot->($set_sim), $rhs]);
-            _place($set_sim, $write);
-            $sim->merge($set_sim, $factory, $if_node);
-            # A field read is pinned, and a pinned read nothing uses
-            # has no rendering: in void context the stack keeps the
-            # test's read instead of a new one.
-            $sim->push_node(!$field_lvalue ? $slot->($sim)
-                : $is_void ? $current
-                : $read_field->($sim));
-            return $op->next;
-        }
-        my $current = $sim->lookup($targ);
+        # A VARIABLE IS READ AND STORED WHERE IT LIVES -- a binding of this
+        # graph, a cell, a slot in memory, a field, a package's -- which its
+        # declarator decides and _scalar_now and _store_scalar know. One kept
+        # outside this graph's bindings is branched on, its right side walked
+        # and stored on the arm the test picks alone (`$C //= make()` is the
+        # memo idiom), and read again for the value; so is a binding whose
+        # right side advances control (a call, an allocation). Asked of the
+        # optree BEFORE the walk: a node built and discarded still hangs off
+        # the control it was given.
+        my $current = _scalar_now( $cv, $var, $sim, $factory, $ctx );
         die "GAP: `$spelling` into a lexical with no binding in this graph\n"
             unless defined $current;
-
-        $sim->pop_node;    # the lvalue the target padsv pushed
-        # A RIGHT SIDE THAT ADVANCES CONTROL -- `$x ||= f2()`, a call, an
-        # allocation -- must run only when the test says so, so the arm is
-        # a real branch whose store is a rebind, and the merge's Phi is
-        # the variable after it. Asked of the optree BEFORE the walk: a node
-        # built and discarded still hangs off the control it was given.
-        if (_arm_advances_control($op->other, $store)
+        $sim->pop_node;    # what the target op pushed
+        if ( !_is_a_binding( $cv, $var, $factory, $ctx )
+            || _arm_advances_control($op->other, $store)
             || _arm_has_void_call($op->other, $store)) {
             my ($set_sim, $if_node) = $branch->($test_of->($current));
-            $set_sim->define($targ, $walk_rhs->($set_sim));
+            _store_scalar( $cv, $var, $set_sim, $factory, $ctx, $walk_rhs->($set_sim) );
             $sim->merge($set_sim, $factory, $if_node);
-            $sim->push_node($sim->lookup($targ));
+            $sim->push_node( _scalar_now( $cv, $var, $sim, $factory, $ctx ) );
             return $op->next;
         }
+        my $targ = $var;
         # Otherwise it is the value operator over the two values.
         my $rhs_sim = $sim->snapshot;
         my $base_depth = $rhs_sim->stack_depth;
@@ -26456,7 +26522,7 @@ class SoN::FromOptree 0.01 {
     sub _desugar_flip_flop ($cv, $op, $sim, $factory, $opmap) {
         die "GAP: a flip-flop inside a sub is not yet lowered -- its state"
           . " persists across calls\n"
-            unless ${$cv} == ${ B::main_cv() };
+            unless ${$cv} == ${ _main_cv() };
 
         my $lo_op = $op->next;
         my $hi_op = $op->can('other') ? $op->other : undef;
@@ -27957,7 +28023,7 @@ class SoN::FromOptree 0.01 {
             ( ref($gv) eq 'B::GV' && eval { $gv->NAME } )
                 ? sprintf('%s::%s', eval { $gv->STASH->NAME } // 'main',
                                     $gv->NAME)
-                : 'main::__PROGRAM__';
+                : _program_name();
 
         # SITES ARE NUMBERED WITHIN THE ENCLOSING CV, not named by op address:
         # an address varies between runs, so a wire key built from one is not
@@ -29704,6 +29770,30 @@ class SoN::FromOptree 0.01 {
         return $sim->lookup($targ);
     }
 
+    # A SCALAR VARIABLE, WHEREVER IT LIVES: $var is its pad slot, or the
+    # EntryDef that names a package's (_package_scalar). _scalar_now is its
+    # value as it is now, _store_scalar stores one, _is_a_binding says that
+    # this graph holds it itself, as a name for a value.
+    sub _package_scalar ($n) {
+        return $n && $n->isa('SoN::IR::Node::EntryDef') && ( $n->sigil // '' ) eq '$'
+            && ( $n->symbol // '' ) =~ /\A[A-Za-z_]\w*\z/ ? $n : undef;
+    }
+    sub _entry_at ($factory, $var, @mem) {
+        return $factory->make( 'EntryDef', package => $var->package, sigil => '$', symbol => $var->symbol, @mem );
+    }
+    sub _scalar_now ($cv, $var, $sim, $factory, $ctx) {
+        return _pad_scalar_now( $cv, $var, $sim, $factory, $ctx ) unless ref $var;
+        return defined $sim->memory ? _entry_at( $factory, $var, mem => $sim->memory ) : undef;
+    }
+    sub _store_scalar ($cv, $var, $sim, $factory, $ctx, $value) {
+        return _store_into_slot( $cv, $var, $sim, $factory, $ctx, $value ) unless ref $var;
+        return _entry_store( $factory, $sim, _entry_at( $factory, $var ), $value );
+    }
+    sub _is_a_binding ($cv, $var, $factory, $ctx) {
+        return !ref $var && !grep( { $ctx->{$_}{$var} } qw(cell_params cells addr_taken) )
+            && !_make_pad_or_field( $cv, $var, $factory )->isa('SoN::IR::Node::FieldAccess');
+    }
+
     # _operand_kids($op) -> the ops whose values $op consumes: its kids, and
     # the items of an ex-list among them (a list assign's sides, a print's).
     sub _operand_kids ($op) {
@@ -30202,7 +30292,7 @@ class SoN::FromOptree 0.01 {
         # (an SV taken out of its container is reached only through a reference)
         # (an unknown call reaches it only where the sub took a reference)
         if ( $n =~ /\A(?:shift|pop|splice|delete)\z/ ) {
-            my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
+            my $root = $$cv == ${ _main_cv() } ? _main_root() : eval { $cv->ROOT };
             my $refs = !$root || ( () = _ops_named($root, qw(srefgen refgen)) );
             return scalar grep { $_->{loc} eq 'R:scalar' || $_->{loc} eq 'P' || $refs && $_->{loc} eq 'U' } @$eff;
         }
@@ -30527,7 +30617,7 @@ class SoN::FromOptree 0.01 {
             ( $_->name eq 'padsv_store' && $_->targ == $targ )
             || ( $_->name eq 'sassign' && $_->can('last') && ( $_->flags & 4 ) && ${ $_->last } && $_->last->name eq 'padsv' && $_->last->targ == $targ )
             || ( ( $_->private & B::OPpTARGET_MY() ) && $_->can('targ') && $_->targ == $targ && $_->name ne 'padsv' )
-        } _subtree_ops( $$cv == ${ B::main_cv() } ? B::main_root() : $cv->ROOT );   # the program's ops hang off main_root
+        } _subtree_ops( $$cv == ${ _main_cv() } ? _main_root() : $cv->ROOT );   # the program's ops hang off main_root
     }
 
     # _elem_alias_refused($cv, $k, $op): dies, by name, where a call in a later
@@ -30946,7 +31036,7 @@ class SoN::FromOptree 0.01 {
         return if $EVAL_SCANNED;
         $EVAL_SCANNED = 1;
         my $n = 0;
-        my @q = ( eval { B::main_root() } // () );
+        my @q = ( eval { _main_root() } // () );
         while (my $o = shift @q) {
             next unless ref($o) && $$o;
             $EVAL_ORDINAL{$$o} = ++$n if $o->name eq 'entereval';
@@ -31009,10 +31099,10 @@ class SoN::FromOptree 0.01 {
         return _const_op_pv($cv, $k) if $k->name eq 'const';
         # (a lexical's stores are looked for in the program's ops: the program's own)
         return undef unless $k->name eq 'padsv' && $k->targ && !( $k->flags & B::OPf_MOD() )
-            && $$cv == ${ B::main_cv() };
+            && $$cv == ${ _main_cv() };
         my $t = $k->targ;
         my ($store, $pv);
-        my @q = ( B::main_root() );
+        my @q = ( _main_root() );
         while (my $o = shift @q) {
             next unless ref($o) && $$o;
             my $name = $o->name;
@@ -31130,7 +31220,7 @@ class SoN::FromOptree 0.01 {
         my $code = _eval_code_string($cv, $op) // return undef;
         my $what = 'a string eval of code known here';
         die "GAP: $what, inside a sub, is not yet lowered -- only the program's own\n"
-            unless $$cv == ${ B::main_cv() } && $EVAL_ORDINAL{$$op};
+            unless $$cv == ${ _main_cv() } && $EVAL_ORDINAL{$$op};
         die "GAP: $what, run in a loop, is not yet lowered\n" if _in_a_loop($op);
         my $want = _want_of($op) // 'runtime';
         die "GAP: $what, in $want context, is not yet lowered -- only a scalar or void one\n"
@@ -31218,7 +31308,7 @@ class SoN::FromOptree 0.01 {
         die "GAP: $what, in a replacement, naming $captures[0]{name}, is not yet lowered\n"
             if @captures && _in_a_replacement($op);
         _refuse_twice_declared({ map { ( $_->{outer_idx} => 1 ) } @captures }, $what);
-        my $name = sprintf('main::__PROGRAM__::__EVAL__:%d:%d', $cop->line, $EVAL_ORDINAL{$$op});
+        my $name = sprintf('%s::__EVAL__:%d:%d', _program_name(), $cop->line, $EVAL_ORDINAL{$$op});
         $ANON_BODIES{$name} //= $body;
         $ANON_CAPTURES{$$body} //= [@captures] if @captures;
         return { name => $name, body => $body, captures => \@captures, keep => $outer };
@@ -31273,8 +31363,8 @@ class SoN::FromOptree 0.01 {
                 $by{ eval { $c->GV->NAME } // '' } = 1 if $c->CvFLAGS & B::CVf_LVALUE;
             }
             # (an anonymous :lvalue sub: its prototype CV in the maker's pad)
-            for my $owner ( B::main_cv(), map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* ) {
-                my $root = $$owner == ${ B::main_cv() } ? B::main_root() : eval { $owner->ROOT };
+            for my $owner ( _main_cv(), map { @$_ } values SoN::FromOptree::ModSets::_user_subs()->%* ) {
+                my $root = $$owner == ${ _main_cv() } ? _main_root() : eval { $owner->ROOT };
                 next unless $root && $$root;
                 for my $o ( _ops_named($root, 'anoncode') ) {
                     my $a = eval { _anoncode_cv( $owner, $o ) };
@@ -31345,7 +31435,7 @@ class SoN::FromOptree 0.01 {
             _ops_named($root, qw(entereval anoncode));
     }
     sub _lexical_bound_once_to_closure ($cv, $targ) {
-        my $root = $$cv == ${ B::main_cv() } ? B::main_root() : eval { $cv->ROOT };
+        my $root = $$cv == ${ _main_cv() } ? _main_root() : eval { $cv->ROOT };
         return undef unless $root && $$root;
         my ($code, $writes) = (undef, 0);
         for my $op (_ops_named($root, qw(padsv_store sassign padsv anoncode entereval))) {

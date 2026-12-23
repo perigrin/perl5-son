@@ -231,6 +231,16 @@ sub SoN::IR::NodeFactory::_may_die ($op, $in) {
     return 0;
 }
 
+# _reference_type(\@inputs) -> the type of a reference to the place the first
+# input names: a variable's or dereference's by its sigil, an element's a
+# scalar's; undef for any other operand (B::SoN::_derived_type types those).
+sub SoN::IR::NodeFactory::_reference_type ($in) {
+    my $x = ref $in eq 'ARRAY' ? $in->[0] : undef;
+    return undef unless blessed($x) && $x->operation =~ /\A(?:LexicalAccess|EntryDef|PostfixDeref|Subscript)\z/;
+    my $sigil = $x->operation eq 'Subscript' ? '$' : $x->sigil // '';
+    return { '$' => 'ScalarRef', '@' => 'ArrayRef', '%' => 'HashRef' }->{$sigil};
+}
+
 class SoN::IR::NodeFactory {
     # Statement-effect ops: ops whose occurrences are distinct side effects
     # (a store, a call, a substitution, a guarded block — and a MATCH: it
@@ -321,6 +331,13 @@ class SoN::IR::NodeFactory {
         # Value inherits the base sub, which returns undef for the vast
         # majority that have no such fact.
         return %args if $class->default_stamp_type;
+
+        # A REFERENCE IS TYPED BY THE PLACE IT IS TO, whatever that holds.
+        if ( $op_name eq 'Ref' && !$args{each}
+                && ( my $type = SoN::IR::NodeFactory::_reference_type( $args{inputs} ) ) ) {
+            $args{stamp} = SoN::IR::Stamp->new( type => $type );
+            return %args;
+        }
 
         # Unknown otherwise. It is an ANSWER, not an absence: a real lattice
         # member with defined join/meet, so downstream inference can compute

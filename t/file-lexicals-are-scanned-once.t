@@ -19,7 +19,8 @@ no strict 'refs';
 my $n = 0;
 my $name = SoN::FromOptree->can('_scan_file_lexicals_shared') ? '_scan_file_lexicals_shared' : '_file_lexicals_shared';
 my $scan = SoN::FromOptree->can($name);
-*{"SoN::FromOptree::$name"} = sub { $n++; $scan->(@_) };
+my %n;
+*{"SoN::FromOptree::$name"} = sub { my $k = ++$n{ ${ SoN::FromOptree::_main_cv() } }; $n = $k if $k > $n; $scan->(@_) };
 my $all = \&B::SoN::_translate_program;
 *B::SoN::_translate_program = sub { my @r = $all->(@_); print STDERR "SCANS $n\n"; @r };
 1;
@@ -46,6 +47,6 @@ is vars('main::z1'), 'c',    'the first $c';
 is vars('main::a1'), 'c__2', 'the second $c, in the sub walked first';
 is vars('main::__PROGRAM__'), 'c c__2', 'the program stores both';
 my ($n) = $err =~ /SCANS (\d+)/;
-is $n, 1, 'scanned once for the program and its subs' or diag $err;
+is $n, 1, 'scanned once for each file and its subs' or diag $err;
 
 done_testing;

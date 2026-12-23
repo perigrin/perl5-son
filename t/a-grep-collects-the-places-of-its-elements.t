@@ -77,11 +77,13 @@ for my $name ( sort keys %case ) {
         $place ? '... each kept element appended as its place' : '... each kept element appended as its value';
 }
 
-# THE DEPARSER refuses it by name: spelled as a list, each element was copied
-# as the pass appended it ("1,2" for perl's "7,2").
+# THE DEPARSER spells it as references to them: as a list, each element was
+# copied as the pass appended it ("1,2" for perl's "7,2").
 my ( $json, $err ) = produce( $case{'a callee that stores into an element'} );
-my $d = SoN::Deparse->new;
-is scalar( eval { $d->render( JSON::PP->new->decode($json) ) } ), undef, 'the deparser refuses a grep of places';
-like $d->gap // $@, qr/a grep collecting its elements' places is not yet rendered/, '... by name';
+my $d   = SoN::Deparse->new;
+my $out = $d->render( JSON::PP->new->decode($json) );
+ok defined $out, 'the deparser renders a grep of places' or diag $d->gap;
+sub output ($src) { open my $h, '>', "$dir/o.pl" or die $!; print $h $src; close $h; scalar qx($^X $dir/o.pl 2>&1) }
+is output($out), output( $case{'a callee that stores into an element'} ), '... as perl';
 
 done_testing;

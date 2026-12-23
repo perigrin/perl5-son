@@ -1,5 +1,5 @@
-# ABOUTME: A reference to a foreach iterator is refused by name: the lowering binds a
-# ABOUTME: copy and writes it back each pass, and a reference can outlive the pass.
+# ABOUTME: A reference to a foreach iterator is one to the element perl aliases, in the pass or after it;
+# ABOUTME: over @_, whose elements the caller's graph sees no store into, it is refused by name.
 
 use v5.42.0;
 use Test2::V0;
@@ -55,19 +55,19 @@ sub f { my $z; my $n = \$z; for my $x (@_) { $n = \$x } $$n = 5; return $n }
 my @a = (1); f(@a); print "$a[0]\n";
 SRC
 
-refused(<<'SRC', 'a reference kept on a guard');
+round_trips(<<'SRC', 'a reference kept on a guard');
 my @a = (1,2,3); my $r; for my $x (@a) { $r = \$x if $x == 2 } $$r = 9; print "@a\n";
 SRC
 
-refused(<<'SRC', 'a reference pushed onto an outer array');
+round_trips(<<'SRC', 'a reference pushed onto an outer array');
 my @a = (1,2,3); my @r; for my $x (@a) { push @r, \$x } ${$r[1]} = 9; print "@a\n";
 SRC
 
-refused(<<'SRC', 'a reference stored into a hash');
+round_trips(<<'SRC', 'a reference stored into a hash');
 my @a = (1,2,3); my %h; for my $x (@a) { $h{$x} = \$x } ${$h{3}} = 9; print "@a\n";
 SRC
 
-refused(<<'SRC', 'a reference handed to a sub that keeps it');
+round_trips(<<'SRC', 'a reference handed to a sub that keeps it');
 sub keep { our $K = $_[0] } my @a = (1,2); for my $x (@a) { keep(\$x) } $$K = 7; print "@a\n";
 SRC
 
@@ -91,7 +91,7 @@ sub bump { $_[0]++ } my @a = (1,2); for my $x (@a) { bump($x) } print "@a\n";
 SRC
 
 # A REFERENCE INTO THE ITERATOR is one to the element too: perl prints `1 5`.
-refused(<<'SRC', 'an lvalue substr of the iterator, carried out');
+round_trips(<<'SRC', 'an lvalue substr of the iterator, carried out');
 my @a = (1,2); my $r; for my $x (@a) { $r = \substr($x, 0, 1) } $$r = 5; print "@a\n";
 SRC
 
@@ -99,11 +99,11 @@ refused(<<'SRC', 'an lvalue vec of the iterator, carried out');
 my @a = (1,2); my $r; for my $x (@a) { $r = \vec($x, 0, 8) } $$r = 65; print "@a\n";
 SRC
 
-refused(<<'SRC', 'a reference list of the iterator, carried out');
+round_trips(<<'SRC', 'a reference list of the iterator, carried out');
 my @a = (1,2); my $r; for my $x (@a) { ($r) = \($x) } $$r = 5; print "@a\n";
 SRC
 
-refused(<<'SRC', 'a reference in an anonymous array, carried out');
+round_trips(<<'SRC', 'a reference in an anonymous array, carried out');
 my @a = (1,2); my $r; for my $x (@a) { $r = [\$x] } ${$r->[0]} = 5; print "@a\n";
 SRC
 

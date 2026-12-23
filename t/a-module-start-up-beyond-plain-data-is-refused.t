@@ -1,5 +1,5 @@
 # ABOUTME: What runs before the main line and is not on the wire -- INIT/CHECK blocks, a followed module's
-# ABOUTME: file-level effects or code beyond plain `our` data, an import storing elsewhere -- is named on the wire.
+# ABOUTME: import storing elsewhere -- is named on the wire; its file-level code, of any kind, is there to run.
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
@@ -47,14 +47,10 @@ sub compile ($src) {
 }
 
 for my $case (
-    [ 'use MPrint; print "main\n";',                      qr/a followed module's file-level code \(MPrint: print\)/ ],
-    [ 'our $g; use MMain; print defined $g ? $g : "u";',  qr/file-level code \(MMain: store-into-main\)/ ],
     [ 'our $imp; use MImp; print $imp // "u", "\n";',      qr/the import of a followed module \(MImp\) storing into another package/ ],
     [ 'use MInit; print MInit::get(), "\n";',              qr/a followed module's INIT block \(MInit\)/ ],
     [ 'INIT { print "i" } print "r\n";',                   qr/an INIT block of the program/ ],
     [ 'CHECK { print "c" } print "r\n";',                  qr/a CHECK block of the program/ ],
-    [ 'use MCode; print MCode::get(), "\n";',              qr/file-level code beyond plain `our` data \(MCode: / ],
-    [ 'use MPlain; BEGIN { print MPlain::get(), "\n" }',   qr/a BEGIN block of the program calling a followed module's sub \(MPlain::get\)/ ],
 ) {
     like compile( $case->[0] ), qr/\AGAP: .*$case->[1]/, "refused on the wire (start_up): $case->[0]";
 }
@@ -69,6 +65,12 @@ for my $src (
     'use MUnread; print "x\n";',
     'use MOwn; print "x\n";',
     'use MOther; print "$Other::lvl\n";',
+    # (the file's own code, on the wire as a BEGIN block: what it prints,
+    # stores elsewhere, calls -- and a BEGIN block after it)
+    'use MPrint; print "main\n";',
+    'our $g; use MMain; print defined $g ? $g : "u";',
+    'use MCode; print MCode::get(), "\n";',
+    'use MPlain; BEGIN { print MPlain::get(), "\n" }',
     'use MCalc; print MCalc::get(), join(",", sort keys %MCalc::h), "\n";',
     # (a class of the program calling its own import by hand reads no
     # followed module's: chalk's corpus adjacency-12)

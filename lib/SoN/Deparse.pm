@@ -68,6 +68,7 @@ class SoN::Deparse 0.01 {
     # Effects on the control chain whose value some other node reads: id =>
     # the variable the emitter binds them to. See _emit_control_chain.
     field %bound;
+    field %alias_refs;   # AliasList id -> the array of references _emit_loop took of it
 
     # Pad bindings whose value is a chain-bound effect: effect id => [nodes to
     # emit right after it]. See _emit_control_chain.
@@ -140,6 +141,7 @@ class SoN::Deparse 0.01 {
     # here refuses rather than emitting an undefined sub call -- the failure
     # this table exists to stop.
     our %BUILTIN_SPELLING = (
+        runcv => sub { '__SUB__' },
         # `ref \$x`: what kind of thing $x is (B::SoN made no reference).
         reftype_of_ref => sub { sprintf('ref(\\(%s))', $_[0]) },
         # `defined &{EXPR}`: B::SoN's sub_defined(value, package) -- whether
@@ -307,9 +309,9 @@ class SoN::Deparse 0.01 {
         # else is emitted fully qualified.
         my %in = (BEGIN => 'main', END => 'main');
         for my $block (($data->{phase_blocks} // [])->@*) {
-            # (B::SoN's store of a followed module's file lexicals: the
-            # emitted `use` runs the module, which sets them itself)
-            next if $block->{phase} eq 'BEGIN' && grep { _module_file_lexical($_) } ( $block->{nodes} // [] )->@*;
+            # (a followed module's own statements, which change package, or
+            # B::SoN's store of its file lexicals: the emitted `use` runs them)
+            next if $block->{phase} eq 'BEGIN' && grep { $_->{op} eq 'PackageMark' || _module_file_lexical($_) } ( $block->{nodes} // [] )->@*;
             my $text = eval { $self->_emit_phase_block($block->{phase}, $block) };
             if (!defined $text) { $gap = $@ || "failed to render a $block->{phase} block"; return undef }
             # `use bytes` IS LEXICAL, and hoisted here it covered the whole
@@ -363,6 +365,7 @@ class SoN::Deparse 0.01 {
         $nodes = { map { $_->{id} => $_ } ($graph->{nodes} // [])->@* };
         %rendered = ();
         %bound    = ();
+        %alias_refs = ();
         %after_effect = ();
         %loop_top_bind = ();
         %pass_top_node = ();
@@ -462,6 +465,7 @@ class SoN::Deparse 0.01 {
     # Three copies of that decision is how one operator ends up meaning two
     # things; see the Subscript rule for the measurements behind each branch.
     method _element ($container_id, $key, $sub_kind = undef, $read = 0) {
+        return "\$$alias_refs{$container_id}\[$key]->\$*" if $alias_refs{$container_id};
         my $agg  = $nodes->{$container_id};
         my $af   = ($agg->{fields} // {});
         my $kind = $agg->{op} // '';
@@ -938,6 +942,8 @@ class SoN::Deparse 0.01 {
         $owned{$_} = 1 for grep { ref $all_methods->{$_} eq 'HASH'
                                   && defined $all_methods->{$_}{module} }
                            keys $all_methods->%*;
+        # (and the bodies its file-level code lifts, which `use` runs)
+        $owned{$_} = 1 for grep { /::__FILE__::__(?:ANON|SORTCMP|SUBSTREPL)__:/ } keys $all_methods->%*;
         # AND WHAT THOSE GRAPHS LIFT: an anon or `my sub` body is keyed
         # under the graph it was lifted from, and reads that file's lexicals
         # by name, which this file does not declare. The loaded module
@@ -1391,6 +1397,7 @@ class SoN::Deparse 0.01 {
         $nodes = { map { $_->{id} => $_ } ($graph->{nodes} // [])->@* };
         %rendered = ();
         %bound    = ();
+        %alias_refs = ();
         %after_effect = ();
         %loop_top_bind = ();
         %pass_top_node = ();
@@ -4143,6 +4150,26 @@ class SoN::Deparse 0.01 {
     # reads the Phi node itself, so the variable is declared BEFORE the loop
     # rather than inside it -- a `my` in the body would go out of scope exactly
     # where the graph still needs it.
+    # _refuse_copied_aliases($node) -- an AliasList's source, down through the
+    # calls that hand scalars on: a list a loop collected (a grep's) is an
+    # array of copies as rendered, and a store through one would be lost.
+    method _refuse_copied_aliases ($l) {
+        for my $in ( grep { defined } map { $nodes->{$_} } $l->{inputs}->@* ) {
+            die "GAP: an AliasList of a list a loop collected (a grep's) is not yet rendered\n"
+                if $in->{op} eq 'Phi' && !$self->_is_memory( $in->{id} ) && !$alias_refs{ $in->{id} };
+            $self->_refuse_copied_aliases($in) if $in->{op} eq 'Call';
+        }
+        return;
+    }
+
+    # _collects_places($phi) -> true for the list a grep's loop builds of its
+    # elements' places: an array of references to them, as rendered.
+    method _collects_places ($p) {
+        my $add = $nodes->{ $p->{inputs}[1] // -1 } // {};
+        return ( $add->{op} // '' ) eq 'ListAppend' && $add->{inputs}[0] == $p->{id}
+            && ( ( ( $nodes->{ $add->{inputs}[1] // -1 } // {} )->{fields} // {} )->{place} ) && ( ( $add->{fields} // {} )->{collector} // '' ) eq 'grep';
+    }
+
     method _emit_loop ($n, $next_of) {
         my @projs = ($next_of->{ $n->{id} } // [])->@*;
         @projs = grep { $_->{op} eq 'Proj' } @projs;
@@ -4287,8 +4314,21 @@ class SoN::Deparse 0.01 {
         }
 
         my $init = '';
+        $alias_refs{ $_->{id} } = "phi$_->{id}" for grep { $self->_collects_places($_) } @phis;
         $init .= sprintf("my %s = %s;\n", $self->_phi_var($_),
                          $self->_expr($_->{inputs}[0])) for @phis;
+
+        # AN ALIAS LIST THE LOOP WALKS IS TAKEN ONCE, AT ENTRY: references to
+        # its scalars, which its items are read and stored through.
+        my %index = map { $_->{id} => 1 } @phis;
+        my %walks = map { $_->{inputs}[0] => 1 }
+            grep { $_->{op} eq 'Subscript' && $index{ $_->{inputs}[1] } } $self->_nodes_in_order;
+        for my $l ( grep { $walks{ $_->{id} } && $_->{op} eq 'AliasList' } $self->_nodes_in_order ) {
+            $self->_refuse_copied_aliases($l);
+            my $refs = $self->_expr( $l->{inputs}[0] );
+            $alias_refs{ $l->{id} } = "aliases$l->{id}";
+            $init .= "my \@aliases$l->{id} = \\($refs);\n";
+        }
 
         # A LOOP-INVARIANT PART OF THE TEST IS COMPUTED ONCE, AT ENTRY.
         #
@@ -5577,6 +5617,7 @@ class SoN::Deparse 0.01 {
                    $self->_nodes_in_order;
 
         my $init = '';
+        $alias_refs{ $_->{id} } = "phi$_->{id}" for grep { $self->_collects_places($_) } @phis;
         $init .= sprintf("my %s = %s;\n", $self->_phi_var($_),
                          $self->_expr($_->{inputs}[0])) for @phis;
 
@@ -8067,6 +8108,7 @@ class SoN::Deparse 0.01 {
             # any other: inputs are [aggregate, memory].
             die "GAP: a Count with no aggregate is not yet rendered\n"
                 unless @in;
+            return "scalar(\@$alias_refs{ $in[0] })" if $alias_refs{ $in[0] };
             # AN AGGREGATE NEEDS NO DEREFERENCE; a REFERENCE does. The rule
             # was "is it a Literal", which missed every other list-valued node
             # -- measured, `scalar(keys %seen)` after a sort emitted
@@ -8396,7 +8438,7 @@ class SoN::Deparse 0.01 {
             # against stores.
             die "GAP: an Exists with " . scalar(@in) . " inputs is not yet"
               . " rendered\n" unless @in >= 2;
-            $text = sprintf('exists(%s)',
+            $text = $alias_refs{ $in[0] } ? sprintf( 'exists($%s[%s])', $alias_refs{ $in[0] }, $self->_expr( $in[1] ) ) : sprintf('exists(%s)',
                 $self->_element($in[0], $self->_expr($in[1]),
                     ($n->{fields} // {})->{kind}));
         }
@@ -8462,9 +8504,11 @@ class SoN::Deparse 0.01 {
                 # spelled as a list, each was copied as the pass appended it,
                 # and a later store into it was lost)
                 my $kept = $nodes->{ $in[1] } // {};
-                die "GAP: a grep collecting its elements' places is not yet rendered --"
-                  . " a list copies each element as the pass appends it\n"
-                    if ( $kept->{fields} // {} )->{place};
+                if ( ( $kept->{fields} // {} )->{place} ) {
+                    die "GAP: a grep collecting its elements' places, whose list no loop carries, is not yet rendered --"
+                      . " a list copies each element as the pass appends it\n" unless $alias_refs{ $in[0] };
+                    return sprintf( '(@%s, (%s) ? \\(%s) : ())', $alias_refs{ $in[0] }, $self->_expr( $in[2] ), $self->_expr( $in[1] ) );
+                }
                 $text = sprintf('(%s, (%s) ? (%s) : ())',
                     $self->_expr($in[0]), $self->_expr($in[2]),
                     $self->_expr($in[1]));
@@ -8530,6 +8574,20 @@ class SoN::Deparse 0.01 {
             if ( ( $n->{fields} // {} )->{each} ) {
                 $text = '\\(' . $self->_location($in[0]) . ')';
                 return $text;
+            }
+            # AN LVALUE REFERENCE is into the variable or element itself. Made
+            # again at a second use, its length would be the first's, not what
+            # a store through it left.
+            if ( defined( ( $n->{fields} // {} )->{lvalue} ) ) {
+                my @uses = grep { grep { defined && $_ == $id } ( $_->{inputs} // [] )->@* } $self->_nodes_in_order;
+                die "GAP: an LVALUE reference used more than once is not yet rendered\n" if @uses > 1;
+                my ( $var, @range ) = $nodes->{ $in[0] }{inputs}->@*;
+                $var = $nodes->{$var}{inputs}[0] while $nodes->{$var}{op} eq 'Coerce';
+                pop @range if ( ( $nodes->{ $range[-1] }{fields} // {} )->{const_type} // '' ) eq 'undef';
+                my $v = $nodes->{$var};
+                return $text = sprintf '\\substr(%s)', join ', ',
+                    $v->{op} eq 'Subscript' ? $self->_element( $v->{inputs}[0], $self->_expr( $v->{inputs}[1] ), ( $v->{fields} // {} )->{kind} ) : $self->_location($var),
+                    map { $self->_expr($_) } @range;
             }
 
             my $gv = $nodes->{ $in[0] };
@@ -8837,11 +8895,13 @@ class SoN::Deparse 0.01 {
             $text = $self->_expr($in[0]);
         }
         elsif ($op eq 'AliasList') {
-            # AN ARRAY'S ELEMENT SCALARS, taken where it stands. Its loop
-            # counts and indexes it each pass; rendered as the array, those
-            # read the array live (`1,3 left 1` for perl's `1,2,3 left 0`).
-            die "GAP: an AliasList (a loop's list, its scalars taken before the loop) is not yet"
-              . " rendered -- read each pass, the array is the one the block moved\n";
+            # AN ARRAY'S ELEMENT SCALARS, taken where it stands: _emit_loop
+            # holds references to them. Its loop counts and indexes it each
+            # pass; rendered as the array, those read the array live
+            # (`1,3 left 1` for perl's `1,2,3 left 0`).
+            die "GAP: an AliasList (scalars taken before a loop) no loop walks is not yet rendered\n"
+                unless $alias_refs{ $n->{id} };
+            $text = "(map { \$_->\$* } \@$alias_refs{ $n->{id} })";
         }
         elsif ($op eq 'Copy') {
             # A NEW SCALAR of its input's value: a consumer that aliases its
@@ -8883,7 +8943,7 @@ class SoN::Deparse 0.01 {
               . (($region->{op}) // 'missing') . "` rather than a Loop is not"
               . " yet rendered (Phi $id)\n"
                 unless $region && ($region->{op} // '') eq 'Loop';
-            $text = $self->_phi_var($n);
+            $text = $alias_refs{$id} ? "(map { \$_->\$* } \@$alias_refs{$id})" : $self->_phi_var($n);
         }
         else {
             # THE ID IS PART OF THE DIAGNOSIS. Without it this refusal names

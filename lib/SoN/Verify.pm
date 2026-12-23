@@ -391,7 +391,7 @@ sub _describe ( $n, $by ) {
 #                        the sub's Return through merges and choices.
 #   lvalue-ref           V16 (2026-12-05): a Ref marked lvalue that is not of a
 #                        builtin substr Call [scalar variable (through its
-#                        Coerce; a captured one's MakeCell), offset, length].
+#                        Coerce; a captured one's MakeCell) or element, offset, length].
 #   lvalue-place         V17 (2026-12-06): an Lvalue (a magic lvalue place) that
 #                        is not a substr [scalar variable, offset, length] or an
 #                        arylen [array] place.
@@ -774,7 +774,7 @@ sub _graph_v2 ( $name, $g, $res ) {
     }
 
     # (V16) AN LVALUE REFERENCE (docs/research/2026-12-05-an-lvalue-reference.md)
-    # is of a builtin substr Call of three inputs, the first a scalar variable.
+    # is of a builtin substr Call of three inputs, the first a scalar variable or an element.
     for my $n ( grep { $_->{op} eq 'Ref' && defined _fields($_)->{lvalue} } @nodes ) {
         my @in = grep { defined } ( $n->{inputs} // [] )->@*;
         my $c = @in == 1 ? $by{ $in[0] } : undef;
@@ -783,7 +783,7 @@ sub _graph_v2 ( $name, $g, $res ) {
         $bad->( $n, 'lvalue-ref', 'an LVALUE reference of ' . ( $c ? "$c->{op}#$c->{id}" : scalar(@in) . ' inputs' ) )
             unless ( _fields($n)->{lvalue} // '' ) eq 'substr' && $c && $c->{op} eq 'Call' && ( _fields($c)->{name} // '' ) eq 'substr'
                 && ( _fields($c)->{dispatch_kind} // '' ) eq 'builtin' && scalar( ( $c->{inputs} // [] )->@* ) == 3
-                && $v && $v->{op} =~ /\A(?:LexicalAccess|EntryDef|CellRead|MakeCell)\z/ && ( _fields($v)->{sigil} // '$' ) eq '$';
+                && $v && $v->{op} =~ /\A(?:LexicalAccess|EntryDef|CellRead|MakeCell|Subscript)\z/ && ( _fields($v)->{sigil} // '$' ) eq '$';
     }
 
     # (V17) A MAGIC LVALUE PLACE (docs/research/2026-12-06-a-magic-lvalue-place.md)

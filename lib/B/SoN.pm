@@ -25,8 +25,12 @@ use SoN::IR::Stamp;
 # compiles, so installing the no-op rpeep here keeps element access, list
 # intro, and similar in canonical, unfused form (aelem/helem/pushmark+padsv
 # rather than aelemfast/multideref/padrange) -- which map directly to the IR.
-# rpeep is an optimization, not a correctness pass: the optree still executes.
+# (What of rpeep the code needs to run right, FieldInfo.xs still does.)
 BEGIN { SoN::OptSuppress::suppress_peep(); }
+
+# Each file the program loads is kept past its run: its own statements are
+# code of the program's (_file_graphs).
+BEGIN { SoN::FileMain::keep(); }
 
 # The keys of %main:: once this backend has loaded, before the program
 # compiles: what the toolchain made there, which plain perl would not have.
@@ -57,6 +61,7 @@ our %BUILTIN_MODULE = map { $_ => 1 } qw(File::Glob Errno Tie::Hash::NamedCaptur
 our %REFUSED;    # { sub name => GAP } for every refused sub, the program's and a followed module's
 our $START_UP;   # "GAP: ..." when what runs before the main line is not on the wire (_start_up_refusal)
 our %START_UP_PKGS;   # packages a followed module's file-level code stores into: their variables are start state too
+our %FILE_GRAPHS;     # a followed module's file => the key its own statements' graph has in %graphs until it joins the phase blocks
 our $FOLLOWED;   # set at CHECK, before the walk can load anything (B::Op_private)
 sub _followed_modules {
     return $FOLLOWED if $FOLLOWED;
@@ -310,6 +315,7 @@ sub compile {
         local %REFUSED;
         local $START_UP;
         local %START_UP_PKGS;
+        local %FILE_GRAPHS;
         # At CHECK the program has compiled: these are its keys, imports and all.
         local %SoN::Serialize::JSON::STASH_KEYS =
             map { $_ => ( $LOADED_KEYS{$_} ? undef : 1 ) } keys %main::;
@@ -323,7 +329,7 @@ sub compile {
             local %SoN::Promote::CALLED_UNKNOWN = map {
                 my $name = $_;
                 no strict 'refs';
-                ( $name => ( $name =~ /__ANON__|__PROGRAM__|__SORTCMP__/ || !defined &{$name} ) ? 1
+                ( $name => ( $name =~ /__ANON__|__PROGRAM__|__SORTCMP__|__FILE__/ || !defined &{$name} ) ? 1
                     : SoN::FromOptree::ModSets::may_be_called_unknown( B::svref_2object( \&{$name} ) ) ? 1 : 0 )
             } keys %$graphs;
             binmode STDOUT if $format eq 'sereal';
@@ -423,7 +429,7 @@ sub _translate_program {
             $classes->{$_}{overload_fallback} = JSON::PP::true() if $FALLBACK{$_};
         }
     }
-    my $phases = _phase_blocks();
+    my $phases = _phase_blocks($graphs);
     _start_up_refusal( $graphs, $phases );    # (before the start state joins the BEGIN blocks)
     _module_start_state( $graphs, $phases );
     return ( $graphs, $classes, $phases );
@@ -500,12 +506,12 @@ sub _start_up_refusal {
         }
     }
     no strict 'refs';
-    _ask_start_up( grep { defined && -f && /\.pm\z/ } @$mods{ sort keys %$mods } ) unless $why;
+    _ask_start_up( grep { defined && !$FILE_GRAPHS{$_} && -f && /\.pm\z/ } @$mods{ sort keys %$mods } ) unless $why;
     for my $m ( sort keys %$mods ) {
         last if $why;
         my $f = $mods->{$m};
         next unless defined $f && -f $f && $f =~ /\.pm\z/;
-        my @seen = _start_up_of($f);
+        my @seen = $FILE_GRAPHS{$f} ? () : _start_up_of($f);
         # (A STORE INTO ANOTHER PACKAGE'S VARIABLE is state the start state
         # reads at CHECK, as a followed module's own is -- `$Test::Builder::Level
         # = 1` in Test::Chalk -- but for the program's package, main, whose
@@ -533,7 +539,7 @@ sub _start_up_refusal {
             for my $n ( $b->[1]->nodes->@* ) {
                 next unless ref($n) && $n->isa('SoN::IR::Node::Call') && ( $n->dispatch_kind // '' ) eq 'direct';
                 my ( $pkg, $sub ) = ( $n->name // '' ) =~ /\A(.+)::(\w+)\z/ or next;
-                next if $sub =~ /\A(?:un)?import\z/ || !$mods->{$pkg};
+                next if $sub =~ /\A(?:un)?import\z/ || !$mods->{$pkg} || $FILE_GRAPHS{ $mods->{$pkg} };    # (its file's code is before it)
                 $why = "a BEGIN block of the program calling a followed module's sub ($pkg\::$sub)";
                 last;
             }
@@ -619,6 +625,7 @@ sub _module_start_state {
             my ( $pkg, $sym, $sig ) = map { scalar eval { $n->$_ } } qw(package symbol sigil);
             next unless defined $pkg && defined $sym && $pkg ne 'main' && $sym =~ /\A\w+\z/;
             next unless _stash_is_followed( $pkg, \%{"${pkg}::"} ) || $START_UP_PKGS{$pkg};
+            next if $FILE_GRAPHS{ _followed_modules()->{$pkg} // '' } || !grep { !$FILE_GRAPHS{$_} } values _followed_modules()->%*;    # (its file's code sets it)
             my $k = join ' ', $sig // '$', $pkg, $sym;
             push $named{$k}->@*, $g unless grep { $_ eq $g } ( $named{$k} // [] )->@*;
         }
@@ -779,7 +786,7 @@ sub _module_file_lexicals {
         for my $n ( $graphs->{$g}->nodes->@* ) {
             next unless ref($n) && $n->isa('SoN::IR::Node::LexicalAccess');
             my $f = $n->file;
-            next unless $f && $f ne '1';
+            next unless $f && $f ne '1' && !$FILE_GRAPHS{$f};    # (its own code sets it)
             my $k = join "\0", $f, $n->sigil . $n->symbol;
             push $named{$k}->@*, $g unless grep { $_ eq $g } ( $named{$k} // [] )->@*;
         }
@@ -846,12 +853,16 @@ sub _module_file_lexicals {
 # same test the stash walk applies. A block that does not translate is
 # reported and left out -- the round trip then differs, which says so.
 sub _phase_blocks {
+    my ($graphs) = @_;
     my @blocks;
+    my $files = _files_by_loader();
+    my $file_block = sub ($file) { [ 'BEGIN', delete $graphs->{ $FILE_GRAPHS{$file} } // die("B::SoN: no graph for $file"), 'main' ] };
     for my $pair ( [ BEGIN => B::begin_av() ], [ END => B::end_av() ] ) {
         my ( $phase, $av ) = @$pair;
         next unless ref($av) && $av->isa('B::AV');
         for my $cv ( $av->ARRAY ) {
             next unless ref($cv) && $cv->isa('B::CV') && _cv_is_program_code($cv);
+            push @blocks, map { $file_block->($_) } ( delete $files->{$$cv} // [] )->@*;
             my $graph = eval { SoN::FromOptree->translate( $cv->object_2svref ) };
             if ( !$graph ) {
                 warn "B::SoN: skipped a $phase block: $@";
@@ -882,6 +893,88 @@ sub _data_section {
     my $text = do { local $/; readline($fh) };
     seek( $fh, $pos, 0 ) if $pos >= 0;
     return $text;
+}
+
+# _file_graphs(\%graphs) -- A FOLLOWED MODULE'S FILE IS CODE OF THE PROGRAM'S
+# (perigrin, 2026-12-23): its own statements run once, where the `use` that
+# loads it stands, before its import. Each is walked as the program is, from
+# the optree SoN::FileMain kept, and stands in %graphs while the passes over
+# them all run; _phase_blocks takes it out, to its place.
+sub _file_graphs {
+    my ($graphs) = @_;
+    for my $f ( _followed_files() ) {
+        my ( $file, $cv, $key ) = @$f;
+        next if $FILE_GRAPHS{$file};    # (kept twice: compiled again)
+        try {
+            $graphs->{$key} = SoN::FromOptree->translate_file( $file, $cv, $key );
+            $FILE_GRAPHS{$file} = $key;
+        }
+        catch ($e) {
+            chomp $e;
+            $REFUSED{$key} = $e =~ /\AGAP:/ ? $e : "GAP: internal error: $e";
+            warn "B::SoN: skipped $key: $e\n";
+        }
+    }
+    return;
+}
+
+# _followed_files() -> [ file, its CV, the name of its graph ] for each
+# followed module's file perl loaded, in the order they finished.
+sub _followed_files {
+    my $mods = _followed_modules();
+    my %name = map { ( $mods->{$_} => $_ ) } reverse sort grep { defined $mods->{$_} } keys %$mods;
+    return map { [ $_->[0], B::svref_2object( $_->[1] ), ( $name{ $_->[0] } =~ s/[^\w:]+/_/gr ) . '::__FILE__' ] }
+        grep { defined $name{ $_->[0] } } SoN::FileMain::kept();
+}
+
+# _files_by_loader() -> { address of a BEGIN block's CV => [ the followed files
+# its `use` loaded, in the order they ran ] }: a file a module uses is loaded
+# by the BEGIN that loads the module.
+sub _files_by_loader {
+    my ( %loader, %of, %early, @placed );
+    for my $kept ( SoN::FileMain::kept() ) {
+        my ( $file, undef, undef, $by ) = @$kept;
+        $loader{$file} //= $by;
+    }
+    for my $kept ( SoN::FileMain::kept() ) {
+        my $file = $kept->[0];
+        next unless $FILE_GRAPHS{$file};
+        my ( $by, %seen ) = $loader{$file};
+        while ( ref $by ) {
+            my $from = B::svref_2object($by)->FILE;
+            last if $seen{$from}++ || !ref $loader{$from};
+            $by = $loader{$from};
+        }
+        push @placed, [ $file, ref $by ? Scalar::Util::refaddr($by) : 0 ];
+    }
+    # A FILE NO BLOCK OF THE PROGRAM LOADED -- one the compiler had loaded
+    # before it (_recompile_preloaded) -- goes to the first block that
+    # requires it, itself or through the files it requires; to the front of
+    # the program where none does.
+    my ( @blocks, %in );
+    my $begins = B::begin_av();
+    for my $cv ( ref($begins) && $begins->isa('B::AV') ? $begins->ARRAY : () ) {
+        next unless ref($cv) && $cv->isa('B::CV');
+        my @req = grep { defined } map { $INC{$_} } _required_files($cv);
+        if ( _cv_is_program_code($cv) ) { push @blocks, [ $$cv, @req ] }
+        else                            { push $in{ eval { $cv->FILE } // '' }->@*, @req }
+    }
+    my ( %first, $visit );
+    $visit = sub ( $file, $block ) {
+        return if exists $first{$file};
+        $first{$file} = $block;
+        $visit->( $_, $block ) for ( $in{$file} // [] )->@*;
+    };
+    for my $b (@blocks) { my ( $addr, @req ) = @$b; $visit->( $_, $addr ) for @req }
+    undef $visit;
+    my %is_block = map { ( $_->[0] => 1 ) } @blocks;
+    for my $p (@placed) {
+        my ( $file, $by ) = @$p;
+        if ( $is_block{$by} ) { push $of{$by}->@*, $file }
+        else                  { push $early{ $first{$file} // ( @blocks ? $blocks[0][0] : 0 ) }->@*, $file }
+    }
+    unshift $of{$_}->@*, $early{$_}->@* for keys %early;
+    return \%of;
 }
 
 # _discover_and_translate() — walk all package stashes, translating CVs to SoN
@@ -918,6 +1011,8 @@ sub _discover_and_translate {
     # compilation unit are not held past it.
     %SoN::FromOptree::MUTATED_LITERALS = ();
     %TRANSLATED_ONCE = ();
+    # (a module's subs are walked with their file as the program)
+    local %SoN::FromOptree::FILES = map { ( ${ $_->[1] } => $_ ) } _followed_files();
 
     _walk_package( \%graphs, \%classes, 'main', \%main::, $filter );
 
@@ -946,6 +1041,8 @@ sub _discover_and_translate {
             }
         }
     }
+
+    _file_graphs( \%graphs ) if $graphs{'main::__PROGRAM__'};
 
     # Under a package= filter, a class referenced from an emitted sub (e.g.
     # `Counter->new` / `$c->get` inside main::) is not itself in the filter, so

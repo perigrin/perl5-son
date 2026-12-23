@@ -34,15 +34,23 @@ sub check ( $src, $want ) {
 check( $_, 'refused' ) for
     'my $x = 1; my $r = \$x; my @o; for my $e ($$r) { $x = 9; push @o, $e } print "@o\n";',
     'our $x = 1; my @o; for my $e (${"x"}) { $x = 9; push @o, $e } print "@o\n";',
-    'my @x = (1, 2); my @o; for my $e (@x[0, 1]) { $x[0] = 9; push @o, $e } print "@o\n";',
-    'my %x = (a => 1); my @o; for my $e (@x{"a"}) { $x{a} = 9; push @o, $e } print "@o\n";',
+    'my @x = (1, 2); for my $e (@x[0, 1]) { shift @x; print $e }',
+    'my %x = (a => 1, b => 2); for my $e (@x{qw(a b)}) { delete $x{b}; print $e }',
+    'our @x = (1, 2); my $c = $ARGV[0] ? sub { 1 } : sub { 2 }; for my $e (@x[0, 1]) { $c->(); shift @x; print $e }',
+    'our @x = (1, 2); sub f { shift @x } for my $e (@x[0, 1]) { f(); print $e }',
+    'my $r = [1, 2]; for my $e ($r->@[0, 1]) { shift @$r; print $e }',
     'my $x = 1; my @o; for my $e (sort($x)) { $x = 9; push @o, $e } print "@o\n";',
     'my $x = 1; my @o; for my $e (grep({ 1 } $x)) { $x = 9; push @o, $e } print "@o\n";',
     'my $x = 1; my @o; for my $e (reverse($x, 2)) { $x = 9; push @o, $e } print "@o\n";',
     'my %x = (a => 1); my @o; for my $e (%x) { $x{a} = 9; push @o, $e } print "@o\n";',
     'our %x = (a => 1); my @o; for my $e (%x) { $x{a} = 9; push @o, $e } print "@o\n";';
+# (a slice's elements, stored: walked as its aliases)
 # (the body stores nothing they hold: lowered as before)
 check( $_, 'same' ) for
+    # (a callee that takes from some array it is handed: chalk's phi_type)
+    'use v5.36; sub g ($q) { shift @$q; 1 } sub f ($r) { scalar grep { g([$_]) } $r->@[1, 2] } print f([1, 2, 3]), "\n";',
+    'my @x = (1, 2); my @o; for my $e (@x[0, 1]) { $x[0] = 9; push @o, $e } print "@o\n";',
+    'my %x = (a => 1); my @o; for my $e (@x{"a"}) { $x{a} = 9; push @o, $e } print "@o\n";',
     'my $x = 1; my $r = \$x; my @o; for my $e ($$r) { push @o, $e } print "@o\n";',
     'my @x = (1, 2); my @o; my $y; for my $e (@x[0, 1]) { $y = 9; push @o, $e } print "@o\n";';
 done_testing;

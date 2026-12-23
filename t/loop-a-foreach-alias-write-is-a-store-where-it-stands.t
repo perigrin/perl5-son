@@ -77,17 +77,11 @@ round_trips( q{my @a=(1,2); for my $e (@a) { if ($e == 1) { $e = 10 } else { $e 
 round_trips( q{my @a=(1,2); for (@a) { if ($_ == 1) { $_ = 10 } else { $_ = 20 } last if $_ == 10 } print "@a\n";},
     'an if/else writing $_' );
 
-# A WRITE THROUGH `my $r = \$x` reaches the element by the pass-end copy of
-# the iterator's slot, which a pass left early never reaches (`1 2` for perl's
-# `1x 2`): refused by name, until a reference to the iterator is one to the
-# element.
-subtest 'a reference to the iterator in a pass left early is refused by name' => sub {
-    my $f = write_src(q{my @a=(1,2); for my $x (@a) { my $r = \$x; $$r .= "x"; last if $$r eq "1x" } print "@a\n";});
-    my $err = qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null);
-    like $err, qr/GAP: a reference to a foreach iterator in a pass that may be left early/, 'refused by name';
-    my $ok = write_src(q{my @a=(1,2); for my $x (@a) { my $r = \$x; $$r .= "x" } print "@a\n";});
-    round_trips( do { open my $h, '<', $ok or die; local $/; <$h> }, 'the same with no early exit (lowered)' );
-};
+# A WRITE THROUGH `my $r = \$x` is the element's where it stands, so a pass
+# left early keeps it (`1x 2`).
+round_trips( q{my @a=(1,2); for my $x (@a) { my $r = \$x; $$r .= "x"; last if $$r eq "1x" } print "@a\n";},
+    'a reference to the iterator in a pass left early' );
+round_trips( q{my @a=(1,2); for my $x (@a) { my $r = \$x; $$r .= "x" } print "@a\n";}, 'the same with no early exit' );
 
 # THE ELEMENT CHANGED BY ANOTHER WAY after the alias is written -- an element
 # store, a store through a reference, a callee closing over the array -- is

@@ -55,11 +55,14 @@ for my $name ( sort keys %case ) {
 my ( $json, $err ) = produce( $pre . 'for my $o (@$r) { print $o->{v} } print "\n";' . "\n" );
 ok !ops($json)->{AliasList}, 'a foreach over an array walks the array itself';
 
-# THE DEPARSER refuses it by name: rendered as the array, its loop read the
-# array live each pass.
-( $json, $err ) = produce( $pre . qq{my \$m = "shifter";\n$case{'a method that shifts the array'}[1]\n} );
-my $d = SoN::Deparse->new;
-is scalar( eval { $d->render( JSON::PP->new->decode($json) ) } ), undef, 'the deparser refuses an AliasList';
-like $d->gap // $@, qr/an AliasList .* is not yet rendered/, '... by name';
+# THE DEPARSER takes references to them before its loop: rendered as the
+# array, its loop read the array live each pass.
+my $src = $pre . qq{my \$m = "shifter";\n$case{'a method that shifts the array'}[1]\n};
+( $json, $err ) = produce($src);
+my $d   = SoN::Deparse->new;
+my $out = $d->render( JSON::PP->new->decode($json) ) // '';
+my @ran = map { open my $h, '>', "$dir/run.pl" or die $!; print $h $_; close $h; scalar qx($^X $dir/run.pl 2>/dev/null) } $src, $out;
+ok length $ran[0], 'perl prints something';
+is $ran[1], $ran[0], 'the deparsed loop walks the scalars as pushed' or diag $d->gap // $out;
 
 done_testing;

@@ -67,12 +67,15 @@ print "floor imported: ", ($main::{"floor"} ? "yes" : "no"), "\n";
 SRC
 
 # ONLY THE PROGRAM'S OWN BLOCKS. begin_av also holds every BEGIN of every
-# module the program loaded -- POSIX, Fcntl, Exporter, Carp -- and those
-# belong to the modules.
-subtest 'a loaded module brings no phase blocks of its own' => sub {
-    my $data = graph_of(qq{use POSIX ();\nprint "x\\n";\n});
-    my @blocks = ( $data->{phase_blocks} // [] )->@*;
-    is scalar(@blocks), 1, 'one block: the use';
+# module the program loaded, and those belong to the modules: what a module
+# brings is its file's own code, once, before the `use` that loaded it.
+subtest 'a loaded module brings its file and no block of its own' => sub {
+    open my $m, '>', "$dir/PhMod.pm" or die $!;
+    print $m "package PhMod;\nuse strict;\nBEGIN { our \$b = 1 }\nour \$v = 2;\n1;\n"; close $m;
+    my $data = graph_of(qq{use lib '$dir';\nuse PhMod ();\nprint "x\\n";\n});
+    my @stores = map { my %by = map { $_->{id} => $_ } $_->{nodes}->@*;
+        [ map { $by{ $_->{inputs}[0] }{fields}{symbol} } grep { $_->{op} eq 'EntryWrite' } $_->{nodes}->@* ] } ( $data->{phase_blocks} // [] )->@*;
+    is \@stores, [ [], ['v'], [] ], 'use lib, the file, the use';
 };
 
 done_testing;

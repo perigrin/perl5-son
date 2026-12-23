@@ -24,7 +24,7 @@ sub graph_of ($src) {
 }
 
 sub producer_stderr () {
-    open my $fh, '<', "$dir/err" or return ''; local $/; return <$fh>;
+    open my $fh, '<', "$dir/err" or return ''; local $/; return <$fh> =~ s/^B::SoN: skipped Scalar::Util::__FILE__: .*\n//mgr; # (an outside module's own file)
 }
 
 sub round_trips ($src, $name) {

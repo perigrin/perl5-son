@@ -1,7 +1,7 @@
 use v5.42.0; use Scalar::Util qw(blessed refaddr);
 use Chalk::IR::Serialize::JSON; use Chalk::Target::LLVM;
 my $json = do { local (@ARGV,$/) = shift; <> };
-my $gs = Chalk::IR::Serialize::JSON::from_json($json);
+my $gs = Chalk::IR::Serialize::JSON->from_json($json);
 for my $k (sort keys %$gs) {
   for my $n (Chalk::Target::LLVM::Context::_graph_component($gs->{$k})) {
     next unless $n->operation eq 'Proj';

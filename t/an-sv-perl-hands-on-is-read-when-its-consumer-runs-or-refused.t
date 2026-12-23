@@ -73,11 +73,13 @@ check( $_, 'either' ) for
     'my @a = (1,2,3); my @l = ((@a[0,1] = (7,8)), $a[0] = 9); print "@l\n";';
 # (audit 8 R8: lowered, each item the place of its target -- docs/research/2026-12-05-list-assign-targets-and-the-caller-s-context.md)
 check( 'my ($x, $y); my @m = map { $x = 0; $_ } (($x, $y) = (7, 8)); print "@m\n";', 'either' );
-# Q18, Q14, Q15, Q12
+# Q14, Q15 (a slice's elements, stored through or deleted by a list of keys)
+check( $_, 'same' ) for
+    'my %h = (a=>1,b=>2,c=>3); my $k = [qw(b c)]; delete @h{@$k}; print join(",", sort keys %h), "\n";',
+    'my @a = (1,2,3); $_ *= 2 for @a[1..$#a]; print "@a\n";';
+# Q18, Q12
 check( $_, 'refused' ) for
     'my $r = \(my $v = 1); sub c { $v = 9; 0 } my @l = ($$r, c()); print "@l\n";',
-    'my %h = (a=>1,b=>2,c=>3); my $k = [qw(b c)]; delete @h{@$k}; print join(",", sort keys %h), "\n";',
-    'my @a = (1,2,3); $_ *= 2 for @a[1..$#a]; print "@a\n";',
     'my @a = (1,2,3); my $r = \$a[1]; @a = reverse @a; $$r = 9; print "@a\n";',
     'my @a = (1,2,3); my $r = \$a[1]; @a = @a; $$r = 9; print "@a\n";';
 check( 'my %h = (a=>1,b=>2,c=>3); my @k = qw(b c); my $l = delete @h{@k}; print "$l", scalar(keys %h), "\n";', 'same' );

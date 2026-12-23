@@ -107,7 +107,8 @@ son_keep_file(pTHX_ Perl_ppaddr_t real)
     while (i >= 0 && CxTYPE(&cxstack[i]) != CXt_EVAL && CxTYPE(&cxstack[i]) != CXt_SUB
            && CxTYPE(&cxstack[i]) != CXt_FORMAT)
         i--;
-    if (i < 0 || CxTYPE(&cxstack[i]) != CXt_EVAL || CxOLD_OP_TYPE(&cxstack[i]) != OP_REQUIRE)
+    if (i < 0 || CxTYPE(&cxstack[i]) != CXt_EVAL
+        || (CxOLD_OP_TYPE(&cxstack[i]) != OP_REQUIRE && CxOLD_OP_TYPE(&cxstack[i]) != OP_DOFILE))
         return real(aTHX);
 
     cv = cxstack[i].blk_eval.cv;

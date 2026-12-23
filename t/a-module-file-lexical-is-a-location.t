@@ -1,5 +1,5 @@
 # ABOUTME: A followed module's file-level `my` that its subs use is a location named by the module's file,
-# ABOUTME: with its start value on the wire; two of one name in one file, or a value not plain, refused by name.
+# ABOUTME: stored on the wire by the file's own code; two of one name in one file are two, each named.
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
@@ -54,11 +54,14 @@ sub lexicals ($nodes) {
     is lexicals( $w->{methods}{'main::p'}{nodes} ), ['1 $priv'], "the program's own stays file 1";
 }
 {   my $w = wire('use FTwo; print FTwo::a(), FTwo::b(), "\n";');
-    like $w->{refused}{$_} // '', qr/\AGAP: two file lexicals of one name in a followed module \(\$x\)/, "two of one name in one file: $_ refused"
-        for qw(FTwo::a FTwo::b);
+    is [ map { lexicals( $w->{methods}{$_}{nodes} ) } qw(FTwo::a FTwo::b) ], [ ["$dir/FTwo.pm \$x"], ["$dir/FTwo.pm \$x__2"] ], 'two of one name in one file: two';
+    my ($start) = grep { lexicals( $_->{nodes} )->@* } ( $w->{phase_blocks} // [] )->@*;
+    is lexicals( $start ? $start->{nodes} : [] ), [ "$dir/FTwo.pm \$x", "$dir/FTwo.pm \$x__2" ], '... each stored by the file';
 }
 {   my $w = wire('use FRe; print FRe::m(), "\n";');
-    like $w->{refused}{'FRe::m'} // '', qr/\AGAP: a followed module's file lexical its file-level code set \(\$re\)/, 'a value not plain data (a qr): refused';
+    is $w->{refused}{'FRe::m'}, undef, 'a value not plain data (a qr): not refused';
+    is lexicals( $w->{methods}{'FRe::m'}{nodes} ), ["$dir/FRe.pm \$re"], '... read as the file\'s';
+    ok scalar( grep { grep { ( $_->{fields}{const_type} // '' ) eq 'regex' } $_->{nodes}->@* } ( $w->{phase_blocks} // [] )->@* ), '... stored by its code';
 }
 {   my $w = wire('use FUndef; FUndef::inc(); print FUndef::inc(), "\n";');
     is $w->{start_up} // '', '', 'an undef one: not refused';
