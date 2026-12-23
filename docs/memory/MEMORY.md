@@ -477,3 +477,4 @@
 - [XS modules will be pre-compiled for Chalk](xs-modules-will-be-precompiled-for-chalk.md) — our versions of high-river CPAN modules behind XSLoader/DynaLoader, later; refused by name until then
 - [Port what moves straight across, then stop](port-what-moves-straight-across-then-stop.md) — no 100x target any more; the peephole hook and any redesign wait for the owner; ordinary chalk tests are no faster (loading B::SoN is 0.21s of 0.26s)
 - [An answer key must not call the port](an-answer-key-must-not-call-the-port.md) — the kept Perl sub calls ported helpers by name; t/lib/InPerl.pm puts them back; delete the .o before a mutant's make
+- [A module's refused sub is not on stderr](a-modules-refused-sub-is-not-on-stderr.md) — T1 is NOT complete: 78 lib subs refused, in the wire's `refused` only; count that, never stderr; where an ordinary test's time goes
