@@ -875,6 +875,7 @@ sub _returns_copies ( $cv, $o ) {
 # _direct($cv) -> { effects, sites }: what $cv's own ops store, and its calls.
 sub _direct ($cv) {
     return $DIRECT{$$cv} if $DIRECT{$$cv};
+    local $KEEP_OWN = 0;   # (kept for every caller, whichever asks first)
     $CV_OF{$$cv} = $cv;
     my $root = _root($cv);
     my ( @e, @sites, @loops );

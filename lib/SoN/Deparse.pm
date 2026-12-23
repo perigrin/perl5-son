@@ -2458,9 +2458,14 @@ class SoN::Deparse 0.01 {
         my $list_deref_pass = sub ($copies_only) {
         my %copies = map { $_ => 1 } qw(sort reverse join);
         for my $n ( sort { $a->{id} <=> $b->{id} } $self->_nodes_in_order ) {
-            next if $copies_only && !( $n->{fields} // {} )->{copy};
-            next unless ( $n->{op} // '' ) eq 'PostfixDeref';
-            my $dsig = ( ( $n->{fields} // {} )->{sigil} // '' );
+            # (AN ALIAS LIST BESIDE OTHER ITEMS is taken as a copy is, its
+            # temporary holding references to the scalars)
+            my $aliases = ( $n->{op} // '' ) eq 'AliasList'
+                && grep { ( $_->{op} // '' ) eq 'ArrayLiteral' } ( $consumers{ $n->{id} } // [] )->@*;
+            my $copy = $aliases || ( $n->{fields} // {} )->{copy};
+            next if $copies_only && !$copy;
+            next unless $aliases || ( $n->{op} // '' ) eq 'PostfixDeref';
+            my $dsig = $aliases ? '@' : ( ( $n->{fields} // {} )->{sigil} // '' );
             next unless $dsig eq '@' || $dsig eq '%';
             local $copies{keys} = 1 if $dsig eq '%';
             local @copies{qw(sort reverse join)} = () if $dsig eq '%';
@@ -2471,7 +2476,7 @@ class SoN::Deparse 0.01 {
             # is still the one copy. Not one taken at a loop's own version,
             # which is taken again each pass.
             next if $under_loop{ $n->{id} }
-                && !( ( $n->{fields} // {} )->{copy}
+                && !( $copy
                       && !( ( ( $nodes->{ $in[-1] } // {} )->{op} // '' ) eq 'Phi'
                             && ( ( ( $nodes->{ $nodes->{ $in[-1] }{fields}{region} // -1 } // {} )->{op} // '' ) eq 'Loop' ) ) );
             my ( $readers, $other, @arm_lists ) = ( 0, 0 );
@@ -2525,6 +2530,7 @@ class SoN::Deparse 0.01 {
             # join (a branched default) is read right after it exists.
             if ( $at_entry ) {
                 my $ref = $nodes->{ $in[0] } // {};
+                $ref = $nodes->{ $ref->{inputs}[0] } // {} if $aliases && ( $ref->{op} // '' ) eq 'PostfixDeref';
                 # AN ELEMENT OF ONE (`@{ $self->{s} }`) is read where its
                 # container is: an entry-version element read floats.
                 $ref = $nodes->{ $ref->{inputs}[0] } // {}
@@ -2583,7 +2589,17 @@ class SoN::Deparse 0.01 {
                 }
                 # ONLY WHEN THE VERSION COMES FIRST. A join already behind the
                 # version (`my $l = $x // []; push @$l, 9; scalar @$l` reads
-                # after the push) leaves the anchor at the version.
+                # after the push) leaves the anchor at the version. So does one
+                # made on the way to it (`$g->{n}->@*` read at the store that
+                # vivified `$g->{n}`).
+                my ( @ahead, %past ) = $made ? ( $made->{id} ) : ();
+                while ( $made && defined( my $id = shift @ahead ) ) {
+                    if ( $id == $version->{id} ) { $made = undef; last }
+                    next if $past{$id}++;
+                    # (into a loop, not round it)
+                    push @ahead, map { $_->{id} } grep { ( $_->{op} // '' ) ne 'Loop' || $_->{inputs}[0] == $id }
+                        ( $ctrl_next{$id} // [] )->@*;
+                }
                 if ( $made && !$join ) {
                     my $made_join;
                     if ( ( $made->{op} // '' ) eq 'Phi' ) {
@@ -2615,7 +2631,7 @@ class SoN::Deparse 0.01 {
 
             # A COPY IS SHADOWED BY A STORE ANYWHERE AFTER IT, in an arm or a
             # loop's body too: `my %p = %$h; for (...) { $h->{$k} = ... }`.
-            my $next = ( $n->{fields} // {} )->{copy} ? \%arm_next : \%ctrl_next;
+            my $next = $copy ? \%arm_next : \%ctrl_next;
             my ( @queue, %seen, $shadowed )
                 = ( $at_entry ? $start->{id} : ( $join // $version )->{id} );
             while ( @queue && !$shadowed ) {
@@ -2627,7 +2643,7 @@ class SoN::Deparse 0.01 {
                     push @queue, $c->{id};
                 }
             }
-            next unless $shadowed;
+            next unless $shadowed || $aliases;
 
             for my $l ( grep { !exists $bound{ $_->{id} } } @arm_lists ) {
                 $bound{ $l->{id} } = sprintf( '(%s)', join ', ', map {
@@ -2635,6 +2651,7 @@ class SoN::Deparse 0.01 {
                 } ( $l->{inputs} // [] )->@* );
             }
             $bound{ $n->{id} } = sprintf( '%sstale%d', $dsig, $n->{id} );
+            $alias_refs{ $n->{id} } = "stale$n->{id}" if $aliases;
             if ( $at_entry ) {
                 my $var = $bound{ $n->{id} };
                 $save_prologue .= sprintf( "my %s = %s;\n",
@@ -2848,6 +2865,25 @@ class SoN::Deparse 0.01 {
                          && ( ( $_->{fields} // {} )->{dispatch_kind} // '' ) ne 'builtin'
                          && $passes_container->($_)
                          && ++$container_call{ $_->{id} } ) } @later;
+                # AN ITEM OF A WRITTEN LIST THAT IS A VARIABLE (`for my $y ($x)`)
+                # is stored by the variable's name, in an arm too.
+                my %item = map { my $f = $_->{fields}; ( "$f->{sigil}" . ( $f->{package} // '' ) . "::$f->{symbol}" => 1 ) }
+                    grep { ( $_->{fields} // {} )->{place} && defined $_->{fields}{symbol} }
+                    map { $nodes->{$_} // {} } ( $cont->{op} // '' ) eq 'ArrayLiteral' ? ( $cont->{inputs} // [] )->@* : ();
+                my ( @named, %ns );
+                my @nq = %item ? $from // $body->{id} : ();
+                while ( defined( my $id = shift @nq ) ) {
+                    next if $ns{$id}++;
+                    for my $c ( grep { $_->{id} != $loop->{id} } ( $arm_next{$id} // [] )->@* ) {
+                        push @nq, $c->{id};
+                        next unless ( $c->{op} // '' ) =~ /\A(?:Assign|EntryWrite)\z/;
+                        my $to = $nodes->{ ( $c->{inputs} // [] )->[0] // -1 } // {};
+                        my $f  = $to->{fields} // {};
+                        push @named, $c if ( $to->{op} // '' ) =~ /\A(?:LexicalAccess|EntryDef)\z/
+                            && $item{ ( $f->{sigil} // '' ) . ( $f->{package} // '' ) . '::' . ( $f->{symbol} // '' ) };
+                    }
+                }
+                push @same, @named;
                 next unless @same;
 
                 # Where the value lands: a loop Phi (the back edge, evaluated
@@ -2859,7 +2895,8 @@ class SoN::Deparse 0.01 {
                     next if $vseen{$id}++;
                     for my $c ( ( $consumers{$id} // [] )->@* ) {
                         if ( ( $c->{op} // '' ) eq 'Phi' ) {
-                            $carried = 1 if ( ( $c->{fields} // {} )->{region} // -1 )
+                            # (an arm's value is spelled at the arm's end)
+                            $carried = 1 if @named || ( ( $c->{fields} // {} )->{region} // -1 )
                                 == $loop->{id};
                         }
                         # A `local` element's restore spells none of its
@@ -2897,7 +2934,7 @@ class SoN::Deparse 0.01 {
                 # a `substr($a[0], ...)` before `$s .= $x` is perl's to see.
                 my $writeback = sub ($s) { ( $s->{op} // '' ) eq 'Assign'
                     && $vseen{ ( $s->{inputs} // [] )->[1] // -1 } };
-                my $alias = ( grep { $writeback->($_) } @same ) || $iter_elem;
+                my $alias = ( grep { $writeback->($_) } @same ) || $iter_elem && !@named;
                 # AND ONLY OVER A PLAIN AGGREGATE, through its merges: one
                 # tied, refaliased or referenced reads elsewhere than its
                 # elements say (`\$h{b} = \$h{a}` arrives as a whole-hash
@@ -6877,7 +6914,8 @@ class SoN::Deparse 0.01 {
         # return the temporary's own name.
         # SO IS A KEYS OR VALUES bound to a list temporary.
         # SO IS A CLASS READ (`ref`, `blessed`, `reftype`) bound to a scalar one.
-        if ((($op eq 'Subscript' || $op eq 'Count' || $op eq 'PostfixDeref' || $op eq 'RefType')
+        # SO IS AN ALIAS LIST beside other items: references to its scalars.
+        if ((($op eq 'Subscript' || $op eq 'Count' || $op eq 'PostfixDeref' || $op eq 'RefType' || $op eq 'AliasList')
              || ($op eq 'Call' && !defined $n->{control_in}
                  && ( ($bound{ $n->{id} } // '') =~ /\A\@stale\d+\z/
                       || ( ($bound{ $n->{id} } // '') =~ /\A\$stale\d+\z/
@@ -7160,7 +7198,7 @@ class SoN::Deparse 0.01 {
                     && $self->_param_as_variable($v)
                     && '$' . (($t->{fields} // {})->{symbol} // '')
                        eq (($v->{fields} // {})->{name} // '')) {
-                    $pad_declared{ $v->{fields}{name} } = 'param';
+                    $pad_declared{ $v->{fields}{name} } = 1;
                     return '';
                 }
 
@@ -7319,6 +7357,7 @@ class SoN::Deparse 0.01 {
                   . " variable to name -- `(1,2,3)[0] = 7` is not"
                   . " assignable\n"
                     if $agg && ($agg->{op} // '') =~ /Literal\z/
+                    && !$self->_is_list_of_places($agg)
                     && !defined(($agg->{fields} // {})->{symbol})
                     && !exists $bound{ $agg->{id} };
             }
@@ -7437,11 +7476,9 @@ class SoN::Deparse 0.01 {
             # sub sharing it -- would no longer see the writes.
             my $decl = ($all_slots && (grep { /^\$/ } @lhs) == @lhs
                         && !(grep { $cell_slots{$_} } @lhs)
-                        # A PARAMETER'S NAME is the parameter at the sub's
-                        # top level; under an arm or a loop body an inner `my`
-                        # may shadow it, and keeps its own.
-                        && !(grep { my $d = $pad_declared{$_};
-                                    $d && ($d ne 'param' || $self->_at_top_level($n->{id})) } @lhs))
+                        # (AN INNER `my` OF THE SAME NAME is numbered by
+                        # the producer: `o__2`)
+                        && !(grep { $pad_declared{$_} } @lhs))
                 ? 'my ' : '';
             # A VALUE THAT READS ITS OWN TARGET is not a declaration's value:
             # `my $u = (($u // "") . "z")` names a $u that does not exist yet.
@@ -8014,14 +8051,28 @@ class SoN::Deparse 0.01 {
             return '(' . join( ', ', map { $self->_location($_) }
                                      ( $n->{inputs} // [] )->@* ) . ')';
         }
+        # AN ELEMENT OF A WRITTEN LIST THAT HOLDS VARIABLES (`for ($x) {
+        # s/5/6/ }`) is the variable: through a reference to each item.
+        my $list = $n && ( $n->{op} // '' ) eq 'Subscript' && !exists $bound{$id} ? $nodes->{ $n->{inputs}[0] } // {} : {};
+        return sprintf( '${ (map { \\$_ } %s)[%s] }', join( ', ', map { $self->_location($_) } $list->{inputs}->@* ), $self->_expr( $n->{inputs}[1] ) )
+            if $self->_is_list_of_places($list);
         return $n && ( $n->{op} // '' ) eq 'LexicalAccess'
             ? $self->_expr_uncached($id)
             : $self->_expr($id);
     }
 
+    # _is_list_of_places($node) -> true for a list written out, no variable of
+    # its own, of which an item is a scalar variable's place
+    method _is_list_of_places ($n) {
+        return ( $n->{op} // '' ) eq 'ArrayLiteral' && !defined( ( $n->{fields} // {} )->{symbol} ) && !exists $bound{ $n->{id} }
+            && !!grep { ( ( $nodes->{$_} // {} )->{fields} // {} )->{place} } ( $n->{inputs} // [] )->@*;
+    }
+
     method _expr ($id) {
         # A BOUND EFFECT IS READ, NOT RE-RUN. It already happened at its place
         # in the chain, and the variable holds what it produced.
+        # (a list of references to an alias list's scalars: read through them)
+        return "(map { \$_->\$* } \@$alias_refs{$id})" if exists $bound{$id} && ( $alias_refs{$id} // '' ) =~ /\Astale/;
         return $bound{$id} if exists $bound{$id};
         return $rendered{$id} if exists $rendered{$id};
         my $n = $nodes->{$id} or die "GAP: dangling input $id\n";
@@ -9036,7 +9087,8 @@ class SoN::Deparse 0.01 {
             # (`1,3 left 1` for perl's `1,2,3 left 0`).
             die "GAP: an AliasList (scalars taken before a loop) no loop walks is not yet rendered\n"
                 unless $alias_refs{ $n->{id} };
-            $text = "(map { \$_->\$* } \@$alias_refs{ $n->{id} })";
+            $text = $alias_refs{ $n->{id} } =~ /\Astale/ ? '\\(' . $self->_expr( $in[0] ) . ')'
+                  : "(map { \$_->\$* } \@$alias_refs{ $n->{id} })";
         }
         elsif ($op eq 'Copy') {
             # A NEW SCALAR of its input's value: a consumer that aliases its

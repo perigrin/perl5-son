@@ -196,8 +196,7 @@ refuses(q{sub set { $_[0] = "w" } my @a=(1,2); for my $c (1,0) { set($c ? $a[0] 
 refuses(q{my @a=(0); for my $c (1,0) { my $x = eval { $c ? ($a[0]=7) : die "no\n" }; print defined $x ? $x : "u", " $a[0]\n" }},
     qr/GAP: value-context ternary with a branch-guarded element store not yet lowered/,
     'a die arm inside eval');
-refuses(q{my @a = (0); for my $c (1,0) { my @r = ($c ? (($a[0]=1), 2) : 3); print "@r @a\n" }},
-    qr/GAP: a ternary with a multi-element list arm not yet lowered/,
+round_trips(q{my @a = (0); for my $c (1,0) { my @r = ($c ? (($a[0]=1), 2) : 3); print "@r @a\n" }},
     'a multi-element list arm');
 
 # A short-circuit whose arm stores an element is a guarded effect branch.

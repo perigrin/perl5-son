@@ -44,7 +44,6 @@ check( $_, 'refused' ) for
     'my @x = (1, 2); my $s = join ",", $x[0], do { unshift @x, 9; "d" }; print "$s\n";',
     'my @x = (1, 2); my @l = map { $_ } $x[0], do { unshift @x, 9; "d" }; print "@l\n";',
     'my @x = (1, 2); my @l = map { $_ } @x, do { push @x, 9; "d" }; print "@l\n";',
-    'my $x = [1]; my @l = map { $_ } @$x, do { push @$x, 9; "d" }; print "@l\n";',
     'my @x = (1, 2); my @o; for my $e ($x[0]) { unshift @x, 9; push @o, $e } print "@o\n";';
 # (a map over one array its body moves walks an AliasList, the scalars perl
 # pushed: lowered, which the deparser does not render -- chalk's
@@ -57,6 +56,7 @@ check( $_, 'refused' ) for
 }
 # (what moves no element it holds: lowered as before)
 check( $_, 'same' ) for
+    'my $x = [1]; my @l = map { $_ } @$x, do { push @$x, 9; "d" }; print "@l\n";',
     "my \@a = (1,2,3); $f print f(\$a[0], push \@a, 9), qq{\\n};",
     'my @a = (1,2,3); my @l = (@a, push @a, 9); print join(",", @l), "\n";',
     'my @a = (1,2,3); my @l = map { $_ } $a[0], do { push @a, 9; "d" }; print "@l\n";',

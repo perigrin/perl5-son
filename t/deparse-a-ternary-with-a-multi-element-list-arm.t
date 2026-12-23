@@ -144,8 +144,7 @@ for my $src (q{my @x = (1, 2, 3); for my $c (1, 0) { my $n = $c ? (@x, 9) : 1; p
 refuses(q{sub f { wantarray ? (7, 8) : [] } my @a = f(); print "@a\n";},
     qr/GAP: a ternary with a multi-element list arm not yet lowered/,
     'a list arm beside an allocating arm, in the caller\'s context');
-refuses(q{my @a = (0); for my $c (1, 0) { my @r = ($c ? (($a[0] = 1), 2) : 3); print "@r @a\n" }},
-    qr/GAP: a ternary with a multi-element list arm not yet lowered/,
+round_trips(q{my @a = (0); for my $c (1, 0) { my @r = ($c ? (($a[0] = 1), 2) : 3); print "@r @a\n" }},
     'a list arm that stores an element');
 
 # AN ARRAY ASSIGNED A LIST-VALUED TERNARY IS STILL AN ARRAY. Bound as the
@@ -222,18 +221,18 @@ for my $src (
     round_trips($src, "an element read copied: $src");
 }
 
-# A MATCH IN A LIST ARM is an effect (pos(), $1) and a read of its subject
-# at one point. Neither is pinned inside an arm, so it is refused there.
+# A /g MATCH IN A LIST ARM stores pos(), and a `$1` read after the ternary
+# names a match one arm made: both refused. Any other match is a value.
 # (A /g match is a store on the chain (U9), so its arm is an effect arm,
 # and in a scalar caller that is refused one check earlier, by its shape.)
 refuses(q{my $c = 1; my $s = "xax"; my $x = $c ? ($s =~ /x/g, 7) : 1; print $x, " ", pos($s) // 'u', "\n";},
     qr/GAP: a ternary with a multi-element list arm not yet lowered/, 'a /g match in a list arm, scalar caller');
+round_trips(q{sub k { 3 } my $c = 1; my @x = $c ? (k() =~ /3/, 7) : (); print "@x\n";}, 'a match in a list arm');
 for my $src (
     q{my $c = 1; my $s = "xax"; my @x = $c ? (scalar($s =~ /x/g), 7) : 1; print "@x ", pos($s) // "u", "\n";},
     q{my $c = 1; my $s = "xax"; my @x = $c ? (7, $s =~ /(x)/) : 1; print "@x $1\n";},
-    q{sub k { 3 } my $c = 1; my @x = $c ? (k() =~ /3/, 7) : (); print "@x\n";},
 ) {
-    refuses($src, qr/GAP: a regex match in a multi-element ternary arm is not yet lowered/,
+    refuses($src, qr/GAP: (?:a \/g match in a multi-element ternary arm is not yet lowered|capture \$1 )/,
         "a match in a list arm: $src");
 }
 
@@ -372,12 +371,11 @@ for my $src (
     round_trips($src, "a scalar field read in a list arm: $src");
 }
 
-# A CLASS FIELD'S WHOLE AGGREGATE in a list arm has no memory version, so it
-# is spelled after a later store to the field. Refused by name.
+# A CLASS FIELD'S WHOLE AGGREGATE in a list arm is copied where the arm reads it.
 for my $src (
     q{use feature "class"; no warnings; class P { field @f = (1); method m ($c) { push @f, 3; my @b = $c ? (@f, 2) : (3); push @f, 5; return "@b @f" } } print P->new->m(0), P->new->m(1), "\n";},
 ) {
-    refuses($src, qr/GAP: a class field read in a multi-element ternary arm/,
+    round_trips($src,
         "a field read in a list arm: $src");
 }
 # (A LIST ARM'S ITEMS ARE HANDED ON, read when join runs -- after a later

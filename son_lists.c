@@ -452,7 +452,7 @@ son_refuse_list_stored_later(pTHX_ CV *cv, const son_ops *ops, const son_ops *sk
     Safefree(end);
 }
 
-/* the places in items of the arrays only pushed onto (SON_REPORT), and a map's one array (SON_SNAP), onto moved */
+/* the places in items of the arrays the caller takes where they stand (SON_REPORT, SON_SNAP), onto moved */
 void
 son_refuse_moved_handed_on(pTHX_ CV *cv, const son_ops *items, int how, const son_stores *after, son_ops *moved)
 {
@@ -461,7 +461,7 @@ son_refuse_moved_handed_on(pTHX_ CV *cv, const son_ops *items, int how, const so
     for (i = 0; i < items->n; i++) {
         OP *p = son_strip_null(items->a[i]);
         const bool elem = IS_ELEM(p);
-        bool found, moves, grows = TRUE;
+        bool found, moves;
         son_place pl;
         if (!elem && !((how & SON_ARRAYS) && IS_ARRAY(p) && WANT(p) != OPf_WANT_SCALAR)) continue;
         if (SON_IS(p, OP_RV2AV) && SON_HAS_KIDS(p) && SON_IS(son_strip_null(SON_FIRST(p)), OP_CONST)) continue;
@@ -485,9 +485,8 @@ son_refuse_moved_handed_on(pTHX_ CV *cv, const son_ops *items, int how, const so
             all.n = n;
         }
         if (!all.n) goto next;
-        for (j = 0; j < all.n; j++) grows = grows && all.a[j].grows;
         moves = !found || son_conflict(aTHX_ &pl, all.a, all.n);
-        if (moves && !elem && (((how & SON_REPORT) && grows) || ((how & SON_SNAP) && items->n == 1))) son_push_op(aTHX_ moved, INT2PTR(OP *, i));
+        if (moves && !elem && (how & (SON_REPORT | SON_SNAP))) son_push_op(aTHX_ moved, INT2PTR(OP *, i));
         else if (moves)
             croak("GAP: %s is read when its consumer runs, after a later operand may move the container's elements (shift,"
                   " unshift, push, delete, a call) -- perl's alias is the scalar, not the index; not yet lowered\n",

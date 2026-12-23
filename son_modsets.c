@@ -23,6 +23,7 @@ static son_map *sites, *directs, *summaries, *reached, *under, *under_keep, *und
 #define EACH_KID(o, k)  for (k = SON_HAS_KIDS(o) ? SON_FIRST(o) : NULL; k; k = OpSIBLING(k))
 #define KEEP_OWN()      SvTRUE(GvSVn(keep_own))
 #define WITH_KEEP_OWN   ENTER; sv_setiv(save_scalar(keep_own), 1)
+#define WITHOUT_KEEP_OWN ENTER; sv_setiv(save_scalar(keep_own), 0)
 
 int
 son_name(pTHX_ SV *sv)
@@ -897,6 +898,7 @@ direct(pTHX_ CV *cv)
     if (d)
         return d;
     Newxz(d, 1, direct_t);
+    WITHOUT_KEEP_OWN;                    /* (kept for every caller, whichever asks first) */
     son_subtree_ops(aTHX_ son_root(aTHX_ cv), &ops);
     for (i = 0; i < ops.n; i++) {
         OP *o = ops.a[i];
@@ -927,6 +929,7 @@ direct(pTHX_ CV *cv)
         }
     }
     alias_loops(aTHX_ cv, &loops, &stored, &d->effects);
+    LEAVE;
     Safefree(ops.a);
     Safefree(loops.a);
     Safefree(stored.a);
