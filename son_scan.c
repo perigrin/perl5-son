@@ -80,7 +80,10 @@ son_loop_cycle(pTHX_ OP *start, bool all, son_ops *l)
                     Renew(head, heads, SSize_t);
                     Zero(head + was, heads - was, SSize_t);
                 }
-                if (edges + 1 >= cap) Renew(edge, cap *= 2, edge_t);
+                if (edges + 1 >= cap) {
+                    cap *= 2;
+                    Renew(edge, cap, edge_t);
+                }
                 edge[++edges] = (edge_t){ from, head[to] };       /* (from 1: 0 ends a list) */
                 head[to] = edges;
             }

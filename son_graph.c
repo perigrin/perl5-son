@@ -677,6 +677,26 @@ list_nodes(pTHX_ graph_t *g)
     return order;
 }
 
+/* the list kept while $SoN::IR::Graph::KEPT is on, or a new one */
+AV *
+son_graph_nodes(pTHX_ SV *graph)
+{
+    graph_t *g = (graph_t *)object_of(aTHX_ graph, &graph_vtbl, "graph");
+    SV *key;
+    HE *he;
+    AV *av;
+    if (!SvTRUE(VAR(kept))) return list_nodes(aTHX_ g);
+    key = sv_2mortal(newSVuv(PTR2UV(SvRV(graph))));
+    he = hv_fetch_ent((HV *)SvRV(VAR(kept)), key, 0, 0);
+    if (!he || !SvOK(HeVAL(he))) {
+        av = newAV();
+        av_push(av, newSVsv(graph));
+        av_push(av, newRV_inc((SV *)list_nodes(aTHX_ g)));
+        he = hv_store_ent((HV *)SvRV(VAR(kept)), key, newRV_noinc((SV *)av), 0);
+    }
+    return list_of(AvARRAY(list_of(HeVAL(he)))[1]);
+}
+
 #define GRAPH graph_t *g = (graph_t *)object_of(aTHX_ ST(0), &graph_vtbl, "graph")
 
 XS(xs_graph_new)
@@ -787,23 +807,9 @@ XS(xs_graph_ask)
         case G_SCHEDULE:
             r = sv_mortalcopy(g->schedule);
             break;
-        case G_NODES: {
-            SV *key;
-            if (!SvTRUE(VAR(kept))) {
-                r = sv_2mortal(newRV_inc((SV *)list_nodes(aTHX_ g)));
-                break;
-            }
-            key = sv_2mortal(newSVuv(PTR2UV(SvRV(self))));
-            he = hv_fetch_ent((HV *)SvRV(VAR(kept)), key, 0, 0);
-            if (!he || !SvOK(HeVAL(he))) {
-                av = newAV();
-                av_push(av, newSVsv(self));
-                av_push(av, newRV_inc((SV *)list_nodes(aTHX_ g)));
-                he = hv_store_ent((HV *)SvRV(VAR(kept)), key, newRV_noinc((SV *)av), 0);
-            }
-            r = sv_mortalcopy(AvARRAY(list_of(HeVAL(he)))[1]);
+        case G_NODES:
+            r = sv_2mortal(newRV_inc((SV *)son_graph_nodes(aTHX_ self)));
             break;
-        }
         case G_EDGES_CHANGED:
             edges_changed(aTHX_ self);
             XSRETURN_EMPTY;

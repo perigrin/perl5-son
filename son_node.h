@@ -271,6 +271,7 @@ SV  *son_metaclass(pTHX_ const son_node *n);          /* an EntryDef's */
 
 /* son_graph.c: SoN::IR::NodeFactory, SoN::IR::Graph */
 void son_graphs_boot(pTHX);
+AV  *son_graph_nodes(pTHX_ SV *graph);                /* its nodes in order, not the caller's */
 
 /* son_wire.c: SoN::Serialize::JSON */
 void son_wire_boot(pTHX);

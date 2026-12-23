@@ -137,4 +137,7 @@ bool son_readonly_unmarked(pTHX_ OP *o);
 /* the nodes, their stamps, factory and graphs */
 #include "son_node.h"
 
+/* son_types.c: B::SoN, the passes that type a graph's nodes */
+void son_types_boot(pTHX);
+
 #endif

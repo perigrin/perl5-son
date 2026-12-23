@@ -172,6 +172,7 @@ BOOT:
     son_graphs_boot(aTHX);
     son_wire_boot(aTHX);
     son_step_boot(aTHX);
+    son_types_boot(aTHX);
 
 PROTOTYPES: DISABLE
 

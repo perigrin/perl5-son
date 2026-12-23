@@ -654,6 +654,23 @@ sub deref_dies_of ( $sigil, $type, $strict ) {
     return ( $strict && grep { $t->is_subtype_of( SoN::IR::Stamp->new( type => $_ ) ) } qw(Str Boolean) ) ? 1 : 0;
 }
 
+# _facts($ir_op) -> ( what it yields, whether that is its operands' join, whether
+# every operand is wanted alike, the types wanted of them ): what operand_type
+# and result_for answer from, for the producer's C, which asks once an op
+# (what is declared later joins nothing, and no operand of it is wanted).
+sub _facts ($ir_op) {
+    my ( $result, $is_join ) = ref $ir_op eq 'ARRAY'
+        ? do {
+            my $name = $ir_op->[1];
+            ( ( $BUILTIN_SIGNATURES{$name} // ( exists $CORE{$name} ? { result => $CORE{$name} } : undef ) // $DECLARED{$name} // {} )->{result},
+                $BUILTIN_RESULT_IS_JOIN{$name} );
+        }
+        : ( _result_type($ir_op), _result_is_join($ir_op) );
+    my $every = !ref $ir_op && $NODE_OPERAND_TYPE{$ir_op};
+    my $sig   = ref $ir_op ? $BUILTIN_SIGNATURES{ $ir_op->[1] } : $SIGNATURES{$ir_op};
+    return ( $result, $is_join ? 1 : 0, $every ? ( 1, $every ) : ( 0, ( ( $sig // {} )->{operands} // [] )->@* ) );
+}
+
 # declare($name, \%signature) -- assert a signature for a function we do not
 # compile. Same row shape as a builtin: { operands => [...], result => '...' }.
 sub declare ($name, $sig) {

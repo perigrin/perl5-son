@@ -25,7 +25,9 @@ What parity needs:
 
 In C: `table[f()]` may read `table` before `f` moves it. Take the index first.
 `SvREFCNT_inc_simple_NN(f())` calls `f` twice: it counted one handle and
-stored another, freed one. Keep the value in a variable first.
+stored another, freed one. Keep the value in a variable first. (Met again in
+son_types.c: grep new C for `inc_simple.*\(aTHX` before a debugger.) `Renew` may
+ask its size twice too. Keep a glob, not its hash: `local %h` puts in another.
 
 `sv_bless` refuses a feature class's stash; `SvOBJECT_on` and `SvSTASH_set`
 do it. A `method` cannot read such an object, so every method of a class goes
@@ -42,6 +44,10 @@ under 10 times in the end; 5s a file was a guess. On that day, roughly:
 Earley.pm 190 times, all of Chalk's lib 335 times.
 
 Related: [[the-producer-owns-t1]]
+
+**Sample on a timer, not with NYTProf,** whose cost per call makes small subs look
+big: StackSim seemed next and was 2%. Compare CPU time with the previous build,
+run in turn: the machine was a third slower an hour later.
 
 **Look for a repeated scan before porting a small sub.** Rank by inclusive time,
 not only by a sub's own: two whole-program questions asked again for each file

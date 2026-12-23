@@ -1364,17 +1364,25 @@ sub _settled {
 # node; the one that takes a stamp back (_insert_type_coercions) empties it.
 my %UNTYPED;    # graph address => [ the types set in it when listed, nodes ]
 sub _untyped {
-    my ($graph) = @_;
+    my ( $graph, $kind ) = @_;
     my $at    = Scalar::Util::refaddr($graph);
     my $types = $TYPES_SET{$at} // 0;
     my $was   = $UNTYPED{$at};
-    return $was->[1]->@* if $was && $was->[0] == $types;
-    my $left = [ grep { my $s = $_->stamp; $s && $s->type eq 'Unknown' } ( $was ? $was->[1] : $graph->nodes )->@* ];
+    my $left  = $was && $was->[0] == $types
+        ? $was->[1]
+        : [ grep { my $s = $_->stamp; $s && $s->type eq 'Unknown' } ( $was ? $was->[1] : $graph->nodes )->@* ];
     $UNTYPED{$at} = [ $types, $left ];
-    return @$left;
+    return defined $kind ? grep { $_->isa("SoN::IR::Node::$kind") } @$left : @$left;
 }
 
 my %TYPED_OPERANDS;    # graph address => [ [ node, input, the type it wants ] ... ]
+
+# _forget_types() -- what is kept above of every graph, begun again.
+sub _forget_types {
+    %UNTYPED = %TYPED_OPERANDS = %TYPES_SET = %BEGUN = ();
+    return;
+}
+
 sub _resolve_deferred_stamps {
     my ( $graphs, $classes ) = @_;
 
@@ -1385,7 +1393,7 @@ sub _resolve_deferred_stamps {
     _readers_read_fields( $graphs, $classes );
 
     # (from here only _insert_type_coercions changes an edge)
-    %UNTYPED = %TYPED_OPERANDS = %TYPES_SET = %BEGUN = ();
+    _forget_types();
 
     # TO A FIXPOINT, because the passes FEED EACH OTHER and no hand-ordering
     # resolves that. Measured: backward inference types `$x` in
@@ -1791,8 +1799,7 @@ sub _stamp_field_reads {
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
-        for my $node ( _untyped($graph) ) {
-            next unless $node->isa('SoN::IR::Node::FieldAccess');
+        for my $node ( _untyped( $graph, 'FieldAccess' ) ) {
             next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
 
             my $cls = $classes->{ $node->field_stash // '' } or next;
@@ -2016,6 +2023,62 @@ sub _floor_param_fields {
     return $changed;
 }
 
+# _coercion_sites($graph) -> [ node, input, the type it has, the type wanted ]...
+sub _coercion_sites {
+    my ($graph) = @_;
+    my $operands = $TYPED_OPERANDS{ Scalar::Util::refaddr($graph) } //= do {
+        my @o;
+        for my $node ( $graph->nodes->@* ) {
+            my $n = ( $node->inputs // next )->@* or next;
+            my $key = B::SoN::TypeLibrary::type_key($node);
+            push @o, map { my $want = B::SoN::TypeLibrary::operand_type( $key, $_ ); defined $want ? [ $node, $_, $want ] : () } 0 .. $n - 1;
+        }
+        \@o;
+    };
+    my @sites;
+    for my $o (@$operands) {
+        my ( $node, $i, $want ) = @$o;
+        my $inputs = $node->inputs;
+        # PRINT'S FILEHANDLE IS A DESTINATION, NOT AN ARGUMENT.
+        # %NODE_OPERAND_TYPE says Print requires Str in "every
+        # position", which is true of everything it PRINTS and false of
+        # operand 0 when a handle is stacked there: `print STDERR "x"`
+        # writes "x" to stderr, it does not write "STDERR".
+        #
+        # This was invisible while the gv handler stamped a bareword
+        # handle Str -- the coercion predicate declines a Str operand,
+        # so a wrong rule and a wrongly-typed operand cancelled. Once
+        # the handle became an honest Glob the rule fired and
+        # Coerce(Glob->Str) took operand 0, displacing the handle.
+        next if $i == 0
+            && $node->operation eq 'Print'
+            && $node->can('has_filehandle')
+            && $node->has_filehandle;
+
+        my $operand = $inputs->[$i] or next;
+        next unless ref $operand && $operand->isa('SoN::IR::Value');
+
+        # An operand nothing typed cannot be tested. Leave it: the pass
+        # reads types, it does not invent them.
+        my $from = $operand->stamp ? $operand->stamp->type : 'Unknown';
+        next if $from eq 'Unknown';
+
+        # AND NEVER STACK ONE ON A COERCE. Its result is already the
+        # target type, so the predicate would decline anyway -- but
+        # saying so here keeps a second pass over the same graph from
+        # depending on that.
+        next if $operand->operation eq 'Coerce';
+
+        my $meet = SoN::IR::Stamp::meet(
+            SoN::IR::Stamp->new( type => $from ),
+            SoN::IR::Stamp->new( type => $want ),
+        );
+        next if $meet->type eq $from;
+        push @sites, [ $node, $i, $from, $want ];
+    }
+    return @sites;
+}
+
 # _insert_type_coercions(\%graphs) -- materialise a Coerce wherever an operand's
 # TYPE must change to satisfy the position it is used in.
 #
@@ -2059,65 +2122,20 @@ sub _insert_type_coercions {
         # caller's own `f(3)`, and the emitted f recursed without end.
         my $factory = SoN::IR::NodeFactory->new;
         # (which operands a type is wanted of: the same until an edge changes)
-        my $operands = $TYPED_OPERANDS{ Scalar::Util::refaddr($graph) } //= do {
-            my @o;
-            for my $node ( $graph->nodes->@* ) {
-                my $n = ( $node->inputs // next )->@* or next;
-                my $key = B::SoN::TypeLibrary::type_key($node);
-                push @o, map { my $want = B::SoN::TypeLibrary::operand_type( $key, $_ ); defined $want ? [ $node, $_, $want ] : () } 0 .. $n - 1;
-            }
-            \@o;
-        };
-        for my $o (@$operands) {
-            my ( $node, $i, $want ) = @$o;
+        for my $site ( _coercion_sites($graph) ) {
+            my ( $node, $i, $from, $want ) = @$site;
             my $inputs = $node->inputs;
-            # PRINT'S FILEHANDLE IS A DESTINATION, NOT AN ARGUMENT.
-            # %NODE_OPERAND_TYPE says Print requires Str in "every
-            # position", which is true of everything it PRINTS and false of
-            # operand 0 when a handle is stacked there: `print STDERR "x"`
-            # writes "x" to stderr, it does not write "STDERR".
-            #
-            # This was invisible while the gv handler stamped a bareword
-            # handle Str -- the coercion predicate declines a Str operand,
-            # so a wrong rule and a wrongly-typed operand cancelled. Once
-            # the handle became an honest Glob the rule fired and
-            # Coerce(Glob->Str) took operand 0, displacing the handle.
-            next if $i == 0
-                && $node->operation eq 'Print'
-                && $node->can('has_filehandle')
-                && $node->has_filehandle;
-
-            my $operand = $inputs->[$i] or next;
-            next unless ref $operand && $operand->isa('SoN::IR::Value');
-
-            # An operand nothing typed cannot be tested. Leave it: the pass
-            # reads types, it does not invent them.
-            my $from = $operand->stamp ? $operand->stamp->type : 'Unknown';
-            next if $from eq 'Unknown';
-
-            # AND NEVER STACK ONE ON A COERCE. Its result is already the
-            # target type, so the predicate would decline anyway -- but
-            # saying so here keeps a second pass over the same graph from
-            # depending on that.
-            next if $operand->operation eq 'Coerce';
-
-            my $meet = SoN::IR::Stamp::meet(
-                SoN::IR::Stamp->new( type => $from ),
-                SoN::IR::Stamp->new( type => $want ),
-            );
-            next if $meet->type eq $from;
-
             $inputs->[$i] = $factory->make(
                 'Coerce',
                 from_repr => $from,
                 to_repr   => $want,
-                inputs    => [$operand],
+                inputs    => [ $inputs->[$i] ],
                 stamp     => SoN::IR::Stamp->new( type => $want ),
             );
             $inserted++;
             $restamp{$gname}{ $node->id } = $node;
         }
-        if ( $restamp{$gname} ) { $graph->edges_changed; delete $TYPED_OPERANDS{ Scalar::Util::refaddr($graph) } }
+        if ( $restamp{$gname} ) { $graph->edges_changed }
     }
 
     # RE-DERIVE WHAT THE OLD OPERAND DECIDED. A node's stamp was computed while
@@ -2154,7 +2172,7 @@ sub _insert_type_coercions {
     # honest move is to remove the answer this pass invalidated and let the pass
     # that owns the question answer it again.
     my %stale_callee;    # callee graph name => 1
-    for my $cname ( sort keys $classes->%* ) {
+    for my $cname ( %touched ? sort keys $classes->%* : () ) {
         my $subs = $classes->{$cname}{subs} or next;
         for my $sname ( sort keys $subs->%* ) {
             my $rec = $subs->{$sname} or next;
@@ -2180,7 +2198,7 @@ sub _insert_type_coercions {
         }
     }
 
-    %UNTYPED = %BEGUN = () if $inserted;    # (stamps taken back and edges changed, above)
+    _forget_types() if $inserted;    # (stamps taken back and edges changed, above)
     return $inserted;
 }
 
@@ -2258,8 +2276,7 @@ sub _stamp_calls_from_callees {
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
-        for my $node ( _untyped($graph) ) {
-            next unless $node->isa('SoN::IR::Node::Call');
+        for my $node ( _untyped( $graph, 'Call' ) ) {
             # Already typed by the walk (a constructor knows it returns its
             # class): a caller that KNOWS still wins, as at the factory default.
             next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
@@ -2317,8 +2334,7 @@ sub _stamp_literal_subscripts {
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
         next if _settled( '_stamp_literal_subscripts', $graph );
-        for my $node ( _untyped($graph) ) {
-            next unless $node->isa('SoN::IR::Node::Subscript');
+        for my $node ( _untyped( $graph, 'Subscript' ) ) {
             next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
 
             my $type = _literal_element_type($node);
@@ -4771,5 +4787,7 @@ sub _initfield_param {
     my $pname = ( $sv && $$sv && $sv->can('PV') ) ? $sv->PV : undef;
     return ( 1, $pname );
 }
+
+SoN::XS::overlay(__PACKAGE__);
 
 1;
