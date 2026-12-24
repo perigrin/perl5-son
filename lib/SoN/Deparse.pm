@@ -7355,7 +7355,9 @@ class SoN::Deparse 0.01 {
             # BEFORE THE ANONYMOUS-CONTAINER REFUSAL: a demoted foreach iterator is
             # bound as `Assign(LexicalAccess x, Subscript(LIST, i))`, and that refusal
             # took the element VALUE for a store into the list.
-            $t = 1 if @in == 2 && ( $n->{stamp} // '' ) ne 'List'
+            # (`my (@l, $x) = ()` is two targets and no value: `targets` says so)
+            my $emptied = ( ( $n->{fields} // {} )->{targets} // 0 ) == @in && $t == @in;
+            $t = 1 if @in == 2 && !$emptied && ( $n->{stamp} // '' ) ne 'List'
                 && ( $t == 0 || $t == 2 );
             # A WHOLE ASSIGN INTO A NAMED AGGREGATE'S CONTAINER (B::SoN, for one a
             # reference or a tie can see): `@e = (...)`, the literal @e was
@@ -7488,7 +7490,7 @@ class SoN::Deparse 0.01 {
             die "GAP: an Assign (id $n->{id}) with no values is not yet"
               . " rendered -- its " . scalar(@in) . " inputs all read as"
               . " targets\n"
-                unless @rhs;
+                unless @rhs || $emptied && @lhs > 1;
             # `my` DECLARES A SLOT; AN ELEMENT STORE WRITES ONE. The producer
             # does not record declaration separately from binding, so a write
             # to a pad slot is taken as its declaration -- but an element
