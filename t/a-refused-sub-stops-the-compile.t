@@ -30,6 +30,21 @@ is $wire, '', 'a followed module\'s sub nothing calls: no wire';
 isnt $exit, 0, 'a failing exit';
 like $err, qr/Mod::never: GAP: /, 'named';
 
+# WHAT IS NO NAMED SUB stops it too: the main program, a phase block, a body a
+# sort or an anonymous sub names, an assignment to a glob.
+for my $case (
+    [ 'the main program',  q{sub g { local $_ = 7; "$_[1]" } my $M = "g"; for (1) { print main->$M($_) }}, qr/main::__PROGRAM__: GAP: / ],
+    [ 'a BEGIN block',     "BEGIN { our \$y = do $EVAL } print 1;",            qr/a BEGIN block: GAP: / ],
+    [ 'an anonymous sub',  "my \$f = sub $EVAL; print \$f->();",               qr/__ANON__\S*: GAP: / ],
+    [ 'a glob assigned',   'my $n = shift; my $r = shift; *{"main::$n"} = $r; print 1;', qr/skipped \S+: GAP: / ],
+) {
+    my ( $name, $src, $named ) = @$case;
+    my ( $wire, $exit, $err ) = compile($src);
+    is $wire, '', "$name: no wire";
+    isnt $exit, 0, "$name: a failing exit";
+    like $err, $named, "$name: named";
+}
+
 ( $wire, $exit, $err ) = compile(q{sub f { return 2 } print f(), "\n";});
 is $exit, 0, 'nothing refused: a wire';
 like $wire, qr/"methods"/, 'written';

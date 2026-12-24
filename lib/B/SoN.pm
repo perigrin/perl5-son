@@ -867,7 +867,7 @@ sub _phase_blocks {
             push @blocks, map { $file_block->($_) } ( delete $files->{$$cv} // [] )->@*;
             my $graph = eval { SoN::FromOptree->translate( $cv->object_2svref ) };
             if ( !$graph ) {
-                warn "B::SoN: skipped a $phase block: $@";
+                _warn_skipped( "a $phase block", $@ );
                 next;
             }
             # THE PACKAGE IT RAN IN: a `use` imports into it, and `use
@@ -1031,16 +1031,7 @@ sub _discover_and_translate {
             $graphs{'main::__PROGRAM__'} = SoN::FromOptree->translate_root();
         }
         catch ($e) {
-            # Same discipline as _walk_package: a GAP refusal is the
-            # translator speaking (surface it loudly); a non-GAP exception is
-            # an internal producer bug and must not be silently swallowed.
-            if ($e =~ /^GAP:/) {
-                warn "B::SoN: skipped main::__PROGRAM__: $e";
-            }
-            else {
-                warn "B::SoN: INTERNAL ERROR translating main::__PROGRAM__ (masked as "
-                   . "a silent skip -- fix or convert to a clean GAP): $e";
-            }
+            _warn_skipped( 'main::__PROGRAM__', $e );
         }
     }
 
@@ -1111,17 +1102,8 @@ sub _discover_and_translate {
                           $SoN::FromOptree::SORT_BODIES{$anon_name} );
             }
             catch ($e) {
-                # Same discipline as every other body: a GAP is the translator
-                # speaking, anything else is an internal bug. Either way the
-                # entry must not be left half-present -- a named-but-absent
-                # methods key is a dangling reference for the consumer.
                 delete $graphs{$anon_name};
-                if ($e =~ /^GAP:/) { warn "B::SoN: skipped $anon_name: $e" }
-                else {
-                    warn "B::SoN: INTERNAL ERROR translating $anon_name "
-                       . "(masked as a silent skip -- fix or convert to a "
-                       . "clean GAP): $e";
-                }
+                _warn_skipped( $anon_name, $e );
             }
         }
     }
@@ -1258,13 +1240,12 @@ sub _resolve_glob_slots {
         next unless @unresolved;
         delete $graphs->{$gname};
         my ( $sym, $why ) = $unresolved[0]->@*;
-        warn "B::SoN: skipped $gname: GAP: assigning to a glob (*$sym) "
+        _warn_skipped( $gname, "GAP: assigning to a glob (*$sym) "
            . ( $why eq 'every slot'
                ? "aliases every slot -- scalar, array, hash and code at once"
                  . " -- which no single typed binding expresses"
                : "is not yet lowered -- which slot it aliases is not known"
-                 . " until runtime, and perl itself defers the choice" )
-           . "\n";
+                 . " until runtime, and perl itself defers the choice" ) );
     }
     return;
 }
@@ -1304,10 +1285,10 @@ sub _refuse_orphan_anon_bodies {
         my ($encl) = $anon =~ /\A(.*?)::__ANON__:/;
         next unless defined $encl && exists $graphs->{$encl};
         delete $graphs->{$encl};
-        warn "B::SoN: skipped $encl: GAP: an anonymous sub whose value is"
+        _warn_skipped( $encl, "GAP: an anonymous sub whose value is"
            . " neither called nor bound where the wire can name it"
            . " ($anon) is not yet lowered -- its body would ship with"
-           . " nothing pointing at it\n";
+           . " nothing pointing at it" );
     }
     return;
 }
@@ -3275,13 +3256,7 @@ sub _translate_class_subs {
                          $graphs->{$full_name} );
         }
         catch ($e) {
-            if ( $e =~ /^GAP:/ ) {
-                _warn_skipped( $full_name, $e );
-            }
-            else {
-                warn "B::SoN: INTERNAL ERROR translating $full_name (masked as "
-                   . "a silent skip -- fix or convert to a clean GAP): $e";
-            }
+            _warn_skipped( $full_name, $e );
         }
     }
     return;
@@ -3341,10 +3316,7 @@ sub _translate_class_methods {
             # half, which is the wrong way round: an unexpected failure is the
             # one nobody is looking for. Both are reported; the message says
             # which kind it is.
-            warn $e =~ /^GAP:/
-                ? "B::SoN: skipped $full_name: $e"
-                : "B::SoN: INTERNAL ERROR translating $full_name (not a GAP "
-                . "refusal -- the method is missing from the wire): $e";
+            _warn_skipped( $full_name, $e );
         }
     }
     return;
@@ -3499,13 +3471,7 @@ sub _walk_package {
             # on it LOUDLY with a distinct prefix so it is not lost. Discovery
             # noise (a builtin/XS optree with no chance of lowering) also lands
             # here, so this is a warn, not a die.
-            if ($e =~ /^GAP:/) {
-                _warn_skipped( $full_name, $e );
-            }
-            else {
-                warn "B::SoN: INTERNAL ERROR translating $full_name (masked as "
-                   . "a silent skip -- fix or convert to a clean GAP): $e";
-            }
+            _warn_skipped( $full_name, $e );
         }
     }
 
@@ -3591,12 +3557,14 @@ sub _stash_is_other_file {
     return exists $INC{$pm} ? 1 : 0;
 }
 
-# _warn_skipped($name, $gap) -- say a sub was refused, the program's or a
-# followed module's, called or not: the compile dies once all are named.
+# _warn_skipped($name, $error) -- say a sub, the main program or a phase block
+# was refused, the program's or a followed module's, called or not: the compile
+# dies once all are named.
 sub _warn_skipped {
     my ( $name, $e ) = @_;
     chomp( $REFUSED{$name} = $e );
-    warn "B::SoN: skipped $name: $REFUSED{$name}\n";
+    # (not a GAP: a bug in us, said to be one)
+    warn 'B::SoN: ', ( $e =~ /\AGAP:/ ? "skipped $name" : "INTERNAL ERROR translating $name" ), ": $REFUSED{$name}\n";
 }
 
 # _stash_is_followed($name, $stash) -- did this package come from a followed

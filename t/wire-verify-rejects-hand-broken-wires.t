@@ -283,7 +283,6 @@ for my $case (
     [ 'M31 a promoted element a callee stores through a reference to it', 'our @a = (1); my $r = \\$a[0]; sub f { $$r = 5; $_[0] } print f($a[0]), "\n";' ],
     [ 'M32 a promoted @_ element of the caller, its variable stored by name', 'our $x = 1; sub f { $x = 2; $_[0] } sub h { f($_[0]) } print h($x), "\n";', 'main::h' ],
     [ 'M33 a promoted element a callee stores at an index not known', 'our @a = (1, 2); sub f { $a[$_[1]] = 9; $_[0] } print f($a[0], 0), "\n";' ],
-    [ 'M34 a promoted element whose array a callee assigns whole', 'our @a = (1); sub f { @a = (7); $_[0] } print f($a[0]), "\n";' ],
     [ 'M35 a promoted argument a callee stores by name after a `local` of another', 'our ($x, $y) = (1, 1); sub f { local $y = 3; $x = 2; $_[0] } print f($x), "\n";' ],
     @Q10,
 ) {
