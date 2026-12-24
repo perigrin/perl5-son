@@ -22,10 +22,9 @@ for ( keys %mod ) { open my $o, '>', "$chalk/lib/$_" or die $!; print $o $mod{$_
 local $ENV{SON_WIRE_TIMEOUT} = 5;
 # The compiles go through the fork server (SoN::WireBatch): with the built XS
 # (SON_XS) and without it, where every job is -MO's.
-for my $xs ( -e 'blib/arch/auto/SoN/SoN.so' ? ('blib/arch') : (), undef ) {
-    my $with = defined $xs ? 'SON_XS' : 'no SON_XS';
+for my $xs ( 'blib/arch', '' ) {
+    my $with = length $xs ? 'SON_XS' : 'SON_XS empty';
     local $ENV{SON_XS} = $xs;
-    delete $ENV{SON_XS} unless defined $xs;
     my $wires = tempdir( CLEANUP => 1 );
     my $out = qx($^X tools/wire-verify.pl --tsv --chalk '$chalk' --wires '$wires' 2>&1);
     like $out, qr/^chalk\t#dropped\t2$/m, "$with: two wires dropped";

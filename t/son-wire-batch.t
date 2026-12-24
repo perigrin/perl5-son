@@ -1,5 +1,5 @@
 # ABOUTME: SoN::WireBatch compiles many files through tools/son-fork-server.pl and says each one's
-# ABOUTME: status; the wires are -MO's, with the built XS (SON_XS) or without it.
+# ABOUTME: status; the wires are -MO's, with the built XS (found unasked) or, by SON_XS='', without it.
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
@@ -31,10 +31,9 @@ sub mo ( $file, $cwd = undef ) {
     return scalar qx($cd$^X -I$root/lib $lib -MO=-q,SoN,$opts '$file' 2>/dev/null);
 }
 
-for my $xs ( -e "$root/blib/arch/auto/SoN/SoN.so" ? ("$root/blib/arch") : (), undef ) {
-    my $with = defined $xs ? 'with the built XS' : 'without SON_XS (every job is -MO)';
+for my $xs ( "$root/blib/arch", '' ) {
+    my $with = length $xs ? 'with the built XS' : 'SON_XS empty (every job is -MO)';
     local $ENV{SON_XS} = $xs;
-    delete $ENV{SON_XS} unless defined $xs;
     my $b = SoN::WireBatch->new( opts => $opts, jobs => 2, stderr => 1 );
     my @jobs = ( ( map { [ $_, "$_.$with.json" ] } @files, $bad ), [ 'lib/User.pm', "$dir/user.$with.json", "$dir/co", 'lib' ] );
     my $st = $b->compile(@jobs);
@@ -44,6 +43,28 @@ for my $xs ( -e "$root/blib/arch/auto/SoN/SoN.so" ? ("$root/blib/arch") : (), un
     ok slurp("$dir/user.$with.json") eq mo( 'lib/User.pm', "$dir/co" ), "$with: a module compiled in its checkout is -MO's";
     isnt $st->{"$bad.$with.json"}, 0, "$with: a file perl rejects has a non-zero status";
     like slurp("$bad.$with.json.err"), qr/syntax error/, "$with: and its stderr is kept";
+}
+
+# THE FAST WAY IS THE DEFAULT, and never silently the slow one: a B::SoN with
+# no built XS, or one older than its C, says so. (Every audit probe loaded
+# B::SoN again, 0.35s of its 0.55s, wherever SON_XS was not set.)
+{
+    delete local $ENV{SON_XS};
+    is SoN::WireBatch::xs_dir(), Cwd::abs_path("$root/blib/arch"), 'SON_XS not set: the built XS beside B::SoN';
+    my $tree = tempdir( CLEANUP => 1 );
+    mkdir "$tree/$_" for qw(lib lib/SoN tools);
+    system( 'cp', "$root/lib/SoN/WireBatch.pm", "$tree/lib/SoN/" );
+    system( 'cp', "$root/tools/son-fork-server.pl", "$tree/tools/" );
+    my $say = write_file( 'say.pl', "use SoN::WireBatch;\nprint eval { SoN::WireBatch::xs_dir() } // \$@;\n" );
+    my $ask = sub ($lib) { scalar qx($^X -I'$tree/$lib' '$say' 2>&1) };
+    like $ask->('lib'), qr/no built XS.*perl Makefile\.PL && make/, 'none built: refused, saying what to run';
+    system( 'mkdir', '-p', "$tree/blib/arch/auto/SoN", "$tree/blib/lib/SoN" );
+    system( 'cp', "$tree/lib/SoN/WireBatch.pm", "$tree/blib/lib/SoN/" );
+    system( 'touch', '-d', '2 minutes ago', "$tree/son_a.c" );
+    system( 'touch', '-d', '1 minute ago', "$tree/blib/arch/auto/SoN/SoN.so" );
+    is $ask->($_), Cwd::abs_path("$tree/blib/arch"), "found from $_" for 'lib', 'blib/lib';
+    system( 'touch', "$tree/son_a.c" );
+    like $ask->('lib'), qr/older than son_a\.c.*make/, 'older than its C: refused';
 }
 
 is SoN::WireBatch->new( opts => $opts )->compile(), {}, 'no jobs: nothing to do';

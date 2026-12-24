@@ -6,9 +6,9 @@ use experimental 'class';
 # WHY. Loading perl and B::SoN is ~186 ms of a ~250 ms probe compile; the
 # server loads it once and forks per file (docs/memory/
 # a-fork-server-unit-is-not-the-main-program.md). The server needs the built
-# XS (SoN::ForkServer in FieldInfo.xs): SON_XS names the directory it is in
-# (blib/arch; tools/gates.sh builds one). Without it every job is -MO's, as
-# before, only run from here.
+# XS (SoN::ForkServer in FieldInfo.xs): blib/arch beside B::SoN, or the
+# directory SON_XS names (tools/gates.sh builds one). None built, or one older
+# than its C, is an error. SON_XS='' asks for the slow way: every job is -MO's.
 #
 #   my $st = SoN::WireBatch->new( opts => 'json,not_package=SoN', jobs => 4,
 #       timeout => 900, stderr => 1 )->compile( [FILE, OUT, CWD, DIR...], ... );
@@ -40,7 +40,9 @@ class SoN::WireBatch {
     use JSON::PP ();
 
     my $LIB    = __FILE__ =~ s{/SoN/WireBatch\.pm\z}{}r;
-    my $SERVER = "$LIB/../tools/son-fork-server.pl";
+    my ($ROOT) = grep { -e "$_/tools/son-fork-server.pl" } "$LIB/..", "$LIB/../..";    # (lib, or blib/lib)
+    $ROOT //= "$LIB/..";
+    my $SERVER = "$ROOT/tools/son-fork-server.pl";
     my $JSON   = JSON::PP->new->canonical->utf8;
 
     field $opts    :param;
@@ -51,6 +53,18 @@ class SoN::WireBatch {
     field $modules :param = [];    # -M modules, loaded before B::SoN
     field $done    :param = undef; # called (OUT, status) as each job ends
     field $share   :param = undef; # a wire cache shared by every batch given it
+
+    # xs_dir() -> the built XS's directory, or undef where SON_XS is empty.
+    sub xs_dir () {
+        return length $ENV{SON_XS} ? $ENV{SON_XS} : undef if defined $ENV{SON_XS};
+        my $so    = "$ROOT/blib/arch/auto/SoN/SoN.so";
+        my $build = "(cd $ROOT; perl Makefile.PL && make), or SON_XS='' for the slow way, B::SoN loaded for every file\n";
+        die "SoN::WireBatch: no built XS at $so: $build" unless -e $so;
+        for my $c ( glob "$ROOT/*.{c,h,xs}" ) {
+            die "SoN::WireBatch: $so is older than " . ( $c =~ s{.*/}{}r ) . ": $build" if ( stat $c )[9] > ( stat $so )[9];
+        }
+        return Cwd::abs_path("$ROOT/blib/arch");
+    }
 
     my $producer;    # (B::SoN's content: one digest per process)
     sub producer_id () {
@@ -63,7 +77,7 @@ class SoN::WireBatch {
                 else         { push @f, $p }
             };
             $walk->($LIB);
-            push @f, $SERVER, ( $ENV{SON_XS} ? "$ENV{SON_XS}/auto/SoN/SoN.so" : () ), $^X;
+            push @f, $SERVER, map( { "$_/auto/SoN/SoN.so" } xs_dir() // () ), $^X;
             for my $f (@f) { $d->add( "$f\0", -e $f ? () : 'missing' ); $d->addfile( $f, 'b' ) if -f $f }
             $d->add("$^V");
             $d->hexdigest;
@@ -84,7 +98,7 @@ class SoN::WireBatch {
         my $bytes = Digest::SHA->new(256)->addfile($fh)->hexdigest;
         return Digest::SHA::sha256_hex( $JSON->encode( {
             producer => producer_id(), opts => $opts, modules => $modules,
-            inc => [ $ENV{SON_XS} // (), $LIB, @$inc, @extra ], dir => $dir, file => $file, bytes => $bytes, env => share_env() } ) );
+            inc => [ xs_dir() // (), $LIB, @$inc, @extra ], dir => $dir, file => $file, bytes => $bytes, env => share_env() } ) );
     }
 
     method compile (@todo) {
@@ -116,7 +130,7 @@ class SoN::WireBatch {
         close $list;
         my $err = $stderr || defined $share;
         my @cmd = ( $^X, $SERVER, '--jobs', $jobs, ( $timeout ? ( '--timeout', $timeout ) : () ),
-            ( $err ? '--stderr' : () ), map( { ( '-I', $_ ) } $ENV{SON_XS} // (), $LIB, @$inc ), map( { ( '-M', $_ ) } @$modules ), $opts );
+            ( $err ? '--stderr' : () ), map( { ( '-I', $_ ) } xs_dir() // (), $LIB, @$inc ), map( { ( '-M', $_ ) } @$modules ), $opts );
         delete local $ENV{PERL5LIB} if defined $share;
         # 4 GB a compile, as every -MO compile of the gates had: a producer
         # that balloons is a missing wire, not a stalled machine.
