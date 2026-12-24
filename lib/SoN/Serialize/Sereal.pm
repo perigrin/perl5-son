@@ -1,15 +1,14 @@
 # ABOUTME: Serialize SoN::IR::Graph instances (built by B::SoN's FromOptree)
-# ABOUTME: to the B::SoN wire JSON format. Provides to_json(\%named_graphs).
+# ABOUTME: to the B::SoN wire, a Sereal document. Provides to_sereal(\%named_graphs).
 
-package SoN::Serialize::JSON;
+package SoN::Serialize::Sereal;
 
 use v5.42.0;
 use utf8;
 use Exporter 'import';
 
-our @EXPORT_OK = qw(to_json);
+our @EXPORT_OK = qw(to_sereal);
 
-use JSON::PP ();
 # (loaded with B::SoN, before the program: a program may leave the modules
 # an encoder needs, such as Carp, unusable by the time it has compiled)
 use Sereal::Encoder ();
@@ -100,17 +99,17 @@ sub _extract_fields ($node, $id_remap) {
                 ? ( want => $node->want )
                 : () ),
             # `&name;`: the call hands on the caller's @_.
-            ( $node->shares_args ? ( shares_args => JSON::PP::true ) : () ),
+            ( $node->shares_args ? ( shares_args => !!1 ) : () ),
             # A call that runs an eval string's compiled body.
-            ( $node->string_eval ? ( string_eval => JSON::PP::true ) : () ),
+            ( $node->string_eval ? ( string_eval => !!1 ) : () ),
             # The eval whose body the call is in (see Unwind's).
             ( defined $node->eval_id ? ( eval_id => $node->eval_id ) : () ),
             # A call's site: what `caller` answers in the callee, and what
             # perl's message names where no class answers a method.
             ( defined $node->line ? ( file => $node->file, line => $node->line ) : () ),
             ( defined $node->site_package ? ( package => $node->site_package ) : () ),
-            ( $node->external ? ( external => JSON::PP::true ) : () ),
-            ( $node->xs ? ( xs => JSON::PP::true ) : () ),
+            ( $node->external ? ( external => !!1 ) : () ),
+            ( $node->xs ? ( xs => !!1 ) : () ),
             # The statically-known class for a method dispatch (Class->new).
             ( defined $node->class_name
                 ? ( class_name => $node->class_name )
@@ -123,10 +122,10 @@ sub _extract_fields ($node, $id_remap) {
     }
     # `\(@a)` -- a reference to each element, a List -- rather than `\@a`.
     if ($op eq 'Ref') {
-        my %f = ( ($node->each ? (each => JSON::PP::true) : ()),
-                  ($node->fresh_each_pass ? (fresh_each_pass => JSON::PP::true) : ()),
+        my %f = ( ($node->each ? (each => !!1) : ()),
+                  ($node->fresh_each_pass ? (fresh_each_pass => !!1) : ()),
                   ( defined $node->lvalue ? ( lvalue => $node->lvalue ) : () ),
-                  ($node->anon ? (anon => JSON::PP::true) : ()),
+                  ($node->anon ? (anon => !!1) : ()),
                   # One that may die names its statement (Unwind's two fields).
                   ( defined $node->line ? ( file => $node->file, line => $node->line ) : () ) );
         return %f ? \%f : undef;
@@ -135,7 +134,7 @@ sub _extract_fields ($node, $id_remap) {
     # 'numeric' (& | ^ ~) or 'string' (&. |. ^. ~.). Absent for the dual
     # operator, which decides from its operands at runtime.
     if ($op =~ /\A(?:BitAnd|BitOr|BitXor|Complement)\z/) {
-        my %f = ( ( defined $node->flavor ? ( flavor => $node->flavor ) : () ), ( $node->integer ? ( integer => JSON::PP::true ) : () ) );
+        my %f = ( ( defined $node->flavor ? ( flavor => $node->flavor ) : () ), ( $node->integer ? ( integer => !!1 ) : () ) );
         return %f ? \%f : undef;
     }
     # A PAD-BOUND AGGREGATE CARRIES THE NAME IT WAS BOUND TO, so a consumer can
@@ -148,7 +147,7 @@ sub _extract_fields ($node, $id_remap) {
         return {
             ( defined $node->sigil  ? ( sigil  => $node->sigil )  : () ),
             ( defined $node->symbol ? ( symbol => $node->symbol ) : () ),
-            ( $node->rebinds ? ( rebinds => JSON::PP::true ) : () ),
+            ( $node->rebinds ? ( rebinds => !!1 ) : () ),
         };
     }
 
@@ -172,11 +171,11 @@ sub _extract_fields ($node, $id_remap) {
             ( defined $node->cell_name ? ( cell_name => $node->cell_name ) : () ),
             # WHETHER ANY CLOSURE OVER THIS CELL WRITES IT. False lets a
             # consumer skip the cell and pass the value directly; true means
-            # the indirection is load-bearing. JSON::PP booleans so the
+            # the indirection is load-bearing. Booleans so the
             # consumer reads true/false rather than 1/"".
             captured_written =>
-                ( $node->captured_written ? JSON::PP::true : JSON::PP::false ),
-            ( $node->fresh_each_pass ? ( fresh_each_pass => JSON::PP::true ) : () ),
+                ( $node->captured_written ? !!1 : !!0 ),
+            ( $node->fresh_each_pass ? ( fresh_each_pass => !!1 ) : () ),
         };
     }
     if ($op eq 'CellParam') {
@@ -216,12 +215,12 @@ sub _extract_fields ($node, $id_remap) {
         return {
             region => $id_remap->{ $node->region->id },
             (@pred_ids ? (predecessors => \@pred_ids) : ()),
-            ($node->memory ? (memory => JSON::PP::true()) : ()),
+            ($node->memory ? (memory => !!1) : ()),
             # THE MEMORY WHERE A SUB'S EXITS MERGE (wire v2): only its Return
             # names it, and v1 has no place for it. Said, so a reader of v1
             # (SoN::Wire::as_v1) can leave it out: on the wire it is shaped
             # like a merge's memory Phi a Return names, which v1 keeps.
-            ($node->v2_only ? (exits => JSON::PP::true()) : ()),
+            ($node->v2_only ? (exits => !!1) : ()),
         };
     }
     if ($op eq 'Proj') {
@@ -230,17 +229,17 @@ sub _extract_fields ($node, $id_remap) {
     if ($op eq 'Assign') {
         my %f = (
             # A BINDING RECORD, not a store (wire v2): as B::SoN built it.
-            ( $node->record ? ( record => JSON::PP::true ) : () ),
-            ( $node->if_changed ? ( if_changed => JSON::PP::true ) : () ),
+            ( $node->record ? ( record => !!1 ) : () ),
+            ( $node->if_changed ? ( if_changed => !!1 ) : () ),
             ( defined $node->targets ? ( targets => 0 + $node->targets ) : () ),
-            ( $node->local ? ( local => JSON::PP::true ) : () ),
+            ( $node->local ? ( local => !!1 ) : () ),
         );
         return %f ? \%f : undef;
     }
     if ($op eq 'Return') {
         my %f = (
-            ( $node->implicit  ? ( implicit  => JSON::PP::true ) : () ),
-            ( $node->valueless ? ( valueless => JSON::PP::true ) : () ),
+            ( $node->implicit  ? ( implicit  => !!1 ) : () ),
+            ( $node->valueless ? ( valueless => !!1 ) : () ),
         );
         return %f ? \%f : undef;
     }
@@ -296,7 +295,7 @@ sub _extract_fields ($node, $id_remap) {
     # the wire.
     if ($op eq 'EntryWrite') {
         return undef unless $node->binds || $node->local;
-        return { ( $node->binds ? ( binds => JSON::PP::true ) : () ), ( $node->local ? ( local => JSON::PP::true ) : () ) };
+        return { ( $node->binds ? ( binds => !!1 ) : () ), ( $node->local ? ( local => !!1 ) : () ) };
     }
     # WHEN THE LOOP'S BOUND IS EVALUATED -- see SoN::IR::Node::Loop. Emitted
     # only for the 'entry' form, so a consumer that does not know the field
@@ -321,8 +320,8 @@ sub _extract_fields ($node, $id_remap) {
         return { op => $node->op };
     }
     if ($op eq 'PostfixDeref') {
-        return { sigil => $node->sigil, ($node->copy ? (copy => 1) : ()), ($node->place ? (place => JSON::PP::true) : ()),
-            ( defined $node->line ? ( eval_id => $node->eval_id, file => $node->file, line => $node->line, strict => ( $node->strict ? JSON::PP::true : JSON::PP::false ), package => $node->package ) : () ) };
+        return { sigil => $node->sigil, ($node->copy ? (copy => 1) : ()), ($node->place ? (place => !!1) : ()),
+            ( defined $node->line ? ( eval_id => $node->eval_id, file => $node->file, line => $node->line, strict => ( $node->strict ? !!1 : !!0 ), package => $node->package ) : () ) };
     }
     # A MATCH WITH CODE BLOCKS names their bodies, in pattern order; emitted
     # only then, so every other match's wire is unchanged.
@@ -340,11 +339,11 @@ sub _extract_fields ($node, $id_remap) {
     # A Print states whether its operand 0 is an explicit filehandle. Emitted
     # only when true, so a plain print's node is byte-identical to before.
     if ($op eq 'Print') {
-        return $node->has_filehandle ? { has_filehandle => JSON::PP::true } : undef;
+        return $node->has_filehandle ? { has_filehandle => !!1 } : undef;
     }
     # A Count the producer synthesized says so; emitted only when true.
     if ($op eq 'Count') {
-        return $node->presence_test ? { presence_test => JSON::PP::true } : undef;
+        return $node->presence_test ? { presence_test => !!1 } : undef;
     }
     if ($op eq 'RegexSubst') {
         return {
@@ -354,7 +353,7 @@ sub _extract_fields ($node, $id_remap) {
             # Emitted only when true, so a literal-pattern node's wire is
             # byte-identical to before. Same rule as Print's has_filehandle.
             ($node->pattern_is_input
-                ? (pattern_is_input => JSON::PP::true) : ()),
+                ? (pattern_is_input => !!1) : ()),
             (defined $node->replacement_body
                 ? (replacement_body => $node->replacement_body) : ()),
         };
@@ -365,7 +364,7 @@ sub _extract_fields ($node, $id_remap) {
     # when set, so every other Region's wire is unchanged.
     # A die names the block eval that lexically holds it; emitted only then.
     # `use integer` arithmetic says so.
-    my @integer = $node->can('integer') && $node->integer ? ( integer => JSON::PP::true ) : ();
+    my @integer = $node->can('integer') && $node->integer ? ( integer => !!1 ) : ();
     if (( $op eq 'Divide' || $op eq 'Modulo' ) && defined $node->line) {
         return { ( defined $node->eval_id ? ( eval_id => $node->eval_id ) : () ),
                  file => $node->file, line => $node->line, @integer };
@@ -375,13 +374,13 @@ sub _extract_fields ($node, $id_remap) {
         my %f = (
             ( defined $node->eval_id ? ( eval_id => $node->eval_id ) : () ),
             ( defined $node->line ? ( file => $node->file, line => $node->line ) : () ),
-            ( $node->rethrow ? ( rethrow => JSON::PP::true ) : () ),
+            ( $node->rethrow ? ( rethrow => !!1 ) : () ),
             ( defined $node->leave ? ( leave => $node->leave, label => $node->label ) : () ),
         );
         return %f ? \%f : undef;
     }
     if ($op eq 'Region' && $node->catch) {
-        return { catch => JSON::PP::true, ( defined $node->eval_id ? ( eval_id => $node->eval_id ) : () ) };
+        return { catch => !!1, ( defined $node->eval_id ? ( eval_id => $node->eval_id ) : () ) };
     }
     if ($op eq 'Region') {
         my $entry = $node->can('eval_entry') ? $node->eval_entry : undef;
@@ -394,7 +393,7 @@ sub _extract_fields ($node, $id_remap) {
                  # A list- or runtime-context eval: how its value binds.
                  ( defined $node->eval_want
                      ? ( eval_want => $node->eval_want ) : () ),
-                 ( $node->eval_may_die ? ( eval_may_die => JSON::PP::true ) : () ),
+                 ( $node->eval_may_die ? ( eval_may_die => !!1 ) : () ),
                  ( defined $node->eval_id ? ( eval_id => $node->eval_id ) : () ) };
     }
     # tr///'s character sets and flags. `d` is not recoverable from an empty
@@ -479,7 +478,7 @@ sub _extract_fields ($node, $id_remap) {
 
 # -----------------------------------------------------------------------
 # This is the cross-repo walk-order contract; the corpus gate enforces it.
-# This function is a deliberate DUPLICATE of chalk-side IR Serialize JSON
+# This function is a deliberate DUPLICATE of chalk-side IR loader
 # copy (the repos are divorced); the gate keeps them honest.
 #
 # _all_nodes_topo($graph_or_nodes) — return all nodes in topological order.
@@ -715,9 +714,9 @@ sub _serialize_graph ($graph) {
         my $fields = _extract_fields($node, \%id_remap);
         # A PLACE: storage an alias is bound to (aliases-as-places).
         if ( $node isa SoN::IR::Node::Access && $node->place ) {
-            $fields = { ( $fields // {} )->%*, place => JSON::PP::true,
-                ( $node->vivify ? ( vivify => JSON::PP::true ) : () ),
-                ( $node isa SoN::IR::Node::LexicalAccess && $node->fresh_each_pass ? ( fresh_each_pass => JSON::PP::true ) : () ) };
+            $fields = { ( $fields // {} )->%*, place => !!1,
+                ( $node->vivify ? ( vivify => !!1 ) : () ),
+                ( $node isa SoN::IR::Node::LexicalAccess && $node->fresh_each_pass ? ( fresh_each_pass => !!1 ) : () ) };
         }
 
         my %entry = (
@@ -747,8 +746,8 @@ sub _serialize_graph ($graph) {
         # (WHICH mem_in IS AN OPERAND -- the memory the node was built reading,
         # not memory it follows on the chain: said, so a reader of v1 need not
         # guess it by kind; audit 2, clause 3)
-        $entry{mem_operand} = JSON::PP::true if defined $node->mem_in && $node->can('mem_operand') && $node->mem_operand;
-        $entry{mem_out} = JSON::PP::true if $node->mem_out;
+        $entry{mem_operand} = !!1 if defined $node->mem_in && $node->can('mem_operand') && $node->mem_operand;
+        $entry{mem_out} = !!1 if $node->mem_out;
         # Region.head -> the owning If/Loop, set at produce time by
         # StackSim::merge / _build_single_exit / the Loop exit-Region
         # sites. An If/Loop is always a control predecessor of the Region
@@ -776,53 +775,15 @@ sub _serialize_graph ($graph) {
     };
 }
 
-# -----------------------------------------------------------------------
-# to_json(\%named_graphs) — serialize named graphs to a JSON string.
-# -----------------------------------------------------------------------
-# to_json(...) -> the wire as JSON text (UTF-8 bytes); wire_data's arguments.
-sub to_json (@args) {
-    my $data = wire_data(@args);
-    # ->utf8 BECAUSE THE WIRE IS BYTES AND THE VALUES ARE CHARACTERS.
-    # Without it `encode` returns a character string, and printing that to a
-    # non-`:utf8` handle writes each character's low byte -- so a string
-    # Constant holding anything above U+007F reached the wire as a raw byte,
-    # inside JSON every consumer assumes is UTF-8. Measured: 4 of 34 corpus
-    # files emitted a wire Python's json.load refuses outright, while perl's
-    # decoder accepted it, which is why the producer writing and reading its
-    # own wire never noticed.
-    #
-    # The values here are ALREADY CHARACTERS -- measured, both a "café"
-    # literal and a high-byte string arrive with utf8_flag=ON -- so this
-    # encodes once rather than twice, and the round trip returns the original
-    # string exactly.
-    #
-    # NOT ->ascii, which is equally correct and optimises for the pathological
-    # case: it escapes every non-ASCII character, so "café" becomes
-    # "caf\u00e9" and the wire grows ~60% for any program containing ordinary
-    # Unicode. Four corpus files carry raw high bytes; far more will one day
-    # carry text. See docs/plans/2026-09-13-the-wire-is-not-valid-utf8.md,
-    # which also records the measurement I first got backwards.
-    return JSON::PP->new->canonical->pretty->utf8->encode($data);
-}
-
 # to_sereal(...) -> the same wire as a Sereal document; wire_data's arguments.
 #
 # THE SUBSET CHALK'S DECODER READS (Chalk::Sereal::Decoder): protocol v5,
 # uncompressed; canonical (keys sorted: the same wire is the same bytes); no
-# shared hash keys and no deduped strings, so no COPY, REFP or ALIAS. A JSON
-# boolean is perl's own boolean here, which Sereal writes as a boolean.
+# shared hash keys and no deduped strings, so no COPY, REFP or ALIAS.
 sub to_sereal (@args) {
     state $encoder = Sereal::Encoder->new( { protocol_version => 5, canonical => 1, no_shared_hashkeys => 1,
         dedupe_strings => 0, aliased_dedupe_strings => 0, compress => 0 } );
-    return $encoder->encode( _perl_booleans( wire_data(@args) ) );
-}
-
-# _perl_booleans($data) -- a copy with each JSON::PP boolean made perl's own.
-sub _perl_booleans ($d) {
-    return [ map { _perl_booleans($_) } @$d ] if ref $d eq 'ARRAY';
-    return { map { ( $_ => _perl_booleans( $d->{$_} ) ) } keys %$d } if ref $d eq 'HASH';
-    return $d ? builtin::true : builtin::false if ref $d eq 'JSON::PP::Boolean';
-    return $d;
+    return $encoder->encode( wire_data(@args) );
 }
 
 # wire_data(...) -> the wire as a perl structure, promoted, ready to encode.
@@ -842,23 +803,17 @@ sub wire_data ($named_graphs, $classes = undef, $data_section = undef,
         source  => undef,
         methods => \%methods,
         # (every node built with its memory as an operand says `mem_operand`)
-        marks   => { mem_operand => JSON::PP::true },
+        marks   => { mem_operand => !!1 },
     };
 
     # The declarative class section (4c): name, parent, fields, method-refs.
     # Chalk's loader replays it through the MOP declare_*/seal API.
     #
-    # THE MODEL DOES NOT SPEAK JSON. These flags are built as plain 0/1 by
-    # B::SoN, and the encoder's boolean type is applied HERE, at the boundary,
-    # where it belongs -- a record that reached for JSON::PP::true while being
-    # constructed made the producer's data model depend on its serializer.
-    #
-    # The conversion is not cosmetic: this section is emitted RAW (there is no
-    # _extract_fields pass over it), so a plain 1 would reach the wire as `1`
-    # where chalk's loader declared a boolean. t/wire-booleans-are-json-booleans.t
-    # pins the emitted text for exactly that reason -- a decoded comparison
-    # cannot tell `true` from `1`, because JSON::PP decodes them equal.
-    $data->{classes} = _json_booleans($classes)
+    # B::SoN builds these flags as plain 0/1, and they are made booleans HERE:
+    # this section has no _extract_fields pass over it, so a plain 1 would reach
+    # the wire as `1` where chalk's loader declared a boolean
+    # (t/wire-booleans-are-booleans.t).
+    $data->{classes} = _booleans($classes)
         if defined $classes && %$classes;
 
     # The text after __DATA__ / __END__, verbatim. Absent when the source has
@@ -874,7 +829,7 @@ sub wire_data ($named_graphs, $classes = undef, $data_section = undef,
     # __WARN__ handler is called for perl's own warnings, and whether perl
     # raises any outside a `use warnings` is these. (A run-time `$^W = 1` is a
     # store on the graph; this is the value the run starts with.)
-    $data->{dowarn} = { map { ( $_ => ( $dowarn->{$_} ? JSON::PP::true : JSON::PP::false ) ) } keys %$dowarn }
+    $data->{dowarn} = { map { ( $_ => ( $dowarn->{$_} ? !!1 : !!0 ) ) } keys %$dowarn }
         if $dowarn;
 
     # The program's BEGIN and END blocks, in source order, each a graph like a
@@ -891,8 +846,8 @@ sub wire_data ($named_graphs, $classes = undef, $data_section = undef,
     return $data;
 }
 
-# _json_booleans($data) -- copy a structure, re-typing the known boolean keys
-# as the encoder's booleans.
+# _booleans($data) -- copy a structure, re-typing the known boolean keys
+# as booleans.
 #
 # KEYED ON THE FIELD NAME, not on the value's shape. Perl cannot tell a boolean
 # 1 from the integer 1, so "looks like 0 or 1" would also convert `fieldix => 0`
@@ -910,16 +865,16 @@ my %NAME_KEYED = map { $_ => 1 } qw(
     classes methods subs method_signatures method_return_types method_lines
 );
 
-sub _json_booleans ($data, $names = 0) {
+sub _booleans ($data, $names = 0) {
     if (ref $data eq 'HASH') {
         return { map {
             my $v = $data->{$_};
             $_ => ( !$names && $BOOLEAN_FIELD{$_} && !ref $v
-                    ? ( $v ? JSON::PP::true : JSON::PP::false )
-                    : _json_booleans($v, !$names && $NAME_KEYED{$_}) )
+                    ? ( $v ? !!1 : !!0 )
+                    : _booleans($v, !$names && $NAME_KEYED{$_}) )
         } keys %$data };
     }
-    return [ map { _json_booleans($_) } @$data ] if ref $data eq 'ARRAY';
+    return [ map { _booleans($_) } @$data ] if ref $data eq 'ARRAY';
     return $data;
 }
 

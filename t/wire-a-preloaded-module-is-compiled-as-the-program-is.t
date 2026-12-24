@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -16,9 +16,9 @@ my $dir = tempdir(CLEANUP => 1);
 sub wire ($src) {
     my $f = "$dir/w." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -I$dir -MEarly -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j = qx($^X -Ilib -I$dir -MEarly -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     open my $e, '<', "$dir/err" or die $!; local $/; my $err = <$e>;
-    return ( scalar( eval { JSON::PP->new->decode($j) } ), $err );
+    return ( scalar( eval { Sereal::Decoder->new->decode($j) } ), $err );
 }
 
 my ( $d, $err ) = wire(q{use Early; print Early::key({ list => [ Early::first_of(4) ] }), "\n";});

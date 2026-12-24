@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use lib 'lib';
 use SoN::Deparse;
 
@@ -22,9 +22,9 @@ sub emit ($src) {
     open my $fh, '>', $file or die $!;
     print $fh $src;
     close $fh;
-    my $out = qx($^X -Ilib -MO=SoN,json,not_package=SoN $file 2>/dev/null);
+    my $out = qx($^X -Ilib -MO=SoN,sereal,not_package=SoN $file 2>/dev/null);
     unlink $file;
-    my $data = eval { JSON::PP->new->decode($out) } or return undef;
+    my $data = eval { Sereal::Decoder->new->decode($out) } or return undef;
     return SoN::Deparse->new->render($data);
 }
 
@@ -77,7 +77,7 @@ subtest 'a split into a package array is refused' => sub {
     open my $fh, '>', $file or die $!;
     print $fh q{our @c; sub f { @c = split /,/, $_[0]; "@c" } print f("a,b"), "\n";};
     close $fh;
-    my $err = qx($^X -Ilib -MO=SoN,json,not_package=SoN $file 2>&1 >/dev/null);
+    my $err = qx($^X -Ilib -MO=SoN,sereal,not_package=SoN $file 2>&1 >/dev/null);
     unlink $file;
     like $err, qr/GAP: a split into a package array is not yet lowered/, 'the producer refuses it';
 };

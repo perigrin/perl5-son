@@ -12,7 +12,7 @@ sub produce_with_seed ($src, $seed) {
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
     local $ENV{PERL_HASH_SEED} = $seed;
     local $ENV{PERL_PERTURB_KEYS} = 1;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
+    return scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null);
 }
 
 # Each program has a join where two or more variables differ between the arms.

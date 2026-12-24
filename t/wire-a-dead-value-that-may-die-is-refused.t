@@ -4,14 +4,14 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $dir = tempdir(CLEANUP => 1);
 
 sub son_json ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $out = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>&1);
+    my $out = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>&1);
     unlink $f; return $out;
 }
 
@@ -26,7 +26,7 @@ for my $src (
 ) {
     my $out = son_json($src);
     unlike $out, qr/GAP: /, "not refused: $src";
-    my $w = eval { JSON::PP->new->decode($out =~ s/\A[^{]*//r) };
+    my $w = eval { Sereal::Decoder->new->decode($out =~ s/\A.*?(?==\xF3rl)//sr) };
     my @d = grep { $_->{op} =~ /\A(?:Divide|Modulo)\z/ } ( $w->{methods}{'main::__PROGRAM__'}{nodes} // [] )->@*;
     ok @d == 1 && defined $d[0]{control_in}, "the division is on the control chain: $src";
 }
@@ -48,7 +48,7 @@ for my $src (
     my $src = q{my @a = (1, 2); my $p = \$a[-5]; print "x\n";};
     my $out = son_json($src);
     unlike $out, qr/GAP: /, "not refused: $src";
-    my $w = eval { JSON::PP->new->decode($out =~ s/\A[^{]*//r) };
+    my $w = eval { Sereal::Decoder->new->decode($out =~ s/\A.*?(?==\xF3rl)//sr) };
     my @r = grep { $_->{op} eq 'Ref' } ( $w->{methods}{'main::__PROGRAM__'}{nodes} // [] )->@*;
     ok @r == 1 && defined $r[0]{control_in}, 'the reference is on the control chain';
 }

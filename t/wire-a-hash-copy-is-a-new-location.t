@@ -2,7 +2,7 @@
 # ABOUTME: the wire has a HashLiteral of its own for the copy, read from the source's, in every shape.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -10,9 +10,9 @@ my $dir = tempdir(CLEANUP => 1);
 sub translate ($src) {
     my $f = "$dir/g.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     open my $e, '<', "$dir/err" or die $!;
-    return ( (eval { decode_json($json) }), join '', <$e> );
+    return ( (eval { Sereal::Decoder->new->decode($json) }), join '', <$e> );
 }
 
 # A HashLiteral whose one input is another HashLiteral: the copy, read from the

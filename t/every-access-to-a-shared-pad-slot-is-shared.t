@@ -2,7 +2,7 @@
 # ABOUTME: of s///r and tr///r included -- set by rule where the node is made, not per site.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # THE DEFECT (sixth final audit, U11: ud417-ud425, uk373-uk411). Each site that
@@ -16,7 +16,7 @@ my $dir = tempdir( CLEANUP => 1 );
 my $n   = 0;
 sub wire ($src) {
     my $f = "$dir/p" . ++$n . '.pl'; open my $o, '>', $f or die $!; print $o $src; close $o;
-    JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null) );
+    Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null) );
 }
 
 for my $src (

@@ -4,7 +4,7 @@
 use 5.42.0;
 use utf8;
 use Test::More;
-use JSON::PP;
+use Sereal::Decoder ();
 use SoN::IR::Stamp;
 
 my $PERL = $^X;
@@ -26,8 +26,8 @@ plan skip_all => "perl source tree not present at $RS" unless -r $RS;
 #
 # join(Num,Str) = Str, because Num descends from Str.
 
-my $json = qx{$PERL -Ilib -MO=SoN,json $RS 2>/dev/null};
-my $w = length($json) ? JSON::PP->new->decode($json) : undef;
+my $json = qx{$PERL -Ilib -MO=SoN,sereal $RS 2>/dev/null};
+my $w = length($json) ? Sereal::Decoder->new->decode($json) : undef;
 
 subtest 'no merge is left Unknown once its arms are typed' => sub {
     ok $w, 'rs.t translates' or return;

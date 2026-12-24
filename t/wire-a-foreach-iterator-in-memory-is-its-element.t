@@ -3,16 +3,16 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $dir = tempdir(CLEANUP => 1);
 
 sub translate ($src) {
     my $f = "$dir/g.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     open my $e, '<', "$dir/err" or die $!;
-    our $WIRE = $json =~ /\S/ ? decode_json($json) : undef;
+    our $WIRE = $json =~ /\S/ ? Sereal::Decoder->new->decode($json) : undef;
     return join '', <$e>;
 }
 # write_back() -> an Assign on the last wire stores the iterator's slot ($x

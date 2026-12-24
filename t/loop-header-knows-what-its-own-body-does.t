@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir( CLEANUP => 1 );
@@ -13,8 +13,8 @@ sub graph_of ( $src, $sub ) {
     open my $fh, '>', $file or die $!;
     print $fh $src;
     close $fh;
-    my $out  = qx($^X -Ilib -MO=-q,SoN,json $file 2>/dev/null);
-    my $data = eval { JSON::PP->new->utf8->decode($out) } or return;
+    my $out  = qx($^X -Ilib -MO=-q,SoN,sereal $file 2>/dev/null);
+    my $data = eval { Sereal::Decoder->new->decode($out) } or return;
     my %by   = map { ( $_->{id} => $_ ) } $data->{methods}{$sub}{nodes}->@*;
     return \%by;
 }

@@ -2,7 +2,7 @@
 # ABOUTME: be used after a store in that pass that may reach its list; B::SoN's wires keep it, a broken one fails.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -20,8 +20,8 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
-    return $json ? JSON::PP->new->decode($json) : undef;
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null);
+    return $json ? Sereal::Decoder->new->decode($json) : undef;
 }
 sub v12 ($w) { [ grep { $_->{rule} eq 'alias-not-private' } SoN::Verify::verify($w)->{violations}->@* ] }
 

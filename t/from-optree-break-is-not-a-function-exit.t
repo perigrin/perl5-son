@@ -2,7 +2,7 @@
 # ABOUTME: one signal string for both left every consumer unable to tell them apart.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir( CLEANUP => 1 );
@@ -24,10 +24,10 @@ sub graph_of ($src) {
     open my $fh, '>', $f or die $!;
     print $fh $src;
     close $fh;
-    my $j = qx($^X -Ilib -MO=SoN,json,package=main $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=SoN,sereal,package=main $f 2>$dir/err);
     my $e = do { open my $h, '<', "$dir/err"; local $/; <$h> } // '';
     unlink $f;
-    return ( eval { JSON::PP->new->decode($j) }, $e );
+    return ( scalar( eval { Sereal::Decoder->new->decode($j) } ), $e );
 }
 
 # THE TWO TRANSFERS ARE NOT THE SAME. A `return` leaves the function and needs

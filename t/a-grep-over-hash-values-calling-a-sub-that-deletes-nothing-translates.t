@@ -2,6 +2,9 @@
 # ABOUTME: own scalars; one whose body only reads, a delete elsewhere in the program, walks the values.
 use v5.42.0;
 use Test2::V0;
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use WireText;
 use File::Temp qw(tempdir);
 use lib 'lib';
 
@@ -12,7 +15,7 @@ sub wire_err ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    qx($^X -Ilib -MO=-q,SoN,json $f 2>$f.err >/dev/null);
+    qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$f.err >/dev/null);
     open my $e, '<', "$f.err" or die $!;
     return join( '', <$e> );
 }
@@ -21,7 +24,7 @@ sub alias_lists ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
+    my $json = wire_text( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) );
     return scalar( () = $json =~ /"op" : "AliasList"/g );
 }
 # (the program deletes elsewhere: the called sub only reads)

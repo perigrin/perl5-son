@@ -25,7 +25,7 @@ sub translate ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return scalar qx($^X -Ilib -MO=SoN,json,not_package=SoN $f 2>&1 >/dev/null);
+    return scalar qx($^X -Ilib -MO=SoN,sereal,not_package=SoN $f 2>&1 >/dev/null);
 }
 
 my $gap = qr/GAP: code under `use warnings FATAL` is not yet lowered/;

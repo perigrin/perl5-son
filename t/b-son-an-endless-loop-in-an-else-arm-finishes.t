@@ -15,7 +15,7 @@ for my $src (
 ) {
     my $f = "$dir/p." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    qx(/usr/bin/timeout 20 $^X -Ilib -MO=-q,SoN,json $f >/dev/null 2>$dir/err);
+    qx(/usr/bin/timeout 20 $^X -Ilib -MO=-q,SoN,sereal $f >/dev/null 2>$dir/err);
     my $rc = $? >> 8;
     isnt $rc, 124, "the producer finishes: $src";
     open my $eh, '<', "$dir/err" or die $!; my $err = do { local $/; <$eh> };

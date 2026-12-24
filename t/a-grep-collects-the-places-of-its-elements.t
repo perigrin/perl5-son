@@ -2,7 +2,7 @@
 # ABOUTME: appends each kept element's PLACE (Subscript place), so a block that writes $_ is lowered.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -18,13 +18,13 @@ my $dir = tempdir( CLEANUP => 1 );
 sub produce ($src) {
     my $f = "$dir/g" . int( rand 1e9 ) . '.pl';
     open my $fh, '>', $f or die $!; print $fh "use v5.42.0;\n$src"; close $fh;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err  = do { open my $e, '<', "$dir/err" or die; local $/; <$e> } =~ s/^\S+ syntax OK\n//mr;
     return ( $json, $err );
 }
 # each grep ListAppend's element input, as a node
 sub kept ($json) {
-    my $j = eval { JSON::PP->new->decode($json) } // return;
+    my $j = eval { Sereal::Decoder->new->decode($json) } // return;
     my @k;
     for my $m ( values $j->{methods}->%* ) {
         my %n = map { $_->{id} => $_ } $m->{nodes}->@*;
@@ -81,7 +81,7 @@ for my $name ( sort keys %case ) {
 # copied as the pass appended it ("1,2" for perl's "7,2").
 my ( $json, $err ) = produce( $case{'a callee that stores into an element'} );
 my $d   = SoN::Deparse->new;
-my $out = $d->render( JSON::PP->new->decode($json) );
+my $out = $d->render( Sereal::Decoder->new->decode($json) );
 ok defined $out, 'the deparser renders a grep of places' or diag $d->gap;
 sub output ($src) { open my $h, '>', "$dir/o.pl" or die $!; print $h $src; close $h; scalar qx($^X $dir/o.pl 2>&1) }
 is output($out), output( $case{'a callee that stores into an element'} ), '... as perl';

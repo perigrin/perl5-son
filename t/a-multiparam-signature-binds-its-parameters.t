@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -21,11 +21,11 @@ sub run_perl ($src) {
 }
 sub produce ($src) {
     my $f = write_src($src);
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     unlink $f;
     open my $fh, '<', "$dir/err" or die $!;
     my $err = do { local $/; <$fh> } =~ s/^\S+ syntax OK\n//mr;
-    return (eval { JSON::PP->new->decode($j) }, $err);
+    return ( scalar( eval { Sereal::Decoder->new->decode($j) } ), $err);
 }
 sub round_trips ($src, $name) {
     my ($data, $err) = produce($src);

@@ -2,7 +2,7 @@
 # ABOUTME: run once behind a flag perl clears before it runs; an anonymous or lexical sub's stays refused.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -19,11 +19,11 @@ sub run_perl ($src) { my $f = file($src); scalar qx(/usr/bin/timeout 10 $^X $f 2
 # probe($src, $want): 'refused', or 'same' (perl's answer through the deparser)
 sub probe ( $src, $want ) {
     my $f   = file($src);
-    my $j   = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j   = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
     if ( $err =~ /(GAP: .*)/ ) { return $want eq 'refused' ? pass("refused by name: $src") : fail("refused: $src") || diag $1 }
     return fail("lowered: $src") if $want eq 'refused';
-    my $out = SoN::Deparse->new->render( eval { JSON::PP->new->decode($j) } // {} );
+    my $out = SoN::Deparse->new->render( eval { Sereal::Decoder->new->decode($j) } // {} );
     is run_perl($out // ''), run_perl($src), "perl's answer: $src" or diag $out;
 }
 

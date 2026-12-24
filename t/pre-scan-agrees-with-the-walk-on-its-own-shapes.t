@@ -17,7 +17,7 @@ sub disagreements ($src) {
     print $o $src;
     close $o;
     my @l = grep { /^ITER \S+ \S+ scan=(\d) walk=(\d)/ && $1 != $2 || /^SLOTS \S+ missed=(\S+) extra=(\S+)/ && ( $1 ne '-' || $2 ne '-' ) }
-        split /\n/, scalar qx(ulimit -v 4000000; $^X -Ilib -It/lib -MScanAgree -MO=-q,SoN,json,not_package=SoN '$f' 2>&1 >/dev/null);
+        split /\n/, scalar qx(ulimit -v 4000000; $^X -Ilib -It/lib -MScanAgree -MO=-q,SoN,sereal,not_package=SoN '$f' 2>&1 >/dev/null);
     return \@l;
 }
 for my $src (

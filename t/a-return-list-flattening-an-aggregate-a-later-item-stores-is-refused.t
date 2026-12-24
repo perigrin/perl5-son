@@ -18,7 +18,7 @@ sub compile ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1);
+    return scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1);
 }
 my $gap = qr/GAP: a list item perl aliases element by element .* is read when its list is used, and a later item may store into or reshape/;
 like compile($_), $gap, "refused: $_" for

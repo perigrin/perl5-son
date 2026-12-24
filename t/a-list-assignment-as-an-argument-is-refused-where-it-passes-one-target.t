@@ -16,7 +16,7 @@ sub compile ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1);
+    return scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1);
 }
 like compile($_), qr/GAP: .*\(aassign\)/, "refused: $_" for
     'my $x = 1; my $y = 5; sub f { join(",", @_) } print f($x, (($x, $y) = ($y, $x))), "\n";',

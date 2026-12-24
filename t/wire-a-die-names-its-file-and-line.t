@@ -2,7 +2,7 @@
 # ABOUTME: message names when it does not end in a newline.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -10,8 +10,8 @@ my $dir = tempdir(CLEANUP => 1);
 sub nodes_of ($src, $graph) {
     my $f = "$dir/g.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null);
-    my $w = eval { JSON::PP->new->decode($j) } or return ([], $f);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null);
+    my $w = eval { Sereal::Decoder->new->decode($j) } or return ([], $f);
     return ($w->{methods}{$graph}{nodes} // [], $f);
 }
 

@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use lib 'lib';
 use SoN::Deparse;
 
@@ -12,9 +12,9 @@ sub sub_graph ($src, $name) {
     open my $fh, '>', $file or die $!;
     print $fh $src;
     close $fh;
-    my $out = qx($^X -Ilib -MO=SoN,json,not_package=SoN $file 2>/dev/null);
+    my $out = qx($^X -Ilib -MO=SoN,sereal,not_package=SoN $file 2>/dev/null);
     unlink $file;
-    my $data = eval { JSON::PP->new->decode($out) } or return undef;
+    my $data = eval { Sereal::Decoder->new->decode($out) } or return undef;
     my ($k) = grep { /::\Q$name\E$/ } keys $data->{methods}->%*;
     return $k ? $data->{methods}{$k} : undef;
 }
@@ -81,9 +81,9 @@ subtest 'the deparser refuses a caller bound to a list' => sub {
     open my $fh, '>', $file or die $!;
     print $fh qq{sub c { my (\$p, \$f, \$l) = caller; return \$p }\nprint c(), "\\n";\n};
     close $fh;
-    my $out = qx($^X -Ilib -MO=SoN,json,not_package=SoN $file 2>/dev/null);
+    my $out = qx($^X -Ilib -MO=SoN,sereal,not_package=SoN $file 2>/dev/null);
     unlink $file;
-    my $data = eval { JSON::PP->new->decode($out) } or return;
+    my $data = eval { Sereal::Decoder->new->decode($out) } or return;
 
     my $d = SoN::Deparse->new;
     is $d->render($data), undef, 'it refuses to render';
@@ -106,10 +106,10 @@ subtest 'the other shapes still render' => sub {
         open my $fh, '>', $file or die $!;
         print $fh $src;
         close $fh;
-        my $out = qx($^X -Ilib -MO=SoN,json,not_package=SoN $file 2>/dev/null);
+        my $out = qx($^X -Ilib -MO=SoN,sereal,not_package=SoN $file 2>/dev/null);
         my $want = qx($^X $file 2>&1);
         unlink $file;
-        my $data = eval { JSON::PP->new->decode($out) } or next;
+        my $data = eval { Sereal::Decoder->new->decode($out) } or next;
 
         my $d = SoN::Deparse->new;
         my $rendered = $d->render($data);

@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 use B;
 use B::SoN;
 
@@ -27,9 +27,9 @@ sub wire_for ($src, $name, %opt) {
     # package -- so a test about a non-main class must drop the filter or it
     # asserts against a section the filter removed, not against the feature.
     my $filter = $opt{no_filter} ? '' : ',package=main';
-    my $json = qx{$PERL -Ilib -MO=SoN,json$filter $file 2>$dir/$name.err};
+    my $json = qx{$PERL -Ilib -MO=SoN,sereal$filter $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
-    return JSON::PP->new->decode($json);
+    return Sereal::Decoder->new->decode($json);
 }
 
 # The `subs` record hangs off the owning class. Every sub has one -- a
@@ -235,9 +235,9 @@ PERL
     close $fh;
 
     # The DEFAULT filter -- this is the shape that breaks.
-    my $json = qx{$PERL -Ilib -MO=SoN,json,package=main $file 2>$dir/refcls.err};
+    my $json = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/refcls.err};
     die 'no JSON' unless length $json;
-    my $wire = JSON::PP->new->decode($json);
+    my $wire = Sereal::Decoder->new->decode($json);
 
     ok exists $wire->{methods}{'MyMod::get'},
         'the referenced class method is translated';

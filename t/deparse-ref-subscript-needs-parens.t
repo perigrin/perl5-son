@@ -2,7 +2,7 @@
 # ABOUTME: reference, or perl parses `\@a->[0]` as a reference to `@a->[0]`.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -24,9 +24,9 @@ sub graph_of ($src) {
     open my $fh, '>', $f or die $!;
     print $fh $src;
     close $fh;
-    my $j = qx($^X -Ilib -MO=SoN,json,not_package=SoN $f 2>/dev/null);
+    my $j = qx($^X -Ilib -MO=SoN,sereal,not_package=SoN $f 2>/dev/null);
     unlink $f;
-    return eval { JSON::PP->new->decode($j) };
+    return eval { Sereal::Decoder->new->decode($j) };
 }
 
 sub round_trips ($src, $name) {

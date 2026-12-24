@@ -3,7 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 use lib 'lib';
 use SoN::Verify;
 
@@ -15,7 +15,7 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$f.err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$f.err);
     open my $e, '<', "$f.err" or die $!;
     return ( join( '', <$e> ), $json );
 }
@@ -28,7 +28,7 @@ for my $src (
 ) {
     my ( $err, $json ) = wire($src);
     unlike $err, qr/GAP/, "lowered: $src";
-    my $w = decode_json($json);
+    my $w = Sereal::Decoder->new->decode($json);
     my @n = $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
     my %by = map { ( $_->{id} => $_ ) } @n;
     my ($ref) = grep { $_->{op} eq 'Ref' && ( $_->{fields}{lvalue} // '' ) eq 'substr' } @n;
@@ -44,13 +44,13 @@ for my $src (
 # variable, as `\$x`'s -- fresh_each_pass on the Ref)
 {
     my ( $err, $json ) = wire('my @r; for my $i (1..2) { my $s = "ab$i"; push @r, \substr($s, 1); } print join(",", map { $$_ } @r), "\n";');
-    my ($ref) = grep { $_->{op} eq 'Ref' && $_->{fields}{lvalue} } decode_json($json)->{methods}{'main::__PROGRAM__'}{nodes}->@*;
+    my ($ref) = grep { $_->{op} eq 'Ref' && $_->{fields}{lvalue} } Sereal::Decoder->new->decode($json)->{methods}{'main::__PROGRAM__'}{nodes}->@*;
     ok $ref && $ref->{fields}{fresh_each_pass}, 'an LVALUE reference to a `my` of a loop body is fresh each pass';
 }
 # (V16 rejects one of another shape)
 {
     my ( undef, $json ) = wire('my $s = "abc"; my $r = \substr($s, 1, 1); print ref($r), "\n";');
-    my $w = decode_json($json);
+    my $w = Sereal::Decoder->new->decode($json);
     my ($ref) = grep { $_->{op} eq 'Ref' && $_->{fields}{lvalue} } $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
     my ($k) = grep { $_->{op} eq 'Constant' } $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
     $ref->{inputs} = [ $k->{id} ];

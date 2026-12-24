@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -11,9 +11,9 @@ my $dir = tempdir(CLEANUP => 1);
 sub eval_regions ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null);
     unlink $f;
-    my $data = JSON::PP->new->decode($j);
+    my $data = Sereal::Decoder->new->decode($j);
     return [ map { $_->{fields}{eval_may_die} ? 1 : 0 }
         grep { $_->{op} eq 'Region' && defined $_->{fields}{eval_entry} }
         $data->{methods}{'main::__PROGRAM__'}{nodes}->@* ];
@@ -34,7 +34,7 @@ is eval_regions(q{my @a = (1, 2); my $r = eval { my $p = \$a[-5]; 1 }; print def
 {
     my $f = "$dir/r.pl";
     open my $fh, '>', $f or die $!; print $fh q{my @a = (1, 2); my $r = eval { my $p = \$a[-5]; 1 }; print defined $r ? 1 : 0;}; close $fh;
-    my $data = JSON::PP->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null));
+    my $data = Sereal::Decoder->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null));
     my @r = grep { $_->{op} eq 'Ref' } $data->{methods}{'main::__PROGRAM__'}{nodes}->@*;
     ok @r == 1 && defined $r[0]{control_in} && defined $r[0]{fields}{line}, 'on the chain, naming its site';
 }

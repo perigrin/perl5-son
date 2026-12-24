@@ -9,7 +9,7 @@ my $dir = tempdir(CLEANUP => 1);
 sub son_stderr ($src) {
     my $f = "$dir/w." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $err = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>&1 >/dev/null);
+    my $err = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>&1 >/dev/null);
     unlink $f;
     return $err;
 }

@@ -1,5 +1,5 @@
 # ABOUTME: Perl compiler backend that dumps SoN IR graphs.
-# ABOUTME: Usage: perl -MO=SoN file.pm (text), perl -MO=SoN,json file.pm (JSON) or -MO=SoN,sereal (Sereal).
+# ABOUTME: Usage: perl -MO=SoN file.pm (text) or perl -MO=SoN,sereal file.pm (the wire).
 
 package B::SoN;
 
@@ -7,13 +7,12 @@ use v5.42.0;
 use utf8;
 
 use B qw(svref_2object);
-use JSON::PP ();
 use Scalar::Util ();
 use SoN::FromOptree;
 use SoN::MOP;
 use SoN::MOP::ConstructGraph;
 use SoN::Render::Text;
-use SoN::Serialize::JSON qw(to_json);
+use SoN::Serialize::Sereal qw(to_sereal);
 use SoN;
 use SoN::IR::NodeFactory;
 use SoN::IR::Graph;
@@ -34,7 +33,7 @@ BEGIN { SoN::FileMain::keep(); }
 
 # The keys of %main:: once this backend has loaded, before the program
 # compiles: what the toolchain made there, which plain perl would not have.
-# A key the program then adds is its own (%SoN::Serialize::JSON::STASH_KEYS).
+# A key the program then adds is its own (%SoN::Serialize::Sereal::STASH_KEYS).
 our %LOADED_KEYS = map { $_ => 1 } keys %main::;
 
 # The files in %INC once this backend has loaded, before the program compiles:
@@ -257,7 +256,6 @@ sub compile {
     _xs_loads_restored();
     my @opts   = @_;
     my $format = 'text';
-    $format    = 'json' if grep { $_ eq 'json' } @opts;
     $format    = 'sereal' if grep { $_ eq 'sereal' } @opts;
     # THE WIRE IS VERSION 2 (docs/plans/2026-11-20-wire-v2.md, stage 6). `wire=2`
     # names it and changes nothing; any other `wire=` asks for a wire this
@@ -317,7 +315,7 @@ sub compile {
         local %START_UP_PKGS;
         local %FILE_GRAPHS;
         # At CHECK the program has compiled: these are its keys, imports and all.
-        local %SoN::Serialize::JSON::STASH_KEYS =
+        local %SoN::Serialize::Sereal::STASH_KEYS =
             map { $_ => ( $LOADED_KEYS{$_} ? undef : 1 ) } keys %main::;
         my ( $graphs, $classes, $phases ) = _translate_program($filter);
         # A REFUSAL STOPS THE COMPILE (perigrin, 2026-12-24): each was named on
@@ -325,7 +323,7 @@ sub compile {
         warn "B::SoN: $START_UP\n" if defined $START_UP;
         if ( my $n = keys(%REFUSED) + defined $START_UP ) { die "B::SoN: no wire: $n refused\n" }
 
-        if ( $format eq 'json' || $format eq 'sereal' ) {
+        if ( $format eq 'sereal' ) {
             my $mods = _followed_modules();
             # (WHICH SUBS CODE THE WIRE CANNOT SEE MAY CALL -- a code value, a
             # dynamic method -- for the promotion pass's P2: such a sub may be
@@ -336,8 +334,8 @@ sub compile {
                 ( $name => ( $name =~ /__ANON__|__PROGRAM__|__SORTCMP__|__FILE__/ || !defined &{$name} ) ? 1
                     : SoN::FromOptree::ModSets::may_be_called_unknown( B::svref_2object( \&{$name} ) ) ? 1 : 0 )
             } keys %$graphs;
-            binmode STDOUT if $format eq 'sereal';
-            print +( $format eq 'sereal' ? \&SoN::Serialize::JSON::to_sereal : \&to_json )->( $graphs, $classes, _data_section(),
+            binmode STDOUT;
+            print to_sereal( $graphs, $classes, _data_section(),
                 $phases,
                 [ map { { name => $_, file => $mods->{$_} } } sort keys %$mods ],
                 _graph_modules($graphs), \%switch );
@@ -430,7 +428,7 @@ sub _translate_program {
     else {
         for ( grep { $classes->{$_} } keys %$table ) {
             $classes->{$_}{overloads} = $table->{$_};
-            $classes->{$_}{overload_fallback} = JSON::PP::true() if $FALLBACK{$_};
+            $classes->{$_}{overload_fallback} = !!1 if $FALLBACK{$_};
         }
     }
     my $phases = _phase_blocks($graphs);
@@ -2236,7 +2234,7 @@ sub _rederive_sub_return_types {
 # WHAT WAS WRONG. `return_type` is computed by _graph_return_type and written
 # onto the sub record (and method_return_types for methods) -- and nothing read
 # it back. The callsite went to the wire stamped `Unknown` while the answer sat
-# in the same JSON document on a different record. Measured over chalk's 231
+# in the same wire on a different record. Measured over chalk's 231
 # corpus cases: 60 of 233 wire Unknowns were Calls, and every one of them
 # resolved statically (dispatch_kind direct/method/builtin, name known). None
 # were runtime-polymorphic.
@@ -3111,10 +3109,15 @@ sub _record_main_package {
     my $m = $classes->{main} //= _empty_class('main');
     # (serialized outside the compile: what the stash held is not known --
     # no symbols claimed, as _stash_has gives no fact then)
-    return unless %SoN::Serialize::JSON::STASH_KEYS;
+    return unless %SoN::Serialize::Sereal::STASH_KEYS;
     my ( %sym, @unknown );
-    for my $k ( sort keys %SoN::Serialize::JSON::STASH_KEYS ) {
-        unless ( $SoN::Serialize::JSON::STASH_KEYS{$k} ) { push @unknown, $k; next }
+    for my $k ( sort keys %SoN::Serialize::Sereal::STASH_KEYS ) {
+        unless ( $SoN::Serialize::Sereal::STASH_KEYS{$k} ) {
+            # (whether a key is flagged utf8 is up to who used it last; the wire is the same bytes each time)
+            utf8::downgrade( my $name = $k, 1 );
+            push @unknown, $name;
+            next;
+        }
         if ( $k =~ /::\z/ ) { $sym{$k} = { package => 1 }; next }
         my $gv = eval { svref_2object( \*{"main::$k"} ) };
         next unless $gv && $gv->isa('B::GV');
@@ -3333,7 +3336,7 @@ sub _translate_class_methods {
 # them is not a case worth supporting and would be indistinguishable anyway.
 sub _is_producer_graph {
     my ($key) = @_;
-    return $key =~ /^(?:B|SoN|JSON::PP|Carp|Exporter|DynaLoader|Config
+    return $key =~ /^(?:B|SoN|Sereal::Encoder|Carp|Exporter|DynaLoader|Config
                        |Scalar::Util|List::Util|overload|overloading
                        |strict|warnings|utf8|bytes|feature|Test)\b/x ? 1 : 0;
 }
@@ -3464,7 +3467,7 @@ sub _walk_package {
             # internals, etc.) — not all optrees are representable in SoN yet.
             # A deliberate GAP refusal ("GAP: ...") is the translator speaking:
             # swallowing it turns a loud honest refusal into a sub silently
-            # missing from the JSON, so re-emit it. A NON-GAP exception is an
+            # missing from the wire, so re-emit it. A NON-GAP exception is an
             # INTERNAL producer bug (e.g. a Node built with an undef input, an
             # undef-deref) -- swallowing THAT is worse: it masks a real defect as
             # a silent sub-drop, indistinguishable from an intentional skip. Warn
@@ -3588,7 +3591,7 @@ sub _stash_is_followed {
 #
 # `$0` is the script being compiled. A CV's ->FILE is where its body came from,
 # so the two match for the user's own subs (in any package they declare) and
-# differ for strict/warnings/Carp/JSON::PP and friends. That is the honest
+# differ for strict/warnings/Carp and friends. That is the honest
 # boundary for "whose code is this": it does not care whether the package used
 # `class`, only whether we are compiling it.
 #
@@ -3599,7 +3602,7 @@ sub _stash_is_followed {
 # perl records from that point on, so a CV defined below one reports whatever
 # the directive said. base/lex.t TESTS the directive -- `# line 42 "plink"` --
 # and every sub after it was dropped, silently: no GAP, no warning, just absent
-# from the JSON. Four real subs went missing that way.
+# from the wire. Four real subs went missing that way.
 #
 # The FIRST COP is emitted before any directive can take effect, so it carries
 # the true compilation-unit name. Computed once; falls back to $0 when the
@@ -3624,8 +3627,7 @@ sub _compilation_file {
 # SCOPED BY FILE, NOT BY PACKAGE. The sub walk reads the SYMBOL TABLE, not the
 # optree -- a sub's body is its own optree hanging off its CV, so nothing in the
 # program's root reaches it. That means the producer's own dependencies are
-# visible too: measured, 501 translatable CVs reachable from main::, of which
-# JSON::PP contributes 74 and Carp 26.
+# visible too (Carp alone brings 26).
 #
 # Excluding by package name would look equivalent and silently break
 # self-hosting: when Chalk compiles B::SoN, those ARE the user's subs.
@@ -3894,7 +3896,7 @@ sub _record_sub {
     # Do not auto-vivify a class record for any package that merely happens to
     # hold a translatable CV. Measured before this guard, an UNFILTERED run
     # produced 22 extra records (strict, warnings, utf8, Carp, Exporter,
-    # JSON::PP, B::SoN) because every loaded module has subs.
+    # B::SoN) because every loaded module has subs.
     #
     # WHAT IS AND IS NOT WRONG WITH THAT. Not much, on inspection: a MOP::Class
     # is a name plus empty lists, nothing downstream iterates all classes

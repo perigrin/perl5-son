@@ -2,7 +2,10 @@
 # ABOUTME: a store through the iterator is the aggregate's, and moving the aggregate moves nothing walked.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use WireText;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -27,10 +30,10 @@ for my $c (
     my ( $name, $body ) = @$c;
     my $src = qq{my \@a = (3, 1, 2); my \%h = (p => 7, q => 5); my \$o = "";\n$body\nprint "\$o|\@a|\$h{p}\$h{q}\\n";\n};
     my $want = run_perl($src);
-    my $j    = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/r.pl 2>$dir/err);
-    like $j, qr/"AliasList"/, "$name: the wire walks an AliasList";
+    my $j    = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/r.pl 2>$dir/err);
+    like wire_text($j), qr/"AliasList"/, "$name: the wire walks an AliasList";
     my $d   = SoN::Deparse->new;
-    my $out = $j ? $d->render( JSON::PP->new->decode($j) ) : undef;
+    my $out = $j ? $d->render( Sereal::Decoder->new->decode($j) ) : undef;
     is defined $out ? run_perl($out) : 'GAP: ' . ( $d->gap // '' ), $want, $name or diag $out // '';
 }
 done_testing;

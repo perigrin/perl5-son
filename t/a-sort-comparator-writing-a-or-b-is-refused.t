@@ -9,7 +9,7 @@ my $dir = tempdir(CLEANUP => 1);
 
 sub producer_stderr ($src) {
     open my $fh, '>', "$dir/p.pl" or die $!; print $fh $src; close $fh;
-    qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/p.pl 2>$dir/err >/dev/null);
+    qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/p.pl 2>$dir/err >/dev/null);
     open $fh, '<', "$dir/err" or return ''; local $/; return <$fh> =~ s/^\S+ syntax OK\n//mr;
 }
 

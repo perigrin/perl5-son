@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $PERL = $^X;
 my $dir  = tempdir( CLEANUP => 1 );
@@ -14,9 +14,9 @@ sub translate ( $src, $name ) {
     open my $fh, '>', $file or die "open $file: $!";
     print {$fh} "$src\n";
     close $fh;
-    my $json = qx{$PERL -Ilib -MO=SoN,json $file 2>$dir/$name.err};
+    my $json = qx{$PERL -Ilib -MO=SoN,sereal $file 2>$dir/$name.err};
     my $err  = do { open my $e, '<', "$dir/$name.err"; local $/; <$e> } // '';
-    return ( ( length $json ? JSON::PP->new->decode($json) : undef ), $err );
+    return ( ( length $json ? Sereal::Decoder->new->decode($json) : undef ), $err );
 }
 
 sub ops ( $w ) {

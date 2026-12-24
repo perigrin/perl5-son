@@ -2,7 +2,7 @@
 # ABOUTME: runs, or refused by name (fifth final audit, Q2-Q6, Q18): the default is the refusal.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -22,7 +22,7 @@ sub run_perl ($src) { my $f = file($src); scalar qx(/usr/bin/timeout 10 $^X $f 2
 # check($src, $want) -- $want: 'same' (prints perl's answer), 'refused', or 'either'
 sub check ( $src, $want ) {
     my $f   = file($src);
-    my $j   = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j   = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
     if ( $err =~ /(GAP: .*)/ ) {
         my $gap = $1;
@@ -31,7 +31,7 @@ sub check ( $src, $want ) {
     }
     return fail("refused: $src") if $want eq 'refused';
     my $d   = SoN::Deparse->new;
-    my $out = $d->render( eval { JSON::PP->new->decode($j) } // {} );
+    my $out = $d->render( eval { Sereal::Decoder->new->decode($j) } // {} );
     return pass("refused by the deparser: $src") if !defined $out && $want eq 'either';
     return fail("renders: $src") || diag( $d->gap // $err ) unless defined $out;
     is run_perl($out), run_perl($src), "perl's answer: $src" or diag $out;

@@ -5,7 +5,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
-use JSON::PP;
+use Sereal::Decoder ();
 
 # THE DEFECT (sixth final audit, U6, 13 probes: u/uj01, uj02, uj04, uj23,
 # uj30, uf05, uf15, uo55, uo57, uo60, uo62, uo64): _file_lexicals_shared
@@ -21,7 +21,7 @@ sub nodes ($src) {
     open my $o, '>', $f or die $!;
     print $o "use v5.38; use experimental 'class'; $src";
     close $o;
-    my $w = decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null) );
+    my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) );
     return $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
 }
 

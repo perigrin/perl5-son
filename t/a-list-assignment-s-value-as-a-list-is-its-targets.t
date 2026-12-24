@@ -2,6 +2,9 @@
 # ABOUTME: another argument, under a reference, counted with an undef target -- is its targets.
 use v5.42.0;
 use Test2::V0;
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use WireText;
 use File::Temp qw(tempdir);
 use lib 'lib';
 
@@ -18,7 +21,7 @@ sub err_of ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    qx($^X -Ilib -MO=-q,SoN,json $f 2>$f.err);
+    qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$f.err);
     open my $e, '<', "$f.err" or die $!;
     return join '', <$e>;
 }
@@ -50,7 +53,7 @@ like err_of('my %h; my @r = \((%h = (k => 7, j => 8))); print scalar(@r), "\n";'
 {
     my $src = 'my ($x, $y) = (1, 5); sub f { join(",", @_) } print f((($y, $x) = split(/,/, "7,8"))), "\n";';
     my $f = "$dir/w.pl"; open my $o, '>', $f or die; print $o $src; close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
+    my $json = wire_text( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) );
     unlike $json, qr/"record" : true/, 'its first assignment is a store, not a record: the targets live in memory';
 }
 done_testing;

@@ -22,7 +22,7 @@
 #   LOAD_FAIL  chalk could not load the graph (an op it does not know, a
 #              malformed wire) -- a GAP it raises by name while loading, a
 #              BEGIN block it will not drop, is a GAP
-#   NOJSON     B::SoN produced no graph
+#   NOWIRE     B::SoN produced no graph
 use v5.42.0;
 use FindBin;
 use File::Temp qw(tempdir);
@@ -72,7 +72,7 @@ sub run_case ($id, $c) {
     # failure chalk reports for a graph set with no program in it.
     my ($refused) = do { local (@ARGV, $/) = "$base.err"; -e "$base.err" ? <> : '' }
         =~ /skipped main::__PROGRAM__: (GAP: .*)/;
-    return ('NOJSON', 'B::SoN produced no graph') unless -s "$base.srl";
+    return ('NOWIRE', 'B::SoN produced no graph') unless -s "$base.srl";
     my $why = qx(timeout $timeout $^X -I$snap/lib -I$snap/t/lib $FindBin::Bin/chalk-lower.pl $base.srl $base.ll 2>/dev/null);
     chomp $why;
     if ($?) {
@@ -115,7 +115,7 @@ for my $s (@status) {
     $cause{ $s->[0] }{ CorpusLlvmCause::cause_key($s->[1]) }++
         if $s->[0] =~ /\A(?:GAP|LOAD_FAIL)\z/;
 }
-$tally{$_} //= 0 for qw(ROUNDTRIP DIFFERS LLI_FAIL GAP LOAD_FAIL NOJSON);
+$tally{$_} //= 0 for qw(ROUNDTRIP DIFFERS LLI_FAIL GAP LOAD_FAIL NOWIRE);
 printf "%-10s %d\n", $_, $tally{$_} for sort keys %tally;
 
 # WHAT TO BUILD NEXT: chalk's refusals, and the node types its loader does

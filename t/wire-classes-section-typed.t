@@ -2,7 +2,7 @@
 # ABOUTME: -- the producer answers this, so no loader is needed to recover it.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP ();
+use Sereal::Decoder ();
 use File::Temp ();
 
 # WHAT THIS REPLACES, AND WHY IT IS NOT A WEAKER TEST. This was
@@ -25,8 +25,8 @@ sub wire ($src, $pkg) {
     my ($fh, $tmp) = File::Temp::tempfile(SUFFIX => '.pl', UNLINK => 1);
     print {$fh} $src;
     close $fh;
-    my $json = qx{$^X -Ilib -Iblib/lib -MO=SoN,json,package=$pkg $tmp 2>/dev/null};
-    return JSON::PP::decode_json($json);
+    my $json = qx{$^X -Ilib -Iblib/lib -MO=SoN,sereal,package=$pkg $tmp 2>/dev/null};
+    return Sereal::Decoder->new->decode($json);
 }
 
 my $SRC = <<'PERL';

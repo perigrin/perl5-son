@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $PERL = $^X;
 my $dir  = tempdir(CLEANUP => 1);
@@ -14,9 +14,9 @@ sub wire_for ($src, $name) {
     open my $fh, '>', $file or die "open $file: $!";
     print {$fh} "use 5.42.0;\nno warnings 'uninitialized';\n$src\n";
     close $fh;
-    my $json = qx{$PERL -Ilib -MO=SoN,json,package=main $file 2>$dir/$name.err};
+    my $json = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
-    return JSON::PP->new->decode($json);
+    return Sereal::Decoder->new->decode($json);
 }
 
 sub nodes_of ($wire, $graph) {

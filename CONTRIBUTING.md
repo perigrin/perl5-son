@@ -13,7 +13,7 @@ Perl 5.44.0 (owner, 2026-12-06). Call it by path or put it first on PATH.
 
     prove -Ilib -j8 t/            the full suite
     perl -Ilib t/<one>.t          a single file
-    perl -Ilib -MO=SoN,json,not_package=SoN F.pl    the wire for one program
+    perl -Ilib -MO=SoN,sereal,not_package=SoN F.pl    the wire for one program
 
 Use `not_package=SoN` rather than `package=main`: the latter FILTERS OUT every
 other package, which silently drops a fixture's classes from the graph.

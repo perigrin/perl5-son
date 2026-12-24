@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use SoN::Deparse;
 use File::Temp qw(tempdir);
 
@@ -19,10 +19,10 @@ sub run_perl ($src) {
 sub translate ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $err = qx($^X -Ilib -MO=SoN,json,package=main $f 2>&1 >/dev/null);
-    my $out = qx($^X -Ilib -MO=SoN,json,package=main $f 2>/dev/null);
+    my $err = qx($^X -Ilib -MO=SoN,sereal,package=main $f 2>&1 >/dev/null);
+    my $out = qx($^X -Ilib -MO=SoN,sereal,package=main $f 2>/dev/null);
     unlink $f;
-    return ($err, eval { JSON::PP->new->decode($out) });
+    return ($err, eval { Sereal::Decoder->new->decode($out) });
 }
 
 # THE OUTPUT LENGTH IS THE QUESTION, and the answer turned out to be that

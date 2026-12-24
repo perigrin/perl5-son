@@ -2,7 +2,7 @@
 # ABOUTME: after a sleep, and a rand after an srand, are made after it (final audit 4.10).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Verify;
 use SoN::Deparse;
@@ -17,7 +17,7 @@ sub wire ($src) {
     open my $o, '>', "$dir/c.pl" or die $!;
     print $o $src, "\n";
     close $o;
-    return decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/c.pl 2>/dev/null) );
+    return Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/c.pl 2>/dev/null) );
 }
 
 # the builtin Calls on the program's control chain, in its order

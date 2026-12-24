@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 use SoN::Deparse;
 
 my $dir = tempdir(CLEANUP => 1);
@@ -17,9 +17,9 @@ sub src_file ($src) {
 }
 sub produce ($src) {
     my $file = src_file($src);
-    my $json = qx{$^X -Ilib -MO=-q,SoN,json,not_package=SoN $file 2>$dir/err};
+    my $json = qx{$^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $file 2>$dir/err};
     open my $e, '<', "$dir/err" or die; local $/;
-    return ( eval { JSON::PP->new->decode($json) }, <$e> =~ s{^\S+ syntax OK\n}{}mr );
+    return ( scalar( eval { Sereal::Decoder->new->decode($json) } ), <$e> =~ s{^\S+ syntax OK\n}{}mr );
 }
 sub run_perl ($src) { my $file = src_file($src); return scalar qx{$^X $file 2>/dev/null} =~ s{ at \S+ line \d+\.}{}gr }
 

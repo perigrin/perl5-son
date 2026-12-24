@@ -2,7 +2,7 @@
 # ABOUTME: is made at, and the verifier no longer excuses one that does not (final audit 4.7).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -17,12 +17,12 @@ sub src ($s) {
     close $o;
     return $f;
 }
-sub wire ($f) { JSON::PP->new->utf8->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err) ) }
+sub wire ($f) { Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err) ) }
 sub nd ( $id, $op, $in, %rest ) {
     my %n = ( id => $id, op => $op, inputs => $in );
     $n{control_in} = delete $rest{ctl} if exists $rest{ctl};
     $n{mem_in}     = delete $rest{mem} if exists $rest{mem};
-    $n{mem_out}    = JSON::PP::true if delete $rest{out};
+    $n{mem_out}    = !!1 if delete $rest{out};
     $n{fields}     = {%rest} if %rest;
     return \%n;
 }

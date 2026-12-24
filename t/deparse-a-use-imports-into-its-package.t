@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -31,9 +31,9 @@ sub total { my $n = 0; $n += $_ for @_; $n + TEN }
 PM
 write_file("$dir/orig/Kid.pm", $kid);
 write_file("$dir/kid.pl", $kid);
-my $json = qx($^X -Ilib -I$dir/orig -MO=-q,SoN,json,not_package=SoN $dir/kid.pl 2>$dir/err);
+my $json = qx($^X -Ilib -I$dir/orig -MO=-q,SoN,sereal,not_package=SoN $dir/kid.pl 2>$dir/err);
 my $d = SoN::Deparse->new;
-my $out = $d->render(JSON::PP->new->utf8->decode($json));
+my $out = $d->render(Sereal::Decoder->new->decode($json));
 ok defined $out, 'it renders' or diag $d->gap;
 like $out // '', qr/^package Kid;$/m, 'the phase blocks run in their package';
 write_file("$dir/emit/Kid.pm", $out // '');

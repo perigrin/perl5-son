@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -11,9 +11,9 @@ my $dir = tempdir(CLEANUP => 1);
 sub graph_of ($src, $sub) {
     my $f = "$dir/r." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $out = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null);
+    my $out = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null);
     unlink $f;
-    return decode_json($out)->{methods}{$sub}{nodes};
+    return Sereal::Decoder->new->decode($out)->{methods}{$sub}{nodes};
 }
 
 # The restore was made at a block's end and the sub's, never at a return:

@@ -2,7 +2,7 @@
 # ABOUTME: memory version after it, in void context as in any other.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -21,8 +21,8 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
-    return length $json ? JSON::PP->new->utf8->decode($json) : undef;
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
+    return length $json ? Sereal::Decoder->new->decode($json) : undef;
 }
 
 my $class = 'package C; sub new { bless {n=>0}, shift } sub inc { $_[0]{n}++; return 5 } package main; my $o = C->new; my $m = "inc"; ';

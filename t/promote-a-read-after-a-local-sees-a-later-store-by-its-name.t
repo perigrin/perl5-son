@@ -2,7 +2,7 @@
 # ABOUTME: between that and the call may store it: a store by name after a `local` stores the scalar read after it.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 
@@ -20,7 +20,7 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null) );
+    return Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null) );
 }
 # args($w) -> (the call of main::f, the nodes it is handed)
 sub args ($w) {
@@ -49,7 +49,7 @@ for my $src (
     my $w = wire('our $x = 1; sub f { join ",", map { $_ // "u" } @_ } print f(local($x), $x = 9), "\n";');
     my ( $c, @a ) = args($w);
     my ($l) = grep { $_->{op} eq 'EntryWrite' && $_->{fields}{local} } $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
-    for my $a (@a) { delete $a->{fields}{place}; $a->{mem_in} = $l->{id}; $a->{fields}{promoted} = JSON::PP::true }
+    for my $a (@a) { delete $a->{fields}{place}; $a->{mem_in} = $l->{id}; $a->{fields}{promoted} = !!1 }
     no warnings 'redefine';
     local *SoN::AliasProof::conflict       = sub { 0 };
     local *SoN::AliasProof::arg_private    = sub { undef };

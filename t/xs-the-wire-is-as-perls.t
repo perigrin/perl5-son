@@ -23,7 +23,7 @@ my @wrong = grep { ( $got[$_] // '' ) ne $want[$_] } 0 .. $#want;
 is( scalar @wrong, 0, 'every answer the same' );
 diag "line $_\nperl: ", substr( $want[$_], 0, 1500 ), '   C: ', substr( $got[$_] // 'nothing', 0, 1500 ) for @wrong[ 0 .. ( $#wrong > 4 ? 4 : $#wrong ) ];
 
-require SoN::Serialize::JSON;
-ok( $SoN::XS::PERL{"SoN::Serialize::JSON::$_"}, "$_ runs in C" ) for qw(_serialize_graph _extract_fields _perl_booleans);
+require SoN::Serialize::Sereal;
+ok( $SoN::XS::PERL{"SoN::Serialize::Sereal::$_"}, "$_ runs in C" ) for qw(_serialize_graph _extract_fields);
 
 done_testing;

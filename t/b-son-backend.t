@@ -4,7 +4,7 @@
 use v5.42.0;
 use utf8;
 use Test2::V0;
-use JSON::PP ();
+use Sereal::Decoder ();
 
 my $perl = $^X;
 
@@ -45,21 +45,21 @@ subtest 'text output contains Constant node' => sub {
 # ====================================================
 
 subtest 'json output is parseable JSON with correct structure' => sub {
-    my $output = `$perl -Ilib -MO=SoN,json -e 'sub foo { 42 }' 2>/dev/null`;
+    my $output = `$perl -Ilib -MO=SoN,sereal -e 'sub foo { 42 }' 2>/dev/null`;
     ok(length($output) > 0, 'json output is non-empty');
 
-    my $data = eval { JSON::PP::decode_json($output) };
+    my $data = eval { Sereal::Decoder->new->decode($output) };
     ok(!$@, "JSON parses without error: $@");
-    is($data->{version}, 2, "plain -MO=SoN,json writes wire v2");
+    is($data->{version}, 2, "plain -MO=SoN,sereal writes wire v2");
     ok(!exists $data->{profile}, "and no profile: every part of v2 is v2 (stage 10)");
     ok(exists $data->{methods}{'main::foo'}, 'JSON has main::foo method');
 };
 
 subtest "wire v1 is gone: asked for, it is refused by name" => sub {
-    my $err = `$perl -Ilib -MO=SoN,json,wire=1 -e "1" 2>&1 >/dev/null`;
+    my $err = `$perl -Ilib -MO=SoN,sereal,wire=1 -e "1" 2>&1 >/dev/null`;
     like($err, qr/wire=1: the wire is version 2 \(wire v1 is gone\)/, "wire=1 refused");
-    my $out = `$perl -Ilib -MO=SoN,json,wire=2 -e "1" 2>/dev/null`;
-    is(JSON::PP::decode_json($out)->{version}, 2, "wire=2 names the one version");
+    my $out = `$perl -Ilib -MO=SoN,sereal,wire=2 -e "1" 2>/dev/null`;
+    is(Sereal::Decoder->new->decode($out)->{version}, 2, "wire=2 names the one version");
 };
 
 # ====================================================
@@ -67,8 +67,8 @@ subtest "wire v1 is gone: asked for, it is refused by name" => sub {
 # ====================================================
 
 subtest 'multiple subs all appear in json output' => sub {
-    my $output = `$perl -Ilib -MO=SoN,json -e 'sub foo { 1 } sub bar { 2 }' 2>/dev/null`;
-    my $data = eval { JSON::PP::decode_json($output) };
+    my $output = `$perl -Ilib -MO=SoN,sereal -e 'sub foo { 1 } sub bar { 2 }' 2>/dev/null`;
+    my $data = eval { Sereal::Decoder->new->decode($output) };
     ok(!$@, "JSON parses without error: $@");
     ok(exists $data->{methods}{'main::foo'}, 'JSON has main::foo');
     ok(exists $data->{methods}{'main::bar'}, 'JSON has main::bar');
@@ -79,8 +79,8 @@ subtest 'multiple subs all appear in json output' => sub {
 # ====================================================
 
 subtest 'package sub appears under correct fully-qualified name' => sub {
-    my $output = `$perl -Ilib -MO=SoN,json -e 'package Baz; sub quux { 3 }' 2>/dev/null`;
-    my $data = eval { JSON::PP::decode_json($output) };
+    my $output = `$perl -Ilib -MO=SoN,sereal -e 'package Baz; sub quux { 3 }' 2>/dev/null`;
+    my $data = eval { Sereal::Decoder->new->decode($output) };
     ok(!$@, "JSON parses without error: $@");
     ok(exists $data->{methods}{'Baz::quux'}, 'JSON has Baz::quux');
 };
@@ -103,8 +103,8 @@ subtest 'text output has separate headers for each sub' => sub {
 # ====================================================
 
 subtest 'JSON graph structure has required fields' => sub {
-    my $output = `$perl -Ilib -MO=SoN,json -e 'sub foo { 42 }' 2>/dev/null`;
-    my $data = eval { JSON::PP::decode_json($output) };
+    my $output = `$perl -Ilib -MO=SoN,sereal -e 'sub foo { 42 }' 2>/dev/null`;
+    my $data = eval { Sereal::Decoder->new->decode($output) };
     ok(!$@, "JSON parses without error: $@");
 
     my $method = $data->{methods}{'main::foo'};
@@ -118,8 +118,8 @@ subtest 'JSON graph structure has required fields' => sub {
 # ====================================================
 
 subtest 'package filter emits only specified package (json)' => sub {
-    my $output = `$perl -Ilib -MO=SoN,json,package=Baz -e 'package Baz; sub quux { 3 } package Qux; sub nope { 4 }' 2>/dev/null`;
-    my $data = eval { JSON::PP::decode_json($output) };
+    my $output = `$perl -Ilib -MO=SoN,sereal,package=Baz -e 'package Baz; sub quux { 3 } package Qux; sub nope { 4 }' 2>/dev/null`;
+    my $data = eval { Sereal::Decoder->new->decode($output) };
     ok(!$@, "JSON parses without error: $@");
     ok(exists $data->{methods}{'Baz::quux'}, 'filtered output has Baz::quux');
     ok(!exists $data->{methods}{'Qux::nope'}, 'filtered output excludes Qux::nope');
@@ -130,8 +130,8 @@ subtest 'package filter emits only specified package (json)' => sub {
 # ====================================================
 
 subtest 'multiple package filters emit all specified packages' => sub {
-    my $output = `$perl -Ilib -MO=SoN,json,package=Foo,package=Bar -e 'package Foo; sub f { 1 } package Bar; sub b { 2 } package Baz; sub z { 3 }' 2>/dev/null`;
-    my $data = eval { JSON::PP::decode_json($output) };
+    my $output = `$perl -Ilib -MO=SoN,sereal,package=Foo,package=Bar -e 'package Foo; sub f { 1 } package Bar; sub b { 2 } package Baz; sub z { 3 }' 2>/dev/null`;
+    my $data = eval { Sereal::Decoder->new->decode($output) };
     ok(!$@, "JSON parses without error: $@");
     ok(exists $data->{methods}{'Foo::f'}, 'output has Foo::f');
     ok(exists $data->{methods}{'Bar::b'}, 'output has Bar::b');
@@ -153,8 +153,8 @@ subtest 'package filter works with text output' => sub {
 # ====================================================
 
 subtest 'no package filter emits all packages (backwards compat)' => sub {
-    my $output = `$perl -Ilib -MO=SoN,json -e 'package Foo; sub f { 1 } package Bar; sub b { 2 }' 2>/dev/null`;
-    my $data = eval { JSON::PP::decode_json($output) };
+    my $output = `$perl -Ilib -MO=SoN,sereal -e 'package Foo; sub f { 1 } package Bar; sub b { 2 }' 2>/dev/null`;
+    my $data = eval { Sereal::Decoder->new->decode($output) };
     ok(!$@, "JSON parses without error: $@");
     ok(exists $data->{methods}{'Foo::f'}, 'unfiltered output has Foo::f');
     ok(exists $data->{methods}{'Bar::b'}, 'unfiltered output has Bar::b');
@@ -175,11 +175,11 @@ subtest 'a GAP-refused sub is reported on stderr and stops the compile' => sub {
     my $src = 'sub ok_one { 42 } '
             . 'sub refused { my $s = 0; for my $i (1..3) { '
             . '{ $s = $s + $i; last if $i == 2; $s = $s + 100 } } $s }';
-    my $stderr = `$perl -Ilib -MO=SoN,json -e '$src' 2>&1 >/dev/null`;
+    my $stderr = `$perl -Ilib -MO=SoN,sereal -e '$src' 2>&1 >/dev/null`;
     like($stderr, qr/B::SoN: skipped main::refused: GAP: a bare block with a next\/last\/redo inside a loop body/,
         'the refusal names the sub and the GAP on stderr');
 
-    my $json = `$perl -Ilib -MO=SoN,json -e '$src' 2>/dev/null`;
+    my $json = `$perl -Ilib -MO=SoN,sereal -e '$src' 2>/dev/null`;
     is($json, '', 'no wire: a program is translated whole or not at all');
 };
 

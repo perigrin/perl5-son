@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 use SoN::Deparse;
 
 my $PERL = $^X;
@@ -16,7 +16,7 @@ sub run_and_wire ($src, $name) {
     print {$fh} "use 5.42.0;\nno warnings;\n$src\n";
     close $fh;
     my $said = qx{$PERL $file 2>/dev/null};
-    my $out  = qx{$PERL -Ilib -MO=SoN,json,package=main $file 2>$dir/$name.err};
+    my $out  = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     open my $eh, '<', "$dir/$name.err" or die;
     my $err = do { local $/; <$eh> } // '';
     return ($said, $out, $err);
@@ -46,7 +46,7 @@ subtest 'the appended contribution is exactly one value' => sub {
     is $said, '2', 'perl yields two values' or return;
     unlike $err, qr/unknown arity/, 'it lowers' or return;
 
-    my $w = eval { JSON::PP->new->decode($out =~ s/\A[^{]*//sr) };
+    my $w = eval { Sereal::Decoder->new->decode($out =~ s/\A.*?(?==\xF3rl)//sr) };
     ok $w, 'the wire parses' or return;
     my ($la) = grep { $_->{op} eq 'ListAppend' }
                map { $_->{nodes}->@* } values $w->{methods}->%*;
@@ -89,7 +89,7 @@ subtest 'a list-yielding builtin lowers and counts right' => sub {
         is $said, '4', "perl yields four values through $b" or next;
         unlike $err, qr/unknown arity/, "... and $b no longer refuses" or next;
 
-        my $g = eval { JSON::PP->new->decode($out) } or do {
+        my $g = eval { Sereal::Decoder->new->decode($out) } or do {
             fail "$b: the wire parses"; next;
         };
         my $emitted = eval {
@@ -120,7 +120,7 @@ subtest 'a user sub call lowers whatever its arity' => sub {
         is $said, $want, "perl says $want for `$decl`" or next;
         unlike $err, qr/unknown arity/, "... and it no longer refuses" or next;
 
-        my $g = eval { JSON::PP->new->decode($out) } or do {
+        my $g = eval { Sereal::Decoder->new->decode($out) } or do {
             fail "the wire parses"; next;
         };
         my $emitted = eval { SoN::Deparse->new->render($g) };

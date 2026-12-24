@@ -2,7 +2,7 @@
 # ABOUTME: not by node kind: a placed four-argument substr follows memory and reads none as an operand.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Wire;
@@ -18,7 +18,7 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null) );
+    return Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) );
 }
 sub nodes ($w) { $w->{methods}{'main::__PROGRAM__'}{nodes} }
 

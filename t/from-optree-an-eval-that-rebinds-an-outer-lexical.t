@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -19,7 +19,7 @@ sub run_perl ($src) {
 sub producer ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     unlink $f;
     open my $eh, '<', "$dir/err"; local $/; my $err = <$eh> =~ s/^\S+ syntax OK\n//mr;
     return ($j, $err);
@@ -50,7 +50,7 @@ for my $src (
     my ($j, $err) = producer($src);
     is $err, '', "lowers: $src";
     my $d = SoN::Deparse->new;
-    my $out = $d->render(JSON::PP->new->decode($j)) // '';
+    my $out = $d->render(Sereal::Decoder->new->decode($j)) // '';
     is run_perl($out), run_perl($src), "round trips: $src";
 }
 

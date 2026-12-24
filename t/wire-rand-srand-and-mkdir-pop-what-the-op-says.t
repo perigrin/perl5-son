@@ -2,7 +2,7 @@
 # ABOUTME: operands its op says it has, not the op table's one fixed count.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -10,9 +10,9 @@ my $dir = tempdir(CLEANUP => 1);
 sub wire ($src) {
     my $f = "$dir/g.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err  = do { local ( @ARGV, $/ ) = "$dir/err"; <> } =~ s/^\S+ syntax OK\n//mr;
-    return ( ( $json =~ /\S/ ? JSON::PP->new->decode($json) : undef ), $err );
+    return ( ( $json =~ /\S/ ? Sereal::Decoder->new->decode($json) : undef ), $err );
 }
 
 # THE SIXTH OPTIONAL-ARITY OPERATOR (after bless, select, unpack, exit and

@@ -2,7 +2,7 @@
 # ABOUTME: graph that breaks each, clean programs B::SoN made, and review focus 1 and 2.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -15,8 +15,8 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
-    return JSON::PP->new->utf8->decode($json);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
+    return Sereal::Decoder->new->decode($json);
 }
 sub rules ($w) {
     $w = wire($w) unless ref $w;
@@ -33,7 +33,7 @@ sub nd ( $id, $op, $in, %rest ) {
     my %n = ( id => $id, op => $op, inputs => $in );
     $n{control_in} = delete $rest{ctl} if exists $rest{ctl};
     $n{mem_in}     = delete $rest{mem} if exists $rest{mem};
-    $n{mem_out}    = JSON::PP::true if delete $rest{out};
+    $n{mem_out}    = !!1 if delete $rest{out};
     $n{fields}     = {%rest} if %rest;
     return \%n;
 }
@@ -63,7 +63,7 @@ subtest 'V1 mem-in-not-version' => sub {
         nd( 0, 'Start', [] ), nd( 1, 'MemStart', [] ), nd( 2, 'Constant', [] ),
         nd( 3, 'If', [ 0, 2 ], ctl => 0 ), nd( 4, 'Proj', [3], index => 0 ), nd( 5, 'Proj', [3], index => 1 ),
         nd( 6, 'Region', [ 4, 5 ] ),
-        nd( 7, 'Phi', [ 1, 2 ], region => 6, memory => JSON::PP::true ),
+        nd( 7, 'Phi', [ 1, 2 ], region => 6, memory => !!1 ),
         nd( 9, 'Return', [2], ctl => 6, mem => 7 ),
     );
     is rule_names( rules($p) ), ['mem-in-not-version'], 'a memory Phi over a Constant';
@@ -116,13 +116,13 @@ subtest 'V5 memory-order-disagrees' => sub {
 subtest 'V7 record' => sub {
     my $r = good(
         nd( 6, 'LexicalAccess', [], sigil => '$', symbol => 'x' ),
-        nd( 7, 'Assign', [ 6, 2 ], record => JSON::PP::true, ctl => 4 ),
+        nd( 7, 'Assign', [ 6, 2 ], record => !!1, ctl => 4 ),
     );
     $r->{methods}{g}{nodes}[8]{control_in} = 7;
     is rule_names( rules($r) ), ['record'], 'a record on the control chain';
     my $s = good(
         nd( 6, 'Subscript', [ 3, 2 ], kind => 'hash' ),
-        nd( 7, 'Assign', [ 6, 2 ], record => JSON::PP::true ),
+        nd( 7, 'Assign', [ 6, 2 ], record => !!1 ),
     );
     is rule_names( rules($s) ), ['record'], 'a record whose target is an element: a store, no binding';
     my $f = good( nd( 6, 'Subscript', [ 3, 2 ], kind => 'hash' ), nd( 7, 'Assign', [ 6, 2 ] ) );
@@ -134,7 +134,7 @@ subtest 'V8 phi: a memory Phi used as a value, a value Phi as memory' => sub {
         nd( 0, 'Start', [] ), nd( 1, 'MemStart', [] ), nd( 2, 'Constant', [] ),
         nd( 3, 'If', [ 0, 2 ], ctl => 0 ), nd( 4, 'Proj', [3], index => 0 ), nd( 5, 'Proj', [3], index => 1 ),
         nd( 6, 'Region', [ 4, 5 ] ),
-        nd( 7, 'Phi', [ 1, 1 ], region => 6, memory => JSON::PP::true ),
+        nd( 7, 'Phi', [ 1, 1 ], region => 6, memory => !!1 ),
         nd( 8, 'Phi', [ 2, 2 ], region => 6 ),
         nd( 9, 'Return', [7], ctl => 6, mem => 8 ),
     );
@@ -159,7 +159,7 @@ subtest 'programs B::SoN made' => sub {
     # name (no exit Region to go on from), so the wire is written by hand, in
     # wire v2's loop shape: Loop [entry, back], the header's memory Phi
     # over the store, no exit -- and no Return (nothing after it runs).
-    like scalar( `$^X -Ilib -MO=-q,SoN,json -e 'our \$g = 0; while (1) { \$g++ }' 2>&1` ),
+    like scalar( `$^X -Ilib -MO=-q,SoN,sereal -e 'our \$g = 0; while (1) { \$g++ }' 2>&1` ),
         qr/GAP: loop without a lowerable condition/, '`while (1) { $g++ }`: B::SoN refuses it by name';
     my $spin = { version => 2, methods => { g => { returns => [], nodes => [
         nd( 0, 'Start', [] ), nd( 1, 'MemStart', [] ),

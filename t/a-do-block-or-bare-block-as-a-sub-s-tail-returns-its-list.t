@@ -4,7 +4,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
-use JSON::PP;
+use Sereal::Decoder ();
 
 # Eighth final audit, R9 (trs128-trs146, tra058-tra407): the elided-return
 # path recognised a trailing list only directly in the body; inside `do {}`
@@ -16,12 +16,12 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$f.err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$f.err);
     open my $e, '<', "$f.err" or die $!;
     return ( join( '', <$e> ), $json );
 }
 sub returned_list_size ($json, $name) {
-    my $w = eval { decode_json($json) } or return -1;
+    my $w = eval { Sereal::Decoder->new->decode($json) } or return -1;
     my %by = map { ( $_->{id} => $_ ) } ( $w->{methods}{$name}{nodes} // [] )->@*;
     my ($ret) = grep { $_->{op} eq 'Return' } values %by or return -1;
     my $v = $by{ $ret->{inputs}[0] };

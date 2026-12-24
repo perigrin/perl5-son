@@ -10,7 +10,7 @@ my $root   = "$FindBin::Bin/..";
 my $probes = "$root/docs/research/son-ir-audit-2026-11-19/probes";
 -e "$root/blib/arch/auto/SoN/SoN.so" or skip_all 'the XS is not built (perl Makefile.PL && make)';
 my @inc = ( "-I$root/blib/arch", "-I$root/lib" );
-my $opts = 'json,not_package=SoN,partial';
+my $opts = 'sereal,not_package=SoN,partial';
 local $ENV{PERL_HASH_SEED}    = 0;
 local $ENV{PERL_PERTURB_KEYS} = 0;
 

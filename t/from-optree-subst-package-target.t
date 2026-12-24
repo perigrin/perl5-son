@@ -3,16 +3,16 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 
 sub graph_of ($src) {
     my $file = __FILE__ . ".tmp.$$.pl";
     open my $fh, '>', $file or die $!;
     print $fh $src;
     close $fh;
-    my $out = qx($^X -Ilib -MO=SoN,json,package=main $file 2>/dev/null);
+    my $out = qx($^X -Ilib -MO=SoN,sereal,package=main $file 2>/dev/null);
     unlink $file;
-    my $data = eval { JSON::PP->new->decode($out) } or return undef;
+    my $data = eval { Sereal::Decoder->new->decode($out) } or return undef;
     return $data->{methods}{'main::__PROGRAM__'};
 }
 
@@ -66,9 +66,9 @@ mangle();
 print peek(), qq{\n};
 };
     close $fh;
-    my $out = qx($^X -Ilib -MO=SoN,json,package=main $file 2>/dev/null);
+    my $out = qx($^X -Ilib -MO=SoN,sereal,package=main $file 2>/dev/null);
     unlink $file;
-    my $data = eval { JSON::PP->new->decode($out) } or do { fail 'translates'; return };
+    my $data = eval { Sereal::Decoder->new->decode($out) } or do { fail 'translates'; return };
 
     my @mangle = map { $_->{op} } $data->{methods}{'main::mangle'}{nodes}->@*;
     ok scalar(grep { $_ eq 'EntryWrite' } @mangle),

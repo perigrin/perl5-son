@@ -2,7 +2,7 @@
 # ABOUTME: destination last; taken for the first operand, it stored $G . "ab" instead.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -21,9 +21,9 @@ for my $src (
 ) {
     my $f = "$dir/p.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null);
     my $d   = SoN::Deparse->new;
-    my $out = $d->render( JSON::PP->new->decode($json) );
+    my $out = $d->render( Sereal::Decoder->new->decode($json) );
     is run_perl( $out // '' ), run_perl($src), 'as perl: ' . ( $src =~ s/\n/ /gr ) or diag $out // $d->gap;
 }
 done_testing;

@@ -291,10 +291,9 @@ SV  *son_sim_lookup(pTHX_ SV *sim, SV *targ);         /* the same; NULL for none
 void son_sim_define(pTHX_ SV *sim, SV *targ, SV *node);
 
 
-/* son_wire.c: SoN::Serialize::JSON */
+/* son_wire.c: SoN::Serialize::Sereal */
 void son_wire_boot(pTHX);
 SV  *son_wire_graph(pTHX_ SV *graph);                 /* mortal */
 SV  *son_wire_fields(pTHX_ SV *node, SV *places);     /* mortal */
-SV  *son_perl_booleans(pTHX_ SV *data);               /* the caller's */
 
 #endif

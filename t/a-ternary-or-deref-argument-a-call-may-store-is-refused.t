@@ -13,7 +13,7 @@ use File::Temp qw(tempdir);
 my $dir = tempdir( CLEANUP => 1 );
 my $n   = 0;
 sub file ($src) { my $f = "$dir/p" . ++$n . '.pl'; open my $o, '>', $f or die $!; print $o $src; close $o; $f }
-sub stderr_of ($src) { my $f = file($src); scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null) }
+sub stderr_of ($src) { my $f = file($src); scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1 >/dev/null) }
 
 my $gap = qr/GAP: a call's argument perl hands on as an SV \(rv2sv\) is read when/;
 like stderr_of($_), $gap, "refused: $_" for

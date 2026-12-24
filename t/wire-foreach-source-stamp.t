@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $PERL = $^X;
 my $dir  = tempdir(CLEANUP => 1);
@@ -14,9 +14,9 @@ sub stamps_of ($src, $name) {
     open my $fh, '>', $file or die "open $file: $!";
     print {$fh} "use 5.42.0;\nno warnings;\n$src\n";
     close $fh;
-    my $out = qx{$PERL -Ilib -MO=SoN,json,package=main $file 2>$dir/$name.err};
-    my $w = (length $out && $out =~ /^\{/)
-          ? eval { JSON::PP->new->decode($out) } : undef;
+    my $out = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
+    my $w = (length $out && $out =~ /\A=\xF3rl/)
+          ? eval { Sereal::Decoder->new->decode($out) } : undef;
     return [] unless $w;
     return [ map  { $_->{stamp} // 'NONE' }
              grep { $_->{op} eq 'ArrayLiteral' }

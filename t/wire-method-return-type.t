@@ -4,7 +4,7 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 # A plain sub's wire record is a hashref carrying return_type (B/SoN.pm:669,
 # `_record_sub`). A METHOD's is a bare graph-name string (:888), because
@@ -33,9 +33,9 @@ sub wire_for ($body, $name) {
     print {$fh} "use 5.42.0;\nuse experimental 'class';\n"
               . "no warnings 'experimental::class';\n$body\n";
     close $fh;
-    my $json = qx{$PERL -Ilib -MO=SoN,json $file 2>$dir/$name.err};
+    my $json = qx{$PERL -Ilib -MO=SoN,sereal $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
-    return JSON::PP->new->decode($json);
+    return Sereal::Decoder->new->decode($json);
 }
 
 subtest 'a method carries a return_type in the sibling map' => sub {

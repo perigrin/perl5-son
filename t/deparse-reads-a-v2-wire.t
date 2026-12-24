@@ -2,7 +2,8 @@
 # ABOUTME: program it renders prints what perl prints for the source.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
+use Sereal::Encoder ();
 use File::Temp qw(tempdir);
 use lib 'tools/lib';
 use PvmCorpus qw(read_cases);
@@ -31,8 +32,8 @@ sub wire ($src) {
     open my $fh, '>', $f or die $!;
     print $fh $src;
     close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null);
-    return JSON::PP->new->decode($j);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null);
+    return Sereal::Decoder->new->decode($j);
 }
 
 for my $n ( 18, 66, 129, 131 ) {
@@ -53,9 +54,9 @@ for my $n ( 18, 66, 129, 131 ) {
 {
     require SoN::Wire;
     my $w2  = wire( $cases[17]{src} );
-    my $was = JSON::PP->new->canonical->encode($w2);
+    my $was = Sereal::Encoder->new( { canonical => 1 } )->encode($w2);
     my $v1  = SoN::Wire::as_v1($w2);
-    is JSON::PP->new->canonical->encode($w2), $was, 'as_v1 leaves its argument alone';
+    is Sereal::Encoder->new( { canonical => 1 } )->encode($w2), $was, 'as_v1 leaves its argument alone';
     is $v1->{version}, 1, 'as_v1 says version 1';
     ok !( grep { exists $_->{mem_in} || exists $_->{mem_out} } map { $_->{nodes}->@* } values $v1->{methods}->%* ),
         '... and names no memory edge';

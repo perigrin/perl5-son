@@ -27,7 +27,7 @@ sub misses ($name, $src) {
     open my $fh, '>', $file or die $!;
     print $fh $src;
     close $fh;
-    my $err = qx{$^X -Ilib -It/lib -MMayWriteCheck -MO=-q,SoN,json $file 2>&1 >/dev/null};
+    my $err = qx{$^X -Ilib -It/lib -MMayWriteCheck -MO=-q,SoN,sereal $file 2>&1 >/dev/null};
     return [ $err =~ /^(MISS .*)$/mg ], $err;
 }
 

@@ -11,7 +11,7 @@ use File::Temp qw(tempdir);
 # wire-a-fused-element-op-is-refused.t.)
 my $dir = tempdir( CLEANUP => 1 );
 { open my $o, '>', "$dir/Fused.pm" or die $!; print $o "package Fused;   # (XSLoader)\nsub key { return shift->[0] }\n1;\n"; close $o }
-my $w = qx($^X -Ilib -I$dir -MFused -MO=-q,SoN,json,not_package=SoN -e 'use Fused; print "x\\n"' 2>$dir/err);
+my $w = qx($^X -Ilib -I$dir -MFused -MO=-q,SoN,sereal,not_package=SoN -e 'use Fused; print "x\\n"' 2>$dir/err);
 is $w, '', 'no wire';
 like do { local ( @ARGV, $/ ) = "$dir/err"; <> }, qr/skipped Fused::key: GAP: .*multideref/, 'the sub refused by name';
 done_testing;

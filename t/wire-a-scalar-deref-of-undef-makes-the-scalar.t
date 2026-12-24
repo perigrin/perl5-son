@@ -2,7 +2,7 @@
 # ABOUTME: `defined $$n`, `\$$n`) stores a Ref[anon] into $n and derefs it (audit 8 R2).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir( CLEANUP => 1 );
@@ -10,9 +10,9 @@ my $n   = 0;
 sub wire ($src) {
     my $f = "$dir/p" . ++$n . '.pl';
     open my $o, '>', $f or die $!; print $o $src; close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
     open my $e, '<', "$dir/err" or die $!; my $err = do { local $/; <$e> };
-    return ( length $json ? JSON::PP->new->decode($json) : undef, $err );
+    return ( length $json ? Sereal::Decoder->new->decode($json) : undef, $err );
 }
 
 for my $src (

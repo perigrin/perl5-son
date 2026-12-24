@@ -3,7 +3,7 @@
 use 5.42.0;
 use utf8;
 use Test::More;
-use JSON::PP;
+use Sereal::Decoder ();
 
 # THE BLIND SPOT THIS CLOSES. Every other test in this suite asserts graph
 # SHAPE -- which nodes exist, what their inputs are. A WRONG STAMP on a
@@ -33,8 +33,8 @@ my $CORPUS = 't/oracle/mutation_corpus.pl';
 plan skip_all => "corpus not present" unless -r $CORPUS;
 
 # --- 1. what perl actually produced ---------------------------------------
-my $observed_json = qx{$^X $CORPUS 2>/dev/null};
-my $observed = eval { JSON::PP->new->decode($observed_json) };
+my $observed_bytes = qx{$^X $CORPUS 2>/dev/null};
+my $observed = eval { Sereal::Decoder->new->decode($observed_bytes) };
 ok $observed && @$observed, 'the corpus ran and reported observations'
     or do { done_testing; exit };
 
@@ -138,8 +138,8 @@ subtest 'the producer stamp admits the value perl produced' => sub {
         print {$fh} "use 5.42.0;\nno warnings;\n$CONSTRUCT{$name}\n";
         close $fh;
 
-        my $out = qx{$^X -Ilib -MO=SoN,json,package=main $file 2>/dev/null};
-        my $w = ($out =~ /^\{/) ? eval { JSON::PP->new->decode($out) } : undef;
+        my $out = qx{$^X -Ilib -MO=SoN,sereal,package=main $file 2>/dev/null};
+        my $w = ($out =~ /\A=\xF3rl/) ? eval { Sereal::Decoder->new->decode($out) } : undef;
         ok $w, "$name lowers" or next;
 
         # (ids are per graph: the Print's own graph, not every graph's nodes

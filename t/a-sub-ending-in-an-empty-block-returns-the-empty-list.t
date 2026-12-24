@@ -4,7 +4,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
-use JSON::PP;
+use Sereal::Decoder ();
 
 # Eighth final audit, R15 (trs296 trs303 trs305 trd1168-trd1211): the walk
 # took what an earlier statement left on its stack (the `shift`) as the value
@@ -17,13 +17,13 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$f.err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$f.err);
     open my $e, '<', "$f.err" or die $!;
     return ( join( '', <$e> ), $json );
 }
 # the Return's value in $name: its op, and how many of its inputs are `()`
 sub ret_value ($json, $name) {
-    my $w = eval { decode_json($json) } or return ('', 0);
+    my $w = eval { Sereal::Decoder->new->decode($json) } or return ('', 0);
     my %by = map { ( $_->{id} => $_ ) } ( $w->{methods}{$name}{nodes} // [] )->@*;
     my ($ret) = grep { $_->{op} eq 'Return' } values %by or return ('', 0);
     my $v = $by{ $ret->{inputs}[0] };

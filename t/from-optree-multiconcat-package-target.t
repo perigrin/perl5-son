@@ -3,13 +3,16 @@
 
 use v5.42.0;
 use Test2::V0;
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use WireText;
 
 sub translate_err ($src) {
     my $file = __FILE__ . ".tmp.$$.pl";
     open my $fh, '>', $file or die $!;
     print $fh $src;
     close $fh;
-    my $err = qx($^X -Ilib -MO=SoN,json,package=main $file 2>&1 >/dev/null);
+    my $err = qx($^X -Ilib -MO=SoN,sereal,package=main $file 2>&1 >/dev/null);
     unlink $file;
     return $err;
 }
@@ -19,9 +22,9 @@ sub translate_out ($src) {
     open my $fh, '>', $file or die $!;
     print $fh $src;
     close $fh;
-    my $out = qx($^X -Ilib -MO=SoN,json,package=main $file 2>/dev/null);
+    my $out = qx($^X -Ilib -MO=SoN,sereal,package=main $file 2>/dev/null);
     unlink $file;
-    return $out;
+    return wire_text($out);
 }
 
 # `$g = $g . "x"` on a PACKAGE scalar is not an sassign. perl folds it into a

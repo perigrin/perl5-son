@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -17,9 +17,9 @@ sub run_perl ($src) {
 sub graph_of ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=SoN,json,package=main $f 2>/dev/null);
+    my $j = qx($^X -Ilib -MO=SoN,sereal,package=main $f 2>/dev/null);
     unlink $f;
-    my $d = eval { JSON::PP->new->decode($j) } or return undef;
+    my $d = eval { Sereal::Decoder->new->decode($j) } or return undef;
     return $d->{methods}{'main::__PROGRAM__'};
 }
 

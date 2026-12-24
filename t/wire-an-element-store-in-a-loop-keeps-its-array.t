@@ -2,7 +2,7 @@
 # ABOUTME: stores: the read after the loop reads memory, not the literal the array was made from.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # WHY. A Phi for @a stood where the list assign into its elements looked at
@@ -19,7 +19,7 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return JSON::PP->new->utf8->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err) );
+    return Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err) );
 }
 
 for my $src (

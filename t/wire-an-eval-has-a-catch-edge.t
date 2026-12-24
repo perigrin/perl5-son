@@ -2,7 +2,7 @@
 # ABOUTME: restore of a `local` to the eval's catch Region; $@ is stored there; the join is plain.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # docs/plans/2026-11-20-wire-v2.md, section 3.5, node by node (as facts about
@@ -20,7 +20,7 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return JSON::PP->new->utf8->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err) );
+    return Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err) );
 }
 sub graph ( $w, $name = 'main::__PROGRAM__' ) {
     my @n = $w->{methods}{$name}{nodes}->@*;

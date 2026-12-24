@@ -9,7 +9,7 @@ my $dir = tempdir(CLEANUP => 1);
 sub warnings_of ($src) {
     my $f = "$dir/g.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>&1 >/dev/null);
+    return scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>&1 >/dev/null);
 }
 
 my $pkg = qq{package C;\nsub TIESCALAR { bless {}, "C" }\nsub FETCH { 42 }\nsub STORE { }\npackage main;\n};

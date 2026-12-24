@@ -2,7 +2,7 @@
 # ABOUTME: (control_in, mem_in, mem_out): what the memory after it is, not a pin that stores nothing.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -19,7 +19,7 @@ my $src = q{sub g { (5, 2) } sub f { my ($lo, $used); ($lo, $used) = g(); $used 
 open my $o, '>', "$dir/c.pl" or die $!;
 print $o $src, "\n";
 close $o;
-my $w = decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/c.pl 2>/dev/null) );
+my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/c.pl 2>/dev/null) );
 my @n  = $w->{methods}{'main::f'}{nodes}->@*;
 my %by = map { $_->{id} => $_ } @n;
 

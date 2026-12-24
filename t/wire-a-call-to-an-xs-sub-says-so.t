@@ -3,7 +3,7 @@
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $dir = tempdir( CLEANUP => 1 );
 { open my $o, '>', "$dir/PurePerl.pm" or die $!; print $o "package PurePerl;\nsub wrap { return \"<\$_[0]>\" }\n1;\n"; close $o }
@@ -11,13 +11,13 @@ my $dir = tempdir( CLEANUP => 1 );
 sub calls ($src) {
     my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
     print $fh $src; close $fh;
-    my $json = qx($^X -Ilib -I$dir -MO=-q,SoN,json $pl 2>/dev/null);
+    my $json = qx($^X -Ilib -I$dir -MO=-q,SoN,sereal $pl 2>/dev/null);
     my %by;
     my $walk; $walk = sub ($x) {
         if (ref $x eq 'HASH') { $by{ $x->{fields}{name} } = $x->{fields} if ( $x->{op} // '' ) eq 'Call' && defined $x->{fields}{name}; $walk->($_) for values %$x }
         elsif (ref $x eq 'ARRAY') { $walk->($_) for @$x }
     };
-    $walk->(decode_json($json));
+    $walk->(Sereal::Decoder->new->decode($json));
     return \%by;
 }
 

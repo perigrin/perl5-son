@@ -1,11 +1,11 @@
-# ABOUTME: The wire JSON as compact flow YAML, one node per line, a node's id its
+# ABOUTME: The wire as compact flow YAML, one node per line, a node's id its
 # ABOUTME: list index -- the graph listing in pvm's corpus `ir` blocks.
 
 use v5.42.0;
 
 package SoN::Render::WireYAML;
 
-use JSON::PP ();
+no warnings 'experimental::builtin';
 
 # render($wire) -> YAML text
 #
@@ -30,13 +30,12 @@ use JSON::PP ();
 # built reading its mem_in as an operand). A Region's `head` rides in its
 # fields map, which keeps every node to eight positions.
 #
-# EVERY SCALAR KEEPS ITS WIRE TYPE. It is encoded as JSON first, so a number
-# stays a number and a string stays a string ("50" is not 50), and a string is
-# left bare only where YAML cannot read it as anything else.
+# EVERY SCALAR KEEPS ITS WIRE TYPE: a number stays a number and a string stays a
+# string ("50" is not 50), and a string is left bare only where YAML cannot read
+# it as anything else.
 #
 # ponytail: graphs only. The sub records, classes and data section are not
 # written; add them when a consumer stage needs them from the corpus.
-my $JSON = JSON::PP->new->canonical->allow_nonref->ascii;
 
 sub render ($wire) {
     my $out = '';
@@ -98,19 +97,17 @@ my %SPECIAL = map { $_ => 1 } qw(y n yes no true false on off null);
 
 sub _scalar ($v) {
     return '~' unless defined $v;
-    my $j = $JSON->encode($v);
-    # A number, as the wire has it.
-    return $j unless $j =~ /\A"/;
+    return $v ? 'true' : 'false' if builtin::is_bool($v);
+    return "$v" if builtin::created_as_number($v);
     # A string YAML cannot mistake: starts with a letter, `_` or `$`, holds
     # only word characters, `:`, `.`, `$` and `-`, and is not a special word.
     return $v if $v =~ /\A[A-Za-z_\$][\w:.\$\-]*\z/a
         && $v !~ /:\z/ && !$SPECIAL{ lc $v };
-    # Otherwise JSON's quoting, which is YAML's double-quoted style -- except
-    # that YAML does not join a surrogate pair, so one becomes \U.
-    $j =~ s{\\u(d[89ab][0-9a-f]{2})\\u(d[c-f][0-9a-f]{2})}{
-        sprintf '\\U%08X',
-            0x10000 + ((hex($1) - 0xD800) << 10) + (hex($2) - 0xDC00) }gie;
-    return $j;
+    # Otherwise YAML's double-quoted style, in ASCII.
+    $v =~ s{(["\\])}{\\$1}g;
+    $v =~ s{([\n\r\t\f\b])}{ { "\n" => '\n', "\r" => '\r', "\t" => '\t', "\f" => '\f', "\b" => '\b' }->{$1} }ge;
+    $v =~ s{([^\x20-\x7e])}{ ord($1) > 0xffff ? sprintf '\\U%08X', ord $1 : sprintf '\\u%04x', ord $1 }ge;
+    return qq("$v");
 }
 
 1;

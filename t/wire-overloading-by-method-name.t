@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -11,9 +11,9 @@ my $dir = tempdir(CLEANUP => 1);
 sub produce ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
     open my $e, '<', "$dir/err" or die $!; local $/;
-    return ( ( length $json ? JSON::PP->new->decode($json) : undef ), <$e> =~ s/^\S+ syntax OK\n//mr );
+    return ( ( length $json ? Sereal::Decoder->new->decode($json) : undef ), <$e> =~ s/^\S+ syntax OK\n//mr );
 }
 
 # Audit 8 R25: `V->new + 1` added the object's address; `.` gave V=HASH(0x...).

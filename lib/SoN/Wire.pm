@@ -3,12 +3,11 @@
 package SoN::Wire;
 use v5.42.0;
 use Storable ();
-use JSON::PP ();
 use B::SoN::EffectTable ();
 
 # as_v1($wire) -> a new decoded wire in v1's shape; $wire is not touched.
 #
-# The stage-3 downgrade (SoN::Serialize::JSON's v1 writer), applied to a
+# The stage-3 downgrade (SoN::Serialize::Sereal's v1 writer), applied to a
 # decoded v2 wire (docs/plans/2026-11-20-wire-v2.md, stage 4):
 #
 # - `mem_in` goes back to the end of `inputs` where v1 had it as an operand,
@@ -79,7 +78,7 @@ sub as_v1 ($wire) {
         $dropped = _loop_as_v1($g) || $dropped;
 
         # A MakeCell is not on v1's chain: what follows it follows what it
-        # does, wherever control is named (SoN::Serialize::JSON::_on_chain).
+        # does, wherever control is named (SoN::Serialize::Sereal::_on_chain).
         my %cell = map { $_->{id} => $_->{control_in} } grep { $_->{op} eq 'MakeCell' } @$nodes;
         my $on_chain = sub ($i) { $i = $cell{$i} while defined $i && exists $cell{$i}; $i };
         for my $n (@$nodes) {
@@ -109,7 +108,7 @@ sub as_v1 ($wire) {
             push $n->{inputs}->@*, $m;
             # (every node that had its mem_in appended says so: the deparser
             # reads this, the named mem_in, never a count of inputs)
-            $n->{fields}{memory_input} = JSON::PP::true();
+            $n->{fields}{memory_input} = !!1;
         }
 
         # What v1 reaches: the writer walks from Start and the Returns along
@@ -271,7 +270,7 @@ sub _drop_catch_edges ($g) {
             # after it is ordered after the eval by it)
             next if !$last || grep { $f->( $_, 'memory' ) } @phis;
             my $id = 1 + ( sort { $b <=> $a } map { $_->{id} } @$nodes )[0];
-            my $phi = { id => $id, op => 'Phi', inputs => [ $last->{id} ], fields => { region => $j->{id}, memory => JSON::PP::true() } };
+            my $phi = { id => $id, op => 'Phi', inputs => [ $last->{id} ], fields => { region => $j->{id}, memory => !!1 } };
             my ($at) = grep { $nodes->[$_] == $j } 0 .. $#$nodes;
             splice @$nodes, $at + 1, 0, $phi;
             $by{$id} = $phi;

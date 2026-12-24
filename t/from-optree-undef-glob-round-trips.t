@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use lib 'lib';
 use SoN::Deparse;
 
@@ -12,7 +12,7 @@ sub gap_for ($src) {
     open my $fh, '>', $file or die $!;
     print $fh $src;
     close $fh;
-    my $err = qx($^X -Ilib -MO=SoN,json,package=main $file 2>&1 >/dev/null);
+    my $err = qx($^X -Ilib -MO=SoN,sereal,package=main $file 2>&1 >/dev/null);
     unlink $file;
     return $err;
 }
@@ -53,9 +53,9 @@ sub round_trips ($src, $norm = undef) {
     close $fh;
     my $want = qx($^X $file 2>&1);
 
-    my $json = qx($^X -Ilib -MO=SoN,json,not_package=SoN $file 2>/dev/null);
+    my $json = qx($^X -Ilib -MO=SoN,sereal,not_package=SoN $file 2>/dev/null);
     unlink $file;
-    my $data = eval { JSON::PP->new->decode($json) } or return ( 0, 'no graph' );
+    my $data = eval { Sereal::Decoder->new->decode($json) } or return ( 0, 'no graph' );
     my $out  = eval { SoN::Deparse->new->render($data) }
         or return ( 0, 'refused: ' . ( $@ // '?' ) );
 

@@ -61,16 +61,11 @@ sub __observe ($line, $name, $value) {
     return $value;
 }
 
-# Emit the observations as JSON on exit, hand-rolled to avoid a non-core
-# dependency.
+# Emit the observations as a Sereal document on exit.
 sub __emit {
-    my @out;
-    for my $o (@OBSERVED) {
-        my ($line, $name, $type) = @$o;
-        $name =~ s/(["\\])/\\$1/g;
-        push @out, qq[{"line":$line,"name":"$name","type":"$type"}];
-    }
-    print STDOUT '[', join( ',', @out ), "]\n";
+    require Sereal::Encoder;
+    binmode STDOUT;
+    print STDOUT Sereal::Encoder->new->encode( [ map { my %o; @o{qw(line name type)} = @$_; \%o } @OBSERVED ] );
 }
 
 END { __emit() }

@@ -3,6 +3,9 @@
 use 5.42.0;
 use utf8;
 use Test::More;
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use WireText;
 use File::Spec;
 
 # RUN FROM perl5/t, NOT FROM HERE. comp/use.t does `chdir 't'` and sets @INC
@@ -33,7 +36,7 @@ plan skip_all => "perl source tree not present at $USE" unless -r $USE;
 # hand-written case would pass with the fix reverted and guard nothing. The
 # corpus file is the smallest thing known to exercise it.
 my $lib = File::Spec->rel2abs('lib');
-my $out = qx{cd $T && $^X -I$lib -MO=SoN,json,package=main comp/use.t 2>&1 1>/dev/null};
+my $out = qx{cd $T && $^X -I$lib -MO=SoN,sereal,package=main comp/use.t 2>&1 1>/dev/null};
 
 unlike $out, qr/No mark on mark stack/,
     'a folded-interpolation qr does not steal the enclosing call mark';
@@ -43,13 +46,13 @@ unlike $out, qr/INTERNAL ERROR/,
 # PAST THE qr THE WALK GOES ON. A crash here once stopped the whole file; the
 # program graph now comes out, which is the proof the mark stayed the call's.
 # A GAP is a to-do with a diagnostic; an internal error is a bug that hides one.
-my $json = qx{cd $T && $^X -I$lib -MO=-q,SoN,json,package=main comp/use.t 2>/dev/null};
+my $json = qx{cd $T && $^X -I$lib -MO=-q,SoN,sereal,package=main comp/use.t 2>/dev/null};
 # comp/use.t's first string eval (line 86) has lexicals in scope, so the walk
 # refuses there -- before the qr on line 90. The two assertions above then hold
 # without reaching it: this file no longer exercises the mark fix.
 TODO: {
     local $TODO = 'comp/use.t refuses at its first string eval, before the qr';
-    like $json, qr/"main::__PROGRAM__"/,
+    like wire_text($json), qr/"main::__PROGRAM__"/,
         '... and the program translates past it';
 }
 

@@ -4,7 +4,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use SoN::Deparse;
-use JSON::PP;
+use Sereal::Decoder ();
 
 # WHY. chalk's LR0DFA::_build_dfa_states and Earley::_run_parse were refused
 # under the first Braun header: `my %kernels` declared in a while's body got
@@ -21,10 +21,10 @@ sub run ( $src, $name ) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
     unlike $err, qr/GAP/, "$name: translated" or return;
-    my $out = SoN::Deparse->new->render( JSON::PP->new->utf8->decode($json) );
+    my $out = SoN::Deparse->new->render( Sereal::Decoder->new->decode($json) );
     ok defined $out, "$name: renders" or return;
     my $g = "$dir/g$n.pl";
     open my $o2, '>', $g or die $!;
@@ -45,7 +45,7 @@ SRC
     open my $o, '>', $f or die $!;
     print $o 'my @a; for (1..2) { @a = (); $a[0] ||= $_ } print "@a\n";';
     close $o;
-    like scalar(qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null)), qr/GAP: `\|\|=` into an element of an aggregate rebound inside the loop/,
+    like scalar(qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1 >/dev/null)), qr/GAP: `\|\|=` into an element of an aggregate rebound inside the loop/,
         'an aggregate the pass rebinds (`@a = ()`): refused by name';
 }
 

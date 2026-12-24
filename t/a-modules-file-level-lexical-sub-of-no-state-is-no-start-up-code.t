@@ -3,7 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP ();
+use Sereal::Decoder ();
 use lib 'lib';
 
 my $dir = tempdir( CLEANUP => 1 );
@@ -17,9 +17,9 @@ sub run_err ($mod, $prog) {
     open my $p, '>', "$dir/p$n.pl" or die $!;
     print $p $prog;
     close $p;
-    qx($^X -Ilib -I$dir/m$n -MO=-q,SoN,json $dir/p$n.pl 2>$dir/p$n.err >$dir/p$n.json);
+    qx($^X -Ilib -I$dir/m$n -MO=-q,SoN,sereal $dir/p$n.pl 2>$dir/p$n.err >$dir/p$n.json);
     open my $j, "<", "$dir/p$n.json" or die $!;
-    my $w = eval { JSON::PP::decode_json( join "", <$j> ) } // {};
+    my $w = eval { Sereal::Decoder->new->decode( join "", <$j> ) } // {};
     open my $e, "<", "$dir/p$n.err" or die $!;
     return ( $w->{start_up} // "" ) . join( "", <$e> );
 }

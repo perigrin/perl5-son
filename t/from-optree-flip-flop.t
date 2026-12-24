@@ -2,7 +2,7 @@
 # ABOUTME: state in a pad slot perl allocates per occurrence.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -24,10 +24,10 @@ sub graph_of ($src) {
     open my $fh, '>', $f or die $!;
     print $fh $src;
     close $fh;
-    my $j = qx($^X -Ilib -MO=SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $e = do { open my $h, '<', "$dir/err"; local $/; <$h> } // '';
     unlink $f;
-    return ( eval { JSON::PP->new->decode($j) }, $e );
+    return ( scalar( eval { Sereal::Decoder->new->decode($j) } ), $e );
 }
 
 sub round_trips ($src, $name) {

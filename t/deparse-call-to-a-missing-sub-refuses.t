@@ -3,7 +3,7 @@
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 use SoN::Deparse;
 
 my $PERL = $^X;
@@ -36,9 +36,9 @@ print "after\n";
 SRC
     close $fh;
 
-    my $json = qx{$PERL -Ilib -MO=SoN,json,not_package=SoN $file 2>/dev/null};
+    my $json = qx{$PERL -Ilib -MO=SoN,sereal,not_package=SoN $file 2>/dev/null};
     ok length($json), 'the file produces a graph' or return;
-    my $wire = JSON::PP->new->decode($json);
+    my $wire = Sereal::Decoder->new->decode($json);
 
     ok delete $wire->{methods}{'main::helper'}, 'the sub was there, and is taken off';
 
@@ -62,9 +62,9 @@ subtest 'a call to a present sub still renders' => sub {
     print {$fh} qq{sub helper { return 7 }\nprint helper(), "\\n";\n};
     close $fh;
 
-    my $json = qx{$PERL -Ilib -MO=SoN,json,not_package=SoN $file 2>/dev/null};
+    my $json = qx{$PERL -Ilib -MO=SoN,sereal,not_package=SoN $file 2>/dev/null};
     ok length($json), 'it translates' or return;
-    my $wire = JSON::PP->new->decode($json);
+    my $wire = Sereal::Decoder->new->decode($json);
 
     my $out = eval { SoN::Deparse->new->render($wire) };
     ok defined($out), 'and renders' or diag($@), return;

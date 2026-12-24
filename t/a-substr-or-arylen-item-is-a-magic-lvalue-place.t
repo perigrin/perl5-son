@@ -3,7 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 use lib 'lib';
 use SoN::Verify;
 
@@ -15,11 +15,11 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$f.err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$f.err);
     open my $e, '<', "$f.err" or die $!;
     return ( join( '', <$e> ), $json );
 }
-sub nodes ($json) { ( ( eval { decode_json($json) } // {} )->{methods}{"main::__PROGRAM__"}{nodes} // [] )->@* }
+sub nodes ($json) { ( ( eval { Sereal::Decoder->new->decode($json) } // {} )->{methods}{"main::__PROGRAM__"}{nodes} // [] )->@* }
 
 for my $c (
     [ substr => '$_ .= "!" for (substr($x, 0, 1) = "z");', 'my $x = 1; ' ],
@@ -42,7 +42,7 @@ for my $c (
     my ($lv) = grep { $_->{op} eq 'Lvalue' } @n;
     ok $lv && $lv->{fields}{place} && ( $lv->{fields}{kind} // '' ) eq $kind, "an Lvalue place of kind $kind: $src";
     is scalar( ( $lv->{inputs} // [] )->@* ), ( $kind eq 'substr' ? 3 : 1 ), "its inputs: $src" if $lv;
-    is [ map { "$_->{rule}: $_->{detail}" } SoN::Verify::verify( decode_json($json) )->{violations}->@* ], [], "verifies: $src";
+    is [ map { "$_->{rule}: $_->{detail}" } SoN::Verify::verify( Sereal::Decoder->new->decode($json) )->{violations}->@* ], [], "verifies: $src";
 }
 
 # AFTER A STORE (`substr(...) = V`) the place's length is V's, as perl's PVLV
@@ -82,7 +82,7 @@ for my $c (
 # (V17 rejects an Lvalue of another shape)
 {
     my ( undef, $json ) = wire('my $x = "abc"; for (substr($x, 1)) { $_ = "Z" } print "$x\n";');
-    my $w = decode_json($json);
+    my $w = Sereal::Decoder->new->decode($json);
     my @n = $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
     my ($lv) = grep { $_->{op} eq 'Lvalue' } @n;
     my ($k) = grep { $_->{op} eq 'Constant' } @n;

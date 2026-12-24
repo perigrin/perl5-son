@@ -6,8 +6,8 @@ use Test2::V0;
 
 use SoN;
 use SoN::FromOptree;
-use JSON::PP ();
-use SoN::Serialize::JSON;
+use Sereal::Decoder ();
+use SoN::Serialize::Sereal;
 
 # Per corpus/mdtest/host.md H1/H2 and regex.md R2:
 #   - reading $1 after a match is RegexCapture(%match, n: 1) :Str
@@ -184,8 +184,8 @@ subtest 's///e carries its non-foldable replacement as an operand' => sub {
 
 subtest 'RegexCapture and Match survive the JSON seam' => sub {
     my $g = graph_of('sub { my $s = "ab-cd"; $s =~ /(\w+)-(\w+)/; $1 }');
-    my $json = SoN::Serialize::JSON::to_json({ 'main::t' => $g });
-    my $data = JSON::PP->new->decode($json);
+    my $json = SoN::Serialize::Sereal::to_sereal({ 'main::t' => $g });
+    my $data = Sereal::Decoder->new->decode($json);
     my ($cap) = grep { $_->{op} eq 'RegexCapture' }
         $data->{methods}{'main::t'}{nodes}->@*;
     ok(defined $cap, 'RegexCapture serialized') or return;

@@ -5,21 +5,26 @@ use utf8;
 no warnings;
 $SIG{__WARN__} = sub { };
 use Scalar::Util qw(blessed refaddr);
-use JSON::PP ();
 use SoN::IR::Graph ();
 use SoN::FromOptree ();
-use SoN::Serialize::JSON ();
+use SoN::Serialize::Sereal ();
 srand 11;
 require( __FILE__ =~ s{[^/]+\z}{AnyNode.pl}r );
 our ( @all, @ops, @VALUES, @MADE );
 
-my $json = JSON::PP->new->canonical->allow_nonref->utf8;
+# a value as one line of text: a number, a string and a boolean are three things
+sub spell ($d) {
+    return '[' . join( ',', map { spell($_) } @$d ) . ']' if ref $d eq 'ARRAY';
+    return '{' . join( ',', map { spell($_) . ':' . spell( $d->{$_} ) } sort keys %$d ) . '}' if ref $d eq 'HASH';
+    return !defined $d ? 'undef' : builtin::is_bool($d) ? ( $d ? 'true' : 'false' ) : builtin::created_as_number($d) ? $d
+        : '"' . $d =~ s/([^ !#-\[\]-~])/sprintf '\\x{%x}', ord $1/ger . '"';
+}
 sub told ( $what, $code ) {
-    my $r = eval { $json->encode( $code->() ) };
+    my $r = eval { spell( $code->() ) };
     say "$what: ", $r // 'dies ' . $@ =~ s/ at \S+ line \d+.*//sr;
     return;
 }
-%SoN::Serialize::JSON::STASH_KEYS = ( abc => 1, b => undef, INC => undef );
+%SoN::Serialize::Sereal::STASH_KEYS = ( abc => 1, b => undef, INC => undef );
 
 my %SET = (
     set_control_in => sub { pick(@MADE) }, set_mem_in  => sub { pick(@MADE) }, set_mem_out => sub { 1 }, set_v2_only => sub { () },
@@ -70,13 +75,9 @@ for my $round ( 1 .. 150 ) {
 
     my $at = 0;
     my %place = map { ( $_->id => $at++ ) } grep { rand() < 0.9 } @MADE;
-    told( "$round " . $_->id, sub { SoN::Serialize::JSON::_extract_fields( $_, \%place ) } ) for my @n = @MADE;
+    told( "$round " . $_->id, sub { SoN::Serialize::Sereal::_extract_fields( $_, \%place ) } ) for my @n = @MADE;
     my @ends = grep { rand() < 0.1 } @MADE;
     my $g = SoN::IR::Graph->new( start => $MADE[0], returns => \@ends );
-    told( "$round graph", sub { SoN::Serialize::JSON::_serialize_graph($g) } );
+    told( "$round graph", sub { SoN::Serialize::Sereal::_serialize_graph($g) } );
 }
 
-# (each boolean of the wire is perl's own in Sereal's; everything else is as it was)
-my $nest = { a => [ JSON::PP::true, JSON::PP::false, undef, 'x', "\x{263a}", 3, 2.5, [], {} ], "k\x{e9}" => { "\x{263a}" => JSON::PP::true }, s => '7' };
-say 'booleans ', unpack 'H*', Sereal::Encoder->new( { canonical => 1 } )->encode( SoN::Serialize::JSON::_perl_booleans($nest) );
-say 'as they were ', $json->encode($nest);

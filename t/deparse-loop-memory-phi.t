@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -19,8 +19,8 @@ sub run_perl ($src) {
 sub graph_of ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=SoN,json,package=main $f 2>/dev/null);
-    unlink $f; return eval { JSON::PP->new->decode($j) };
+    my $j = qx($^X -Ilib -MO=SoN,sereal,package=main $f 2>/dev/null);
+    unlink $f; return eval { Sereal::Decoder->new->decode($j) };
 }
 
 sub round_trips ($src, $name) {
@@ -76,8 +76,8 @@ subtest 'the corpus shape: three stacked memory Phis' => sub {
     my $path = '/home/perigrin/dev/perl5/t/comp/retainedlines.t';
     skip_all 'perl source tree not available' unless -e $path;
 
-    my $j = qx($^X -Ilib -MO=SoN,json,package=main $path 2>/dev/null);
-    my $data = eval { JSON::PP->new->decode($j) } or do {
+    my $j = qx($^X -Ilib -MO=SoN,sereal,package=main $path 2>/dev/null);
+    my $data = eval { Sereal::Decoder->new->decode($j) } or do {
         fail 'it translates'; return;
     };
     my $g = $data->{methods}{'main::check_retained_lines'};

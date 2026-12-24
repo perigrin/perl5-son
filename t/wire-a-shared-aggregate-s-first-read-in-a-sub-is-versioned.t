@@ -2,7 +2,7 @@
 # ABOUTME: later reads are: `\@a` beside it makes @a changeable state (audit 16, kb140).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -16,7 +16,7 @@ for my $c (
     open my $o, '>', "$dir/p.pl" or die $!;
     print $o $src;
     close $o;
-    my $w = JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $dir/p.pl 2>/dev/null) );
+    my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $dir/p.pl 2>/dev/null) );
     is [ map { "$_->{graph}#$_->{node} $_->{op} $_->{rule}" } SoN::Verify::verify($w)->{violations}->@* ], [], "$name: clean";
 }
 done_testing;

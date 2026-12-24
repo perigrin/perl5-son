@@ -2,7 +2,7 @@
 # ABOUTME: its symbols at CHECK -- the program's (imports and all), apart from the toolchain's own.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -10,8 +10,8 @@ my $dir = tempdir(CLEANUP => 1);
 sub wire_of ($src) {
     my $f = "$dir/m.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null);
-    return eval { JSON::PP->new->decode($j) } // {};
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null);
+    return eval { Sereal::Decoder->new->decode($j) } // {};
 }
 
 # perigrin (2026-11-15): "Create a Class/Package for main." pvm 316 317 013:

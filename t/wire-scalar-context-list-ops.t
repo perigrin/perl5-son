@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $PERL = $^X;
 my $dir  = tempdir(CLEANUP => 1);
@@ -14,10 +14,10 @@ sub run_wire ($src, $name) {
     open my $fh, '>', $file or die "open $file: $!";
     print {$fh} "use 5.42.0;\n$src\n";
     close $fh;
-    my $out = qx{$PERL -Ilib -MO=SoN,json,package=main $file 2>$dir/$name.err};
+    my $out = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     open my $eh, '<', "$dir/$name.err" or die;
     my $err = do { local $/; <$eh> } // '';
-    my $wire = length($out) && $out =~ /^\{/ ? JSON::PP->new->decode($out) : undef;
+    my $wire = length($out) && $out =~ /\A=\xF3rl/ ? Sereal::Decoder->new->decode($out) : undef;
     my $nodes = $wire
         ? [ map { { $_->%*, ($_->{fields} // {})->%* } }
             ($wire->{methods}{'main::__PROGRAM__'}{nodes} // [])->@* ]

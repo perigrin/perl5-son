@@ -2,7 +2,7 @@
 # ABOUTME: removed, in a scalar the last of them, and nothing else on the wire told the two apart.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -21,7 +21,7 @@ for my $case (
 ) {
     my ( $src, $want ) = @$case;
     my $f = file($src);
-    my $w = JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null) );
+    my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) );
     my ($call) = grep { $_->{op} eq 'Call' && $_->{fields}{name} eq 'splice' } map { $_->{nodes}->@* } values $w->{methods}->%*;
     is $call->{fields}{want}, $want, "$want" . ": $src";
     next if $src =~ m{while};   # (two effects at the top of a loop: the deparser refuses it by name)

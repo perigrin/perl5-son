@@ -2,7 +2,7 @@
 # ABOUTME: it: an inner block's local, closed, needs no restore on the eval's way out (audit 2, z/unverified/un75).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -16,15 +16,15 @@ my $f = "$dir/p.pl";
 open my $o, '>', $f or die $!;
 print $o 'our $g=1; eval { { local $g=2; } die "x\n" }; print "$g\n";';
 close $o;
-my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
+my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null);
 sub exc ($w) { [ map { "$_->{op}#$_->{node} $_->{detail}" } grep { $_->{rule} eq 'exc' } SoN::Verify::verify($w)->{violations}->@* ] }
 
-is exc( JSON::PP->new->decode($json) ), [], 'the closed local: clean';
+is exc( Sereal::Decoder->new->decode($json) ), [], 'the closed local: clean';
 
 # THE MUTATION: the inner block's restore taken off the memory chain to the
 # die -- the local is then live there, and the eval's way out does not put it
 # back.
-{   my $w = JSON::PP->new->decode($json);
+{   my $w = Sereal::Decoder->new->decode($json);
     my $nodes = $w->{methods}{'main::__PROGRAM__'}{nodes};
     my %by = map { $_->{id} => $_ } @$nodes;
     my %on_exc;

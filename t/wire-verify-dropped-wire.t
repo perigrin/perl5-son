@@ -35,7 +35,7 @@ for my $xs ( 'blib/arch', '' ) {
     # (stage 10: no per-graph lines -- every rule is hard, a violation is printed
     # by name -- but the graphs of the wires written are counted)
     like $out, qr/^chalk\t#graphs\t[1-9]\d*$/m, "$with: their graphs are counted";
-    ok !-e "$wires/chalk/Slow.json" && !-e "$wires/chalk/Killed.json", "$with: a dropped wire is not cached";
+    ok !-e "$wires/chalk/Slow.srl" && !-e "$wires/chalk/Killed.srl", "$with: a dropped wire is not cached";
 }
 
 # ONE WAY TO COMPILE: the tool has no -MO command of its own.

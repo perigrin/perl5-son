@@ -2,7 +2,7 @@
 # ABOUTME: wrapper's ex-pushmark: the call is not refused as one that may read a stored SV.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -31,10 +31,10 @@ P
 
 my $f = "$dir/g.pl";
 open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
 my $err  = do { open my $e, '<', "$dir/err" or die; local $/; <$e> } =~ s/^\S+ syntax OK\n//mr;
 is $err, '', 'the producer refuses nothing';
-my $out = SoN::Deparse->new->render( eval { JSON::PP->new->decode($json) } // {} );
+my $out = SoN::Deparse->new->render( eval { Sereal::Decoder->new->decode($json) } // {} );
 ok defined $out, 'it renders' or done_testing, exit;
 is run_perl($out), run_perl($src), 'and prints what perl prints';
 

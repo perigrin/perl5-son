@@ -3,7 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $dir = tempdir( CLEANUP => 1 );
 sub spew ( $f, $s ) { open my $fh, '>', "$dir/$f" or die $!; print $fh $s; close $fh; return "$dir/$f" }
@@ -25,10 +25,10 @@ PM
 # calls($src) -> ( the names every Call on the wire makes, sorted; stderr )
 sub calls ($src) {
     my $f    = spew( 'p.pl', "use v5.42.0; use Lx qw(bump twice);\n$src" );
-    my $json = qx($^X -I$dir -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $json = qx($^X -I$dir -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err  = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
     return ( [], $err ) unless length $json;
-    my $m = JSON::PP->new->decode($json)->{methods};
+    my $m = Sereal::Decoder->new->decode($json)->{methods};
     return ( [ sort grep { /bump|twice/ } map { $_->{fields}{name} // $_->{name} // () }
         map { grep { ( $_->{op} // '' ) eq 'Call' } $_->{nodes}->@* } $m->@{ grep { !/\ALx::/ } keys %$m } ], $err );
 }

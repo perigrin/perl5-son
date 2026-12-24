@@ -2,7 +2,7 @@
 # ABOUTME: are: chalk's loader refuses a forward reference other than a loop's back edge (L8).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # docs/plans/2026-11-20-wire-v2.md, section 8.3, L8: the only forward
@@ -27,7 +27,7 @@ for my $i ( 0 .. $#src ) {
     open my $o, '>', $f or die $!;
     print $o $src[$i];
     close $o;
-    my $w = decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json,wire=2,not_package=SoN $f 2>/dev/null) );
+    my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,wire=2,not_package=SoN $f 2>/dev/null) );
     for my $g ( sort keys $w->{methods}->%* ) {
         my $nodes = $w->{methods}{$g}{nodes};
         for my $n (@$nodes) {

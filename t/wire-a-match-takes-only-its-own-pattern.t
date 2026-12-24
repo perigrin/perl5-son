@@ -3,13 +3,13 @@
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
-use JSON::PP;
+use Sereal::Decoder ();
 
 sub match_rhs ($src, $sub) {
     my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
     print $fh $src;
     close $fh;
-    my $w = decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json $pl 2>/dev/null) );
+    my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $pl 2>/dev/null) );
     my @n = @{ $w->{methods}{$sub}{nodes} };
     my ($m) = grep { $_->{op} eq 'Match' } @n;
     return $m ? $n[ $m->{inputs}[1] ] : undef;

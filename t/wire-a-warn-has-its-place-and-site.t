@@ -2,7 +2,7 @@
 # ABOUTME: and carries the file and line perl appends, as a die does.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -12,8 +12,8 @@ my $dir = tempdir(CLEANUP => 1);
 sub wire_of ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null);
-    return ( eval { JSON::PP->new->decode($j) }, $f );
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null);
+    return ( scalar( eval { Sereal::Decoder->new->decode($j) } ), $f );
 }
 
 sub warns_of ($w, $graph) {

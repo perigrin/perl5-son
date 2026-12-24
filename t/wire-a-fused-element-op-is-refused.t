@@ -11,7 +11,7 @@ use File::Temp qw(tempdir);
 # loader, as this one does: its load is not to be run twice.)
 my $dir = tempdir( CLEANUP => 1 );
 { open my $o, '>', "$dir/Fused.pm" or die $!; print $o "package Fused;   # (XSLoader)\nsub elem { return \$_[0] }\n1;\n"; close $o }
-my $w = qx($^X -Ilib -I$dir -MFused -MO=-q,SoN,json,not_package=SoN -e 'use Fused; print "x\\n"' 2>$dir/err);
+my $w = qx($^X -Ilib -I$dir -MFused -MO=-q,SoN,sereal,not_package=SoN -e 'use Fused; print "x\\n"' 2>$dir/err);
 is $w, '', 'no wire';
 like do { local ( @ARGV, $/ ) = "$dir/err"; <> }, qr/skipped Fused::elem: GAP: .*aelemfast/, 'the sub refused by name';
 done_testing;

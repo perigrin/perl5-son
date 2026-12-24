@@ -1,8 +1,9 @@
 #!/usr/bin/env perl
-# ABOUTME: Compares two wire caches (tools/wire-verify.pl --wires layout, SOURCE/NAME.json)
+# ABOUTME: Compares two wire caches (tools/wire-verify.pl --wires layout, SOURCE/NAME.srl)
 # ABOUTME: file by file and graph by graph; prints what differs, exits 1 when anything does.
 use v5.42.0;
-use JSON::PP;
+use Sereal::Decoder ();
+use Sereal::Encoder ();
 use Getopt::Long;
 
 # usage: wire-diff.pl [--quiet] OLD NEW
@@ -12,7 +13,7 @@ use Getopt::Long;
 #   (no wire: the producer refused or died) is not.
 #   Prints `SOURCE/NAME: graph G` per differing graph, then a count line.
 #   --allow FILE: graphs a v1 bug fix changed on purpose (`GRAPH<TAB>why`, # comments;
-#   a third column names the one wire, SOURCE/NAME.json, a graph is allowed in),
+#   a third column names the one wire, SOURCE/NAME.srl, a graph is allowed in),
 #   printed as `allowed` and not counted.
 my ( $quiet, $allow );
 GetOptions( quiet => \$quiet, 'allow=s' => \$allow ) && @ARGV == 2 or die "usage: $0 [--quiet] [--allow FILE] OLD NEW\n";
@@ -27,19 +28,26 @@ if ($allow) {
     }
 }
 my ( $old, $new ) = @ARGV;
-my $json = JSON::PP->new->utf8->canonical;
+my $decoder = Sereal::Decoder->new;
+my $encoder = Sereal::Encoder->new( { canonical => 1 } );
 
 sub load ($f) {
     return undef unless -s $f;
     open my $fh, '<', $f or die "$f: $!";
     local $/;
-    my $t = <$fh>;
-    $t =~ s{/tmp/[^/"]+/(\d+\.pl)}{$1}g;
-    $t =~ s{"[^"]*/(docs/research/[^"]+\.pl)"}{"$1"}g;    # a probe, under whichever checkout
-    # A refusal that names where in the producer it was raised (a die with no
-    # newline) names a line the change under test may have moved.
-    $t =~ s{ at [^"]*?/lib/((?:SoN|B)/[\w/]+\.pm) line \d+\.}{ at $1}g;
-    return eval { $json->decode($t) } // { undecodable => 1 };
+    my $w = eval { $decoder->decode(<$fh>) } // return { undecodable => 1 };
+    return same_place($w);
+}
+
+# same_place($value) -- it, with each file name in it the same from any checkout.
+# (A value with no path in it is left as it is: a number stays a number.)
+sub same_place ($v) {
+    return [ map { same_place($_) } @$v ] if ref $v eq 'ARRAY';
+    return { map { ( $_ => same_place( $v->{$_} ) ) } keys %$v } if ref $v eq 'HASH';
+    return $v unless defined $v && $v =~ m{/};
+    $v =~ s{/tmp/[^/"]+/(\d+\.pl)}{$1}g;
+    $v =~ s{\A.*/(docs/research/.+\.pl)\z}{$1}s;    # a probe, under whichever checkout
+    return $v;
 }
 
 sub graphs ($w) {
@@ -55,7 +63,7 @@ sub graphs ($w) {
 
 my %files;
 for my $root ( $old, $new ) {
-    $files{ $_ =~ s{^\Q$root\E/}{}r } = 1 for glob "$root/*/*.json";
+    $files{ $_ =~ s{^\Q$root\E/}{}r } = 1 for glob "$root/*/*.srl";
 }
 my ( $n, $differ ) = ( 0, 0 );
 for my $f ( sort keys %files ) {
@@ -65,7 +73,7 @@ for my $f ( sort keys %files ) {
     if ( !$a || !$b ) { $differ++; say "$f: wire only in " . ( $a ? 'OLD' : 'NEW' ) unless $quiet; next }
     my ( $ga, $gb ) = ( graphs($a), graphs($b) );
     my @d = grep {
-        !defined $ga->{$_} || !defined $gb->{$_} || $json->encode( $ga->{$_} ) ne $json->encode( $gb->{$_} )
+        !defined $ga->{$_} || !defined $gb->{$_} || $encoder->encode( $ga->{$_} ) ne $encoder->encode( $gb->{$_} )
     } sort( keys %{ { %$ga, %$gb } } );
     if ( my @ok = grep { $allowed{$_} || $allowed{"$f $_"} } @d ) {
         say "$f: graph $_ (allowed)" for $quiet ? () : @ok;

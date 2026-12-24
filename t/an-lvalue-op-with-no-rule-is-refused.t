@@ -2,7 +2,7 @@
 # ABOUTME: a fused store (TARGMY, `.=` as multiconcat) handed to a sub is passed as its variable's place.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # THE DEFECT (second final audit, class K4): `($x = $x + 1) *= $x` printed 4
@@ -19,7 +19,7 @@ sub compile ( $src, $err = '2>&1' ) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json $f $err);
+    return scalar qx($^X -Ilib -MO=-q,SoN,sereal $f $err);
 }
 
 for (
@@ -46,7 +46,7 @@ for my $src (
 ) {
     my $out = compile($src);
     unlike $out, qr/GAP/, "lowered: $src";
-    my $w = eval { JSON::PP->new->decode( compile( $src, '2>/dev/null' ) ) };
+    my $w = eval { Sereal::Decoder->new->decode( compile( $src, '2>/dev/null' ) ) };
     ok $w, "a wire: $src" or next;
     my @n = $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
     my %by = map { $_->{id} => $_ } @n;

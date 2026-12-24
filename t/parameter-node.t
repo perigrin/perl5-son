@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $PERL = $^X;
 my $dir  = tempdir( CLEANUP => 1 );
@@ -14,9 +14,9 @@ sub nodes_for ( $src, $name, $graph ) {
     open my $fh, '>', $file or die "open $file: $!";
     print {$fh} "use 5.42.0;\n$src\n";
     close $fh;
-    my $json = qx{$PERL -Ilib -MO=SoN,json,package=main $file 2>$dir/$name.err};
+    my $json = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     die "no JSON for $name" unless length $json;
-    my $wire = JSON::PP->new->decode($json);
+    my $wire = Sereal::Decoder->new->decode($json);
     my $g = $wire->{methods}{$graph}
         or die "no graph '$graph'; have: "
         . join( ',', sort keys $wire->{methods}->%* );
@@ -108,9 +108,9 @@ subtest 'a method user parameter is index 0, not 1' => sub {
         . qq{class C { method m(\$k) { \$k + 1 } }\n}
         . qq{print C->new->m(2), "\\n";\n};
     close $fh;
-    my $json = qx{$PERL -Ilib -MO=SoN,json,package=C $file 2>$dir/meth.err};
+    my $json = qx{$PERL -Ilib -MO=SoN,sereal,package=C $file 2>$dir/meth.err};
     plan skip_all => 'no wire for the class case' unless length $json;
-    my $wire = JSON::PP->new->decode($json);
+    my $wire = Sereal::Decoder->new->decode($json);
     my @p = params_in( $wire->{methods}{'C::m'}{nodes} // [] );
     is scalar @p, 1, 'one Parameter for $k' or return;
     is $p[0]{fields}{index}, 0, '$k is index 0, not 1';

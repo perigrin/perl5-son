@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -53,8 +53,8 @@ sub run_perl ($code) {
 
 my $f = "$dir/prog.pl";
 open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-my $json = qx($^X -Ilib -I$dir/lib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
-my $data = JSON::PP->new->decode($json);
+my $json = qx($^X -Ilib -I$dir/lib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
+my $data = Sereal::Decoder->new->decode($json);
 
 # THE WIRE STILL DESCRIBES THE PARENT -- a consumer resolving Dog's methods
 # needs Animal's shape -- but says it is not this file's to emit.
@@ -88,8 +88,8 @@ class Marker :isa(Animal) {}
 PM
 my $mf = "$dir/marker.pl";
 open my $mh, '>', $mf or die $!; print $mh $msrc; close $mh;
-my $mjson = qx($^X -Ilib -I$dir/lib -MO=-q,SoN,json,not_package=SoN $mf 2>$dir/err);
-my $mdata = JSON::PP->new->utf8->decode($mjson);
+my $mjson = qx($^X -Ilib -I$dir/lib -MO=-q,SoN,sereal,not_package=SoN $mf 2>$dir/err);
+my $mdata = Sereal::Decoder->new->decode($mjson);
 ok $mdata->{classes}{Marker} && !$mdata->{classes}{Marker}{external},
     'an empty class declared here is on the wire as ours';
 my $mout = SoN::Deparse->new->render($mdata) // '';
@@ -120,8 +120,8 @@ print join(",", Ranker->new->order(qw(ccc a bb aa))), "\n";
 SRC
 my $rf = "$dir/ranker.pl";
 open my $rh, '>', $rf or die $!; print $rh $rsrc; close $rh;
-my $rjson = qx($^X -Ilib -I$dir/lib -MO=-q,SoN,json,not_package=SoN $rf 2>$dir/err);
-my $rdata = JSON::PP->new->utf8->decode($rjson);
+my $rjson = qx($^X -Ilib -I$dir/lib -MO=-q,SoN,sereal,not_package=SoN $rf 2>$dir/err);
+my $rdata = Sereal::Decoder->new->decode($rjson);
 ok scalar(grep { /Ranker::order::__SORTCMP__/ } keys $rdata->{methods}->%*),
     'the loaded method\'s comparator is on the wire';
 my $rout = SoN::Deparse->new->render($rdata) // '';
@@ -149,7 +149,7 @@ my $cf = "$dir/cacher.pl";
 open my $ch, '>', $cf or die $!;
 print $ch "use v5.42.0;\nuse experimental 'class';\nuse Cacher;\nmy \$c = Cacher->new; print \$c->get(1) == \$c->get(1) ? \"same\\n\" : \"diff\\n\";\n";
 close $ch;
-qx($^X -Ilib -I$dir/lib -MO=-q,SoN,json,not_package=SoN $cf 2>$dir/err >/dev/null);
+qx($^X -Ilib -I$dir/lib -MO=-q,SoN,sereal,not_package=SoN $cf 2>$dir/err >/dev/null);
 my $cerr = do { open my $e, '<', "$dir/err"; local $/; <$e> } // '';
 unlike $cerr, qr/skipped Cacher::/, 'a loaded method\'s //= into its file\'s hash translates'
     or diag $cerr;

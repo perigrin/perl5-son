@@ -10,7 +10,7 @@ my sub said ($text) {
     open my $h, '>', "$dir/p.pl" or die $!;
     print $h "use v5.36;\n$text\n";
     close $h;
-    my $out = qx($^X -Ilib -MO=-q,SoN,json $dir/p.pl 2>&1 >/dev/null);
+    my $out = qx($^X -Ilib -MO=-q,SoN,sereal $dir/p.pl 2>&1 >/dev/null);
     return $out =~ /(GAP:[^\n]*)/ ? $1 : '';
 }
 my $gap = qr/GAP: a `my` under a condition, skipped, keeps the value its pad held/;

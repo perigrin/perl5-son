@@ -2,7 +2,7 @@
 # ABOUTME: is a direct call of the one sub it can reach; a subclass or a string eval keeps it a method.
 use 5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -10,10 +10,10 @@ my $dir = tempdir(CLEANUP => 1);
 sub wire ($src) {
     my $f = "$dir/p.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
     open my $e, '<', "$dir/err" or die $!;
     my $err = do { local $/; <$e> };
-    return ( eval { JSON::PP->new->decode($j) } // {}, $err );
+    return ( eval { Sereal::Decoder->new->decode($j) } // {}, $err );
 }
 # calls($wire, $graph) -> "kind name" of each Call in that graph
 sub calls ($w, $g) {

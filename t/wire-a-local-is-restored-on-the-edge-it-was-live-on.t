@@ -2,7 +2,7 @@
 # ABOUTME: the restores on it are of the `local`s live there -- none before the local, one after.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # The plan's review focus 4: `eval { f(); local $g = 2; h() }`. f()'s edge
@@ -12,7 +12,7 @@ my $f = "$dir/p.pl";
 open my $o, '>', $f or die $!;
 print $o q{our $g = 1; sub f { 0 } sub h { die "h\n" } eval { f(); local $g = 2; h() }; print "$g $@";};
 close $o;
-my $w = JSON::PP->new->utf8->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err) );
+my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err) );
 my @n  = $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
 my %by = map { $_->{id} => $_ } @n;
 my %call = map { ( $_->{fields}{name} =~ s/^main:://r ) => $_ } grep { $_->{op} eq 'Call' && ( $_->{fields}{dispatch_kind} // '' ) ne 'builtin' } @n;

@@ -13,7 +13,7 @@ sub translate ($src, $name, $secs = 25) {
     open my $fh, '>', $file or die "open $file: $!";
     print {$fh} "no warnings;\nuse feature 'state';\n$src\n";
     close $fh;
-    my $rc = system("timeout $secs $PERL -Ilib -MO=SoN,json,package=main $file"
+    my $rc = system("timeout $secs $PERL -Ilib -MO=SoN,sereal,package=main $file"
                     . " >/dev/null 2>$dir/$name.err");
     open my $eh, '<', "$dir/$name.err" or die;
     my $err = do { local $/; <$eh> } // '';

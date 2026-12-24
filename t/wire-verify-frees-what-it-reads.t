@@ -2,7 +2,7 @@
 # ABOUTME: that calls itself holds the graph's nodes, so a sweep of 24k wires does not grow.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use Scalar::Util qw(weaken);
 use SoN::Verify;
 
@@ -12,14 +12,14 @@ use SoN::Verify;
 # closure that holds itself, and with itself the node index it closed over.
 my @wires;
 for my $f ( sort glob 't/corpus/*.pl' ) {
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null);
     push @wires, $json if length $json;
 }
 cmp_ok scalar @wires, '>=', 20, 'the corpus compiled';
 
 my @kept;
 for my $json (@wires) {
-    my $w = JSON::PP->new->decode($json);
+    my $w = Sereal::Decoder->new->decode($json);
     my @nodes = map { ( $_->{nodes} // [] )->@* } values( ( $w->{methods} // {} )->%* );
     SoN::Verify::verify($w);
     my @weak = @nodes;

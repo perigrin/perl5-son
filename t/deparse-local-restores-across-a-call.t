@@ -2,7 +2,7 @@
 # ABOUTME: only ever read through a CALL, where the read is not lexically visible.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -26,10 +26,10 @@ sub runs ($src) {
 
 sub emit ($src) {
     my $f = write_tmp( $src, 'g' );
-    my $j = qx($^X -Ilib -MO=SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $e = do { open my $h, '<', "$dir/err"; local $/; <$h> } // '';
     unlink $f;
-    my $data = eval { JSON::PP->new->decode($j) };
+    my $data = eval { Sereal::Decoder->new->decode($j) };
     return ( undef, $e ) unless $data && $data->{methods}{'main::__PROGRAM__'};
     my $out = eval { SoN::Deparse->new->render($data) };
     return ( undef, ( $@ || 'refused' ) ) unless defined $out;

@@ -15,7 +15,7 @@ my $n   = 0;
 sub stderr_of ($src) {
     my $f = "$dir/p" . ++$n . '.pl';
     open my $o, '>', $f or die $!; print $o $src; close $o;
-    scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null);
+    scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1 >/dev/null);
 }
 
 like stderr_of('my $x = shift; print "a\n"; CORE::dump() if $x; print "b\n";'),

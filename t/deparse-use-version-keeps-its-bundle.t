@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -15,9 +15,9 @@ mkdir "$dir/emit";
 sub emit_file ($src, $path) {
     my $f = "$dir/src." . int(rand 1e9);
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $d = SoN::Deparse->new;
-    my $out = $d->render(JSON::PP->new->utf8->decode($j));
+    my $out = $d->render(Sereal::Decoder->new->decode($j));
     diag $d->gap unless defined $out;
     open my $o, '>', $path or die $!; print $o $out // ''; close $o;
     return $out;

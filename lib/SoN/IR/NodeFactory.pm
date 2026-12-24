@@ -470,7 +470,7 @@ class SoN::IR::NodeFactory {
                     $el->add_consumer($node);
                 }
             }
-            # The JSON loader (Serialize::JSON::_deserialize_graph) builds a
+            # The loader builds a
             # deserialized Phi's inputs via `inputs => [...]`, not `values`,
             # so $values is undef on that path and the loop above never
             # runs. Register consumers from the plain `inputs` key too, via

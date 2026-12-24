@@ -3,6 +3,9 @@
 use 5.42.0;
 use utf8;
 use Test::More;
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use WireText;
 use File::Temp qw(tempdir);
 
 my $PERL = $^X;
@@ -14,10 +17,10 @@ sub run_and_wire ($src, $name) {
     print {$fh} "use 5.42.0;\nno warnings;\n$src\n";
     close $fh;
     my $said = qx{$PERL $file 2>/dev/null};
-    my $out  = qx{$PERL -Ilib -MO=SoN,json,package=main $file 2>$dir/$name.err};
+    my $out  = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     open my $eh, '<', "$dir/$name.err" or die;
     my $err = do { local $/; <$eh> } // '';
-    return ($said, $out, $err);
+    return ( $said, wire_text($out), $err );
 }
 
 # THE REPLACEMENT SUBTREE IS WALKABLE, and the main walker already walks it --

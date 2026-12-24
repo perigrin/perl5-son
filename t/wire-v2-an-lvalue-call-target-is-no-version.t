@@ -2,7 +2,7 @@
 # ABOUTME: where it stands and a version, and the location the Assign after it stores through.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -17,7 +17,7 @@ my $dir = tempdir( CLEANUP => 1 );
 open my $o, '>', "$dir/p.pl" or die $!;
 print $o q{my $slot = 0; sub slot :lvalue { $slot } slot() = 42; print slot(), "\n";};
 close $o;
-my $w = JSON::PP->new->utf8->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,wire=2,not_package=SoN $dir/p.pl 2>/dev/null) );
+my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,wire=2,not_package=SoN $dir/p.pl 2>/dev/null) );
 my @nodes = $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
 my %by = map { ( $_->{id} => $_ ) } @nodes;
 my ($store) = grep { $_->{op} eq 'Assign' && ( $by{ $_->{inputs}[0] }{op} // '' ) eq 'Call' } @nodes;

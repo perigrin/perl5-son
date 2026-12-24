@@ -10,7 +10,7 @@ use experimental 'class';
 # directory SON_XS names (tools/gates.sh builds one). None built, or one older
 # than its C, is an error. SON_XS='' asks for the slow way: every job is -MO's.
 #
-#   my $st = SoN::WireBatch->new( opts => 'json,not_package=SoN', jobs => 4,
+#   my $st = SoN::WireBatch->new( opts => 'sereal,not_package=SoN', jobs => 4,
 #       timeout => 900, stderr => 1 )->compile( [FILE, OUT, CWD, DIR...], ... );
 #   $st->{OUT} is the compile's status (`$?`): 0 when the wire was written; a
 #   compile killed at the timeout is signal 14. CWD and the DIRs (extra -I,
@@ -29,7 +29,7 @@ use experimental 'class';
 # the file's path as given and its bytes, and the PERL*/locale environment.
 # Only a compile that ended 0 is kept. A shared compile runs without
 # PERL5LIB (prove's lib dirs, different in every consumer): its -I list is
-# what the batch is given. Each hit is a line of DIR/hits.jsonl, which
+# what the batch is given. Each hit is a line of DIR/hits, which
 # tools/wire-share-check.pl compiles again from a sample and compares.
 class SoN::WireBatch {
     use File::Temp ();
@@ -37,13 +37,13 @@ class SoN::WireBatch {
     use File::Path ();
     use Cwd ();
     use Digest::SHA ();
-    use JSON::PP ();
+    use Sereal::Encoder ();
 
     my $LIB    = __FILE__ =~ s{/SoN/WireBatch\.pm\z}{}r;
     my ($ROOT) = grep { -e "$_/tools/son-fork-server.pl" } "$LIB/..", "$LIB/../..";    # (lib, or blib/lib)
     $ROOT //= "$LIB/..";
     my $SERVER = "$ROOT/tools/son-fork-server.pl";
-    my $JSON   = JSON::PP->new->canonical->utf8;
+    my $SEREAL = Sereal::Encoder->new( { canonical => 1 } );
 
     field $opts    :param;
     field $jobs    :param = 1;
@@ -96,7 +96,7 @@ class SoN::WireBatch {
         my $path = $file =~ m{\A/} ? $file : "$dir/$file";
         open my $fh, '<:raw', $path or return undef;
         my $bytes = Digest::SHA->new(256)->addfile($fh)->hexdigest;
-        return Digest::SHA::sha256_hex( $JSON->encode( {
+        return Digest::SHA::sha256_hex( $SEREAL->encode( {
             producer => producer_id(), opts => $opts, modules => $modules,
             inc => [ xs_dir() // (), $LIB, @$inc, @extra ], dir => $dir, file => $file, bytes => $bytes, env => share_env() } ) );
     }
@@ -110,8 +110,8 @@ class SoN::WireBatch {
             for my $job (@todo) {
                 my $k = $self->share_key($job);
                 my $out = $job->[1];
-                if ( defined $k && -e "$share/$k.json" ) {
-                    File::Copy::copy( "$share/$k.json", $out ) or die "$out: $!";
+                if ( defined $k && -e "$share/$k.srl" ) {
+                    File::Copy::copy( "$share/$k.srl", $out ) or die "$out: $!";
                     File::Copy::copy( "$share/$k.err", "$out.err" ) or die "$out.err: $!" if $stderr;
                     $self->hit( $k, $job );
                     $status{$out} = 0;
@@ -149,10 +149,10 @@ class SoN::WireBatch {
     }
 
     # keep(key, OUT): the wire and its stderr into the cache, the stderr first
-    # (a .json there has its .err), each by a rename.
+    # (a .srl there has its .err), each by a rename.
     method keep ( $k, $out ) {
-        for my $x ( 'err', 'json' ) {
-            my $from = $x eq 'json' ? $out : "$out.err";
+        for my $x ( 'err', 'srl' ) {
+            my $from = $x eq 'srl' ? $out : "$out.err";
             my $tmp  = "$share/$k.$x.tmp$$";
             File::Copy::copy( $from, $tmp ) or ( $x eq 'err' ? do { open my $e, '>', $tmp or die "$tmp: $!" } : die "$tmp: $!" );
             rename $tmp, "$share/$k.$x" or die "$share/$k.$x: $!";
@@ -161,9 +161,9 @@ class SoN::WireBatch {
 
     # hit(key, job): what was asked, for tools/wire-share-check.pl to compile again.
     method hit ( $k, $job ) {
-        my $line = $JSON->encode( { key => $k, dir => Cwd::getcwd(), opts => $opts, inc => $inc, modules => $modules,
-            job => [ $job->[0], undef, $job->@[ 2 .. $#$job ] ], env => share_env() } ) . "\n";
-        open my $h, '>>', "$share/hits.jsonl" or die "$share/hits.jsonl: $!";
+        my $line = unpack( 'H*', $SEREAL->encode( { key => $k, dir => Cwd::getcwd(), opts => $opts, inc => $inc, modules => $modules,
+            job => [ $job->[0], undef, $job->@[ 2 .. $#$job ] ], env => share_env() } ) ) . "\n";
+        open my $h, '>>', "$share/hits" or die "$share/hits: $!";
         syswrite $h, $line;    # (one write, O_APPEND: lines from many processes do not mix)
         close $h;
     }

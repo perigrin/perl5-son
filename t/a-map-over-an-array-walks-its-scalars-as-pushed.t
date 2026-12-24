@@ -2,7 +2,7 @@
 # ABOUTME: the array's element scalars, taken before the loop -- as perl walks what it pushed.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -18,12 +18,12 @@ my $dir = tempdir( CLEANUP => 1 );
 sub produce ($src) {
     my $f = "$dir/g" . int( rand 1e9 ) . '.pl';
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err  = do { open my $e, '<', "$dir/err" or die; local $/; <$e> } =~ s/^\S+ syntax OK\n//mr;
     return ( $json, $err );
 }
 sub ops ($json) {
-    my $j = eval { JSON::PP->new->decode($json) } // return {};
+    my $j = eval { Sereal::Decoder->new->decode($json) } // return {};
     my %n;
     $n{ $_->{op} }++ for map { $_->{nodes}->@* } values $j->{methods}->%*;
     return \%n;
@@ -60,7 +60,7 @@ ok !ops($json)->{AliasList}, 'a foreach over an array walks the array itself';
 my $src = $pre . qq{my \$m = "shifter";\n$case{'a method that shifts the array'}[1]\n};
 ( $json, $err ) = produce($src);
 my $d   = SoN::Deparse->new;
-my $out = $d->render( JSON::PP->new->decode($json) ) // '';
+my $out = $d->render( Sereal::Decoder->new->decode($json) ) // '';
 my @ran = map { open my $h, '>', "$dir/run.pl" or die $!; print $h $_; close $h; scalar qx($^X $dir/run.pl 2>/dev/null) } $src, $out;
 ok length $ran[0], 'perl prints something';
 is $ran[1], $ran[0], 'the deparsed loop walks the scalars as pushed' or diag $d->gap // $out;

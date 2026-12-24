@@ -18,6 +18,6 @@ ok !sig_only( sub ($m) { my $i = 0; $_[$i] } ), '$_[$i] reads @_';
 # (the call that hands such a sub a hash element is no gap)
 my $src = 'use v5.36; sub f ($m, $c = {}) { our %C; %C = (); $C{$_} = 1 for keys %$m; print scalar(keys %$m), "\n" }'
   . ' sub top ($data) { f($data->{m} // {}, $data->{c} // {}) } top({ m => { a => 1 }, c => {} });';
-my $err = qx($^X -Ilib -MO=-q,SoN,json -e '$src' 2>&1 >/dev/null);
+my $err = qx($^X -Ilib -MO=-q,SoN,sereal -e '$src' 2>&1 >/dev/null);
 unlike $err, qr/GAP: a call's argument perl hands on as an SV/, 'a signature sub reading a hash element takes its arguments at entry';
 done_testing;

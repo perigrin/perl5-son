@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp ();
-use JSON::PP ();
+use Sereal::Decoder ();
 
 my $dir = File::Temp->newdir;
 sub put ( $name, $text ) { open my $h, '>', "$dir/$name" or die $!; print $h $text; close $h }
@@ -37,8 +37,8 @@ use v5.36;
 print z1(), " ", a1(), " ", z1(), "\n";
 PERL
 
-my $err = qx($^X -Ilib -I$dir -MScanCount -MO=-q,SoN,json $dir/p.pl 2>&1 >$dir/out);
-my $w = JSON::PP->new->decode( do { open my $h, '<', "$dir/out"; local $/; <$h> } );
+my $err = qx($^X -Ilib -I$dir -MScanCount -MO=-q,SoN,sereal $dir/p.pl 2>&1 >$dir/out);
+my $w = Sereal::Decoder->new->decode( do { open my $h, '<', "$dir/out"; local $/; <$h> } );
 my sub vars ($g) {
     my %s = map { $_->{fields}{symbol} => 1 } grep { $_->{op} eq 'LexicalAccess' } $w->{methods}{$g}{nodes}->@*;
     return join ' ', sort keys %s;

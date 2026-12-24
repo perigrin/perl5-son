@@ -2,7 +2,7 @@
 # ABOUTME: written), instead of a warning and an object constructed without it.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # THE DEFECT (found by chalk's llvm-adjust-runs-its-branches.t): an ADJUST whose
@@ -12,8 +12,8 @@ use File::Temp qw(tempdir);
 my $dir = tempdir( CLEANUP => 1 );
 sub wire ($src) {
     my $f = "$dir/p.pl"; open my $o, '>', $f or die $!; print $o $src; close $o;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
-    return ( scalar( eval { JSON::PP->new->decode($j) } ), do { local ( @ARGV, $/ ) = "$dir/err"; <> } );
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
+    return ( scalar( eval { Sereal::Decoder->new->decode($j) } ), do { local ( @ARGV, $/ ) = "$dir/err"; <> } );
 }
 my ( $w, $err ) = wire('use v5.42; use experimental "class"; class N { field $x :param; field $y; ADJUST { if ($x > 1) { $y = "big" } else { $y = "small" } } method y { $y } } print N->new(x => 2)->y, N->new(x => 0)->y, "\n";');
 is( $w, undef, 'an ADJUST it cannot translate: no wire' );

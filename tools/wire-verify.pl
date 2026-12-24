@@ -6,7 +6,7 @@ use FindBin;
 # (B::SoN's lib named without tools/..: its path is in a GAP's text, so in the
 # wire, and chalk's wire-verify.t names it so -- the gates share the wires)
 use lib( ( $FindBin::Bin =~ s{/tools\z}{}r ) . '/lib', "$FindBin::Bin/lib" );
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use File::Path qw(make_path);
 use File::Basename qw(basename);
@@ -28,9 +28,9 @@ use SoN::WireBatch;
 #                 no wire, `allowed:*` the floating Assigns that are records or
 #                 parameter binds. Then one line per violation,
 #                 `source<TAB>!<TAB>CASE:GRAPH#NODE<TAB>OP<TAB>RULE<TAB>DETAIL`.
-#   A DROPPED WIRE (the compile timed out, was killed, or wrote no JSON) is named
+#   A DROPPED WIRE (the compile timed out, was killed, or wrote no wire) is named
 #   on stderr, counted as #dropped, and not cached: the next run compiles it.
-#   --wires DIR   keep each wire as DIR/SOURCE/NAME.json and reuse one that is
+#   --wires DIR   keep each wire as DIR/SOURCE/NAME.srl and reuse one that is
 #                 there. A STALE CACHE LIES: empty the directory after any
 #                 change to the producer.
 #   --jobs N      compile N wires at a time (default 1). The verifying is one
@@ -49,9 +49,9 @@ $corpus = $probes = 1 unless $corpus || $probes || $chalk;
 my $root = "$FindBin::Bin/..";
 my $tmp  = tempdir( CLEANUP => 1 );
 $wires //= "$tmp/wires";
-my $json = JSON::PP->new->utf8;
+my $decoder = Sereal::Decoder->new;
 
-sub cache_of ( $source, $name ) { return "$wires/$source/" . ( $name =~ s{[/:]}{__}gr ) . '.json' }
+sub cache_of ( $source, $name ) { return "$wires/$source/" . ( $name =~ s{[/:]}{__}gr ) . '.srl' }
 
 # compile_ahead($source, @cases): put a wire in the cache for each case not
 # there yet, $jobs compiles at a time, through the fork server (SoN::WireBatch:
@@ -66,15 +66,15 @@ sub compile_ahead ( $source, @cases ) {
     # Each wire goes into the cache as it is written: a run that is killed
     # keeps what it finished.
     my $keep = sub ( $tmp, $rc ) {
-        # Dropped: timed out (the alarm), killed, or no JSON. A program perl
+        # Dropped: timed out (the alarm), killed, or no wire. A program perl
         # rejects (exit 255) keeps the wire B::SoN wrote of what compiled, as
         # it always did.
-        if ( !( $rc & 127 ) && -s $tmp && eval { $json->decode( do { local ( @ARGV, $/ ) = $tmp; <> } ); 1 } ) {
+        if ( !( $rc & 127 ) && -s $tmp && eval { $decoder->decode( do { local ( @ARGV, $/ ) = $tmp; <> } ); 1 } ) {
             rename $tmp, $tmp =~ s/\.tmp\z//r or die "$tmp: $!";
         }
         else { unlink $tmp }
     };
-    SoN::WireBatch->new( opts => 'json,not_package=SoN,partial', jobs => $jobs,
+    SoN::WireBatch->new( opts => 'sereal,not_package=SoN,partial', jobs => $jobs,
         timeout => $ENV{SON_WIRE_TIMEOUT} // 900, share => $ENV{SON_WIRE_SHARE}, done => $keep )->compile(
         map { my ( $name, $file, $cwd ) = @$_; [ $file, cache_of( $source, $name ) . '.tmp', ( defined $cwd ? ( $cwd, 'lib' ) : () ) ] } @todo );
 }
@@ -83,7 +83,7 @@ sub compile_ahead ( $source, @cases ) {
 sub wire ( $source, $name, @ ) {
     open my $fh, '<', cache_of( $source, $name ) or return undef;
     local $/;
-    return eval { $json->decode(<$fh>) };
+    return eval { $decoder->decode(<$fh>) };
 }
 
 my ( %count, @violations, @sources );

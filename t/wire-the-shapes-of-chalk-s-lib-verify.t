@@ -2,7 +2,7 @@
 # ABOUTME: wire-verify.t names the subs): each verifies clean, and deparsed answers as perl.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -40,7 +40,7 @@ for my $case (
     $src = $head . $src . "\n";
     subtest $what => sub {
         my $f = file_of($src);
-        my $w = eval { JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err) ) };
+        my $w = eval { Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err) ) };
         open my $e, '<', "$dir/err" or die; my $err = do { local $/; <$e> } =~ s/^\S+ syntax OK\n//mr;
         is $err, '', 'the producer says nothing';
         ok $w, 'a wire' or return;

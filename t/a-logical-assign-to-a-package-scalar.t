@@ -2,7 +2,7 @@
 # ABOUTME: the right side runs on that arm alone, and the value is the variable's after it. The emission runs as perl does.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp ();
 use SoN::Deparse;
 
@@ -20,7 +20,7 @@ for my $src (
     '$X::v ||= 2; $X::v &&= 9; print $X::v',
 ) {
     my $f = put('p.pl', "use v5.42; no strict 'vars'; no warnings; $src;\n");
-    my $w = eval { JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err) ) };
+    my $w = eval { Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err) ) };
     my $d = SoN::Deparse->new;
     my $out = $w && $d->render($w);
     if ( !defined $out ) { fail $src; diag $d->gap // 'no wire'; diag qx(head -3 $dir/err); next }

@@ -5,7 +5,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
-use JSON::PP;
+use Sereal::Decoder ();
 
 # THE DEFECT (sixth final audit, U7, 12 probes: u/ue128, ui29, ui30, ui35,
 # ui36, ui39, ui43, ui44, ui49, ui50, ui53, ui56): perl's foreach iterator is
@@ -22,7 +22,7 @@ sub printed ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $w  = decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null) );
+    my $w  = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) );
     my %by = map { ( $_->{id} => $_ ) } $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
     # (the last Print's string: Concat [value, "\n"]; the value's node)
     my ($p) = sort { $b->{id} <=> $a->{id} } grep { $_->{op} eq 'Print' } values %by;

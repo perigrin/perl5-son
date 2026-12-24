@@ -2,7 +2,7 @@
 # ABOUTME: perl hands on the elements themselves, so the store is the array's or hash's. Each program round-trips.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -27,11 +27,11 @@ for my $name ( sort keys %case ) {
     my $src  = "$case{$name}\n";
     my $want = do { my $f = file_of($src); scalar qx($^X $f 2>/dev/null) };
     my $f    = file_of($src);
-    my $j    = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j    = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     open my $e, '<', "$dir/err" or die $!;
     is do { local $/; <$e> } =~ s/^\S+ syntax OK\n//mr, '', "$name: nothing refused" or next;
     my $d   = SoN::Deparse->new;
-    my $out = $d->render( JSON::PP->new->decode($j) );
+    my $out = $d->render( Sereal::Decoder->new->decode($j) );
     is defined $out ? do { my $o = file_of($out); scalar qx($^X $o 2>/dev/null) } : 'GAP: ' . $d->gap, $want, $name or diag $out // '';
 }
 done_testing;

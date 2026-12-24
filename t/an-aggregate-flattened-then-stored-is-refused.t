@@ -2,6 +2,9 @@
 # ABOUTME: store, a map writing $_, a call), is refused by name (audit 2, K7): perl's list holds the elements.
 use v5.42.0;
 use Test2::V0;
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use WireText;
 use File::Temp qw(tempdir);
 
 # THE DEFECT (second final audit, class K7): `my @b = (@a, $a[0] = 9)` is
@@ -15,7 +18,7 @@ sub compile ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1);
+    return wire_text( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1) );
 }
 # (design B: the refusal is keyed on the property -- a list item perl
 # aliases element by element, and a later item that may store into one --
@@ -57,11 +60,11 @@ for my $src (
 }
 # (the deparser does not order its keys before its values: refused by name)
 {
-    require JSON::PP; require SoN::Deparse;
+    require Sereal::Decoder; require SoN::Deparse;
     my $src = 'my %h = (a => 1); sub c { $h{b} = 2; "c" } sub r { (%h, c()) } print join(",", r()), "\n";';
     my $f = "$dir/kv.pl";
     open my $o, '>', $f or die $!; print $o $src; close $o;
-    my $w = JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null) );
+    my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null) );
     my $d = SoN::Deparse->new;
     ok !defined $d->render($w), 'the deparser renders no program for it';
     like $d->gap // '', qr/GAP: a key\/value slice/, 'the deparser refuses a key/value slice by name';

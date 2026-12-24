@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -28,9 +28,9 @@ for my $src (
 ) {
     my $f    = write_src($src);
     my $want = run_perl($f);
-    my $j    = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null);
+    my $j    = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null);
     my $d    = SoN::Deparse->new;
-    my $out  = $d->render(JSON::PP->new->decode($j));
+    my $out  = $d->render(Sereal::Decoder->new->decode($j));
     ok defined $out, "renders: $src" or diag($d->gap), next;
     is run_perl(write_src($out)), $want, '... and runs as perl does'
         or diag "--- emitted ---\n$out";

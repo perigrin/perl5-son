@@ -2,7 +2,7 @@
 # ABOUTME: foreach element's. One store round-trips; a reference used again is refused by the deparser by name.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 use SoN::Verify;
@@ -11,9 +11,9 @@ my $dir = tempdir( CLEANUP => 1 );
 sub file_of ($src) { open my $fh, '>', "$dir/p.pl" or die $!; print $fh $src; close $fh; return "$dir/p.pl" }
 sub produce ($src) {
     my $f = file_of($src);
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     open my $e, '<', "$dir/err" or die $!;
-    return ( JSON::PP->new->decode( $j || '{}' ), do { local $/; <$e> } =~ s/^\S+ syntax OK\n//mr );
+    return ( Sereal::Decoder->new->decode( $j || '{}' ), do { local $/; <$e> } =~ s/^\S+ syntax OK\n//mr );
 }
 for my $src (
     'my $x = "abcd"; my $r = \substr($x, 1, 1); $$r = "ZZ"; print "$x\n";',

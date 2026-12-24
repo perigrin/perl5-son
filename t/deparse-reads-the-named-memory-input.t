@@ -2,7 +2,7 @@
 # ABOUTME: memory_input mark), not from a table of how many inputs each kind has.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Deparse;
@@ -20,7 +20,7 @@ my $src = 'our $g = "a\n"; my $n = chomp $g; print "$n|$g|\n";';
 open my $o, '>', "$dir/c.pl" or die $!;
 print $o $src, "\n";
 close $o;
-my $w = decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/c.pl 2>/dev/null) );
+my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/c.pl 2>/dev/null) );
 my $want = scalar qx($^X $dir/c.pl);
 
 sub run_of ($wire) {
@@ -39,7 +39,7 @@ my ($chomp) = grep { $_->{op} eq 'Chomp' } $w->{methods}{'main::__PROGRAM__'}{no
 my ($read)  = map { my $i = $_; grep { $_->{id} == $i } $w->{methods}{'main::__PROGRAM__'}{nodes}->@* } $chomp->{inputs}[0];
 $chomp->{mem_in} = $read->{mem_in};
 # (an operand, as the producer marks one -- audit 2: as_v1 reads the mark)
-$chomp->{mem_operand} = JSON::PP::true;
+$chomp->{mem_operand} = !!1;
 my ($v1c) = grep { $_->{op} eq 'Chomp' } SoN::Wire::as_v1($w)->{methods}{'main::__PROGRAM__'}{nodes}->@*;
 ok $v1c->{fields}{memory_input}, 'as_v1 marks the memory it appended';
 is run_of($w), $want, '... and the deparser reads it as memory, not a value';

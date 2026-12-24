@@ -4,7 +4,7 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 # The `package=` filter is INCLUSION: it emits only the packages it is told
 # about. That is correct for a harness that knows its input's shape (a corpus
@@ -26,10 +26,10 @@ sub wire_for ($src, $name, @opts) {
     open my $fh, '>', $file or die "open $file: $!";
     print {$fh} $src;
     close $fh;
-    my $opts = join(',', 'json', @opts);
+    my $opts = join(',', 'sereal', @opts);
     my $json = qx{$PERL -Ilib -MO=SoN,$opts $file 2>$dir/$name.err};
-    die "no JSON emitted for $name" unless length $json;
-    return JSON::PP->new->decode($json);
+    die "no wire written for $name" unless length $json;
+    return Sereal::Decoder->new->decode($json);
 }
 
 my $TWO_PKG = <<'PL';

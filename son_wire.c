@@ -1,16 +1,16 @@
-/* ABOUTME: SoN::Serialize::JSON in C: a graph's nodes put in the wire's order, and each written
+/* ABOUTME: SoN::Serialize::Sereal in C: a graph's nodes put in the wire's order, and each written
  * ABOUTME: with its fields. The Perl subs say what each field is for. */
 #include "son.h"
 
-static GV *stash_keys, *arg_read_at, *json_true, *json_false;
+static GV *stash_keys, *arg_read_at;
 static U32 walk;                  /* this graph's mark on the ids met */
 
 #define IS(sv, text)     ((sv) && strEQ(SvPV_nolen(sv), text))
 #define IS_TRUE(sv)      ((sv) && SvTRUE(sv))
 #define PUT(h, name, sv) (void)hv_stores((h), name, (sv))
 #define COPY(sv)         ((sv) ? newSVsv(sv) : newSV(0))
-#define J_TRUE           newSVsv(GvSV(json_true))
-#define J_FALSE          newSVsv(GvSV(json_false))
+#define A_TRUE           newSVsv(&PL_sv_yes)
+#define A_FALSE          newSVsv(&PL_sv_no)
 
 /* where a node is written: by the marks of the walk, or by a hash of ids */
 static SV *
@@ -101,8 +101,8 @@ fields_of(pTHX_ son_node *n, HV *places)
     bool always = TRUE;                  /* told even when empty */
 #define ALWAYS(name, f)  PUT(h, name, COPY(x[f]))
 #define IF_SET(name, f)  if (x[f]) PUT(h, name, newSVsv(x[f]))
-#define INTEGER          if (son_is_integer(aTHX_ n)) PUT(h, "integer", J_TRUE)
-#define IF_TRUE(name, f) if (IS_TRUE(x[f])) PUT(h, name, J_TRUE)
+#define INTEGER          if (son_is_integer(aTHX_ n)) PUT(h, "integer", A_TRUE)
+#define IF_TRUE(name, f) if (IS_TRUE(x[f])) PUT(h, name, A_TRUE)
 #define SITE(K)          if (x[K##_line]) { ALWAYS("file", K##_file); ALWAYS("line", K##_line); }
     switch (n->kind) {
     case K_Constant:
@@ -164,7 +164,7 @@ fields_of(pTHX_ son_node *n, HV *places)
     }
     case K_MakeCell:
         IF_SET("cell_name", MakeCell_cell_name);
-        PUT(h, "captured_written", IS_TRUE(x[MakeCell_captured_written]) ? J_TRUE : J_FALSE);
+        PUT(h, "captured_written", IS_TRUE(x[MakeCell_captured_written]) ? A_TRUE : A_FALSE);
         IF_TRUE("fresh_each_pass", MakeCell_fresh_each_pass);
         break;
     case K_CellParam:
@@ -187,7 +187,7 @@ fields_of(pTHX_ son_node *n, HV *places)
             else SvREFCNT_dec_NN(to);
         }
         IF_TRUE("memory", Phi_memory);
-        if (n->v2_only) PUT(h, "exits", J_TRUE);
+        if (n->v2_only) PUT(h, "exits", A_TRUE);
         break;
     }
     case K_Proj: ALWAYS("index", Proj_index); break;
@@ -243,11 +243,11 @@ fields_of(pTHX_ son_node *n, HV *places)
     case K_PostfixDeref:
         ALWAYS("sigil", PostfixDeref_sigil);
         if (IS_TRUE(x[PostfixDeref_copy])) PUT(h, "copy", newSViv(1));
-        if (IS_TRUE(x[PostfixDeref_place])) PUT(h, "place", J_TRUE);
+        if (IS_TRUE(x[PostfixDeref_place])) PUT(h, "place", A_TRUE);
         if (x[PostfixDeref_line]) {
             ALWAYS("eval_id", PostfixDeref_eval_id);
             SITE(PostfixDeref);
-            PUT(h, "strict", IS_TRUE(x[PostfixDeref_strict]) ? J_TRUE : J_FALSE);
+            PUT(h, "strict", IS_TRUE(x[PostfixDeref_strict]) ? A_TRUE : A_FALSE);
             ALWAYS("package", PostfixDeref_package);
         }
         break;
@@ -289,7 +289,7 @@ fields_of(pTHX_ son_node *n, HV *places)
         const son_node *entry = son_node_of(x[Region_eval_entry]);
         SV *at = NULL;
         always = FALSE;
-        if (IS_TRUE(x[Region_catch])) PUT(h, "catch", J_TRUE);
+        if (IS_TRUE(x[Region_catch])) PUT(h, "catch", A_TRUE);
         else if (!entry || !(at = place_of(aTHX_ entry, places))) break;
         else {
             PUT(h, "eval_entry", newSVsv(at));
@@ -340,7 +340,7 @@ fields_of(pTHX_ son_node *n, HV *places)
         always = FALSE;
         if (IS_TRUE(x[Length_bytes])) PUT(h, "bytes", newSViv(1));
         break;
-    default: always = FALSE; if (son_is_integer(aTHX_ n)) PUT(h, "integer", J_TRUE);
+    default: always = FALSE; if (son_is_integer(aTHX_ n)) PUT(h, "integer", A_TRUE);
     }
 #undef ALWAYS
 #undef IF_SET
@@ -551,9 +551,9 @@ son_wire_graph(pTHX_ SV *graph)
         fields = fields_of(aTHX_ n, NULL);
         if (son_isa(n, K_Access) && IS_TRUE(n->x[Access_place])) {
             if (!fields) fields = newHV();
-            PUT(fields, "place", J_TRUE);
-            if (IS_TRUE(n->x[Access_vivify])) PUT(fields, "vivify", J_TRUE);
-            if (n->kind == K_LexicalAccess && IS_TRUE(n->x[LexicalAccess_fresh_each_pass])) PUT(fields, "fresh_each_pass", J_TRUE);
+            PUT(fields, "place", A_TRUE);
+            if (IS_TRUE(n->x[Access_vivify])) PUT(fields, "vivify", A_TRUE);
+            if (n->kind == K_LexicalAccess && IS_TRUE(n->x[LexicalAccess_fresh_each_pass])) PUT(fields, "fresh_each_pass", A_TRUE);
         }
         if (fields) PUT(entry, "fields", newRV_noinc((SV *)fields));
         if (n->x[Node_stamp]) PUT(entry, "stamp", newSVsv(son_type_name(aTHX_ son_stamp_type(aTHX_ n->x[Node_stamp]))));
@@ -561,9 +561,9 @@ son_wire_graph(pTHX_ SV *graph)
         if (control && n->kind != K_Loop && (p = place_of(aTHX_ control, NULL))) PUT(entry, "control_in", newSVsv(p));
         if (n->mem_in) {
             PUT(entry, "mem_in", COPY(place_of(aTHX_ n->mem_in, NULL)));
-            if (n->mem_operand) PUT(entry, "mem_operand", J_TRUE);
+            if (n->mem_operand) PUT(entry, "mem_operand", A_TRUE);
         }
-        if (n->mem_out) PUT(entry, "mem_out", J_TRUE);
+        if (n->mem_out) PUT(entry, "mem_out", A_TRUE);
         head = n->kind == K_Region ? son_node_of(n->x[Region_head]) : NULL;
         if (head && (p = place_of(aTHX_ head, NULL))) PUT(entry, "head", newSVsv(p));
         FREETMPS;
@@ -583,40 +583,9 @@ son_wire_fields(pTHX_ SV *node, SV *places)
     return h ? sv_2mortal(newRV_noinc((SV *)h)) : &PL_sv_undef;
 }
 
-/* a copy, with each JSON::PP boolean made perl's own */
-SV *
-son_perl_booleans(pTHX_ SV *d)
-{
-    SV *of = d && SvROK(d) ? SvRV(d) : NULL;
-    if (!of) return COPY(d);
-    if (SvOBJECT(of)) {
-        HEK *class = HvNAME_HEK(SvSTASH(of));
-        return class && strEQ(HEK_KEY(class), "JSON::PP::Boolean") ? newSVsv(SvTRUE(of) ? &PL_sv_yes : &PL_sv_no) : newSVsv(d);
-    }
-    if (SvTYPE(of) == SVt_PVAV) {
-        AV *to = newAV();
-        SSize_t i;
-        for (i = 0; i <= av_top_index((AV *)of); i++) {
-            SV **e = av_fetch((AV *)of, i, 0);
-            av_push(to, son_perl_booleans(aTHX_ e ? *e : NULL));
-        }
-        return newRV_noinc((SV *)to);
-    }
-    if (SvTYPE(of) == SVt_PVHV) {
-        HV *to = newHV();
-        HE *he;
-        hv_iterinit((HV *)of);
-        while ((he = hv_iternext((HV *)of))) (void)hv_store_ent(to, hv_iterkeysv(he), son_perl_booleans(aTHX_ HeVAL(he)), HeHASH(he));
-        return newRV_noinc((SV *)to);
-    }
-    return newSVsv(d);
-}
-
 void
 son_wire_boot(pTHX)
 {
-    stash_keys  = gv_fetchpvs("SoN::Serialize::JSON::STASH_KEYS", GV_ADD, SVt_PVHV);
+    stash_keys  = gv_fetchpvs("SoN::Serialize::Sereal::STASH_KEYS", GV_ADD, SVt_PVHV);
     arg_read_at = gv_fetchpvs("SoN::FromOptree::ARG_READ_AT", GV_ADD, SVt_PVHV);
-    json_true   = gv_fetchpvs("JSON::PP::true", GV_ADD, SVt_PV);
-    json_false  = gv_fetchpvs("JSON::PP::false", GV_ADD, SVt_PV);
 }

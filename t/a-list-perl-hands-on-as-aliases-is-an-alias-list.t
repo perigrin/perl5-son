@@ -3,7 +3,7 @@
 use 5.42.0;
 use utf8;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp ();
 
 # Chalk::IR::Serialize::WireAliases::check is `for my $c (sort {...} grep {...}
@@ -15,9 +15,9 @@ my sub graph ($list, $body = '$k->($h); $o .= $c;') {
     open my $h, '>', "$dir/p.pl" or die $!;
     print $h "use v5.36;\nsub f (\$h, \$k) { my \$o = ''; for my \$c ($list) { $body } \$o }\nf( [], sub (\$x) { 1 } );\n";
     close $h;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/p.pl 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/p.pl 2>$dir/err);
     my $err = do { open my $e, '<', "$dir/err" or die $!; local $/; <$e> };
-    my $g = JSON::PP->new->decode( $json || '{}' )->{methods}{'main::f'} or return ( undef, $err );
+    my $g = Sereal::Decoder->new->decode( $json || '{}' )->{methods}{'main::f'} or return ( undef, $err );
     return { map { ( $_->{id} => $_ ) } $g->{nodes}->@* };
 }
 # what an AliasList is of, down through the calls: "sort<values<%>>"
@@ -71,8 +71,8 @@ my sub reads_after_the_loop ($src) {
     open my $h, '>', "$dir/p.pl" or die $!;
     print $h "use v5.36;\nsub f { $src }\nf( sub { \$_[0] += 10 } );\n";
     close $h;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/p.pl 2>$dir/err);
-    my $g = JSON::PP->new->decode( $json || '{}' )->{methods}{'main::f'} or return 'refused: ' . do { open my $e, '<', "$dir/err" or die $!; local $/; <$e> };
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/p.pl 2>$dir/err);
+    my $g = Sereal::Decoder->new->decode( $json || '{}' )->{methods}{'main::f'} or return 'refused: ' . do { open my $e, '<', "$dir/err" or die $!; local $/; <$e> };
     my %by = map { ( $_->{id} => $_ ) } $g->{nodes}->@*;
     my ($join) = grep { $_->{op} eq 'Call' && $_->{fields}{name} eq 'join' } values %by or return 'no join';
     # (past the EntryWrite that puts `$_` back)

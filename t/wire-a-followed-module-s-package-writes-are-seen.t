@@ -3,7 +3,7 @@
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $dir = tempdir( CLEANUP => 1 );
 mkdir "$dir/lib";
@@ -13,7 +13,7 @@ close $pm;
 open my $fh, '>', "$dir/p.pl" or die $!;
 print $fh "use lib '$dir/lib';\nuse SvMod;\nSvMod::sv();\nprint \"\$SvMod::G\\n\";\n";
 close $fh;
-my $w = decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json $dir/p.pl 2>/dev/null) );
+my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $dir/p.pl 2>/dev/null) );
 my @n = @{ $w->{methods}{'SvMod::sv'}{nodes} // [] };
 my %consumers;
 for my $n (@n) { push @{ $consumers{$_} }, $n for grep { defined } @{ $n->{inputs} // [] } }

@@ -4,7 +4,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
-use JSON::PP;
+use Sereal::Decoder ();
 
 # Eighth final audit, R11 (trs184-trs200, trd0346-trd0364), R16 (trs338,
 # trj068-trj079), R23: the merge of the exits is a Phi of one value per way;
@@ -19,13 +19,13 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$f.err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$f.err);
     open my $e, '<', "$f.err" or die $!;
     return ( join( '', <$e> ), $json );
 }
 # the names of the calls in $sub marked to hand on their caller's context
 sub caller_calls ($json, $sub) {
-    my $w = eval { decode_json($json) } or return '';
+    my $w = eval { Sereal::Decoder->new->decode($json) } or return '';
     return join ' ', sort map { $_->{fields}{name} || $_->{fields}{dispatch_kind} // "?" }
         grep { $_->{op} eq 'Call' && ( $_->{fields}{want} // '' ) eq 'caller' } ( $w->{methods}{$sub}{nodes} // [] )->@*;
 }

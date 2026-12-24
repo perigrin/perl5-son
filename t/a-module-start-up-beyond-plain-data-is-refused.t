@@ -3,7 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 # THE DEFECT (third final audit, N9, 22 probes): the wire starts the main
 # line from a followed module's package data as it stood at CHECK. That is
@@ -42,8 +42,8 @@ sub compile ($src) {
     open my $o, '>', $f or die $!;
     print $o "use lib '$dir'; $src";
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
-    return '' if eval { JSON::PP->new->decode($json) };
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
+    return '' if eval { Sereal::Decoder->new->decode($json) };
     return do { local ( @ARGV, $/ ) = "$dir/err"; <> };   # (why there is no wire)
 }
 

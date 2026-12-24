@@ -3,7 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 # THE DEFECT: `my $DEFAULT = '/usr/bin/lli'; sub path { $ENV{LLI} // $DEFAULT }`
 # in a module refused every program reaching it ("file-level code beyond plain
@@ -30,8 +30,8 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o "use lib '$dir'; $src";
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
-    return eval { JSON::PP->new->decode($json) } // {};
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null);
+    return eval { Sereal::Decoder->new->decode($json) } // {};
 }
 sub lexicals ($nodes) {
     return [ sort map { join ' ', $_->{fields}{file}, "$_->{fields}{sigil}$_->{fields}{symbol}" }

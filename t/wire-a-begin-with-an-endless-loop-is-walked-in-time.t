@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use B ();
 
@@ -14,10 +14,10 @@ my $dir = tempdir(CLEANUP => 1);
 sub producer ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx(/usr/bin/timeout 300 $^X -Ilib -I$dir -MO=-q,SoN,json $f 2>$dir/err);
+    my $j = qx(/usr/bin/timeout 300 $^X -Ilib -I$dir -MO=-q,SoN,sereal $f 2>$dir/err);
     my $exit = $? >> 8;
     unlink $f;
-    return ( $exit, eval { JSON::PP->new->decode($j) } );
+    return ( $exit, eval { Sereal::Decoder->new->decode($j) } );
 }
 
 sub wire_in_time ($src, $name) {

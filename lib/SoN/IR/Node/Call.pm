@@ -163,7 +163,7 @@ class SoN::IR::Node::Call :isa(SoN::IR::Value) {
     }
 
     # Late-binding setter for a direct call's resolved callee graph. Applied by
-    # the JSON loader once every graph is deserialized.
+    # the loader once every graph is deserialized.
     method set_resolved_graph($graph) {
         $resolved_graph = $graph;
         return;

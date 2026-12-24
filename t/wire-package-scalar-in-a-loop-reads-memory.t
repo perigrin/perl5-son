@@ -2,7 +2,7 @@
 # ABOUTME: not carried round the loop as a value Phi no callee's write can reach.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -28,8 +28,8 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
-    return length $json ? JSON::PP->new->utf8->decode($json) : undef;
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
+    return length $json ? Sereal::Decoder->new->decode($json) : undef;
 }
 
 sub carried ($w) {

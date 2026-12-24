@@ -2,7 +2,7 @@
 # ABOUTME: fact, or its own handler's); a may-die builtin stands on the chain; none is pure by default.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use B::SoN::EffectTable;
@@ -31,8 +31,8 @@ sub wire ($src) {
     open my $o, '>', "$dir/p.pl" or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/p.pl 2>$dir/err);
-    return length $json ? JSON::PP->new->utf8->decode($json) : undef;
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/p.pl 2>$dir/err);
+    return length $json ? Sereal::Decoder->new->decode($json) : undef;
 }
 for my $src ( 'my $z = @ARGV; my $x = log($z); print "after\n";', 'my $z = -@ARGV; my $x = sqrt($z); print "after\n";' ) {
     my $w = wire($src) or do { fail "$src: a wire"; next };

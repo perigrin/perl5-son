@@ -2,7 +2,7 @@
 # ABOUTME: may die (not an ARRAY/HASH reference): pinned with an Exc edge (its whole deref where the stamp says it dies).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # THE DEFECT (seventh final audit, V7: tf62 tn163 tn190). U18 pinned a whole
@@ -17,7 +17,7 @@ sub run_perl ($src) { my $f = file($src); scalar qx(/usr/bin/timeout 10 $^X $f 2
 
 sub wire ($src) {
     my $f = file($src);
-    JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null) );
+    Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null) );
 }
 
 # of the other kind by its stamp: the whole deref of it stands where the slice is, an Exc edge to its eval

@@ -5,7 +5,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
-use JSON::PP;
+use Sereal::Decoder ();
 
 # THE DEFECT (sixth final audit, U5, 14 probes: u/un28, un30-un33, un39-un42,
 # un45-un49, um45): audit 5 marked a Return `valueless` where a sub falls off
@@ -22,7 +22,7 @@ sub graph ($src, $name) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $w = decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null) );
+    my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) );
     return { map { ( $_->{id} => $_ ) } $w->{methods}{$name}{nodes}->@* };
 }
 # (the Return's list face merges an empty list; its scalar face an undef)

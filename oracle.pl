@@ -1,13 +1,13 @@
 use v5.42.0;
 use lib '/home/perigrin/dev/perl5-son/lib';
 use SoN::Deparse;
-use JSON::PP;
+use Sereal::Decoder ();
 my @files = @ARGV;
 my ($ok,$gap,$diff)=(0,0,0);
 for my $f (@files) {
     my $want = qx($^X $f 2>&1);
-    my $json = qx($^X -I/home/perigrin/dev/perl5-son/lib -MO=SoN,json,not_package=SoN $f 2>/dev/null);
-    my $data = eval { JSON::PP->new->decode($json) };
+    my $wire = qx($^X -I/home/perigrin/dev/perl5-son/lib -MO=SoN,sereal,not_package=SoN $f 2>/dev/null);
+    my $data = eval { Sereal::Decoder->new->decode($wire) };
     unless ($data) { printf "%-26s NO GRAPH\n", $f; next }
     my $d = SoN::Deparse->new;
     my $src = $d->render($data);

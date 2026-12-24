@@ -1386,7 +1386,7 @@ _ops_named(b, ...)
         for (i = 0; i < n; i++) PUSHs(son_b_op(aTHX_ l.a[i]));
         Safefree(l.a);
 
-MODULE = SoN  PACKAGE = SoN::XS::SoN::Serialize::JSON
+MODULE = SoN  PACKAGE = SoN::XS::SoN::Serialize::Sereal
 
 SV *
 _serialize_graph(graph)
@@ -1404,13 +1404,5 @@ _extract_fields(node, places)
     CODE:
         RETVAL = son_wire_fields(aTHX_ node, places);
         SvREFCNT_inc(RETVAL);
-    OUTPUT:
-        RETVAL
-
-SV *
-_perl_booleans(data)
-    SV *data
-    CODE:
-        RETVAL = son_perl_booleans(aTHX_ data);
     OUTPUT:
         RETVAL

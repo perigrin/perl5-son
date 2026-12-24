@@ -3,19 +3,26 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use YAML::PP;
 
 use SoN::Render::WireYAML;
 
 my $dir = tempdir(CLEANUP => 1);
-my $J = JSON::PP->new->canonical;
+no warnings 'experimental::builtin';
+
+# each value with its type: a number, a string and a boolean are three things
+sub typed ($d) {
+    return [ map { typed($_) } @$d ] if ref $d eq 'ARRAY';
+    return { map { ( $_ => typed( $d->{$_} ) ) } keys %$d } if ref $d eq 'HASH';
+    return !defined $d ? undef : ( builtin::is_bool($d) ? 'boolean ' : builtin::created_as_number($d) ? 'number ' : 'string ' ) . $d;
+}
 
 sub wire_of ($src) {
     my $f = "$dir/w." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    return $J->decode(scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err));
+    return Sereal::Decoder->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err));
 }
 
 # The wire graph rebuilt from the parsed YAML: a node's list INDEX is its id,
@@ -33,8 +40,8 @@ sub from_yaml ($g) {
             (defined $ctl  ? (control_in => $ctl)    : ()),
             (defined $stamp ? (stamp => $stamp)      : ()),
             (defined $mem_in ? (mem_in => $mem_in)   : ()),
-            ($mem_out      ? (mem_out => JSON::PP::true) : ()),
-            ($mem_operand  ? (mem_operand => JSON::PP::true) : ()),
+            ($mem_out      ? (mem_out => !!1) : ()),
+            ($mem_operand  ? (mem_operand => !!1) : ()),
             (defined $head ? (head => $head)         : ()),
         };
     }
@@ -80,7 +87,7 @@ for my $src (@programs) {
 
     is [sort keys %got], [sort keys %want], 'one entry per graph';
     for my $g (sort keys %want) {
-        is $J->encode($got{$g} // {}), $J->encode($want{$g}),
+        is typed($got{$g} // {}), typed($want{$g}),
             "$g: the same graph, types included"
             or diag $yaml;
     }

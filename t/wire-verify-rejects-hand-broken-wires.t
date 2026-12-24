@@ -2,7 +2,7 @@
 # ABOUTME: is rejected by SoN::Verify; the unbroken wires verify clean. Run against fresh wires.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -20,8 +20,8 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null);
-    return JSON::PP->new->decode($json);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null);
+    return Sereal::Decoder->new->decode($json);
 }
 sub nodes ($w) { $w->{methods}{'main::__PROGRAM__'}{nodes} }
 sub find ( $w, $test ) { my @x = grep { $test->($_) } nodes($w)->@*; return $x[0] }
@@ -80,7 +80,7 @@ for my $t ( sort keys %src ) {
 {   my $w = wire( $src{t1} );
     my $a = find( $w, sub ($x) { $x->{op} eq 'Assign' && defined( $x->{fields}{targets} ) && $x->{mem_out} } );
     off_chain( $w, $a, qw(control memory all) );
-    $a->{fields}{record} = JSON::PP::true;
+    $a->{fields}{record} = !!1;
     rejected( 'M1 a list assign to a memory `my` scalar, off both chains, called a record', $w, qr/\Arecord\z/ );
 }
 {   my $w = wire( $src{t4} );
@@ -222,7 +222,7 @@ sub unplace ( $node, $version ) {
 }
 # promote($node): the place $node marked as SoN::Promote marks a value it proved
 # private (design B, P1), read at the call's version.
-sub promote ( $node, $version ) { unplace( $node, $version ); $node->{fields}{promoted} = JSON::PP::true }
+sub promote ( $node, $version ) { unplace( $node, $version ); $node->{fields}{promoted} = !!1 }
 {   my $w = wire( $src{p1} );
     my $c = find( $w, sub ($x) { $x->{op} eq 'Call' && fname($x) eq 'main::f' } );
     my $a = find( $w, sub ($x) { $x->{id} == $c->{inputs}[0] } );
@@ -393,7 +393,7 @@ for my $case (@Q10) {
         my $k = $r->{fields}{targets};
         my ($args) = grep { $_->{op} eq 'ArgsSource' } $w->{methods}{'main::f'}{nodes}->@*;
         $r->{inputs} = [ $r->{inputs}->@[ 0 .. $k - 1 ], $args->{id} ];
-        $r->{fields}{promoted} = JSON::PP::true;
+        $r->{fields}{promoted} = !!1;
     }
     no warnings 'redefine';
     local *SoN::AliasProof::conflict       = sub { 0 };
@@ -411,7 +411,7 @@ for my $case (@Q10) {
     my $c = find( $w, sub ($x) { $x->{op} eq 'Call' && fname($x) eq 'main::f' } );
     my $a = find( $w, sub ($x) { $x->{id} == $c->{inputs}[0] } );
     delete $a->{fields}{promoted}; delete $a->{mem_in}; delete $a->{mem_operand};
-    $a->{fields}{place} = JSON::PP::true;
+    $a->{fields}{place} = !!1;
     rejected( 'M25 a promoted parameter record of a sub a call hands a place', $w, qr/\Apromoted-not-private\z/ );
 }
 # V15 (2026-12-05, docs/research/2026-12-05-list-assign-targets-and-the-caller-s-context.md):

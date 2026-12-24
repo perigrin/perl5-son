@@ -3,14 +3,14 @@
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
-use JSON::PP;
+use Sereal::Decoder ();
 use lib 'lib';
 use SoN::Deparse;
 
 sub json_of ($src) {
     my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
     print $fh $src; close $fh;
-    return decode_json(scalar qx($^X -Ilib -MO=-q,SoN,json $pl 2>/dev/null));
+    return Sereal::Decoder->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,sereal $pl 2>/dev/null));
 }
 sub nodes ($j, $sub = 'main::__PROGRAM__') { return { map { $_->{id} => $_ } @{ $j->{methods}{$sub}{nodes} // [] } } }
 sub perl_out ($src) {

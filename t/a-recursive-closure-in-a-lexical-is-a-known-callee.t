@@ -5,7 +5,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Deparse;
-use JSON::PP 'decode_json';
+use Sereal::Decoder ();
 
 my $dir = tempdir( CLEANUP => 1 );
 my $n   = 0;
@@ -14,7 +14,7 @@ sub wire_err ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    qx($^X -Ilib -MO=-q,SoN,json $f 2>$f.err >/dev/null);
+    qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$f.err >/dev/null);
     open my $e, '<', "$f.err" or die $!;
     return join( '', <$e> );
 }
@@ -24,7 +24,7 @@ sub output ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $text = eval { SoN::Deparse->new->render( decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null) ) ) } // return "no text: $@";
+    my $text = eval { SoN::Deparse->new->render( Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) ) ) } // return "no text: $@";
     open $o, '>', "$f.d" or die $!;
     print $o $text;
     close $o;

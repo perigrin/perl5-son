@@ -2,7 +2,7 @@
 # ABOUTME: it (element reads at its version), not the Assign -- which a consumer read as its count.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $LIB = $ENV{SON_TEST_LIB} // 'lib';
@@ -13,9 +13,9 @@ sub produce ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -I$LIB -MO=-q,SoN,json $f 2>$dir/err);
+    my $json = qx($^X -I$LIB -MO=-q,SoN,sereal $f 2>$dir/err);
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
-    return ( ( $json =~ /\S/ ? JSON::PP->new->decode($json) : undef ), $err );
+    return ( ( $json =~ /\S/ ? Sereal::Decoder->new->decode($json) : undef ), $err );
 }
 
 # (fourth final audit, X4: `my ($x,$y) = @a[0,1] = (8,9)` printed 2 for 89)

@@ -20,7 +20,7 @@
 #   perl tools/perl-t-roundtrip.pl -v base
 use strict;
 use warnings;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use FindBin;
 use lib "$FindBin::Bin/../lib";
@@ -51,11 +51,11 @@ for my $tier (@tiers) {
         my $want = qx(cd $PERL && $^X $rel 2>/dev/null </dev/null);
         my $wrc  = $?;
 
-        my $json = qx(cd $PERL && $^X -I$LIB -MO=-q,SoN,json,not_package=SoN $rel 2>$dir/e);
-        my $data = eval { JSON::PP->new->utf8->decode($json) };
+        my $wire = qx(cd $PERL && $^X -I$LIB -MO=-q,SoN,sereal,not_package=SoN $rel 2>$dir/e);
+        my $data = eval { Sereal::Decoder->new->decode($wire) };
         unless ( $data && $data->{methods} && $data->{methods}{'main::__PROGRAM__'} ) {
             my $e = do { open my $h, '<', "$dir/e"; local $/; <$h> } // '';
-            my $b = $e =~ /GAP:/ ? 'GAP' : 'NOJSON';
+            my $b = $e =~ /GAP:/ ? 'GAP' : 'NOWIRE';
             $tally{$b}++;
             push @status, [ $rel, $b ];
             push @differs, [ $rel, 'no graph', '', $want ] if $verbose;

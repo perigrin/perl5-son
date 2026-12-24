@@ -2,7 +2,7 @@
 # ABOUTME: skip): an Unwind marked leave in the sub, and a Leave after each call to the block's end.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Verify;
 
@@ -20,7 +20,7 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $w = eval { JSON::PP->new->utf8->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err) ) };
+    my $w = eval { Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err) ) };
     $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
     return $w;
 }

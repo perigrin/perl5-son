@@ -2,7 +2,7 @@
 # ABOUTME: scalar(), do {}, || // && -- is read when its consumer runs; a list of aliases is refused.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir( CLEANUP => 1 );
@@ -12,9 +12,9 @@ sub produce ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
-    return ( ( $json =~ /\S/ ? JSON::PP->new->decode($json) : undef ), $err =~ s/^\S+ syntax OK\n//mr );
+    return ( ( $json =~ /\S/ ? Sereal::Decoder->new->decode($json) : undef ), $err =~ s/^\S+ syntax OK\n//mr );
 }
 
 # (fourth final audit, X7: `$x` read at the version before c(), which stores

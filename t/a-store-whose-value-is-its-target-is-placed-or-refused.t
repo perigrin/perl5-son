@@ -4,7 +4,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
-use JSON::PP;
+use Sereal::Decoder ();
 use SoN::Verify;
 
 # THE DEFECT (third final audit, N6, 13 probes): perl's `($x = $y) = 7`
@@ -22,7 +22,7 @@ sub compile ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1);
+    return scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1);
 }
 
 # PLACED, since places-everywhere: an assignment's value is the variable it
@@ -67,7 +67,7 @@ for my $src (
 
 # V13: a store into a value is a violation of the wire.
 {
-    my $w = decode_json( compile('my ($x,$y)=(1,2); ($x, $y) = (3, 4); print "$x $y\n";') =~ s/\A[^{]*//r );
+    my $w = Sereal::Decoder->new->decode( compile('my ($x,$y)=(1,2); ($x, $y) = (3, 4); print "$x $y\n";') =~ s/\A.*?(?==\xF3rl)//sr );
     my ($a) = grep { $_->{op} eq 'Assign' && ( $_->{fields}{targets} // 0 ) == 2 } $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
     ok $a, 'a two-target list assign';
     my ($c) = grep { $_->{op} eq 'Constant' && ( $_->{fields}{const_type} // '' ) ne 'undef' } $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
@@ -77,7 +77,7 @@ for my $src (
 # ...and a closure's captured scalar is a place: its CellParam is the cell, as
 # the maker's MakeCell is (audit 4, xt24: `sub { ($x,$y) = ($y,$x) }`).
 {
-    my $w = decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json -e 'my (\$x,\$y) = (1,2); my \$c = sub { (\$x,\$y) = (\$y,\$x); 0 }; \$c->();' 2>/dev/null) );
+    my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal -e 'my (\$x,\$y) = (1,2); my \$c = sub { (\$x,\$y) = (\$y,\$x); 0 }; \$c->();' 2>/dev/null) );
     is [ grep { $_->{rule} eq 'store-into-value' } SoN::Verify::verify($w)->{violations}->@* ], [], 'a list assign into captured scalars is into places';
 }
 

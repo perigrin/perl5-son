@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -15,10 +15,10 @@ sub run ($file) { scalar qx{$^X $file 2>/dev/null} }
 # extra element in the list the deparser spells.
 sub roundtrip ($src) {
     open my $fh, '>', "$dir/src.pl" or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/src.pl 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/src.pl 2>$dir/err);
     my $err = do { open my $e, '<', "$dir/err" or die $!; local $/; <$e> =~ s/^\S+ syntax OK\n//mr };
     return ( undef, $err ) if $err =~ /\bGAP: /;
-    my $out = SoN::Deparse->new->render( JSON::PP->new->decode($j) ) // '';
+    my $out = SoN::Deparse->new->render( Sereal::Decoder->new->decode($j) ) // '';
     open $fh, '>', "$dir/dp.pl" or die $!; print $fh $out; close $fh;
     return ( run("$dir/dp.pl"), $err );
 }

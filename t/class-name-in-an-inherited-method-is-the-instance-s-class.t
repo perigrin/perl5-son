@@ -2,7 +2,7 @@
 # ABOUTME: whose block holds the method: a subclass that inherits the method sees its own name.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -19,9 +19,9 @@ sub file ($src) { my $f = "$dir/p" . ++$n . '.pl'; open my $o, '>', $f or die $!
 sub run_perl ($f) { scalar qx(/usr/bin/timeout 10 $^X $f 2>&1) }
 sub round_trips ($src) {
     my $f   = file($src);
-    my $j   = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j   = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $d   = SoN::Deparse->new;
-    my $out = $d->render( eval { JSON::PP->new->decode($j) } // {} );
+    my $out = $d->render( eval { Sereal::Decoder->new->decode($j) } // {} );
     return fail("renders: $src") || diag( $d->gap // do { local ( @ARGV, $/ ) = "$dir/err"; <> } ) unless defined $out;
     my $g = "$dir/g$n.pl";
     open my $o, '>', $g or die $!;
@@ -42,7 +42,7 @@ round_trips($_) for
 {
     my $src = 'class P { field $c = __CLASS__; method c { $c } } class Q :isa(P) { } say P->new->c, Q->new->c;';
     my $f   = file($src);
-    is scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err), '', "refused: $src";
+    is scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err), '', "refused: $src";
     like do { local ( @ARGV, $/ ) = "$dir/err"; <> }, qr/GAP: .*a field default the producer does not model \(P \$c\)/, 'naming the field default';
 }
 

@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir( CLEANUP => 1 );
@@ -13,8 +13,8 @@ sub graph_of ($src) {
     open my $fh, '>', $file or die $!;
     print $fh $src;
     close $fh;
-    my $out  = qx($^X -Ilib -MO=-q,SoN,json $file 2>/dev/null);
-    my $data = eval { JSON::PP->new->utf8->decode($out) } or return;
+    my $out  = qx($^X -Ilib -MO=-q,SoN,sereal $file 2>/dev/null);
+    my $data = eval { Sereal::Decoder->new->decode($out) } or return;
     my %by   = map { ( $_->{id} => $_ ) } $data->{methods}{'main::__PROGRAM__'}{nodes}->@*;
     return \%by;
 }
@@ -75,7 +75,7 @@ sub f { my @a = (1,2); for my $i (1..3) { return @a if $i == 2; for (@a) { $_ .=
 print join(",", f()), "\n";
 EOS
     close $fh;
-    my $data = JSON::PP->new->utf8->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $file 2>/dev/null) );
+    my $data = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $file 2>/dev/null) );
     ok $data->{methods}{'main::f'}, 'f has a graph' or return;
     my %by   = map { ( $_->{id} => $_ ) } $data->{methods}{'main::f'}{nodes}->@*;
     # (the value the sub returns by that edge is a List of the elements)

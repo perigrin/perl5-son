@@ -2,7 +2,7 @@
 # ABOUTME: Proj, so a division there that may fault is pinned after the guard, not left floating.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -19,8 +19,8 @@ sub run_perl ($src) {
 sub wire_of ($src) {
     my $f = "$dir/g.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null);
-    return eval { JSON::PP->new->decode($j) };
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null);
+    return eval { Sereal::Decoder->new->decode($j) };
 }
 
 # The Ifs on the control chain from $n back to the Loop: the loop's test, and

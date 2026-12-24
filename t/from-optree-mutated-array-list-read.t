@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 
 sub run_and_graph ($src) {
     my $file = __FILE__ . ".tmp.$$.pl";
@@ -11,10 +11,10 @@ sub run_and_graph ($src) {
     print $fh $src;
     close $fh;
     my $want = qx($^X $file 2>&1);
-    my $err  = qx($^X -Ilib -MO=SoN,json,package=main $file 2>&1 >/dev/null);
-    my $out  = qx($^X -Ilib -MO=SoN,json,package=main $file 2>/dev/null);
+    my $err  = qx($^X -Ilib -MO=SoN,sereal,package=main $file 2>&1 >/dev/null);
+    my $out  = qx($^X -Ilib -MO=SoN,sereal,package=main $file 2>/dev/null);
     unlink $file;
-    my $data = eval { JSON::PP->new->utf8->decode($out) };
+    my $data = eval { Sereal::Decoder->new->decode($out) };
     return ($want, $err, $data ? $data->{methods}{'main::__PROGRAM__'} : undef);
 }
 

@@ -3,7 +3,7 @@
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $dir = tempdir( CLEANUP => 1 );
 {
@@ -23,8 +23,8 @@ sub compile_src ($src) {
     my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
     print $fh $src; close $fh;
     my ( undef, $err ) = tempfile( UNLINK => 1 );
-    my $json = qx($^X -Ilib -I$dir -MO=-q,SoN,json $pl 2>$err);
-    return ( eval { decode_json($json) } // {}, do { local ( @ARGV, $/ ) = $err; <> } );
+    my $json = qx($^X -Ilib -I$dir -MO=-q,SoN,sereal $pl 2>$err);
+    return ( eval { Sereal::Decoder->new->decode($json) } // {}, do { local ( @ARGV, $/ ) = $err; <> } );
 }
 
 # The module wraps XSLoader::load in an eval and notes it when that dies, as

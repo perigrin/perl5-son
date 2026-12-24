@@ -3,17 +3,17 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 
 sub graph_of ($src) {
     my $file = __FILE__ . ".tmp.$$.pl";
     open my $fh, '>', $file or die $!;
     print $fh $src;
     close $fh;
-    my $out = qx($^X -Ilib -MO=SoN,json,package=main $file 2>/dev/null);
-    my $err = qx($^X -Ilib -MO=SoN,json,package=main $file 2>&1 >/dev/null);
+    my $out = qx($^X -Ilib -MO=SoN,sereal,package=main $file 2>/dev/null);
+    my $err = qx($^X -Ilib -MO=SoN,sereal,package=main $file 2>&1 >/dev/null);
     unlink $file;
-    my $data = eval { JSON::PP->new->decode($out) };
+    my $data = eval { Sereal::Decoder->new->decode($out) };
     return ($data ? $data->{methods}{'main::__PROGRAM__'} : undef, $err);
 }
 

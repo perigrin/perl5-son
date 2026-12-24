@@ -3,7 +3,7 @@
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $dir = tempdir( CLEANUP => 1 );
 open my $pl, '>', "$dir/lib.pl" or die $!;
@@ -12,7 +12,7 @@ close $pl;
 open my $fh, '>', "$dir/p.pl" or die $!;
 print $fh "BEGIN { chdir '$dir'; require './lib.pl'; }\nprint twice(21), ' ', greet('x'), \"\\n\";\n";
 close $fh;
-my $w = decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json $dir/p.pl 2>/dev/null) );
+my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $dir/p.pl 2>/dev/null) );
 ok $w->{methods}{'main::twice'}, 'the required file\'s sub is on the wire';
 ok $w->{methods}{'main::greet'}, '... each of them';
 done_testing;

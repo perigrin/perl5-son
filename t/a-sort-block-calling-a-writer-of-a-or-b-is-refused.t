@@ -9,7 +9,7 @@ my $dir = tempdir(CLEANUP => 1);
 
 sub gap ($src) {
     open my $fh, '>', "$dir/p.pl" or die $!; print $fh $src; close $fh;
-    qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/p.pl 2>$dir/err);
+    qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/p.pl 2>$dir/err);
     my $err = do { open my $e, '<', "$dir/err" or die $!; local $/; <$e> };
     return $err =~ /\b(GAP: .*)$/m ? $1 : undef;
 }

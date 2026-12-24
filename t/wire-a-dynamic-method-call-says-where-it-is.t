@@ -2,7 +2,7 @@
 # ABOUTME: callee answers its file and line, so the wire's Call carries them.
 use 5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -10,8 +10,8 @@ my $dir = tempdir(CLEANUP => 1);
 sub wire ($src) {
     my $f = "$dir/p.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
-    return eval { JSON::PP->new->decode($j) };
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
+    return eval { Sereal::Decoder->new->decode($j) };
 }
 sub calls ($w, $kind) {
     my @c;

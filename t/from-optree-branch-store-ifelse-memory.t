@@ -8,7 +8,7 @@ use Test2::V0;
 use SoN;
 use SoN::FromOptree;
 use SoN::Deparse;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # `if ($c) { $a[0] = 7 } else { $a[0] = 8 } $a[0]` -- BOTH arms store to the
@@ -88,8 +88,8 @@ subtest 'a VALUE-context ternary whose arms store an element merges the stored v
     my $f = "$dir/p.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
     my $want = qx($^X $f);
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
-    my $out = SoN::Deparse->new->render(JSON::PP->new->decode($json));
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
+    my $out = SoN::Deparse->new->render(Sereal::Decoder->new->decode($json));
     ok(defined $out, 'the graph renders');
     open $fh, '>', "$dir/o.pl" or die $!; print $fh $out // ''; close $fh;
     is(scalar qx($^X $dir/o.pl), $want, 'and prints what perl prints');

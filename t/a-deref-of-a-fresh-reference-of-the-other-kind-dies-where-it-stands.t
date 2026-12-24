@@ -2,7 +2,7 @@
 # ABOUTME: stands, as a read that may die, so an eval around it catches the die.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # THE DEFECT (sixth final audit, U18: uc70, uh39-uh60). A read through a fresh
@@ -19,7 +19,7 @@ sub run_perl ($src) { my $f = file($src); scalar qx(/usr/bin/timeout 10 $^X $f 2
 
 sub wire ($src) {
     my $f = file($src);
-    JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null) );
+    Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null) );
 }
 
 # the deref (or element, or exists) of the literal stands on the control chain,

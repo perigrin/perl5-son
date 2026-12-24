@@ -9,7 +9,7 @@ my $dir = tempdir(CLEANUP => 1);
 sub warnings_of ($src) {
     my $f = "$dir/g.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>&1 >/dev/null);
+    return scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>&1 >/dev/null);
 }
 
 # RE-AUDIT 2026-11-23, class C (probes/r b30, d01, d02, q06, r01, r02): no

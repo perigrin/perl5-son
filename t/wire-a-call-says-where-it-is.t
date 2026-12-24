@@ -3,12 +3,12 @@
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
 print $fh "sub f { 1 }\nf();\npackage P;\nmain::f();\nP->can('x');\n";
 close $fh;
-my $w = decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json $pl 2>/dev/null) );
+my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $pl 2>/dev/null) );
 my @calls = grep { $_->{op} eq 'Call' && ( $_->{fields}{dispatch_kind} // '' ) ne 'builtin' }
     @{ $w->{methods}{'main::__PROGRAM__'}{nodes} };
 is_deeply [ map { [ @{ $_->{fields} }{qw(file line package)} ] } @calls ],

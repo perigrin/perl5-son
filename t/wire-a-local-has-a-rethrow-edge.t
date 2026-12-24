@@ -2,7 +2,7 @@
 # ABOUTME: open, its way out is an Exc, the restores, then an Unwind marked `rethrow` (no catch).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Verify;
 use SoN::Wire;
@@ -21,7 +21,7 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return JSON::PP->new->utf8->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err) );
+    return Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err) );
 }
 sub graph ( $w, $name ) {
     my @n = $w->{methods}{$name}{nodes}->@*;

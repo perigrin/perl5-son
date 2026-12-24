@@ -3,13 +3,13 @@
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
-use JSON::PP;
+use Sereal::Decoder ();
 
 sub graph ($src) {
     my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
     print $fh $src; close $fh;
-    my $err = qx($^X -Ilib -MO=SoN,json $pl 2>&1 >/dev/null);
-    my $j = eval { decode_json(scalar qx($^X -Ilib -MO=-q,SoN,json $pl 2>/dev/null)) } // {};
+    my $err = qx($^X -Ilib -MO=SoN,sereal $pl 2>&1 >/dev/null);
+    my $j = eval { Sereal::Decoder->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,sereal $pl 2>/dev/null)) } // {};
     my %n;
     my $walk; $walk = sub ($x) {
         if (ref $x eq 'HASH') { $n{ $x->{id} } = $x if defined $x->{op} && defined $x->{id} && !ref $x->{id}; $walk->($_) for values %$x }

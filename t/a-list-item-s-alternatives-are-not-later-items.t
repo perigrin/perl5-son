@@ -13,7 +13,7 @@ my $dir = tempdir( CLEANUP => 1 );
 sub gap ($src) {
     my $f = "$dir/g" . int( rand 1e9 ) . '.pl';
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $err = qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null);
+    my $err = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1 >/dev/null);
     return $err =~ /(GAP: a list item perl hands on as an SV[^\n]*)/ ? $1 : '';
 }
 

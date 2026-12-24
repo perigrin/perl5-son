@@ -2,10 +2,10 @@
 # ABOUTME: serializer found it on neither chain (final audit, clause 3).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::IR::NodeFactory;
-use SoN::Serialize::JSON;
+use SoN::Serialize::Sereal;
 use SoN::Verify;
 
 # The serializer wrote `record` for any Assign off both chains, so a store
@@ -17,12 +17,12 @@ subtest 'an Assign off both chains is no record unless it says so' => sub {
     my $v = $f->make('Constant', value => 1);
     my $a = $f->make('Assign', inputs => [ $t, $v ]);
     ok !$a->record, 'built with no flag';
-    my $fields = SoN::Serialize::JSON::_extract_fields( $a, { map { $_->id => $_->id } $t, $v, $a } ) // {};
+    my $fields = SoN::Serialize::Sereal::_extract_fields( $a, { map { $_->id => $_->id } $t, $v, $a } ) // {};
     ok !$fields->{record}, 'the serializer does not make one a record';
     my $r = $f->make('Assign', inputs => [ $t, $v ], record => 1);
     ok $r->record, 'a record says so';
     isnt $r, $a, '... and is not the store of the same value';
-    ok( ( SoN::Serialize::JSON::_extract_fields( $r, { map { $_->id => $_->id } $t, $v, $r } ) // {} )->{record},
+    ok( ( SoN::Serialize::Sereal::_extract_fields( $r, { map { $_->id => $_->id } $t, $v, $r } ) // {} )->{record},
         'and is written so' );
 };
 
@@ -31,7 +31,7 @@ sub wire ($src) {
     open my $o, '>', "$dir/c.pl" or die $!;
     print $o $src, "\n";
     close $o;
-    return decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/c.pl 2>/dev/null) );
+    return Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/c.pl 2>/dev/null) );
 }
 
 subtest 'B::SoN flags the parameter bind and the SSA rebind' => sub {

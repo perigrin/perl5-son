@@ -4,7 +4,7 @@ use 5.42.0;
 use Test::More;
 use B::SoN::TypeLibrary;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 my $PERL = $^X;
 my $dir = tempdir( CLEANUP => 1 );
 
@@ -92,8 +92,8 @@ DECL
     close $m;
 
     my $stamp_of = sub ($extra) {
-        my $json = qx{$PERL -Ilib $extra -MO=SoN,json,not_package=SoN $probe 2>/dev/null};
-        my $wire = eval { JSON::PP->new->decode($json) } or return 'NO-GRAPH';
+        my $json = qx{$PERL -Ilib $extra -MO=SoN,sereal,not_package=SoN $probe 2>/dev/null};
+        my $wire = eval { Sereal::Decoder->new->decode($json) } or return 'NO-GRAPH';
         my ($c) = grep { ( $_->{fields}{name} // '' ) eq 'Mod::g' }
                   ( ( $wire->{methods}{'main::__PROGRAM__'}{nodes} // [] )->@* );
         return $c ? ( $c->{stamp} // 'NONE' ) : 'NO-CALL';

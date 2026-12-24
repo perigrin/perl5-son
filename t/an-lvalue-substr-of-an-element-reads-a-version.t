@@ -2,7 +2,7 @@
 # ABOUTME: at a version, as a `my` string is read -- not with no version (audit 2, z/unverified/pa79).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -14,7 +14,7 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null) );
+    return Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) );
 }
 for my $src (
     'my $s="abc"; sub f { substr($_[0],0,1)="z" } f($s); print "$s\n";',

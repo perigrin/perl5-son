@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use SoN::Deparse;
 use File::Temp qw(tempdir);
 
@@ -18,9 +18,9 @@ sub run_perl ($src) {
 sub graph_of ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=SoN,json,package=main $f 2>/dev/null);
+    my $j = qx($^X -Ilib -MO=SoN,sereal,package=main $f 2>/dev/null);
     unlink $f;
-    my $d = eval { JSON::PP->new->decode($j) } or return undef;
+    my $d = eval { Sereal::Decoder->new->decode($j) } or return undef;
     return $d->{methods}{'main::__PROGRAM__'};
 }
 
@@ -32,9 +32,9 @@ sub graph_of ($src) {
 sub emit ($src) {
     my $f = "$dir/e." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=SoN,json,package=main $f 2>/dev/null);
+    my $j = qx($^X -Ilib -MO=SoN,sereal,package=main $f 2>/dev/null);
     unlink $f;
-    my $g = eval { JSON::PP->new->decode($j) } or return undef;
+    my $g = eval { Sereal::Decoder->new->decode($j) } or return undef;
     my $d = SoN::Deparse->new;
     return $d->render($g);
 }

@@ -74,8 +74,8 @@ SKIP: {
     push @files, sort glob 'docs/research/son-ir-audit-2026-11-19/probes/*/*.pl';
     # (through the fork server: B::SoN, WalkCount and ScanAgree loaded once, a
     # forked child per file, each -MO's compile; their reports are OUT.err)
-    my %out = map { $files[$_] => "$dir/w$_.json" } 0 .. $#files;
-    my $st  = SoN::WireBatch->new( opts => 'json,not_package=SoN', jobs => $ENV{SON_SCAN_AGREE_JOBS} // 4,
+    my %out = map { $files[$_] => "$dir/w$_.srl" } 0 .. $#files;
+    my $st  = SoN::WireBatch->new( opts => 'sereal,not_package=SoN', jobs => $ENV{SON_SCAN_AGREE_JOBS} // 4,
         timeout => 900, stderr => 1, inc => ['t/lib'], modules => [qw(WalkCount ScanAgree)] )->compile( map { [ $_, $out{$_} ] } @files );
     my ( @differ, $loops, @rewalk, $walked );
     my $ran = grep { defined $st->{ $out{$_} } } @files;

@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $dir = tempdir(CLEANUP => 1);
 
@@ -13,9 +13,9 @@ sub wire_for ($src, $name) {
     open my $fh, '>', $file or die "open $file: $!";
     print {$fh} "use 5.42.0;\nuse experimental 'class';\n$src\n";
     close $fh;
-    my $json = qx{$^X -Ilib -MO=SoN,json $file 2>$dir/$name.err};
+    my $json = qx{$^X -Ilib -MO=SoN,sereal $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
-    return JSON::PP->new->decode($json);
+    return Sereal::Decoder->new->decode($json);
 }
 
 # Perl runs a field's default with the earlier fields already set: `$a` in

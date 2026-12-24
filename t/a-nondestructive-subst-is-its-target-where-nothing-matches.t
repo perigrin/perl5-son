@@ -16,7 +16,7 @@ sub compile ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1);
+    return scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1);
 }
 like compile($_), qr/GAP: .*\(subst\)/, "refused: $_" for
     'my $x = "a"; sub c { $x = 9; "c" } my @l = (($x =~ s/z/b/r), c()); print "@l\n";',

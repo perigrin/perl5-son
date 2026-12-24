@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 use lib 'lib';
 use SoN::Deparse;
 
@@ -17,9 +17,9 @@ sub run_and_translate ( $src, $name ) {
     print {$fh} "$src\n";
     close $fh;
     my $out  = qx{$PERL $file 2>/dev/null};
-    my $json = qx{$PERL -Ilib -MO=SoN,json $file 2>$dir/$name.err};
+    my $json = qx{$PERL -Ilib -MO=SoN,sereal $file 2>$dir/$name.err};
     my $err  = do { open my $e, '<', "$dir/$name.err"; local $/; <$e> } // '';
-    return ( $out, ( length $json ? JSON::PP->new->decode($json) : undef ), $err );
+    return ( $out, ( length $json ? Sereal::Decoder->new->decode($json) : undef ), $err );
 }
 
 # THE REFUSALS IN THIS FILE WERE PRESERVED BY THEIR OWN TESTS. Each asserted

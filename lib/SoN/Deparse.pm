@@ -31,7 +31,7 @@ use SoN::Wire ();              # a v2 wire is read in v1's shape (stage 11 reads
 # the node SAYS, never what the source probably meant, and it imports NOTHING
 # from FromOptree.pm. Shared code is shared assumptions.
 #
-# It reads the JSON wire format rather than producer internals: the wire is what
+# It reads the wire format rather than producer internals: the wire is what
 # chalk consumes too, so a rendering defect here is a wire defect, not an
 # artefact of reaching into the producer.
 class SoN::Deparse 0.01 {
@@ -191,7 +191,7 @@ class SoN::Deparse 0.01 {
     # HASH order, which perl randomises per process -- so a placement decided
     # by "the first one found" changed from run to run, and one of chalk's
     # modules rendered under one seed and refused under another (measured:
-    # IR/Transform/T2 refused at PERL_HASH_SEED=8, with the producer's JSON
+    # IR/Transform/T2 refused at PERL_HASH_SEED=8, with the producer's wire
     # byte-identical). Cached per graph: some graphs have over a thousand
     # nodes and this is asked inside loops. $ordered_for HOLDS the hash it
     # cached, so no later graph's hash can be allocated at its address and
@@ -284,7 +284,7 @@ class SoN::Deparse 0.01 {
     # is the same value when nothing sets the separator.
     field $print_sep = "''";
 
-    # render($data) -- the decoded JSON wire, to Perl source for main::__PROGRAM__.
+    # render($data) -- the decoded wire, to Perl source for main::__PROGRAM__.
     #
     # Returns undef when the graph holds a node this emitter has no rule for,
     # and sets ->gap to say WHICH. A REFUSAL IS SCAFFOLDING, not a resting

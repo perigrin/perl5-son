@@ -14,6 +14,6 @@ on 'test' => sub {
     requires 'Test2::V0';
     # t/render-wire-yaml.t reads the corpus YAML back to prove it is the wire.
     requires 'YAML::PP';
-    # t/wire-sereal-is-the-json-wire.t reads the Sereal wire back.
+    # t/wire-is-a-plain-sereal-document.t reads the Sereal wire back.
     requires 'Sereal::Decoder', '5.0';
 };

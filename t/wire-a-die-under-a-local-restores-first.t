@@ -2,7 +2,7 @@
 # ABOUTME: is pinned on the chain immediately before the Unwind, so a caller's eval sees it put back.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # Probe lo2: `our $g = 1; sub t { local $g = 2; die "x\n" } eval { t() };
@@ -13,7 +13,7 @@ my $f = "$dir/p.pl";
 open my $o, '>', $f or die $!;
 print $o q{our $g = 1; sub t { local $g = 2; die "x\n" } eval { t() }; print "$g\n";};
 close $o;
-my $w = JSON::PP->new->utf8->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err) );
+my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err) );
 my @n  = $w->{methods}{'main::t'}{nodes}->@*;
 my %by = map { $_->{id} => $_ } @n;
 my ($die) = grep { $_->{op} eq 'Unwind' } @n;

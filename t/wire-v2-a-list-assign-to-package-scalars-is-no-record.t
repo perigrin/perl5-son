@@ -2,7 +2,7 @@
 # ABOUTME: is left beside them for the v2 writer to call a record of package variables (V7).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -24,7 +24,7 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return JSON::PP->new->utf8->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,wire=2,not_package=SoN $f 2>/dev/null) );
+    return Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,wire=2,not_package=SoN $f 2>/dev/null) );
 }
 sub v7 ($w) { [ map { "$_->{graph}#$_->{node}" } grep { $_->{rule} eq 'record' } SoN::Verify::verify($w)->{violations}->@* ] }
 

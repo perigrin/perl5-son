@@ -12,16 +12,16 @@ my $dir = tempdir(CLEANUP => 1);
 sub renderings ($json_file) {
     my %seen;
     for my $seed (1 .. 12) {
-        my $out = qx(PERL_HASH_SEED=$seed $^X -Ilib -MJSON::PP -MSoN::Deparse -e 'local \$/; my \$d = SoN::Deparse->new; my \$o = eval { \$d->render(JSON::PP->new->utf8->decode(<STDIN>)) }; print defined \$o ? \$o : "GAP: " . (\$d->gap // \$\@)' < $json_file);
+        my $out = qx(PERL_HASH_SEED=$seed $^X -Ilib -MSereal::Decoder -MSoN::Deparse -e 'local \$/; my \$d = SoN::Deparse->new; my \$o = eval { \$d->render(Sereal::Decoder->new->decode(<STDIN>)) }; print defined \$o ? \$o : "GAP: " . (\$d->gap // \$\@)' < $json_file);
         $seen{$out}++;
     }
     return \%seen;
 }
 
 sub wire_of ($src_file, @inc) {
-    my $json = "$dir/w." . int(rand 1e9) . ".json";
+    my $json = "$dir/w." . int(rand 1e9) . ".srl";
     my $inc = join ' ', map { "-I$_" } @inc;
-    system("PERL_HASH_SEED=1 $^X -Ilib $inc -MO=-q,SoN,json,not_package=SoN $src_file > $json 2>/dev/null");
+    system("PERL_HASH_SEED=1 $^X -Ilib $inc -MO=-q,SoN,sereal,not_package=SoN $src_file > $json 2>/dev/null");
     return $json;
 }
 

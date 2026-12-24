@@ -4,7 +4,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
-use JSON::PP;
+use Sereal::Decoder ();
 
 # THE DEFECT (seventh final audit, V4, 18 probes: t/tc36, tn85-tn87, tn98,
 # tn105, tn108-tn112, to35, to47-to49, to51-to53). Audit 6's U5 fix knew a
@@ -23,7 +23,7 @@ sub graph ($src, $name) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $w = decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null) || '{}' );
+    my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) || '{}' );
     my $g = $w->{methods}{$name} or return undef;
     return { map { ( $_->{id} => $_ ) } $g->{nodes}->@* };
 }
@@ -95,7 +95,7 @@ sub refusal ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $err = qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null);
+    my $err = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1 >/dev/null);
     return $err =~ /(GAP: [^\n]*count[^\n]*)/ ? 'refused' : 'not refused';
 }
 for my $src (

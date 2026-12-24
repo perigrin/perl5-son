@@ -18,7 +18,7 @@ sub compile ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null);
+    return scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1 >/dev/null);
 }
 my $cond = qr/GAP: a `local` under a condition/;
 for my $case (
@@ -48,9 +48,9 @@ for my $src (
 # (the operand before the local is read where it stands: no read made again
 # after the local's store)
 {
-    my $json = qx($^X -Ilib -MO=-q,SoN,json -e 'our \$g=1; print \$g, local \$g = 5;' 2>/dev/null);
-    require JSON::PP;
-    my @n = JSON::PP->new->decode($json)->{methods}{'main::__PROGRAM__'}{nodes}->@*;
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal -e 'our \$g=1; print \$g, local \$g = 5;' 2>/dev/null);
+    require Sereal::Decoder;
+    my @n = Sereal::Decoder->new->decode($json)->{methods}{'main::__PROGRAM__'}{nodes}->@*;
     my %by = map { ( $_->{id} => $_ ) } @n;
     my ($print) = grep { $_->{op} eq 'Print' } @n;
     my $first = $by{ $print->{inputs}[0] };

@@ -2,7 +2,7 @@
 # ABOUTME: at the version its store made -- not the literal the store wrote, which is no version.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Verify;
 
@@ -11,7 +11,7 @@ my $dir = tempdir(CLEANUP => 1);
 sub wire ($src) {
     my $f = "$dir/g.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    return JSON::PP->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null));
+    return Sereal::Decoder->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null));
 }
 
 # RE-AUDIT probe r/a12 (held by name in the ratchet at 216d190): `sub z { @a

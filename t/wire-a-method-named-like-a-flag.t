@@ -3,7 +3,8 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
+no warnings 'experimental::builtin';
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -11,8 +12,8 @@ my $dir = tempdir(CLEANUP => 1);
 sub wire_of ($src) {
     my $f = "$dir/w." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null);
-    unlink $f; return JSON::PP->new->utf8->decode($j);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null);
+    unlink $f; return Sereal::Decoder->new->decode($j);
 }
 
 # THE BOOLEAN RULE IS KEYED ON THE FIELD NAME, and it applied at every depth
@@ -30,7 +31,7 @@ is $m->{invocant},    'K::invocant',    '... another flag name';
 
 # THE FLAGS THEMSELVES ARE STILL BOOLEANS.
 my ($f) = grep { $_->{name} eq '$has_default' } $w->{classes}{K}{fields}->@*;
-ok JSON::PP::is_bool($f->{is_param}), 'a field record\'s is_param is still a boolean';
-ok JSON::PP::is_bool($w->{classes}{K}{is_class}), '... and is_class';
+ok builtin::is_bool($f->{is_param}), 'a field record\'s is_param is still a boolean';
+ok builtin::is_bool($w->{classes}{K}{is_class}), '... and is_class';
 
 done_testing;

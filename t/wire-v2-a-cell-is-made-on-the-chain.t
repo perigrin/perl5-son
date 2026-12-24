@@ -2,7 +2,7 @@
 # ABOUTME: control chain (control_in, mem_in, mem_out), and the deparser reads it back.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Verify;
 use SoN::Deparse;
@@ -19,8 +19,8 @@ print $o $src, "\n";
 close $o;
 
 sub wire () {
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/c.pl 2>/dev/null);
-    return decode_json($j);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/c.pl 2>/dev/null);
+    return Sereal::Decoder->new->decode($j);
 }
 sub cell ($w) {
     my ($c) = grep { $_->{op} eq 'MakeCell' } $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;

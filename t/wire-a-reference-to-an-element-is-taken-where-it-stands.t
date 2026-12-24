@@ -2,7 +2,7 @@
 # ABOUTME: stands where it is taken; a store through it is a store the aggregate's later reads see.
 use 5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use Scalar::Util qw(refaddr);
 
@@ -21,8 +21,8 @@ sub run_perl ($src) {
 }
 sub wire ($src) {
     my $f = write_src($src);
-    my $j = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
-    unlink $f; return eval { JSON::PP->new->decode($j) };
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
+    unlink $f; return eval { Sereal::Decoder->new->decode($j) };
 }
 sub nodes ($w, $sub = 'main::__PROGRAM__') {
     my %n;

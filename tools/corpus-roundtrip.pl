@@ -30,7 +30,7 @@
 #   perl tools/corpus-roundtrip.pl        tallies
 #   perl tools/corpus-roundtrip.pl -v     each DIFFERS with emitted/got/want
 use strict; use warnings;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use FindBin;
 use lib "$FindBin::Bin/../lib";
@@ -93,12 +93,12 @@ for my $c (@cases) {
 
     # -q: O.pm captures what a BEGIN block prints while compiling, which would
     # otherwise land on stdout in front of the JSON (corpus 013, 070 read as
-    # NOJSON for that reason alone).
-    my $json = qx($^X -I$FindBin::Bin/../lib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/e);
-    my $data = eval { JSON::PP->new->utf8->decode($json) };
+    # NOWIRE for that reason alone).
+    my $wire = qx($^X -I$FindBin::Bin/../lib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/e);
+    my $data = eval { Sereal::Decoder->new->decode($wire) };
     unless ($data && $data->{methods}) {
-        $tally{NOJSON}++;
-        push @unrendered, [$id, 'NOJSON', $c->{file}, whole_message(do { local(@ARGV, $/) = "$dir/e"; <> })];
+        $tally{NOWIRE}++;
+        push @unrendered, [$id, 'NOWIRE', $c->{file}, whole_message(do { local(@ARGV, $/) = "$dir/e"; <> })];
         next;
     }
 

@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -20,11 +20,11 @@ sub required_from_another_package ($lib, $call) {
 sub module_round_trips ($src, $call, $name) {
     open my $fh, '>', "$dir/orig/M.pm" or die $!; print $fh $src; close $fh;
     my $want = required_from_another_package("$dir/orig", $call);
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/orig/M.pm 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/orig/M.pm 2>$dir/err);
     my $err = do { local (@ARGV, $/) = "$dir/err"; <> } =~ s/^\S+ syntax OK\n//mr;
     is $err, '', "$name: the producer says nothing";
     my $d = SoN::Deparse->new;
-    my $out = $d->render(JSON::PP->new->decode($json))
+    my $out = $d->render(Sereal::Decoder->new->decode($json))
         // return fail "$name: renders (" . ($d->gap // '?') . ')';
     open $fh, '>', "$dir/emit/M.pm" or die $!; print $fh $out; close $fh;
     is required_from_another_package("$dir/emit", $call), $want, $name

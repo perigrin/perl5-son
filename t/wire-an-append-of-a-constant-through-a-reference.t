@@ -2,7 +2,7 @@
 # ABOUTME: the reference of its value read there and the strings, as `$$r .= $x`'s concat is.
 use 5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -20,10 +20,10 @@ sub run_perl ($src) {
 }
 sub wire ($src) {
     my $f = write_src($src);
-    my $j = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
     unlink $f;
     my $e = do { open my $fh, '<', "$dir/err"; local $/; <$fh> } // '';
-    return ( scalar eval { JSON::PP->new->decode($j) }, $e );
+    return ( scalar eval { Sereal::Decoder->new->decode($j) }, $e );
 }
 
 # Before, B::SoN refused every one: "multiconcat storing into a stacked

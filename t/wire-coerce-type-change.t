@@ -2,15 +2,15 @@
 # ABOUTME: `my $h = "hello"; $h + 1` needs one; `Int` in a Str position does not.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP ();
+use Sereal::Decoder ();
 use File::Temp ();
 
 sub wire ($src) {
     my ($fh, $tmp) = File::Temp::tempfile(SUFFIX => '.pl', UNLINK => 1);
     print {$fh} $src;
     close $fh;
-    my $json = qx{$^X -Ilib -Iblib/lib -MO=SoN,json,package=main -- $tmp 2>/dev/null};
-    return JSON::PP::decode_json($json);
+    my $json = qx{$^X -Ilib -Iblib/lib -MO=SoN,sereal,package=main -- $tmp 2>/dev/null};
+    return Sereal::Decoder->new->decode($json);
 }
 
 sub nodes_of ($d, $g) { return ( $d->{methods}{$g}{nodes} // [] )->@* }

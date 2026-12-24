@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -25,12 +25,12 @@ sub run_perl ($f) { return scalar qx(/usr/bin/timeout 10 $^X $f 2>/dev/null) }
 sub round_trips ( $src, $name ) {
     my $f    = write_src($src);
     my $want = run_perl($f);
-    my $j    = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j    = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     open my $e, '<', "$dir/err" or die;
     my $err = do { local $/; <$e> } =~ s/^\S+ syntax OK\n//mr;
     is $err, '', "$name: the producer says nothing" or return;
     my $d   = SoN::Deparse->new;
-    my $out = $d->render( JSON::PP->new->decode($j) );
+    my $out = $d->render( Sereal::Decoder->new->decode($j) );
     ok defined $out, "$name: deparsed" or return diag $d->gap;
     is run_perl( write_src($out) ), $want, "$name: runs as perl does"
         or diag "--- emitted ---\n$out";
@@ -95,7 +95,7 @@ subtest 'the element changed by another way after an alias write is refused by n
         q{my @a=(1,2); my $s=""; sub w { $a[0] = "q" } for my $x (@a) { $x .= "y"; w(); $s .= $x } print "$s|@a\n";},
     ) {
         my $f   = write_src($src);
-        my $err = qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null);
+        my $err = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1 >/dev/null);
         like $err, qr/GAP: a foreach whose body writes its alias and may /, 'refused by name';
     }
 };

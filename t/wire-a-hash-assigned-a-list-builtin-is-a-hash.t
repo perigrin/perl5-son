@@ -2,7 +2,7 @@
 # ABOUTME: is -- not the list itself, which a consumer reads as no hash ($inv{$k} stopped).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -15,7 +15,7 @@ my $dir = tempdir( CLEANUP => 1 );
 my $n   = 0;
 sub file ($src) { my $f = "$dir/p" . ++$n . '.pl'; open my $o, '>', $f or die $!; print $o $src; close $o; $f }
 sub run_perl ($src) { my $f = file($src); scalar qx(/usr/bin/timeout 10 $^X $f 2>&1) }
-sub wire ($src) { my $f = file($src); JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null) ) }
+sub wire ($src) { my $f = file($src); Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null) ) }
 
 for my $c (
     [ 'reverse', 'my %h = (a => 1, b => 2); my %inv = reverse %h; print join("", map { "$_$inv{$_}" } sort keys %inv), "\n";' ],

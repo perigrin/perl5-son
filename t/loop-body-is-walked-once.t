@@ -77,7 +77,7 @@ refused_when_missed( 'a stamp the scan kept and the back edge lost', '_loop_stam
 # walked once too, so each program must also translate whole and, through
 # the deparser, print what perl prints (as it did when it was walked twice).
 use File::Temp qw(tempdir);
-use JSON::PP ();
+use Sereal::Decoder ();
 use SoN::Deparse;
 my $tmp = tempdir( CLEANUP => 1 );
 my $n = 0;
@@ -86,7 +86,7 @@ sub program_walked_once ( $name, $src, $loops, %o ) {
     open my $fh, '>', $f or die $!;
     print $fh $src;
     close $fh;
-    my $json = qx{ulimit -v 4000000; /usr/bin/timeout 900 $^X -Ilib -It/lib -MWalkCount -MO=-q,SoN,json,not_package=SoN '$f' 2>'$f.err'};
+    my $json = qx{ulimit -v 4000000; /usr/bin/timeout 900 $^X -Ilib -It/lib -MWalkCount -MO=-q,SoN,sereal,not_package=SoN '$f' 2>'$f.err'};
     my $err = do { local ( @ARGV, $/ ) = "$f.err"; <> } // '';
     my ($got) = $err =~ /^LOOPS (\d+)/m;
     subtest $name => sub {
@@ -96,7 +96,7 @@ sub program_walked_once ( $name, $src, $loops, %o ) {
         else { is [ $err =~ /^(B::SoN: .*)$/mg ], [], 'every sub translated' }
         return if $o{refused};
         my $d = SoN::Deparse->new;
-        my $out = eval { $d->render( JSON::PP->new->utf8->decode($json) ) };
+        my $out = eval { $d->render( Sereal::Decoder->new->decode($json) ) };
         ok defined $out, 'the deparser renders it' or return diag $d->gap // $@;
         open my $g, '>', "$f.d.pl" or die $!;
         print $g $out;

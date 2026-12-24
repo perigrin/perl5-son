@@ -4,7 +4,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
-use JSON::PP;
+use Sereal::Decoder ();
 
 # THE DEFECT (sixth final audit, U3, 29 probes: u/uo01, uo11, uo12, un01,
 # un13-un27, uo02-uo24, um50): the arm's `my` was bound only inside the arm's
@@ -22,11 +22,11 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $out = qx($^X -Ilib -MO=-q,SoN,json $f 2>&1);
+    my $out = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1);
     return $out;
 }
 sub graph ($out, $name = 'main::__PROGRAM__') {
-    my $w = eval { decode_json( $out =~ s/\A[^{]*//r ) } or return {};
+    my $w = eval { Sereal::Decoder->new->decode( $out =~ s/\A.*?(?==\xF3rl)//sr ) } or return {};
     my %by = map { ( $_->{id} => $_ ) } ( $w->{methods}{$name}{nodes} // [] )->@*;
     return \%by;
 }

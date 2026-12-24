@@ -2,7 +2,7 @@
 # ABOUTME: If: the arm scan descends into nested branches for stores into memory scalars.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -30,8 +30,8 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
-    return JSON::PP->new->utf8->decode($json);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
+    return Sereal::Decoder->new->decode($json);
 }
 sub forks ($w) { [ map {"$_->{graph}#$_->{node} $_->{detail}"} grep { $_->{rule} eq 'control-fork' } SoN::Verify::verify($w)->{violations}->@* ] }
 

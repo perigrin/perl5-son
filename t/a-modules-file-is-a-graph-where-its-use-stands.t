@@ -2,7 +2,7 @@
 # ABOUTME: naming the lexicals its subs share, so a sub reading a file's closure, qr or object is built.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp ();
 
 # THE DEFECT: perl freed the file's ops, so its state was read back as values
@@ -14,10 +14,10 @@ file('UgB.pm', "package UgB; use v5.42; our \$N = 3; my \$re = qr/b/; sub hit (\
 file('UgA.pm', "package UgA; use v5.42; use UgB; my \$f = sub (\$n) { \$n + \$UgB::N }; sub add (\$n) { \$f->(\$n) } 1;\n");
 file('u.pl', "use v5.42; use UgA; use UgB; print UgA::add(4), UgB::hit('abc') ? 'y' : 'n', qq{\\n};\n");
 
-my $json = qx($^X -Ilib -I$dir -MO=-q,SoN,json,not_package=SoN $dir/u.pl 2>$dir/err);
+my $json = qx($^X -Ilib -I$dir -MO=-q,SoN,sereal,not_package=SoN $dir/u.pl 2>$dir/err);
 my $err  = do { open my $h, '<', "$dir/err" or die $!; local $/; <$h> // '' };
 unlike $err, qr/skipped/, 'no sub is dropped' or diag $err;
-my $w = JSON::PP->new->decode($json);
+my $w = Sereal::Decoder->new->decode($json);
 ok $w->{methods}{$_}, "$_ is built" for qw(UgA::add UgB::hit);
 is $w->{start_up}, undef, 'nothing refuses the program';
 

@@ -14,7 +14,7 @@ sub steps ( $program, $perl ) {
     local $ENV{SON_PP} = $perl;
     local @ENV{qw(PERL_HASH_SEED PERL_PERTURB_KEYS)} = ( 0, 0 );
     local $ENV{STEP_LOG} = "$dir/log";
-    system join( ' ', map {"'$_'"} $^X, ( map {"-I$_"} "$Bin/lib", @INC ), '-MO=-q,SoN,json,not_package=SoN', '-MStepLog', $program ) . " >$dir/out 2>$dir/err";
+    system join( ' ', map {"'$_'"} $^X, ( map {"-I$_"} "$Bin/lib", @INC ), '-MO=-q,SoN,sereal,not_package=SoN', '-MStepLog', $program ) . " >$dir/out 2>$dir/err";
     # (where the loader keeps a file it made is an address)
     my @log = map {s{/loader/0x\w+/}{/loader/}gr} do { open my $fh, '<', "$dir/log" or die $!; <$fh> };
     return ( [ grep { !/\Aperl: / } @log ], [ map {/\Aperl: (\w+)/} @log ], do { local ( @ARGV, $/ ) = "$dir/err"; <> } );

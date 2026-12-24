@@ -20,9 +20,9 @@ sub write_file ( $name, $src ) {
 
 # serve(\@server_args, @files) -> ([out, status, seconds since start] in the order they came back)
 sub serve ( $args, @files ) {
-    my $jobs = write_file( 'jobs.' . rand, join '', map {"$_\t$_.json\n"} @files );
+    my $jobs = write_file( 'jobs.' . rand, join '', map {"$_\t$_.srl\n"} @files );
     my $t0   = time;
-    open my $from, '-|', "$^X $root/tools/son-fork-server.pl @$args @inc json,not_package=SoN < $jobs" or die $!;
+    open my $from, '-|', "$^X $root/tools/son-fork-server.pl @$args @inc sereal,not_package=SoN < $jobs" or die $!;
     my @got;
     while ( my $line = <$from> ) {
         chomp $line;
@@ -46,10 +46,10 @@ sub serve ( $args, @files ) {
     my $warns = write_file( 'warns.pl', "BEGIN { warn qq{hello from BEGIN\\n} }\nprint 1;\n" );
     my $bad   = write_file( 'bad.pl',   "print 1 +;\n" );
     my %st = map { $_->[0] => $_->[1] } serve( ['--stderr'], $warns, $bad );
-    is $st{"$warns.json"}, 0, 'the warning file compiled';
-    like slurp("$warns.json.err"), qr/hello from BEGIN/, 'its stderr is in OUT.err';
-    isnt $st{"$bad.json"}, 0, 'the broken file did not';
-    like slurp("$bad.json.err"), qr/syntax error/, q(and -MO's stderr says why);
+    is $st{"$warns.srl"}, 0, 'the warning file compiled';
+    like slurp("$warns.srl.err"), qr/hello from BEGIN/, 'its stderr is in OUT.err';
+    isnt $st{"$bad.srl"}, 0, 'the broken file did not';
+    like slurp("$bad.srl.err"), qr/syntax error/, q(and -MO's stderr says why);
 }
 
 # A FALLBACK DOES NOT BLOCK: while -MO compiles one file (a `#!perl -w` file goes
@@ -59,7 +59,7 @@ sub serve ( $args, @files ) {
     my @fast = map { write_file( "f$_.pl", "print $_;\n" ) } 1 .. 5;
     my @got  = serve( [ '--jobs', 2 ], $fb, @fast );
     is [ map { $_->[1] } @got ], [ (0) x 6 ], 'every file compiled';
-    is $got[-1][0], "$fb.json", 'the fallback came back last: the five others did not wait for it';
+    is $got[-1][0], "$fb.srl", 'the fallback came back last: the five others did not wait for it';
 }
 
 # -M MODULE is loaded before B::SoN, as `perl -MMODULE -MO=...` loads it: an
@@ -69,11 +69,11 @@ sub serve ( $args, @files ) {
 for my $m ( [ ScanAgree => qr/^(ITER|SLOTS) / ], [ WalkCount => qr/^(LOOPS|REWALK) / ] ) {
     my ( $mod, $line ) = @$m;
     my @loops = map {"$root/docs/research/son-ir-audit-2026-11-19/probes/$_.pl"} qw(l/lw1 l/lw10 l/lw12);
-    my $jobs = write_file( "$mod.jobs", join '', map {"$loops[$_]\t$dir/$mod$_.json\n"} 0 .. $#loops );
-    system("$^X $root/tools/son-fork-server.pl --stderr @inc -I $root/t/lib -M $mod json,not_package=SoN < $jobs > /dev/null") == 0 or die;
+    my $jobs = write_file( "$mod.jobs", join '', map {"$loops[$_]\t$dir/$mod$_.srl\n"} 0 .. $#loops );
+    system("$^X $root/tools/son-fork-server.pl --stderr @inc -I $root/t/lib -M $mod sereal,not_package=SoN < $jobs > /dev/null") == 0 or die;
     for my $i ( 0 .. $#loops ) {
-        my $mo  = join '', grep {/$line/} qx($^X -I$root/lib -I$root/t/lib -M$mod -MO=-q,SoN,json,not_package=SoN $loops[$i] 2>&1 >/dev/null);
-        my $got = join '', grep {/$line/} split /^/m, slurp("$dir/$mod$i.json.err");
+        my $mo  = join '', grep {/$line/} qx($^X -I$root/lib -I$root/t/lib -M$mod -MO=-q,SoN,sereal,not_package=SoN $loops[$i] 2>&1 >/dev/null);
+        my $got = join '', grep {/$line/} split /^/m, slurp("$dir/$mod$i.srl.err");
         ok length $mo, "-M$mod reports loops for $loops[$i]";
         is $got, $mo, "and -M $mod in the server reports the same";
     }

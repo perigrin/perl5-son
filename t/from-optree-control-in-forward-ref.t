@@ -9,8 +9,8 @@ no warnings 'experimental::class';
 
 use SoN;
 use SoN::FromOptree;
-use SoN::Serialize::JSON ();
-use JSON::PP ();
+use SoN::Serialize::Sereal ();
+use Sereal::Decoder ();
 
 class Counter {
     field $n :param = 0;
@@ -38,7 +38,7 @@ sub canonical_graph ($code) {
 # forward reference resolves to undef, silently dropping inc.
 #
 # This test drives the REAL producer (SoN::FromOptree) and the REAL wire
-# serializer (SoN::Serialize::JSON), then checks the WIRE for the defect
+# serializer (SoN::Serialize::Sereal), then checks the WIRE for the defect
 # directly.
 #
 # IT USED TO LOAD THE WIRE BACK through a vendored copy of chalk's loader, and
@@ -57,8 +57,8 @@ subtest 'void method call (inc) survives FromOptree -> wire, with no forward ref
     my ($inc) = grep { $_->operation eq 'Call' && $_->name eq 'inc' } $g->nodes->@*;
     ok(defined $inc, 'producer-side graph has a Call(inc)') or return;
 
-    my $json = SoN::Serialize::JSON::to_json({ 'main::corpus_case' => $g });
-    my $data = JSON::PP::decode_json($json);
+    my $json = SoN::Serialize::Sereal::to_sereal({ 'main::corpus_case' => $g });
+    my $data = Sereal::Decoder->new->decode($json);
     my @nodes = ( $data->{methods}{'main::corpus_case'}{nodes} // [] )->@*;
     ok(scalar @nodes, 'the graph reached the wire') or return;
 

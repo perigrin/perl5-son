@@ -3,6 +3,9 @@
 use 5.42.0;
 use utf8;
 use Test::More;
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use WireText;
 use File::Temp ();
 
 my $dir = File::Temp->newdir;
@@ -38,10 +41,10 @@ sub g { my $h = "3"; return $h + 1 }
 print f(1) + g(), "\n";
 PERL
 
-my $err = qx($^X -Ilib -I$dir -MWalkCount -MO=-q,SoN,json $dir/p.pl 2>&1 >$dir/out);
+my $err = qx($^X -Ilib -I$dir -MWalkCount -MO=-q,SoN,sereal $dir/p.pl 2>&1 >$dir/out);
 my ($max) = $err =~ /MAXLISTS (\d+)/;
 ok $max, 'the lists were counted' or diag $err;
 cmp_ok $max // 999, '<=', 4, 'each graph is listed a handful of times, not once per pass' or diag $err;
-like do { open my $h, '<', "$dir/out"; local $/; <$h> }, qr/"Coerce"/, 'the coercion is on the wire';
+like wire_text( do { open my $h, '<', "$dir/out"; local $/; <$h> } ), qr/"Coerce"/, 'the coercion is on the wire';
 
 done_testing;

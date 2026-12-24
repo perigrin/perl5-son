@@ -3,7 +3,7 @@
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $PERL = $^X;
 my $dir  = tempdir( CLEANUP => 1 );
@@ -13,8 +13,8 @@ sub translate ( $src, $name ) {
     open my $fh, '>', $file or die "open $file: $!";
     print {$fh} "$src\n";
     close $fh;
-    my $json = qx{$PERL -Ilib -MO=SoN,json,package=main $file 2>/dev/null};
-    return length $json ? JSON::PP->new->decode($json) : undef;
+    my $json = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>/dev/null};
+    return length $json ? Sereal::Decoder->new->decode($json) : undef;
 }
 
 sub nodes ( $wire ) {

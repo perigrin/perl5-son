@@ -146,7 +146,7 @@ SKIP: {
             or do { diag $out; return };
 
         my $sum = ( $n->{ROUNDTRIP} // 0 ) + ( $n->{DIFFERS} // 0 )
-                + ( $n->{REFUSED}   // 0 ) + ( $n->{NOJSON}  // 0 );
+                + ( $n->{REFUSED}   // 0 ) + ( $n->{NOWIRE}  // 0 );
         is $sum, $n->{_cases}, 'every case landed in exactly one bucket'
             or diag $out;
 
@@ -197,7 +197,7 @@ SKIP: {
         ok $n->{_cases}, "the census found its cases ($n->{_cases})"
             or do { diag $out; return };
         my $sum = 0;
-        $sum += $n->{$_} // 0 for qw(ROUNDTRIP DIFFERS LLI_FAIL GAP LOAD_FAIL NOJSON);
+        $sum += $n->{$_} // 0 for qw(ROUNDTRIP DIFFERS LLI_FAIL GAP LOAD_FAIL NOWIRE);
         is $sum, $n->{_cases}, 'every case landed in exactly one bucket'
             or diag $out;
         ok( ( $n->{ROUNDTRIP} // 0 ) >= $FLOOR{corpus_llvm},
@@ -219,7 +219,7 @@ SKIP: {
             or do { diag $out; return };
 
         my $sum = 0;
-        $sum += $n->{$_} // 0 for qw(COMPILES COMPILES_PARTIAL INVALID REFUSED NOJSON);
+        $sum += $n->{$_} // 0 for qw(COMPILES COMPILES_PARTIAL INVALID REFUSED NOWIRE);
         is $sum, $n->{_cases}, 'every module landed in exactly one bucket'
             or diag $out;
 

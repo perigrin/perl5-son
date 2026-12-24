@@ -3,12 +3,12 @@
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
-use JSON::PP;
+use Sereal::Decoder ();
 
 sub derefs ($src) {
     my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
     print $fh $src; close $fh;
-    my $j = decode_json(scalar qx($^X -Ilib -MO=-q,SoN,json $pl 2>/dev/null));
+    my $j = Sereal::Decoder->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,sereal $pl 2>/dev/null));
     my @d;
     my $walk; $walk = sub ($x) {
         if (ref $x eq 'HASH') { push @d, $x if ( $x->{op} // '' ) eq 'PostfixDeref' && ( $x->{fields}{sigil} // '' ) eq '$'; $walk->($_) for values %$x }

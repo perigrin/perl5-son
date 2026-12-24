@@ -2,7 +2,7 @@
 # ABOUTME: pinned to the control chain; one that cannot fault stays a floating value.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -23,8 +23,8 @@ sub nodes ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
-    my $w = JSON::PP->new->utf8->decode($json);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
+    my $w = Sereal::Decoder->new->decode($json);
     return ( $w, $w->{methods}{'main::__PROGRAM__'}{nodes}->@* );
 }
 

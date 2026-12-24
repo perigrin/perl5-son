@@ -2,7 +2,7 @@
 # ABOUTME: sprintf is a multiconcat that only reads its OPf_MOD operands, as padsv's and aelem's do.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Verify;
 
@@ -11,10 +11,10 @@ my $dir = tempdir(CLEANUP => 1);
 sub wire ($src) {
     my $f = "$dir/g.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err = do { local (@ARGV, $/) = "$dir/err"; <> } // '';
     return undef if $err =~ /GAP/;   # (refused: no wire to verify)
-    return JSON::PP->new->decode($json);
+    return Sereal::Decoder->new->decode($json);
 }
 
 # Found by chalk's wire-verify.t on probe kg120 once a grep writing $_ was

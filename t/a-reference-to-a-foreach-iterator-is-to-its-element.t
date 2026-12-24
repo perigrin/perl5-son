@@ -2,7 +2,7 @@
 # ABOUTME: is a reference to the element perl aliases: a store through it is the array's, in the pass or after.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -36,10 +36,10 @@ sub round_trips ( $name, $body ) {
     my $src  = source($body);
     my $want = run_perl($src);
     my $f    = file_of($src);
-    my $j    = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j    = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     is slurp("$dir/err") =~ s/^\S+ syntax OK\n//mr, '', "$name: the producer says nothing";
     my $d   = SoN::Deparse->new;
-    my $out = $j ? $d->render( JSON::PP->new->decode($j) ) : undef;
+    my $out = $j ? $d->render( Sereal::Decoder->new->decode($j) ) : undef;
     return fail("$name: renders: " . ( $d->gap // 'no wire' )) unless defined $out;
     is run_perl($out), $want, $name or diag $out;
 }

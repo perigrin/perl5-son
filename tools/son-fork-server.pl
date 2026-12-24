@@ -2,7 +2,7 @@
 # ABOUTME: the wire `perl -MO=-q,SoN,OPTS FILE` would write, byte for byte, without the load cost.
 #
 # usage: perl tools/son-fork-server.pl [--jobs N] [--timeout S] [--stderr] [-I DIR]... [-M MODULE]... OPTS
-#   OPTS is what follows `-MO=-q,SoN,` (e.g. json,not_package=SoN,partial);
+#   OPTS is what follows `-MO=-q,SoN,` (e.g. sereal,not_package=SoN,partial);
 #   not_package=SoN is assumed: this script's own subs are not the program's.
 #   -I DIR as perl's own -I (give them HERE, not to perl: a fallback re-runs
 #   them). The XS must be the built one: -I blib/arch.

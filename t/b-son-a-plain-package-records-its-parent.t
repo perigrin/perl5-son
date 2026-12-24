@@ -2,7 +2,7 @@
 # ABOUTME: constant `our @ISA = ("Base")` on the main line -- has a class record and its parent.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP ();
+use Sereal::Decoder ();
 use File::Temp ();
 
 my $dir = File::Temp->newdir;
@@ -12,7 +12,7 @@ sub son_json ($source) {
     my ($fh, $tmp) = File::Temp::tempfile(SUFFIX => '.pl', UNLINK => 1);
     print $fh $source;
     close $fh;
-    return JSON::PP->new->decode(scalar `$^X -Ilib -I$dir -MO=-q,SoN,json $tmp 2>/dev/null`);
+    return Sereal::Decoder->new->decode(scalar `$^X -Ilib -I$dir -MO=-q,SoN,sereal $tmp 2>/dev/null`);
 }
 
 # pvm 056: Derived has no subs of its own, so it had no record at all, and

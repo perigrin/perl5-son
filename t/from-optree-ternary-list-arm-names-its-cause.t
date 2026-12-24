@@ -11,7 +11,7 @@ sub gap_for ($src) {
     open my $fh, '>', $f or die $!;
     print $fh $src;
     close $fh;
-    my $e = qx($^X -Ilib -MO=SoN,json,not_package=SoN $f 2>&1 >/dev/null);
+    my $e = qx($^X -Ilib -MO=SoN,sereal,not_package=SoN $f 2>&1 >/dev/null);
     unlink $f;
     return $e;
 }

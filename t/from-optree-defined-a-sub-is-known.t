@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -20,18 +20,18 @@ sub run_perl ($f) { return scalar qx(/usr/bin/timeout 10 $^X $f 2>/dev/null) }
 
 sub producer_stderr ($src) {
     my $f = write_src($src);
-    qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err >/dev/null);
+    qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err >/dev/null);
     open my $e, '<', "$dir/err" or return ''; local $/; return <$e> =~ s/^\S+ syntax OK\n//mr;
 }
 
 sub round_trips ($src, $name) {
     my $f    = write_src($src);
     my $want = run_perl($f);
-    my $j    = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
+    my $j    = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
     open my $e, '<', "$dir/err" or die; my $err = do { local $/; <$e> } =~ s/^\S+ syntax OK\n//mr;
     is $err, '', "$name: the producer says nothing" or return;
     my $d   = SoN::Deparse->new;
-    my $out = $d->render(JSON::PP->new->decode($j));
+    my $out = $d->render(Sereal::Decoder->new->decode($j));
     ok defined $out, "$name: renders" or diag($d->gap), return;
     is run_perl(write_src($out)), $want, "$name: runs as perl does"
         or diag "--- emitted ---\n$out";
@@ -64,7 +64,7 @@ round_trips(q{$main::c = "sub late { 1 }"; eval $main::c; print defined &late ? 
 # `%{*$fh} = %$args`) changes no sub: the answer is known as compiled.
 {
     my $f = write_src(q{my $fh = \*FOO; ${*$fh} = 1; %{*$fh} = (a => 1); print defined &nope ? "y" : "n", "\n";});
-    my $d = JSON::PP->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null));
+    my $d = Sereal::Decoder->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null));
     my $n = $d->{methods}{'main::__PROGRAM__'}{nodes};
     ok !( grep { $_->{op} eq 'SubDefined' } ( ref $n eq 'HASH' ? values %$n : @$n ) ),
         'a glob slot store leaves defined &NAME known';
@@ -74,7 +74,7 @@ round_trips(q{$main::c = "sub late { 1 }"; eval $main::c; print defined &late ? 
 # -- here f's eval of code not known, inside an anonymous sub (scanned too).
 {
     my $f = write_src(q{sub f { my $c = sub { eval $main::x }; $c } print defined &nope ? "y" : "n", "\n";});
-    my $d = JSON::PP->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null));
+    my $d = Sereal::Decoder->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null));
     my $n = $d->{methods}{'main::__PROGRAM__'}{nodes};
     my ($q) = grep { $_->{op} eq 'SubDefined' } ( ref $n eq 'HASH' ? values %$n : @$n );
     ok $q, 'a SubDefined on the wire' or last;
@@ -90,7 +90,7 @@ for my $src (q{my $n = "nope"; { no strict "refs"; print defined &$n ? "d" : "u"
              q{print defined &{"nope"} ? "d" : "u", "\n";}) {
     unlike producer_stderr($src), qr/GAP/, "not refused: $src";
     my $f = write_src($src);
-    my $d = JSON::PP->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null));
+    my $d = Sereal::Decoder->new->decode(scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null));
     my @n = $d->{methods}{'main::__PROGRAM__'}{nodes}->@*;
     my %by = map { $_->{id} => $_ } @n;
     my ($c) = grep { $_->{op} eq 'Call' && ( $_->{fields}{builtin} // $_->{fields}{name} // '' ) eq 'sub_defined' } @n;

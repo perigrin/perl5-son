@@ -11,7 +11,7 @@ use SoN::AliasProof ();
 # node it made `promoted`, so that the verifier checks the proof again rather
 # than trusting the pass. SON_NO_PROMOTE=1 leaves the naive wire.
 #
-# It runs on the wire data SoN::Serialize::JSON::to_json builds, before it is
+# It runs on the wire data SoN::Serialize::Sereal::wire_data builds, before it is
 # encoded: the form the verifier reads, with every graph of the program.
 
 # How often each proof held ('<kind>-value') or failed ('<kind>-place'), for
@@ -77,14 +77,14 @@ sub promote ($data) {
                 # same node, as before the place: marked, not made again)
                 my $key = $sig->( $a->{op}, \%f, $a->{inputs}, $at );
                 if ( ( my $same = $reads{$g}{$key} ) && $reads{$g}{$key}{id} < $c->{id} ) {
-                    $same->{fields}{promoted} = JSON::PP::true();
+                    $same->{fields}{promoted} = !!1;
                     $c->{inputs}[$i] = $same->{id};
                     $dead{$g}{ $a->{id} } = 1;
                     next;
                 }
                 my $r = { id => $next++, op => $a->{op}, inputs => [ ( $a->{inputs} // [] )->@* ],
-                          fields => { %f, promoted => JSON::PP::true() },
-                          mem_in => $at, mem_operand => JSON::PP::true(),
+                          fields => { %f, promoted => !!1 },
+                          mem_in => $at, mem_operand => !!1,
                           ( defined $a->{stamp} ? ( stamp => $a->{stamp} ) : () ) };
                 push $new{$g}->@*, [ $c->{id}, $r ];
                 $v14_add->( $g, $r );    # (V14 is asked of the wire as it is now)
@@ -154,7 +154,7 @@ sub promote ($data) {
                 $t->{stamp} = $r[$i]{stamp} if defined $r[$i]{stamp} && ( $t->{stamp} // 'Unknown' ) eq 'Unknown';
             }
             $as->{inputs} = [ @t, $args ];
-            $as->{fields}{promoted} = JSON::PP::true();
+            $as->{fields}{promoted} = !!1;
         }
     }
     for my $h ( keys %repl ) {

@@ -4,15 +4,15 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $dir = tempdir(CLEANUP => 1);
 
 sub nodes_of ($src) {
     my $file = "$dir/p.pl";
     open my $fh, '>', $file or die; print {$fh} "$src\n"; close $fh;
-    my $out = qx{$^X -Ilib -MO=-q,SoN,json $file 2>/dev/null};
-    my $w = eval { JSON::PP->new->decode($out) } or return ();
+    my $out = qx{$^X -Ilib -MO=-q,SoN,sereal $file 2>/dev/null};
+    my $w = eval { Sereal::Decoder->new->decode($out) } or return ();
     return ( $w->{methods}{'main::__PROGRAM__'}{nodes} // [] )->@*;
 }
 

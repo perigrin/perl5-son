@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -53,10 +53,10 @@ for my $case (
 {
     my ( $name, $body, $unspelled ) = @$case;
     my $src = $head . $body . "\n";
-    my ( $json, $err ) = ran( $src, ( "-Mblib", "-MO=-q,SoN,json,not_package=SoN" ) );
+    my ( $json, $err ) = ran( $src, ( "-Mblib", "-MO=-q,SoN,sereal,not_package=SoN" ) );
     unlike $err, qr/GAP:/, "$name: built";
     my $d    = SoN::Deparse->new;
-    my $text = $d->render( JSON::PP->new->decode($json) );
+    my $text = $d->render( Sereal::Decoder->new->decode($json) );
     if ($unspelled) {
         ok !defined $text, "$name: not spelled";
         like $d->gap, qr/GAP: an AliasList .* no loop walks/, "$name: by name";

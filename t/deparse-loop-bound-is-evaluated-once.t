@@ -3,7 +3,7 @@
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 use SoN::Deparse;
 
 my $PERL = $^X;
@@ -17,9 +17,9 @@ sub round_trip ( $src, $name ) {
 
     my $want = qx{$PERL $file 2>&1};
 
-    my $json = qx{$PERL -Ilib -MO=SoN,json,not_package=SoN $file 2>/dev/null};
+    my $json = qx{$PERL -Ilib -MO=SoN,sereal,not_package=SoN $file 2>/dev/null};
     return ( $want, undef, 'no graph' ) unless length $json;
-    my $wire = eval { JSON::PP->new->decode($json) }
+    my $wire = eval { Sereal::Decoder->new->decode($json) }
         or return ( $want, undef, 'undecodable graph' );
 
     my $out = eval { SoN::Deparse->new->render($wire) };

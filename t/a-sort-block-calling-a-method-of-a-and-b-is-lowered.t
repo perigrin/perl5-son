@@ -2,7 +2,7 @@
 # ABOUTME: to: perl gives each sort its own. A callee that writes this sort's is still refused by name.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -10,7 +10,7 @@ my $dir = tempdir( CLEANUP => 1 );
 sub file_of ($src) { open my $fh, '>', "$dir/p.pl" or die $!; print $fh $src; close $fh; return "$dir/p.pl" }
 sub produce ($src) {
     my $f = file_of($src);
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     open my $e, '<', "$dir/err" or die $!;
     return ( $j, do { local $/; <$e> } =~ s/^\S+ syntax OK\n//mr );
 }
@@ -32,7 +32,7 @@ for my $name ( sort keys %case ) {
     my ( $j, $err ) = produce($src);
     unlike $err, qr/may write \$a or \$b/, "$name: not refused" or next;
     my $d   = SoN::Deparse->new;
-    my $out = $d->render( JSON::PP->new->decode($j) );
+    my $out = $d->render( Sereal::Decoder->new->decode($j) );
     is defined $out ? do { my $f = file_of($out); scalar qx($^X $f 2>/dev/null) } : 'GAP: ' . $d->gap, $want, $name or diag $out // '';
 }
 ( undef, my $other ) = produce( $K . q{sub by ($f, @l) { return sort { $f->($a, $b) } @l } print by( sub ($x, $y) { 0 }, 1, 2 ), map { $_->name } sort { $a->name cmp $b->name } @k;} );

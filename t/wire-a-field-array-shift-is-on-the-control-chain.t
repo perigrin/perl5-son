@@ -2,7 +2,7 @@
 # ABOUTME: a FieldAccess has no sigil, and the array test missed it (audit 16, td35).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -16,7 +16,7 @@ for my $c (
     open my $o, '>', "$dir/p.pl" or die $!;
     print $o $src;
     close $o;
-    my $w = JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $dir/p.pl 2>/dev/null) );
+    my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $dir/p.pl 2>/dev/null) );
     my @v = map { "$_->{graph}#$_->{node} $_->{op} $_->{rule}" } SoN::Verify::verify($w)->{violations}->@*;
     is \@v, [], "$name: clean";
     my ($call) = grep { $_->{op} eq 'Call' && $_->{fields}{name} =~ /\A(?:shift|pop)\z/ } $w->{methods}{'P::pp'}{nodes}->@*;

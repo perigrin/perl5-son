@@ -2,7 +2,7 @@
 # ABOUTME: is lowered: the path ends at the loop, as at a return, and its returns are the exits.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -11,9 +11,9 @@ sub wire_of ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
     my $err = "$f.err";
-    my $j = qx($^X -Ilib -MO=SoN,json $f 2>$err);
+    my $j = qx($^X -Ilib -MO=SoN,sereal $f 2>$err);
     my $e = do { open my $h, '<', $err; local $/; <$h> // '' };
-    return ( scalar( eval { JSON::PP->new->decode($j) } ), $e );
+    return ( scalar( eval { Sereal::Decoder->new->decode($j) } ), $e );
 }
 
 # Chalk::Test::Temp::_free's shape: refused "loop without a lowerable

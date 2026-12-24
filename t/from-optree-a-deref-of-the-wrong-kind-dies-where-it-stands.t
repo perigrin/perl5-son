@@ -4,14 +4,14 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $dir = tempdir(CLEANUP => 1);
 
 sub producer_stderr ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err >/dev/null);
+    qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err >/dev/null);
     open my $e, '<', "$dir/err" or return ''; local $/; return <$e> =~ s/^\S+ syntax OK\n//mr;
 }
 
@@ -20,8 +20,8 @@ sub producer_stderr ($src) {
 sub dies_here ($src) {
     my $f = "$dir/w." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
-    my $w = eval { JSON::PP->new->decode($json) } or return 0;
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null);
+    my $w = eval { Sereal::Decoder->new->decode($json) } or return 0;
     my @n = ( $w->{methods}{'main::__PROGRAM__'}{nodes} // [] )->@*;
     return scalar grep { $_->{op} eq 'Unwind' || ( $_->{op} =~ /\A(?:PostfixDeref|Subscript|Slice|Exists)\z/ && defined $_->{control_in} ) } @n;
 }
@@ -104,7 +104,7 @@ for my $src (
 sub code_of ($src) {
     my $f = "$dir/c." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $w = eval { JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null) ) } or return 'no wire';
+    my $w = eval { Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) ) } or return 'no wire';
     my @n = ( $w->{methods}{'main::__PROGRAM__'}{nodes} // [] )->@*;
     return 'a die' if grep { $_->{op} eq 'Unwind' } @n;
     my ($c) = grep { $_->{op} eq 'Constant' && ( $_->{fields}{const_type} // '' ) eq 'code' } @n;

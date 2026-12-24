@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -23,8 +23,8 @@ sub run_perl ($src) {
 sub graph_of ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
-    unlink $f; return eval { JSON::PP->new->decode($j) };
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
+    unlink $f; return eval { Sereal::Decoder->new->decode($j) };
 }
 
 sub producer_stderr () {
@@ -114,8 +114,8 @@ SKIP: {
     my $tree = tempdir(CLEANUP => 1);
     system("git -C '$chalk' archive 5948f648 lib | tar -x -C '$tree'") == 0
         or skip 'cannot read chalk 5948f648', 2;
-    my $j = qx($^X -Ilib -I$tree/lib -MO=-q,SoN,json $tree/lib/Chalk/IR/NodeFactory.pm 2>/dev/null);
-    my $data = eval { JSON::PP->new->decode($j) };
+    my $j = qx($^X -Ilib -I$tree/lib -MO=-q,SoN,sereal $tree/lib/Chalk/IR/NodeFactory.pm 2>/dev/null);
+    my $data = eval { Sereal::Decoder->new->decode($j) };
     my $src = $data ? (SoN::Deparse->new->render($data) // '') : '';
     ok length($src), 'NodeFactory renders' or skip 'no emission', 1;
     unlike $src, qr/%Chalk::IR::NodeFactory::STATEMENT_EFFECT_OPS\b/,

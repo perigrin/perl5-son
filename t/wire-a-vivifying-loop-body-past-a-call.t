@@ -2,7 +2,7 @@
 # ABOUTME: built where the call is proven to move no element of the list walked, refused by name where it may.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -19,7 +19,7 @@ for my $case (
 ) {
     my ( $name, $built, $src ) = @$case;
     my $f   = file($src);
-    my $w   = eval { JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err) ) };
+    my $w   = eval { Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err) ) };
     my $err = do { open my $h, '<', "$dir/err" or die $!; local $/; <$h> };
     if ( !$built ) { like $err, qr/skipped main::f: GAP: a foreach whose body writes its alias and may reshape the array/, "$name: refused by name"; next }
     unlike $err, qr/skipped/, "$name: built" or next;

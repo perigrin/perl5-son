@@ -2,7 +2,7 @@
 # ABOUTME: if runs after either arm, as perl runs it -- not after the loop alone.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -27,9 +27,9 @@ sub round_trips ( $src, $name ) {
     my $want = run_perl($src);
     my $f = "$dir/g." . int( rand 1e9 ) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null);
     my $d = SoN::Deparse->new;
-    my $out = eval { $d->render( decode_json($j) ) };
+    my $out = eval { $d->render( Sereal::Decoder->new->decode($j) ) };
     unless ( defined $out ) { fail "$name: renders"; diag $d->gap // $@; return }
     is run_perl($out), $want, "$name: perl's answer" or diag "--- emitted ---\n$out";
 }

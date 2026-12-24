@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -14,10 +14,10 @@ my $dir = tempdir(CLEANUP => 1);
 # was substituted into on every pass (`[ba][ba]` for perl's `[ba][bb]`).
 sub subjects ($src) {
     open my $fh, '>', "$dir/p.pl" or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/p.pl 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/p.pl 2>$dir/err);
     my $err = do { open my $e, '<', "$dir/err" or die $!; local $/; <$e> =~ s/^\S+ syntax OK\n//mr };
     return ( undef, $err ) if $err =~ /\bGAP: /;
-    my $nodes = JSON::PP->new->decode($j)->{methods}{'main::__PROGRAM__'}{nodes};
+    my $nodes = Sereal::Decoder->new->decode($j)->{methods}{'main::__PROGRAM__'}{nodes};
     my %by = map { ( $_->{id} => $_ ) } @$nodes;
     return [ map { $by{ $_->{inputs}[0] } } grep { $_->{op} eq 'RegexSubst' } @$nodes ];
 }
@@ -44,7 +44,7 @@ for my $c (
         if ($alias) { is $s->{op}, $alias, "$name: the subject is the pass's alias"; next }
         ok $s->{op} eq 'EntryDef' && defined $s->{mem_in},
             "$name: the subject is \$g read at a memory version"
-            or diag JSON::PP->new->canonical->encode($s);
+            or diag do { require Data::Dumper; Data::Dumper::Dumper($s) };
     }
 }
 

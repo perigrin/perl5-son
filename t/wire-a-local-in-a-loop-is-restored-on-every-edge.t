@@ -2,7 +2,7 @@
 # ABOUTME: a `next`, a `last` -- and what it puts back is the value $g held at the local.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # THE DEFECT (audit 2026-11-19, W6, probe lo3 -- one of the three whose wire
@@ -31,9 +31,9 @@ sub nodes ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     return () unless length $json;
-    return JSON::PP->new->utf8->decode($json)->{methods}{'main::__PROGRAM__'}{nodes}->@*;
+    return Sereal::Decoder->new->decode($json)->{methods}{'main::__PROGRAM__'}{nodes}->@*;
 }
 
 # The stores to $g on the control path back from $from to (not through) $stop.

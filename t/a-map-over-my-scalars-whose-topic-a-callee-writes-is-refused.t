@@ -9,7 +9,7 @@ my $dir = tempdir(CLEANUP => 1);
 sub err ($src) {
     my $f = "$dir/g.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err >/dev/null);
+    qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err >/dev/null);
     return do { local (@ARGV, $/) = "$dir/err"; <> } // '';
 }
 

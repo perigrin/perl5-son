@@ -2,6 +2,9 @@
 # ABOUTME: iterator over one array is aliased by reference; what no reference stands for is refused by name.
 use v5.42.0;
 use Test2::V0;
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use WireText;
 use File::Temp qw(tempdir);
 
 my $dir = tempdir( CLEANUP => 1 );
@@ -11,7 +14,7 @@ sub compile ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1);
+    return wire_text( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1) );
 }
 # (DESIGN B: an array item of the list is its place, aliased per element,
 # and the topic reads through its alias -- the topic and several-items

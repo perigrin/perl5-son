@@ -2,7 +2,7 @@
 # ABOUTME: its scope on the OP's pad index, not on a field of a hash-consed node.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -19,9 +19,9 @@ sub write_tmp ($src, $tag) {
 
 sub graph_of ($src) {
     my $f = write_tmp( $src, 'g' );
-    my $j = qx($^X -Ilib -MO=SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=SoN,sereal,not_package=SoN $f 2>$dir/err);
     unlink $f;
-    return eval { JSON::PP->new->decode($j) };
+    return eval { Sereal::Decoder->new->decode($j) };
 }
 
 sub emit ($src) {

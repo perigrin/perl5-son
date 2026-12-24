@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -19,9 +19,9 @@ sub run_perl ($src) {
 sub round_trips ($src, $name) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     unlink $f;
-    my $data = eval { JSON::PP->new->decode($j) } or return fail "$name: translates";
+    my $data = eval { Sereal::Decoder->new->decode($j) } or return fail "$name: translates";
     my $d = SoN::Deparse->new;
     my $out = $d->render($data) // return fail "$name: renders: " . ($d->gap // '?');
     is run_perl($out), run_perl($src), $name or diag $out;

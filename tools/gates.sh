@@ -137,10 +137,10 @@ census_line() {
     local rt df lf gap ld nj
     rt=$(awk '$1=="ROUNDTRIP"{print $2}' "$f"); df=$(awk '$1=="DIFFERS"{print $2}' "$f")
     lf=$(awk '$1=="LLI_FAIL"{print $2}' "$f"); gap=$(awk '$1=="GAP"{print $2}' "$f")
-    ld=$(awk '$1=="LOAD_FAIL"{print $2}' "$f"); nj=$(awk '$1=="NOJSON"{print $2}' "$f")
+    ld=$(awk '$1=="LOAD_FAIL"{print $2}' "$f"); nj=$(awk '$1=="NOWIRE"{print $2}' "$f")
     local v=PASS
     [ "${rt:-0}" -ge $ROUNDTRIP_MIN ] && [ "${df:-1}" -eq 0 ] && [ "${lf:-1}" -eq 0 ] || v=MISS
-    printf '%-15s %s  ROUNDTRIP %s (>= %d) DIFFERS %s LLI_FAIL %s; GAP %s LOAD_FAIL %s NOJSON %s%s\n' \
+    printf '%-15s %s  ROUNDTRIP %s (>= %d) DIFFERS %s LLI_FAIL %s; GAP %s LOAD_FAIL %s NOWIRE %s%s\n' \
         census $v "${rt:-?}" $ROUNDTRIP_MIN "${df:-?}" "${lf:-?}" "${gap:-?}" "${ld:-?}" "${nj:-?}" "$(secs census)"
     [ $v = PASS ]
 }

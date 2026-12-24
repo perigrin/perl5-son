@@ -2,7 +2,10 @@
 # ABOUTME: operand (or a map body) moves the container's elements; push moves no element at an index from the front.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use WireText;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -22,11 +25,11 @@ sub run_perl ($src) { my $f = file($src); scalar qx(/usr/bin/timeout 10 $^X $f 2
 
 sub check ( $src, $want ) {
     my $f   = file($src);
-    my $j   = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j   = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
     if ( $err =~ /(GAP: .*)/ ) { return $want eq 'refused' ? pass("refused by name: $src") : fail("refused: $src") || diag $1 }
     return fail("lowered: $src") if $want eq 'refused';
-    my $out = SoN::Deparse->new->render( eval { JSON::PP->new->decode($j) } // {} );
+    my $out = SoN::Deparse->new->render( eval { Sereal::Decoder->new->decode($j) } // {} );
     is run_perl($out // ''), run_perl($src), "perl's answer: $src";
 }
 
@@ -49,10 +52,10 @@ check( $_, 'refused' ) for
 # pushed: lowered, which the deparser does not render -- chalk's
 # llvm-a-map-walks-the-scalars-it-pushed.t gives perl's answer)
 {   my $f = file('my @a = (1,2,3); my @l = map { push @a, 9 if $_ == 1; $_ } @a; print "@l\n";');
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
     unlike( $err, qr/GAP: /, 'a map over an array its body pushes onto is not refused' );
-    like( $j, qr/"op"\s*:\s*"AliasList"/, '... it walks an AliasList' );
+    like( wire_text($j), qr/"op"\s*:\s*"AliasList"/, '... it walks an AliasList' );
 }
 # (what moves no element it holds: lowered as before)
 check( $_, 'same' ) for
@@ -64,14 +67,14 @@ check( $_, 'same' ) for
 # (a folded range is a constant array no op moves -- u/uf80, ul18; SAME
 # through chalk, which the deparser cannot render: not refused is the check)
 {   my $f = file('sub c1 { my $x = shift; $x } my @l = map { scalar(my @t = c1($_)) } 1..3; print "@l\n";');
-    qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
     unlike( $err, qr/GAP: /, 'a map over a folded range whose body assigns an array is not refused' );
 }
 # (a sub's own @_ no other sub's code reaches -- `&f;` shares it, and says so:
 # a body's call of code the walk cannot name moves none of it)
 {   my $f = file('use v5.36; my sub c ($s) { "<$s>" } sub e { join ",", map { c($_) } @_ } print e(1, 2), "\n";');
-    qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
     unlike( $err, qr/GAP: /, 'a map over @_ whose body calls a lexical sub is not refused' );
 }

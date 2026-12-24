@@ -2,7 +2,7 @@
 # ABOUTME: a closure captures or a reference reaches, an element a reference reaches, a caller's @_.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 
@@ -19,8 +19,8 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null);
-    return JSON::PP->new->decode($json);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null);
+    return Sereal::Decoder->new->decode($json);
 }
 # arg($w, $graph, $i) -> the node main::f's call in $graph is handed as input $i
 sub arg ( $w, $g, $i ) {

@@ -2,7 +2,7 @@
 # ABOUTME: that loaded it: its package variables are stored by that code, an object's bless among it.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # THE DEFECT (second final audit, class K9): `use ZUp; print "$ZUp::n"` --
@@ -17,12 +17,12 @@ sub compile ( $src, $err = '2>&1' ) {
     open my $o, '>', $f or die $!;
     print $o "use lib 't/lib'; $src";
     close $o;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json $f $err);
+    return scalar qx($^X -Ilib -MO=-q,SoN,sereal $f $err);
 }
 # the program's BEGIN blocks, each the stores it makes into K9's packages
 # (`name=constant`, or the op of the value) and the calls it makes, in order
 sub blocks ($json) {
-    my $w = JSON::PP->new->decode($json);
+    my $w = Sereal::Decoder->new->decode($json);
     return [ map { my @n = $_->{nodes}->@*; my %by = map { $_->{id} => $_ } @n;
         [ map { my $n = $_; my ( $t, $v ) = map { $by{ $_ // -1 } } ( $n->{inputs} // [] )->@[ 0, 1 ];
                 $n->{op} eq 'Call' ? $n->{fields}{name}

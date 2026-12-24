@@ -2,7 +2,7 @@
 # ABOUTME: one value each lowers; merged with a list, an empty return or an array too, made in its caller's context.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -24,7 +24,7 @@ sub run_perl ($src) {
 sub produce ($src) {
     my $f = "$dir/g" . int( rand 1e9 ) . '.pl';
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err  = do { open my $e, '<', "$dir/err" or die; local $/; <$e> } =~ s/^\S+ syntax OK\n//mr;
     return ( $json, $err );
 }
@@ -40,7 +40,7 @@ P
 
 my ( $json, $err ) = produce($src);
 is $err, '', 'exits of one value each merged with an unknown-count call: nothing refused';
-my $out = SoN::Deparse->new->render( eval { JSON::PP->new->decode($json) } // {} );
+my $out = SoN::Deparse->new->render( eval { Sereal::Decoder->new->decode($json) } // {} );
 ok defined $out, 'it renders' or done_testing, exit;
 is run_perl($out), run_perl($src), 'and prints what perl prints, every context';
 
@@ -53,7 +53,7 @@ sub h { my ($c, $w) = @_; return $c->p unless $w; my $x = "x$w"; return $w > 5 ?
 my @b = h("K", 1); print scalar(@b), "\n";
 P
 is $err, '', 'a ?: arm holding the call is lowered too';
-is run_perl( SoN::Deparse->new->render( JSON::PP->new->decode($json) ) // '' ), run_perl($arm), 'and deparsed answers as perl';
+is run_perl( SoN::Deparse->new->render( Sereal::Decoder->new->decode($json) ) // '' ), run_perl($arm), 'and deparsed answers as perl';
 
 # A SUB'S CALL beside it: its graph gives its count (File::Temp's croak).
 ( undef, $err ) = produce( "package K; sub p { ('a','b') } package main; sub k { () }\nsub f { return k() if \$_[1]; \$_[0]->p }\nmy \@x = f('K', 0); print \"\@x\\n\";\n" );
@@ -62,7 +62,7 @@ is $err, '', '`return k()` beside the call is lowered';
 for my $ret ( 'return if $_[1]', 'return @A if $_[1]', 'return ("t","u") if $_[1]', 'return $_[2] ? "a" : ("b","c") if $_[1]' ) {
     my ( $j, $e ) = produce( "package K; sub p { ('a','b') } package main; our \@A = (1,2);\nsub f { $ret; \$_[0]->p }\nmy \@x = f('K', 0); print \"\@x\\n\";\n" );
     is $e, '', "`$ret` beside the call is built";
-    is [ map { $_->{fields}{want} } grep { $_->{op} eq 'Call' } ( JSON::PP->new->decode($j)->{methods}{'main::f'} // {} )->{nodes}->@* ], ['caller'],
+    is [ map { $_->{fields}{want} } grep { $_->{op} eq 'Call' } ( Sereal::Decoder->new->decode($j)->{methods}{'main::f'} // {} )->{nodes}->@* ], ['caller'],
         '... the call made in the caller\'s context';
 }
 

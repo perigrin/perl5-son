@@ -14,10 +14,10 @@ use Digest::MD5 qw(md5_hex);
 # from one run to the next (chalk's Bootstrap::Semiring::Precedence, whose
 # B::SoN graph is the fixture: the order depends on every hash used before the
 # walk, so a small program does not reproduce it).
-my $fixture = "$FindBin::Bin/data/chalk-precedence.son.json.gz";
+my $fixture = "$FindBin::Bin/data/chalk-precedence.son.srl.gz";
 my %renders;
 for my $seed (1 .. 6) {
-    my $out = qx(PERL_HASH_SEED=$seed $^X -I$FindBin::Bin/../lib -MSoN::Deparse -MJSON::PP -MIO::Uncompress::Gunzip=gunzip -e 'gunzip(\$ARGV[0] => \\my \$j) or die; print SoN::Deparse->new->render(decode_json(\$j)) // "REFUSED"' $fixture);
+    my $out = qx(PERL_HASH_SEED=$seed $^X -I$FindBin::Bin/../lib -MSoN::Deparse -MSereal::Decoder -MIO::Uncompress::Gunzip=gunzip -e 'gunzip(\$ARGV[0] => \\my \$j) or die; print SoN::Deparse->new->render(Sereal::Decoder->new->decode(\$j)) // "REFUSED"' $fixture);
     $renders{ md5_hex($out) }++;
 }
 is scalar(keys %renders), 1, 'six seeds, one render' or diag join ' ', %renders;

@@ -4,7 +4,7 @@
 use v5.42.0;
 use FindBin;
 use lib "$FindBin::Bin/../lib";
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use File::Path qw(make_path);
 use File::Basename qw(dirname);
@@ -35,13 +35,13 @@ my $son = "$FindBin::Bin/../lib";
 
 my @mods = sort split /\n/, `cd '$snap' && find lib -name '*.pm'`;
 my (%tally, %why, @emitted, $skipped_graphs, @compiles);
-$tally{$_} = 0 for qw(COMPILES COMPILES_PARTIAL INVALID REFUSED NOJSON);
+$tally{$_} = 0 for qw(COMPILES COMPILES_PARTIAL INVALID REFUSED NOWIRE);
 $skipped_graphs = 0;
 
 for my $m (@mods) {
     # (`partial`: chalk's Node/*.pm do not compile alone -- a class reopened --
     # and this census measures the round trip of what compiled, as it always did)
-    my $json = `cd '$snap' && $^X -I$son -Ilib -MO=-q,SoN,json,not_package=SoN,partial $m 2>$out/err`;
+    my $wire = `cd '$snap' && $^X -I$son -Ilib -MO=-q,SoN,sereal,not_package=SoN,partial $m 2>$out/err`;
     my $err = do { local (@ARGV, $/) = "$out/err"; <> } // '';
     # A DROPPED ADJUST BLOCK IS A SKIPPED GRAPH TOO. It warns in its own
     # words, and counting only `skipped` passed chalk's Node/BinOp.pm as
@@ -49,11 +49,11 @@ for my $m (@mods) {
     my @skipped = $err =~ /^B::SoN: (?:skipped|INTERNAL|\S+ ADJUST block \d+ dropped)[^\n]*/mg;
     $skipped_graphs += @skipped;
     $why{SKIPPED}{ $_ =~ s/skipped \S+: //r =~ s/\n.*//sr }++ for @skipped;
-    my $data = eval { JSON::PP->new->utf8->decode($json) };
+    my $data = eval { Sereal::Decoder->new->decode($wire) };
     unless ($data) {
-        $tally{NOJSON}++;
-        $why{NOJSON}{ (split /\n/, $err)[0] // '?' }++;
-        print "NOJSON $m\n" if $verbose;
+        $tally{NOWIRE}++;
+        $why{NOWIRE}{ (split /\n/, $err)[0] // '?' }++;
+        print "NOWIRE $m\n" if $verbose;
         next;
     }
     my $d = SoN::Deparse->new;

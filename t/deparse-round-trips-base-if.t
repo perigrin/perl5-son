@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -48,9 +48,9 @@ sub graph_of ($src) {
     open my $fh, '>', $f or die $!;
     print $fh $src;
     close $fh;
-    my $json = qx($^X -Ilib -MO=SoN,json,package=main $f 2>/dev/null);
+    my $json = qx($^X -Ilib -MO=SoN,sereal,package=main $f 2>/dev/null);
     unlink $f;
-    return eval { JSON::PP->new->decode($json) };
+    return eval { Sereal::Decoder->new->decode($json) };
 }
 
 subtest 'base/if.t round-trips to observationally equivalent output' => sub {

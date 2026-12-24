@@ -2,7 +2,7 @@
 # ABOUTME: its element where it stands; only the iterator's own loop Phi needs no store (audit 2, K8).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # THE DEFECT (second final audit, class K8): `for my $x (@a) { ($x, $y) =
@@ -15,7 +15,7 @@ my $f = "$dir/p.pl";
 open my $o, '>', $f or die $!;
 print $o 'my @a=(1,2); my $y=9; for my $x (@a) { ($x,$y)=($y,$x) } print "@a $y\n";';
 close $o;
-my $w = JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null) );
+my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) );
 my @n = $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
 my %by = map { $_->{id} => $_ } @n;
 my @stores = grep {

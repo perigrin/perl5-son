@@ -4,7 +4,8 @@
 use v5.42.0;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use JSON::PP;
+use Sereal::Decoder ();
+use Sereal::Encoder ();
 use Digest::SHA qw(sha1_hex);
 use File::Path qw(make_path);
 use File::Temp qw(tempdir);
@@ -59,7 +60,8 @@ my $root = "$FindBin::Bin/..";
 my $tmp  = tempdir( CLEANUP => 1 );
 $wires //= "$tmp/wires";
 my %lib = ( base => $base, head => "$root/lib" );
-my $json = JSON::PP->new->utf8->canonical;
+my $decoder = Sereal::Decoder->new;
+my $encoder = Sereal::Encoder->new( { canonical => 1 } );
 
 # the work: [ source, name, file, cwd ]
 my @work;
@@ -96,7 +98,7 @@ if ($chalk) {
 }
 
 # compile every wire both ways, $jobs at a time (cached under $wires)
-sub cache_of ( $which, $w ) { "$wires/$which/$w->[0]/" . ( $w->[1] =~ s{[/:]}{__}gr ) . '.json' }
+sub cache_of ( $which, $w ) { "$wires/$which/$w->[0]/" . ( $w->[1] =~ s{[/:]}{__}gr ) . '.srl' }
 my @todo;
 for my $w (@work) {
     for my $which (qw(base head)) { push @todo, [ $which, $w ] unless -e cache_of( $which, $w ) }
@@ -113,7 +115,7 @@ while ( @todo || %running ) {
             my $not = defined $w->[3] ? ',not_package=SoN' : '';
             my $inc = defined $w->[3] ? '-Ilib' : '';
             exec 'sh', '-c', "ulimit -v 4000000; PERL_HASH_SEED=0 PERL_PERTURB_KEYS=0 timeout 900 $^X -I$lib{$which} $inc "
-                . "-MO=-q,SoN,json$not '$w->[2]' > '$out.tmp' 2>/dev/null; mv '$out.tmp' '$out'";
+                . "-MO=-q,SoN,sereal$not '$w->[2]' > '$out.tmp' 2>/dev/null; mv '$out.tmp' '$out'";
         }
         $running{$pid} = 1;
     }
@@ -184,7 +186,7 @@ sub signatures ( $g, $stamps = 1 ) {
             elsif ( $k eq 'predecessors' ) { push @ref, "$k=" . join ',', map { $r->($_) // '' } ( ref $f{$k} ? $f{$k}->@* : $f{$k} ); delete $f{$k} }
         }
         # (a memory Phi's stamp is no value's type: the join of its versions')
-        $own{ $n->{id} } = $json->encode( [ $n->{op}, \%f, $f{memory} || !$stamps ? '' : $n->{stamp} // '', $n->{mem_out} ? 1 : 0,
+        $own{ $n->{id} } = $encoder->encode( [ $n->{op}, \%f, $f{memory} || !$stamps ? '' : $n->{stamp} // '', $n->{mem_out} ? 1 : 0,
             defined $n->{mem_in} ? 1 : 0, defined $n->{control_in} ? 1 : 0 ] );
         $refs{ $n->{id} } = \@ref;
     }
@@ -224,7 +226,7 @@ for my $w (@work) {
     my %wire;
     for my $which (qw(base head)) {
         my $f = cache_of( $which, $w );
-        $wire{$which} = -s $f ? eval { $json->decode( do { local ( @ARGV, $/ ) = $f; <> } ) } : undef;
+        $wire{$which} = -s $f ? eval { $decoder->decode( do { local ( @ARGV, $/ ) = $f; <> } ) } : undef;
         eval_ids( $wire{$which} );
     }
     my ( $a, $b ) = @wire{qw(base head)};

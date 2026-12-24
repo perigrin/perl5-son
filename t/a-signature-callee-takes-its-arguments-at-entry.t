@@ -15,8 +15,8 @@ my $dir = tempdir( CLEANUP => 1 );
 sub refusal ($src) {
     my $f = "$dir/g" . int( rand 1e9 ) . '.pl';
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,partial $f 2>$dir/err);
-    return "DID NOT COMPILE" unless $json =~ /"methods"/;
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,partial $f 2>$dir/err);
+    return "DID NOT COMPILE" unless length $json;
     my $err = do { open my $e, '<', "$dir/err" or die; local $/; <$e> };
     return $err =~ /skipped \S+: (GAP: a call's argument perl hands on as an SV.*)/ ? $1 : '';
 }
@@ -62,7 +62,7 @@ sub f ($x, $y) { return "$x$y" }
 print f($g // "d", $g = "q"), "\n";
 P
 isnt refusal($later) =~ /\ADID NOT/ ? 1 : 0, 1, 'a later argument storing it: compiles';
-like do { my $f = "$dir/l.pl"; open my $fh, ">", $f or die; print $fh $later; close $fh; scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null) }, qr/\A(?!.*GAP)/s, 'a later argument storing it: lowered (perl prints qq)';
+like do { my $f = "$dir/l.pl"; open my $fh, ">", $f or die; print $fh $later; close $fh; scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1 >/dev/null) }, qr/\A(?!.*GAP)/s, 'a later argument storing it: lowered (perl prints qq)';
 
 my $ctor = <<'P';
 use v5.42.0; use experimental 'class';
@@ -97,6 +97,6 @@ use v5.42.0;
 sub two ($s, $t) { return "$s$t" }
 print two($1, ("q" =~ /(q)/ ? "y" : "n")), "\n" if "x: a" =~ /x: (.*)/;
 P
-like do { my $f = "$dir/cl.pl"; open my $fh, ">", $f or die; print $fh $capture_later; close $fh; scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null) }, qr/GAP: a (?:call's argument|list item) perl hands on as an SV/, '...but a later argument\'s match: still refused (perl prints qy)';
+like do { my $f = "$dir/cl.pl"; open my $fh, ">", $f or die; print $fh $capture_later; close $fh; scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1 >/dev/null) }, qr/GAP: a (?:call's argument|list item) perl hands on as an SV/, '...but a later argument\'s match: still refused (perl prints qy)';
 
 done_testing;

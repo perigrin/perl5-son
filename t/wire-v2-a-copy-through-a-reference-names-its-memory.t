@@ -2,7 +2,7 @@
 # ABOUTME: its memory version as mem_in on wire v2, not as a v1 positional input.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Verify;
 
@@ -16,8 +16,8 @@ print $o 'sub c { my ($b, $s) = @_; my @in = $s->inputs->@*; my ($x, @v) = @in; 
 close $o;
 
 sub wire () {
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/c.pl 2>/dev/null);
-    return decode_json($j);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/c.pl 2>/dev/null);
+    return Sereal::Decoder->new->decode($j);
 }
 sub copy_of ($w) {
     my @n = $w->{methods}{'main::c'}{nodes}->@*;

@@ -9,7 +9,7 @@ my $dir = tempdir(CLEANUP => 1);
 sub refusals ($src) {
     my $f = "$dir/p.pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err >/dev/null);
+    qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err >/dev/null);
     open my $e, '<', "$dir/err" or die $!;
     return join '', grep { /hash flattened/ } <$e>;
 }

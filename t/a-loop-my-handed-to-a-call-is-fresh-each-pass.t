@@ -2,7 +2,7 @@
 # ABOUTME: (LexicalAccess fresh_each_pass): a consumer gives each pass its own scalar, as perl does.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir( CLEANUP => 1 );
@@ -12,9 +12,9 @@ sub produce ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
-    return ( ( $json =~ /\S/ ? JSON::PP->new->decode($json) : undef ), $err =~ s/^\S+ syntax OK\n//mr );
+    return ( ( $json =~ /\S/ ? Sereal::Decoder->new->decode($json) : undef ), $err =~ s/^\S+ syntax OK\n//mr );
 }
 
 # (perl prints 1,2,3 for each: the callee's `\$_[0]` is to that pass's $x.

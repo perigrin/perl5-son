@@ -22,14 +22,14 @@ sub compile ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1);
+    return scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1);
 }
-use JSON::PP ();
+use Sereal::Decoder ();
 sub wire_of ($src) {
     my $f = "$dir/w" . ++$n . '.pl';
     open my $o, '>', $f or die $!; print $o $src; close $o;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
-    return eval { JSON::PP->new->decode($j) };
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null);
+    return eval { Sereal::Decoder->new->decode($j) };
 }
 
 for my $src (

@@ -2,7 +2,7 @@
 # ABOUTME: the body walk hands it to _translate_while_loop instead of reading its `and` as a guard.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -20,10 +20,10 @@ sub run_perl ($src) { my $f = file($src); scalar qx(/usr/bin/timeout 10 $^X $f 2
 
 sub probe ($src) {
     my $f   = file($src);
-    my $j   = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j   = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err = do { local ( @ARGV, $/ ) = "$dir/err"; <> } // '';
     return fail("refused: $src") || diag $1 if $err =~ /(GAP: .*)/;
-    my $out = SoN::Deparse->new->render( eval { JSON::PP->new->decode($j) } // {} );
+    my $out = SoN::Deparse->new->render( eval { Sereal::Decoder->new->decode($j) } // {} );
     is run_perl($out // ''), run_perl($src), "perl's answer: $src" or diag $out;
 }
 

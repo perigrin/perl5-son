@@ -55,7 +55,7 @@ sub first { return \$at_start[0] + \$seen }
 PERL
 put( 'p.pl', "use v5.36;\nuse lib '$dir';\n" . join( '', map { "use $_;\n" } @files ) . 'print join( " ", ' . join( ', ', map { "$_\::all(), $_\::first()" } @files ) . " ), \"\\n\";\n" );
 
-my $err = qx($^X @{[ map { "-I$_" } @INC ]} -I$dir -MAskCount -MO=-q,SoN,json $dir/p.pl 2>&1 >$dir/out);
+my $err = qx($^X @{[ map { "-I$_" } @INC ]} -I$dir -MAskCount -MO=-q,SoN,sereal $dir/p.pl 2>&1 >$dir/out);
 my ( $asked, $most ) = $err =~ /ASKED (\d+) MOST (\d+)/;
 cmp_ok $asked // 0, '>', 5, 'whether a sub deletes was asked of the subs' or diag $err;
 # (a sub's own map body has roots of its own: only the program's scan reads a whole sub)

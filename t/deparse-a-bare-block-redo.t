@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -21,11 +21,11 @@ sub run_perl ($f) { return scalar qx(/usr/bin/timeout 10 $^X $f 2>/dev/null) }
 sub round_trips ($src, $name) {
     my $f    = write_src($src);
     my $want = run_perl($f);
-    my $j    = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j    = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     open my $e, '<', "$dir/err" or die; my $err = do { local $/; <$e> } =~ s/^\S+ syntax OK\n//mr;
     is $err, '', "$name: the producer says nothing" or return;
     my $d   = SoN::Deparse->new;
-    my $out = $d->render(JSON::PP->new->decode($j));
+    my $out = $d->render(Sereal::Decoder->new->decode($j));
     # THE GRAPH IS THE CHECK HERE (T2 runs it): a deparse is perl's answer, or
     # refused by name -- never a wrong one.
     unless (defined $out) { like $d->gap // '', qr/GAP: .* not yet rendered/, "$name: refused by name"; return }

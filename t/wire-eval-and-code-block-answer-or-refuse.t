@@ -2,7 +2,7 @@
 # ABOUTME: through the graph (Deparse), or B::SoN refuses it by name -- never a wrong graph.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -17,10 +17,10 @@ sub run_perl ($src) {
 sub produce ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     unlink $f;
     my $err = do { local (@ARGV, $/) = ("$dir/err"); <> } // '';
-    return (scalar(eval { JSON::PP->new->decode($j) }), $err);
+    return (scalar(eval { Sereal::Decoder->new->decode($j) }), $err);
 }
 
 # Each found by review (2026-11-04) as a graph that meant something else.

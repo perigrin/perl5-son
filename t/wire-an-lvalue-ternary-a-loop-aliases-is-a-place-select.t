@@ -3,7 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP ();
+use Sereal::Decoder ();
 use lib 'lib';
 
 my $dir = tempdir( CLEANUP => 1 );
@@ -12,9 +12,9 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$f.err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$f.err);
     open my $e, '<', "$f.err" or die $!;
-    return ( ( $json ? JSON::PP::decode_json($json) : undef ), join( '', <$e> ) );
+    return ( ( $json ? Sereal::Decoder->new->decode($json) : undef ), join( '', <$e> ) );
 }
 # (FOUND SELF-HOSTING: chalk's WireReads.pm, `... for grep { defined } ref $in->[$i] ? $in->[$i]->@* : $in->[$i]`)
 my ( $w, $err ) = wire('use v5.36; my @a = (1, 2); my $c = shift // 1; for my $x ($c ? @a : $a[0]) { $x .= "!" } print "@a\n";');

@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -18,8 +18,8 @@ my $dir = tempdir(CLEANUP => 1);
 sub required_from_foo ($name, $module, $call, $want) {
     my $src = "$dir/$name.pm";
     open my $fh, '>', $src or die $!; print $fh $module; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $src 2>$dir/err);
-    my $data = eval { JSON::PP->new->decode($j) };
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $src 2>$dir/err);
+    my $data = eval { Sereal::Decoder->new->decode($j) };
     if (!$data) { fail "$name: translates"; return }
     my $d = SoN::Deparse->new;
     my $out = $d->render($data);

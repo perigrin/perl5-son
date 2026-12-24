@@ -38,7 +38,7 @@ for my $f (@files) {
     if ( !$pid ) {
         chdir $chalk or exit 1;
         $ENV{SON_ALIAS_STATS} = 1;
-        exec 'sh', '-c', "ulimit -v 4000000; /usr/bin/timeout $limit $^X -I$root/lib -Ilib -MO=-q,SoN,json,not_package=SoN '$f' >/dev/null 2>'$out'";
+        exec 'sh', '-c', "ulimit -v 4000000; /usr/bin/timeout $limit $^X -I$root/lib -Ilib -MO=-q,SoN,sereal,not_package=SoN '$f' >/dev/null 2>'$out'";
     }
     $pid{$pid} = $out;
 }

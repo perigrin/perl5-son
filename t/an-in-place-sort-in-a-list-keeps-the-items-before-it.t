@@ -2,7 +2,7 @@
 # ABOUTME: items before it: the in-place op's leftover mark is the do block's, not the list's.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -19,9 +19,9 @@ sub run_perl ($src) { my $f = file($src); scalar qx(/usr/bin/timeout 10 $^X $f 2
 
 sub round_trips ($src) {
     my $f   = file($src);
-    my $j   = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j   = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $d   = SoN::Deparse->new;
-    my $out = $d->render( eval { JSON::PP->new->decode($j) } // {} );
+    my $out = $d->render( eval { Sereal::Decoder->new->decode($j) } // {} );
     return fail("renders: $src") || diag( $d->gap // do { local ( @ARGV, $/ ) = "$dir/err"; <> } ) unless defined $out;
     is run_perl($out), run_perl($src), "round trips: $src" or diag $out;
 }

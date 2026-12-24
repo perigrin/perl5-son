@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -27,10 +27,10 @@ sub translate ($modules, $main) {
     write_file("$dir/lib/$_.pm", $modules->{$_}) for keys %$modules;
     my $f = "$dir/main.pl";
     write_file($f, $main);
-    my $json = qx($^X -Ilib -I$dir/lib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $json = qx($^X -Ilib -I$dir/lib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     my $err = do { local (@ARGV, $/) = "$dir/err"; <> } =~ s/^\S+ syntax OK\n//mr;
     unlink "$dir/lib/$_.pm" for keys %$modules;
-    return (scalar(eval { JSON::PP->new->decode($json) }), $err);
+    return (scalar(eval { Sereal::Decoder->new->decode($json) }), $err);
 }
 
 sub round_trips ($modules, $main, $name) {

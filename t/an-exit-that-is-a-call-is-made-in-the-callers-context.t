@@ -4,14 +4,14 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp ();
-use JSON::PP ();
+use Sereal::Decoder ();
 
 my $dir = File::Temp->newdir;
 my sub graph_of ($name, $text) {
     open my $h, '>', "$dir/p.pl" or die $!;
     print $h "use v5.36;\n$text";
     close $h;
-    my $w = JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $dir/p.pl 2>/dev/null) );
+    my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $dir/p.pl 2>/dev/null) );
     return ( $w->{methods}{$name}, $w->{refused}{$name} );
 }
 my sub calls ($g) { return grep { $_->{op} eq 'Call' && $_->{fields}{dispatch_kind} ne 'builtin' } $g->{nodes}->@* }

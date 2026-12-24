@@ -3,7 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP ();
+use Sereal::Decoder ();
 use lib 'lib';
 use SoN::Deparse;
 
@@ -18,8 +18,8 @@ my $n   = 0;
 sub put ($src) { my $f = "$dir/p" . ++$n . '.pl'; open my $o, '>', $f or die $!; print $o $src; close $o; return $f }
 sub round_trips ($src) {
     my $want = qx($^X @{[ put($src) ]} 2>&1);
-    my $j = qx($^X -Ilib -MO=-q,SoN,json @{[ put($src) ]} 2>/dev/null);
-    my $data = eval { JSON::PP->new->decode($j) } or return fail "translates: $src";
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal @{[ put($src) ]} 2>/dev/null);
+    my $data = eval { Sereal::Decoder->new->decode($j) } or return fail "translates: $src";
     my $d = SoN::Deparse->new;
     my $out = $d->render($data) // return fail "renders: $src (" . ( $d->gap // '' ) . ')';
     is qx($^X @{[ put($out) ]} 2>&1), $want, "perl's answer: $src";

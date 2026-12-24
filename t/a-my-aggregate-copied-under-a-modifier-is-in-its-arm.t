@@ -2,7 +2,7 @@
 # ABOUTME: placed where it stands, so the modifier builds an If and the copy follows its Proj.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -28,8 +28,8 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
-    return eval { JSON::PP->new->utf8->decode($json) };
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
+    return eval { Sereal::Decoder->new->decode($json) };
 }
 
 for my $src (

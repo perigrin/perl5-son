@@ -2,7 +2,7 @@
 # ABOUTME: backslash takes types the reference, not the value found there, and not a later pass.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir( CLEANUP => 1 );
@@ -34,8 +34,8 @@ for my $c (
         sub keep { \$main::KEPT = \$_[0] } keep($expr);
         SRC
     close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $dir/p.pl 2>$dir/err);
-    my $g = JSON::PP->new->decode( $j || '{}' )->{methods}{'main::__PROGRAM__'} or do { fail "$name: built"; next };
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/p.pl 2>$dir/err);
+    my $g = Sereal::Decoder->new->decode( $j || '{}' )->{methods}{'main::__PROGRAM__'} or do { fail "$name: built"; next };
     my %by = map { ( $_->{id} => $_ ) } $g->{nodes}->@*;
     my ($call) = grep { $_->{op} eq 'Call' && ( $_->{fields}{name} // '' ) eq 'main::keep' } values %by;
     my $arg = $call && $by{ ( $call->{inputs} // [] )->[0] // -1 };

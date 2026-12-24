@@ -9,7 +9,7 @@ use B::SoN::EffectTable ();
 # the next version, Phis where paths meet -- and unchecked: a write that is on
 # the chain is there because one of ~120 hand-written sites put it there, and a
 # write that is not is silently lost. This module is the check. It reads the
-# decoded JSON wire, not the producer's graph objects and not a consumer's
+# decoded wire, not the producer's graph objects and not a consumer's
 # loaded graph: a consumer's loader has already dropped what floats.
 #
 # THE WIRE IS VERSION 2 (docs/plans/2026-11-20-wire-v2.md, section 3): memory is

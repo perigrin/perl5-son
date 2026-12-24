@@ -2,7 +2,7 @@
 # ABOUTME: inputs are values, `mem_in` names the version read or followed, `mem_out` a version.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # docs/plans/2026-11-20-wire-v2.md, 3.2 to 3.4. Asserted as facts about the
@@ -16,8 +16,8 @@ sub wire ( $src, $opt = q() ) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json$opt,not_package=SoN $f 2>$dir/err);
-    return JSON::PP->new->utf8->decode($json);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal$opt,not_package=SoN $f 2>$dir/err);
+    return Sereal::Decoder->new->decode($json);
 }
 sub graph ( $w, $name = 'main::__PROGRAM__' ) {
     my @n = $w->{methods}{$name}{nodes}->@*;
@@ -30,7 +30,7 @@ subtest 'the top level says version 2 and no profile; wire v1 is gone' => sub {
     is $w->{version}, 2, 'version 2 (the default, and the only one)';
     ok !exists $w->{profile}, 'no profile: every part of v2 is v2 (stage 10)';
     is wire( 'print 1;', ',wire=2' )->{version}, 2, 'wire=2 names it';
-    like scalar( `$^X -Ilib -MO=-q,SoN,json,wire=1 -e 1 2>&1` ), qr/wire=1: the wire is version 2 \(wire v1 is gone\)/,
+    like scalar( `$^X -Ilib -MO=-q,SoN,sereal,wire=1 -e 1 2>&1` ), qr/wire=1: the wire is version 2 \(wire v1 is gone\)/,
         'another version is refused by name';
 };
 

@@ -1,6 +1,6 @@
 # The B::SoN IR and its wire format, as built for Chalk
 
-This document describes the Sea-of-Nodes IR that B::SoN builds and the JSON
+This document describes the Sea-of-Nodes IR that B::SoN builds and the Sereal
 wire format chalk consumes. It is for anyone building a different producer
 of that IR, such as a Perl parser.
 
@@ -11,7 +11,7 @@ will drift, but the quoted text is the anchor.
 
 Repos:
 - **Producer:** perl5-son (this repo).
-- **Consumer:** chalk, `lib/Chalk/IR/Serialize/JSON.pm` and onward.
+- **Consumer:** chalk, `lib/Chalk/IR/Loader.pm` and onward.
 
 ## 0. Summary
 
@@ -21,9 +21,9 @@ Repos:
   (`tools/corpus-llvm-roundtrip.pl`: *"chalk's bson/llvm-corpus branch,
   where the backend work for this census lands"*). Neither repo uses a
   BSON encoder.
-- **The wire is pretty-printed, canonical, UTF-8 JSON.** There is one
-  document per compiled file, written to stdout by
-  `perl -MO=SoN,json file.pl`. The top-level keys are:
+- **The wire is one Sereal document** (protocol v5, uncompressed, keys sorted):
+  one per compiled file, written to stdout by
+  `perl -MO=SoN,sereal file.pl`. A refusal writes none and exits non-zero. The top-level keys are:
   - `version`: 2 (wire v2, `docs/plans/2026-11-20-wire-v2.md`); chalk's loader
     refuses any other by name. There is no `profile` (it named the parts of
     v2 a wire obeyed while the migration ran, and went in stage 10: every
@@ -39,7 +39,7 @@ Repos:
   `inputs` are values; `mem_in` names the memory version a node reads or
   follows, `mem_out` says it is one. The only forward references the loader
   allows are a loop Phi's back input and a Loop's (`inputs[1]`).
-- **A non-perl producer only has to emit this JSON.** Chalk's loader never
+- **A non-perl producer only has to emit this document.** Chalk's loader never
   sees perl internals. It does enforce a set of invariants (§3.2):
   ordering, required sigils, op names it knows, stamps that are lattice
   names, the memory invariant (L1-L9: every memory edge names a version
@@ -507,14 +507,15 @@ if ($e =~ /^GAP:/) {
 }
 ```
 
-A skipped graph is **absent from `methods`**, with no marker in the JSON.
-The refusal appears only on stderr. Other rules:
+**A refusal stops the compile:** no wire is written, the exit status is
+non-zero, and stderr names every sub refused (`B::SoN: skipped NAME: GAP: ...`).
+Other rules:
 - *"a named-but-absent methods key is a dangling reference for the
   consumer"*;
 - *"AN ANON BODY NOTHING NAMES MUST NOT SHIP."*
 
 Chalk raises its own `GAP:` refusals while loading and lowering. Its census
-sorts each case into ROUNDTRIP, DIFFERS, LLI_FAIL, GAP, LOAD_FAIL or NOJSON
+sorts each case into ROUNDTRIP, DIFFERS, LLI_FAIL, GAP, LOAD_FAIL or NOWIRE
 (`tools/corpus-llvm-roundtrip.pl`).
 
 ---
@@ -523,20 +524,20 @@ sorts each case into ROUNDTRIP, DIFFERS, LLI_FAIL, GAP, LOAD_FAIL or NOJSON
 
 ### 2.1 Encoding and direction
 
-- **Encoding:** `JSON::PP->new->canonical->pretty->utf8`. The output is UTF-8
-  with sorted keys. Flag fields are JSON booleans. Every Constant `value` is
-  a **string** or null.
-- **Framing:** one whole JSON document per program, on stdout. There is no
+- **Encoding:** Sereal protocol v5, uncompressed, canonical (keys sorted, so
+  the same wire is the same bytes), with no shared hash keys or deduped
+  strings: no COPY, REFP or ALIAS, the subset `Chalk::Sereal::Decoder` reads.
+  Flag fields are perl booleans. Every Constant `value` is a **string** or undef.
+- **Framing:** one whole document per program, on stdout. There is no
   streaming, length prefix or multi-document framing. Diagnostics go to
   stderr: `syntax OK` (suppressed with `-MO=-q,…`) and
   `B::SoN: skipped …`.
-- **Producer:** `perl -MO=SoN,json[,package=NAME][,not_package=PREFIX] file.pl`.
-  Chalk's own `to_json` also writes the format, but it emits no `stamp`
+- **Producer:** `perl -MO=SoN,sereal[,package=NAME][,not_package=PREFIX] file.pl`.
+  Chalk's own `Chalk::IR::Loader->to_wire` also makes the structure
   (`t/bootstrap/ir/loader-reproduces-the-wire.t`).
-- **Consumer:** chalk's `Chalk::IR::Serialize::JSON::from_json`. This repo
-  no longer has a `from_json`.
+- **Consumer:** chalk's `Chalk::IR::Loader->load`.
 - **Versioning: `version` is 2, and checked.** B::SoN writes wire v2 only
-  (stage 6 of `docs/plans/2026-11-20-wire-v2.md`); `-MO=SoN,json,wire=2`
+  (stage 6 of `docs/plans/2026-11-20-wire-v2.md`); `-MO=SoN,sereal,wire=2`
   names it and changes nothing, any other `wire=` is refused (`B::SoN:
   wire=1: the wire is version 2 (wire v1 is gone)`). Chalk's loader refuses a
   wire of any other version by name (`GAP: wire version 1 is not one chalk
@@ -549,37 +550,11 @@ sorts each case into ROUNDTRIP, DIFFERS, LLI_FAIL, GAP, LOAD_FAIL or NOJSON
   because chalk's NodeFactory dispatches on kind
   (`docs/plans/2026-09-26-wire-additions-chalk-must-agree.md`).
 
-### 2.2 The serializer (`lib/SoN/Serialize/JSON.pm`)
+### 2.2 The serializer (`lib/SoN/Serialize/Sereal.pm`)
 
-```perl
-# ABOUTME: Serialize SoN::IR::Graph instances (built by B::SoN's FromOptree)
-# ABOUTME: to the B::SoN wire JSON format. Provides to_json(\%named_graphs).
-
-sub to_json ($named_graphs, $classes = undef, $data_section = undef,
-             $phase_blocks = []) {
-    my %methods;
-    for my $name (sort keys $named_graphs->%*) {
-        $methods{$name} = _serialize_graph($named_graphs->{$name});
-    }
-    my $data = { version => 2, source => undef, methods => \%methods };
-    # The declarative class section (4c): name, parent, fields, method-refs.
-    # Chalk's loader replays it through the MOP declare_*/seal API.
-    $data->{classes} = _json_booleans($classes) if defined $classes && %$classes;
-    # The text after __DATA__ / __END__, verbatim. Absent when the source has none
-    $data->{data_section} = $data_section if defined $data_section;
-    # The program's BEGIN and END blocks, in source order, each a graph like a
-    # method's. Kept out of `methods` because a method is emitted as a named
-    # sub, and these are not callable.
-    $data->{phase_blocks} = [ map {
-        { phase => $_->[0], _serialize_graph( $_->[1] )->%*,
-          ( defined $_->[2] ? ( package => $_->[2] ) : () ) }
-    } $phase_blocks->@* ] if $phase_blocks && $phase_blocks->@*;
-    return JSON::PP->new->canonical->pretty->utf8->encode($data);
-}
-```
-
-`B/SoN.pm` calls it as
-`print to_json( $graphs, $classes, _data_section(), _phase_blocks() );`.
+`to_sereal` encodes what `wire_data(\%named_graphs, $classes, $data_section,
+\@phase_blocks, ...)` returns, the document of section 2.3 as a perl structure.
+`son_wire.c` builds the same graphs' node records in C.
 
 ### 2.3 Document shape
 
@@ -606,9 +581,9 @@ NODE  = { "id": <idx == array position>, "op": "<Op>", "inputs": [<idx>...],
           "mem_out"?: true (this node is a memory version) }
 ```
 
-CLASS, as observed:
+CLASS, as observed (values spelled as JSON):
 
-```json
+```
 {"name":"Pt","parent":null,"is_class":true,"adjusts":[],
  "fields":[{"name":"$x","fieldix":0,"param_name":"x","is_param":true,"is_reader":true,
             "has_default":true,"default_ref":"Pt::__DEFAULT_0","type":"Scalar"}],
@@ -624,7 +599,7 @@ CLASS, as observed:
 
 - A plain package such as `main` gets the same record with `fields:[]` and
   `methods:{}`. A parent defined in another file is marked `external`.
-- These boolean keys are JSON booleans: `uses_args is_reader invocant
+- These boolean keys are perl booleans: `uses_args is_reader invocant
   has_default is_param is_class`.
 
 ### 2.4 `fields` per op (the full serializer list)
@@ -718,7 +693,7 @@ regexsubst, region-eval-entry, slice-index-count and transliterate.
 
 The original spec, `docs/plans/2026-04-07-son-json-serialization-design.md`,
 is **stale**. It describes a `"cfg": true` key, PadAccess `targ`/`varname`,
-and a producer `from_json`. Chalk's loader now ignores `cfg`.
+and a producer `load`. Chalk's loader now ignores `cfg`.
 
 ### 2.5 Real output
 
@@ -729,8 +704,8 @@ if ($x > 1) { $x = add($x, 4) } else { $x = 0 }
 print "$x\n";
 ```
 
-`perl -Ilib -MO=-q,SoN,json,not_package=SoN t.pl` produces the following,
-shown one node per line with canonical keys:
+`perl -Ilib -MO=-q,SoN,sereal,not_package=SoN t.pl` writes the following,
+shown one node per line, decoded and spelled as JSON:
 
 ```
 == main::__PROGRAM__ start=0 returns=25
@@ -849,10 +824,10 @@ excerpt:
 
 ### 3.2 What chalk's loader requires
 
-These come from `lib/Chalk/IR/Serialize/JSON.pm` (`_deserialize_graph`,
-`from_json`). A producer that meets all of them will load:
+These come from `lib/Chalk/IR/Loader.pm` (`_deserialize_graph`,
+`load`). A producer that meets all of them will load:
 
-1. **Valid JSON** with a `methods` hash of `{nodes, start, returns}`.
+1. **A valid Sereal document** with a `methods` hash of `{nodes, start, returns}`.
    `version` must be 2 (a GAP names another); `source` is ignored.
 2. **Nodes are addressed by array position.** `id` must equal the node's
    position.
@@ -887,7 +862,7 @@ These come from `lib/Chalk/IR/Serialize/JSON.pm` (`_deserialize_graph`,
    - a builtin Call or ArrayLiteral stamped `List` becomes `Array`;
    - Print becomes Boolean.
 7. **Memory is named** (§1.5): `mem_in`, `mem_out`, and `memory: true` on a
-   memory Phi. A B::SoN wire (one with `dowarn`; chalk's own `to_json`
+   memory Phi. A B::SoN wire (one with `dowarn`; chalk's own `to_wire`
    graphs thread no memory and are not held) is held to the memory
    invariant, `Chalk::IR::Serialize::WireInvariant`, every rule on every
    wire: L1 every `mem_in` names a version; L2 a version is on the control
@@ -921,7 +896,7 @@ These come from `lib/Chalk/IR/Serialize/JSON.pm` (`_deserialize_graph`,
       `import`/`unimport`/`VERSION` calls.
     - Anything else is a GAP: *"a … block with effects of its own is not
       lowered"*.
-11. **Analysis runs inside `from_json`** (`Chalk::IR::Analysis->run`). Its
+11. **Analysis runs inside `load`** (`Chalk::IR::Analysis->run`). Its
     exit check `_assert_value_nodes_are_typed` is called
     (`Analysis.pm:561`) and dies with *"IR: analysis finished with untyped
     Value node(s)"*. The comment above it still says it is disabled, which
@@ -931,7 +906,7 @@ These come from `lib/Chalk/IR/Serialize/JSON.pm` (`_deserialize_graph`,
     replayed through the MOP. `methods.{name}` is a string key into the
     top-level `methods`.
 
-The loader's own statement of where it should end (`Chalk/IR/Serialize/JSON.pm`):
+The loader's own statement of where it should end (`Chalk/IR/Loader.pm`):
 
 > STILL TO DO, and this is the actual boundary: from_json should not call
 > this at all. The loader's job is to reproduce the graph the frontend
@@ -944,7 +919,7 @@ The loader's own statement of where it should end (`Chalk/IR/Serialize/JSON.pm`)
 - **Chalk:**
   - `t/bootstrap/ir/loader-reproduces-the-wire.t` (decode, then re-encode;
     not yet an assertion);
-  - `t/bootstrap/ir-node-unify-roundtrip.t` and `ir-serialize-json.t`;
+  - `t/bootstrap/ir-node-unify-roundtrip.t` and `ir-serialize.t`;
   - `t/bootstrap/codegen-harness/wire*.t`;
   - `t/bootstrap/ir/*-survives-the-loader.t`;
   - `method-return-type-from-wire.t`;
@@ -956,7 +931,7 @@ The loader's own statement of where it should end (`Chalk/IR/Serialize/JSON.pm`)
   - `t/roundtrip-ratchet.t`: the floor on that census;
   - `tools/corpus-roundtrip.pl`;
   - `t/deparse-memory-table-matches-producer.t`;
-  - `t/wire-booleans-are-json-booleans.t`: *"a decoded comparison cannot
+  - `t/wire-booleans-are-booleans.t`: *"a decoded comparison cannot
     tell `true` from `1`"*;
   - the `t/wire-*.t` field pins.
 
@@ -1003,8 +978,8 @@ right."* A new producer passes the same perl-oracle round trip.
 ## 4. Status
 
 **Implemented:**
-- The B::SoN JSON producer: `lib/B/SoN.pm`, `lib/SoN/FromOptree.pm` and
-  `lib/SoN/Serialize/JSON.pm`.
+- The B::SoN producer: `lib/B/SoN.pm`, `lib/SoN/FromOptree.pm` and
+  `lib/SoN/Serialize/Sereal.pm`.
 - 105 node classes.
 - Memory SSA: MemStart, memory Phis, EntryWrite and cells.
 - Phi `predecessors`, Region `eval_entry`, Loop `bound`.
@@ -1022,7 +997,7 @@ right."* A new producer passes the same perl-oracle round trip.
 - `2026-09-12-deparse-target-as-a-differential-oracle.md`.
 - `2026-09-13-an-aggregate-has-no-perl-spelling.md`.
 - `2026-09-30-chalk-lib-round-trip.md`.
-- Chalk's loader split: typing (T1) out of `from_json`, `stamp` separate
+- Chalk's loader split: typing (T1) out of `load`, `stamp` separate
   from representation.
 - **Stamps beyond a type.** `Value.pm`: *"Today SoN::IR::Stamp holds only
   `type`, because no pass here produces the other components yet"*.
@@ -1039,7 +1014,7 @@ right."* A new producer passes the same perl-oracle round trip.
 
 **Key files**
 - **This repo:**
-  - `lib/SoN/Serialize/JSON.pm`
+  - `lib/SoN/Serialize/Sereal.pm`
   - `lib/B/SoN.pm`
   - `lib/SoN/IR/{Node,Value,Stamp,NodeFactory,Graph}.pm`
   - `lib/SoN/IR/Node/*.pm`
@@ -1048,7 +1023,7 @@ right."* A new producer passes the same perl-oracle round trip.
   - `docs/wire-*.md`
   - `docs/plans/2026-04-07-son-json-serialization-design.md` (stale)
 - **Chalk:**
-  - `lib/Chalk/IR/Serialize/JSON.pm`
+  - `lib/Chalk/IR/Loader.pm`
   - `lib/Chalk/IR/Analysis.pm`
   - `lib/Chalk/Grammar/Perl/TypeLibrary.pm`
   - `docs/plans/2026-06-12-phase4-bson-brief.md`

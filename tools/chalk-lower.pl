@@ -2,7 +2,7 @@
 # ABOUTME: Lower one B::SoN wire's (Sereal or JSON) program graph to LLVM IR through chalk's
 # ABOUTME: pipeline; a worker for corpus-llvm-roundtrip.pl, run with chalk's lib on @INC.
 #
-#   perl -I$CHALK/lib -I$CHALK/t/lib tools/chalk-lower.pl IN.json OUT.ll
+#   perl -I$CHALK/lib -I$CHALK/t/lib tools/chalk-lower.pl IN.srl OUT.ll
 #
 # Exit 0 with OUT.ll written, or print one line -- `LOAD: why` or `GAP: why`
 # -- and exit 1. The same seam chalk's own son-e2e.t drives

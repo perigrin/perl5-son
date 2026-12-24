@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my $PERL = $^X;
 my $dir  = tempdir(CLEANUP => 1);
@@ -14,8 +14,8 @@ sub wire ($src, $name) {
     open my $fh, '>', $file or die "open $file: $!";
     print {$fh} "$src\n";
     close $fh;
-    my $out = qx{$PERL -Ilib -MO=-q,SoN,json $file 2>$dir/$name.err};
-    return eval { JSON::PP->new->decode($out) };
+    my $out = qx{$PERL -Ilib -MO=-q,SoN,sereal $file 2>$dir/$name.err};
+    return eval { Sereal::Decoder->new->decode($out) };
 }
 
 sub nodes ($w, $m) { ( $w->{methods}{$m}{nodes} // [] )->@* }
@@ -58,7 +58,7 @@ for my $case (
 {
     my $file = "$dir/loop.pl";
     open my $fh, '>', $file or die; print {$fh} q{my $t = 0; for my $s ("ab", "xb") { $s =~ /a(?{ $t = $t + 1 })/ } print "$t\n";}; close $fh;
-    my $err = qx{$PERL -Ilib -MO=-q,SoN,json $file 2>&1 >/dev/null};
+    my $err = qx{$PERL -Ilib -MO=-q,SoN,sereal $file 2>&1 >/dev/null};
     like($err, qr/GAP: a match with a regex code block off the main walk/, 'a block in a loop: refused by name');
 }
 

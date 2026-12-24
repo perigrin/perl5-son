@@ -12,7 +12,7 @@ sub wire_err ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    qx($^X -Ilib -MO=-q,SoN,json $f 2>$f.err >$f.json);
+    qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$f.err >$f.json);
     open my $e, '<', "$f.err" or die $!;
     return ( join( '', <$e> ), -s "$f.json" );
 }

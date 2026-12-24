@@ -2,7 +2,7 @@
 # ABOUTME: stands, at a version: never bound to @_ itself, never a record over ArgsSource (audit 2, K1).
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -19,8 +19,8 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
-    return JSON::PP->new->decode($json);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null);
+    return Sereal::Decoder->new->decode($json);
 }
 
 my @k1 = (
@@ -62,7 +62,7 @@ for my $src (@k1) {
     ok $args && $pad, 'the hand-made wire has @_ and $p';
     # (the record the producer made before audit 2: [$p, @_], read by the Return through $p)
     @$nodes = grep { !( $_->{op} eq 'Assign' && ( $_->{fields}{targets} // 0 ) ) } @$nodes;
-    push @$nodes, { id => $id, op => 'Assign', inputs => [ $pad->{id}, $args->{id} ], fields => { record => JSON::PP::true, targets => 1 }, stamp => 'List' };
+    push @$nodes, { id => $id, op => 'Assign', inputs => [ $pad->{id}, $args->{id} ], fields => { record => !!1, targets => 1 }, stamp => 'List' };
     my ($ret) = grep { $_->{op} eq 'Return' } @$nodes;
     $ret->{inputs} = [ $pad->{id} ];
     my @v = SoN::Verify::verify($w)->{violations}->@*;

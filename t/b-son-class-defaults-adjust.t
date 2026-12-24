@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP ();
+use Sereal::Decoder ();
 
 my $perl = $^X;
 my $lib  = 'lib';
@@ -14,8 +14,8 @@ sub son_json ($source, @pkgs) {
     print $fh $source;
     close $fh;
     my $pkg_opt = join(',', map { "package=$_" } @pkgs);
-    my $out = `$perl -I$lib -MO=SoN,json,$pkg_opt $tmp 2>/dev/null`;
-    return JSON::PP->new->decode($out);
+    my $out = `$perl -I$lib -MO=SoN,sereal,$pkg_opt $tmp 2>/dev/null`;
+    return Sereal::Decoder->new->decode($out);
 }
 
 subtest 'a field with an integer default emits its value and type' => sub {

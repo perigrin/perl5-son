@@ -3,7 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
-use JSON::PP;
+use Sereal::Decoder ();
 use lib 'lib';
 
 my $dir = tempdir( CLEANUP => 1 );
@@ -13,10 +13,10 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $out = qx($^X -Ilib -MO=-q,SoN,json $f 2>$f.err);
+    my $out = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$f.err);
     open my $e, '<', "$f.err" or die $!;
     my $err = join( '', <$e> );
-    return ( ( eval { decode_json($out) } // {} ), $err );
+    return ( ( eval { Sereal::Decoder->new->decode($out) } // {} ), $err );
 }
 sub viv_slices ($w) {
     my $g = $w->{methods}{'main::__PROGRAM__'} // return ();

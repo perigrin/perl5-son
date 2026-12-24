@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -20,18 +20,18 @@ sub run_perl ($f) { return scalar qx(/usr/bin/timeout 10 $^X $f 2>/dev/null) }
 
 sub producer_stderr ($src) {
     my $f = write_src($src);
-    qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err >/dev/null);
+    qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err >/dev/null);
     open my $e, '<', "$dir/err" or return ''; local $/; return <$e> =~ s/^\S+ syntax OK\n//mr;
 }
 
 sub round_trips ($src, $name) {
     my $f    = write_src($src);
     my $want = run_perl($f);
-    my $j    = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
+    my $j    = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
     open my $e, '<', "$dir/err" or die; my $err = do { local $/; <$e> } =~ s/^\S+ syntax OK\n//mr;
     is $err, '', "$name: the producer says nothing" or return;
     my $d   = SoN::Deparse->new;
-    my $out = $d->render(JSON::PP->new->decode($j));
+    my $out = $d->render(Sereal::Decoder->new->decode($j));
     unless (defined $out) { like $d->gap // '', qr/GAP: .* not yet rendered/, "$name: refused by name"; return }
     is run_perl(write_src($out)), $want, "$name: runs as perl does"
         or diag "--- emitted ---\n$out";

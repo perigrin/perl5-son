@@ -3,13 +3,13 @@
 use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
-use JSON::PP;
+use Sereal::Decoder ();
 
 my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
 print $fh 'our $G; sub w { my ($v) = @_; $G = $v; return 0 } sub r { my ($x) = @_; return $x }' . "\n"
         . 'w("a"); print r($G), "\n"; w("b"); print r($G), "\n";' . "\n";
 close $fh;
-my $w = decode_json( scalar qx($^X -Ilib -MO=-q,SoN,json $pl 2>/dev/null) );
+my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $pl 2>/dev/null) );
 my @n  = @{ $w->{methods}{'main::__PROGRAM__'}{nodes} };
 my %by = map { $_->{id} => $_ } @n;
 my @args = map { $by{ $_->{inputs}[0] } } grep { $_->{op} eq 'Call' && $_->{fields}{name} eq 'main::r' } @n;

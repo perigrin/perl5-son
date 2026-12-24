@@ -11,7 +11,7 @@ use File::Temp qw(tempdir);
 my $dir = tempdir( CLEANUP => 1 );
 sub skipped ($src) {
     my $f = "$dir/p.pl"; open my $o, '>', $f or die $!; print $o $src; close $o;
-    my $err = qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null);
+    my $err = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1 >/dev/null);
     return $err =~ /skipped main::__PROGRAM__: (GAP: [^\n]*)/ ? $1 : '';
 }
 my $pre = 'package C; sub new { bless {n=>0}, shift } sub add { $_[0]{n} += $_[1]; return $_[0]{n} } package main; my $o = C->new; ';

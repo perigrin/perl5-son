@@ -10,7 +10,7 @@ my $dir = tempdir(CLEANUP => 1);
 sub refusal ($src) {
     my $f = "$dir/r." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    return scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>&1 >/dev/null);
+    return scalar qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>&1 >/dev/null);
 }
 
 # Measured on 5.44: `enteriter(...)[@r] vK/LVINTRO`, `iter s/REFALIAS`; under

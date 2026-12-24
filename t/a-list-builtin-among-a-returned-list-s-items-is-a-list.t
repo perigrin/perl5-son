@@ -4,7 +4,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
-use JSON::PP;
+use Sereal::Decoder ();
 
 # Eighth final audit, R10 (trs166-trs182, tra260 tra660 trc474): an item of
 # `return (0, reverse @x)` (or the sub's last list) is in its caller's
@@ -17,13 +17,13 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$f.err);
+    my $json = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$f.err);
     open my $e, '<', "$f.err" or die $!;
     return ( join( '', <$e> ), $json );
 }
 # -> (list face's item for the builtin: its want; scalar face's: its want or '-')
 sub faces ($json, $name, $builtin) {
-    my $w = eval { decode_json($json) } or return ( 'none', 'none' );
+    my $w = eval { Sereal::Decoder->new->decode($json) } or return ( 'none', 'none' );
     my %by = map { ( $_->{id} => $_ ) } ( $w->{methods}{$name}{nodes} // [] )->@*;
     my ($ret) = grep { $_->{op} eq 'Return' } values %by or return ( 'none', 'none' );
     my $list = $by{ $ret->{inputs}[0] };
@@ -57,7 +57,7 @@ for my $src (
 ) {
     my ( $err, $json ) = wire($src);
     unlike $err, qr/GAP/, "lowered: $src";
-    my $w = decode_json($json);
+    my $w = Sereal::Decoder->new->decode($json);
     my ($name) = grep { /::w\z/ } keys $w->{methods}->%*;
     my %by = map { ( $_->{id} => $_ ) } $w->{methods}{$name}{nodes}->@*;
     my ($ret) = grep { $_->{op} eq 'Return' } values %by;

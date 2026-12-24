@@ -2,7 +2,7 @@
 # ABOUTME: fixture in t/corpus, or be a documented exemption.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # WHY THIS EXISTS. A node kind can ship, reach the wire, and be consumed by
@@ -58,8 +58,8 @@ sub producer_can_emit () {
 sub ops_in_corpus () {
     my %seen;
     for my $f (sort glob 't/corpus/*.pl') {
-        my $json = qx($^X -Ilib -MO=SoN,json,package=main $f 2>/dev/null);
-        my $data = eval { JSON::PP->new->decode($json) } or next;
+        my $json = qx($^X -Ilib -MO=SoN,sereal,package=main $f 2>/dev/null);
+        my $data = eval { Sereal::Decoder->new->decode($json) } or next;
         for my $m (values %{ $data->{methods} // {} }) {
             $seen{ $_->{op} }++ for @{ $m->{nodes} // [] };
         }

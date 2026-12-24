@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 
 # Translate SOURCE as a whole program (the main_root walk translate_root does)
 # and return { graph_name => { id => node } } plus the Return node per graph.
@@ -13,10 +13,10 @@ sub program_graphs ($src) {
     print $fh $src;
     close $fh;
 
-    my $out = qx($^X -Ilib -MO=SoN,json,package=main $file 2>/dev/null);
+    my $out = qx($^X -Ilib -MO=SoN,sereal,package=main $file 2>/dev/null);
     unlink $file;
 
-    my $data = eval { JSON::PP->new->decode($out) }
+    my $data = eval { Sereal::Decoder->new->decode($out) }
         or return undef;
     return $data->{methods};
 }

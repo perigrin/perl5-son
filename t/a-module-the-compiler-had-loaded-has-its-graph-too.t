@@ -2,7 +2,7 @@
 # ABOUTME: other is, standing before the first `use` that reaches it -- through a module that uses it, too.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp ();
 
 my $dir = File::Temp->newdir;
@@ -13,7 +13,7 @@ put('UePlain.pm', "package UePlain; our \$v = 1; 1;\n");
 # each BEGIN block in order: a `use` by the file it requires, a file's statements by the package they run in
 my sub blocks ($src) {
     put('p.pl', $src);
-    my $w = JSON::PP->new->decode( scalar qx($^X -Ilib -I$dir -MUeEarly -MO=-q,SoN,json,not_package=SoN $dir/p.pl 2>$dir/err) );
+    my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -I$dir -MUeEarly -MO=-q,SoN,sereal,not_package=SoN $dir/p.pl 2>$dir/err) );
     return [ map {
         my @n = $_->{nodes}->@*;
         my ($mark) = grep { $_->{op} eq 'PackageMark' } @n;

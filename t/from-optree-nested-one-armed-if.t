@@ -3,6 +3,9 @@
 use 5.42.0;
 use utf8;
 use Test::More;
+use FindBin ();
+use lib "$FindBin::Bin/lib";
+use WireText;
 use File::Temp qw(tempdir);
 
 my $PERL = $^X;
@@ -14,10 +17,10 @@ sub graph_for ($src, $name) {
     open my $fh, '>', $file or die "open $file: $!";
     print {$fh} "use 5.42.0;\n$src\n";
     close $fh;
-    my $json = qx{$PERL -Ilib -MO=SoN,json,package=main $file 2>$dir/$name.err};
+    my $json = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     my $err  = do { open my $e, '<', "$dir/$name.err" or die; local $/; <$e> };
     die "GAP: $err" if ($err // '') =~ /GAP:/;
-    return $json;
+    return wire_text($json);
 }
 
 sub count_op ($json, $op) {

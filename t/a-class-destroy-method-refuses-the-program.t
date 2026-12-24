@@ -2,7 +2,7 @@
 # ABOUTME: perl runs it when the last reference goes, and nothing on the wire ever would.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 # THE DEFECT (sixth final audit, U6: u/uj34): `class P { method DESTROY {
@@ -13,8 +13,8 @@ use File::Temp qw(tempdir);
 my $dir = tempdir( CLEANUP => 1 );
 sub wire ($src) {
     my $f = "$dir/p.pl"; open my $o, '>', $f or die $!; print $o $src; close $o;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
-    return ( scalar( eval { JSON::PP->new->decode($j) } ), do { local ( @ARGV, $/ ) = "$dir/err"; <> } );
+    my $j = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
+    return ( scalar( eval { Sereal::Decoder->new->decode($j) } ), do { local ( @ARGV, $/ ) = "$dir/err"; <> } );
 }
 my ( $w, $err ) = wire('use v5.38; use experimental "class"; my @log; class P { field $n :param; method DESTROY { push @log, "d$n" } } { my $o = P->new(n => 1); } say "@log";');
 is( $w, undef, 'a class DESTROY: no wire' );

@@ -2,7 +2,7 @@
 # ABOUTME: the deparse `use`s the module, which sets them -- neither is declared nor stored in the program.
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -22,7 +22,7 @@ for my $src (
     my $f = "$dir/p.pl";
     open my $o, '>', $f or die $!; print $o $src; close $o;
     my $want = qx($^X $f 2>&1);
-    my $data = eval { JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null) ) };
+    my $data = eval { Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) ) };
     my $out  = $data ? SoN::Deparse->new->render($data) : undef;
     ok defined $out, "renders: $src" or diag $data ? "gap" : "no wire";
     open $o, '>', "$dir/g.pl" or die $!; print $o $out // ''; close $o;

@@ -4,7 +4,7 @@
 #
 # t/corpus/mdtest holds our own copies of pvm's and Chalk's topic files (see
 # its README). Each case gets the graph its ```perl block translates to,
-# listed from the wire JSON as flow YAML any YAML parser reads -- so a
+# listed from the wire as flow YAML any YAML parser reads -- so a
 # consumer can take the corpus one stage at a time: the perl, the graph
 # B::SoN gives it, and what perl says it does.
 #
@@ -18,7 +18,7 @@
 # top-level `refused:` key, so a refusal is recorded rather than looking like
 # an absent graph.
 use strict; use warnings;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 use FindBin;
 use lib "$FindBin::Bin/../lib";
@@ -75,14 +75,14 @@ sub listing {
     my $f = "$tmp/case.pl";
     open my $o, '>', $f or die $!; print $o $src; close $o;
     # -q, as the round-trip census does: a BEGIN block's own output would
-    # otherwise land in front of the JSON.
-    my $json = qx($^X -I$FindBin::Bin/../lib -MO=-q,SoN,json,not_package=SoN $f 2>$tmp/err);
+    # otherwise land in front of the wire.
+    my $wire = qx($^X -I$FindBin::Bin/../lib -MO=-q,SoN,sereal,not_package=SoN $f 2>$tmp/err);
     my $err  = do { local (@ARGV, $/) = "$tmp/err"; <> } // '';
     my @refused = map { s/\Q$tmp\E\/case\.pl/CASE/gr }
                   grep { /^B::SoN: (?:skipped|INTERNAL)/ } split /\n/, $err;
-    my $wire = eval { JSON::PP->new->utf8->decode($json) };
-    my $text = $wire ? SoN::Render::WireYAML::render($wire) : '';
-    push @refused, 'no wire JSON' unless $wire;
+    my $data = eval { Sereal::Decoder->new->decode($wire) };
+    my $text = $data ? SoN::Render::WireYAML::render($data) : '';
+    push @refused, 'no wire' unless $data;
     # PERL DID NOT COMPILE IT: whatever graphs a BEGIN block left are not the
     # program's, so the block says so, with perl's first complaint, instead.
     if ($err =~ /had compilation errors/) {

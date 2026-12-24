@@ -3,20 +3,20 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP ();
+use Sereal::Decoder ();
 
 my $perl = $^X;
 my $lib  = 'lib';
 
-# Run B::SoN,json on a source file and return the decoded JSON.
+# Run B::SoN,sereal on a source file and return the decoded JSON.
 sub son_json ($source, $pkg = 'Counter') {
     my ($fh, $tmp);
     require File::Temp;
     ($fh, $tmp) = File::Temp::tempfile(SUFFIX => '.pl', UNLINK => 1);
     print $fh $source;
     close $fh;
-    my $out = `$perl -I$lib -MO=SoN,json,package=$pkg $tmp 2>/dev/null`;
-    return JSON::PP->new->decode($out);
+    my $out = `$perl -I$lib -MO=SoN,sereal,package=$pkg $tmp 2>/dev/null`;
+    return Sereal::Decoder->new->decode($out);
 }
 
 my $SRC = <<'PERL';

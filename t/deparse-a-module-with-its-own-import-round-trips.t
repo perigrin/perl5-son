@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use Test2::V0;
-use JSON::PP;
+use Sereal::Decoder ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -23,8 +23,8 @@ PM
 my $src = "use lib '$dir/lib';\nuse ExMod qw(twice);\nprint twice(21), \"\\n\";\n";
 write_file( "$dir/p.pl", $src );
 
-my $json = qx($^X -Ilib -MO=-q,SoN,json $dir/p.pl 2>$dir/err);
-my $w = JSON::PP->new->decode($json);
+my $json = qx($^X -Ilib -MO=-q,SoN,sereal $dir/p.pl 2>$dir/err);
+my $w = Sereal::Decoder->new->decode($json);
 my %mod = map { $_->{name} => 1 } @{ $w->{modules} // [] };
 ok $mod{ExMod}, 'the module is followed';
 is $w->{methods}{'ExMod::twice'}{module}, 'ExMod', 'its sub is on the wire, marked as its module\'s';
