@@ -55,7 +55,7 @@
 #define F_CellWrite(F, N)  F(N, write_id, OWN, UNDEF)
 #define F_Coerce(F, N)     F(N, from_repr, REQ, UNDEF) F(N, to_repr, REQ, UNDEF)
 #define F_ElemRestore(F, N) F(N, restore_id, OWN, UNDEF) F(N, kind, DEF, UNDEF) F(N, at_return, DEF, ZERO)
-#define F_PostfixDeref(F, N) F(N, sigil, REQ, UNDEF) F(N, copy, DEF, ZERO) F_SITE(F, N) F(N, strict, DEF, ZERO) F(N, package, DEF, UNDEF)
+#define F_PostfixDeref(F, N) F(N, sigil, REQ, UNDEF) F(N, copy, DEF, ZERO) F_SITE(F, N) F(N, strict, DEF, ZERO) F(N, package, DEF, UNDEF) F(N, place, DEF, ZERO)
 #define F_CellParam(F, N)  F(N, index, DEF, ZERO) F(N, name, DEF, UNDEF)
 #define F_Transliterate(F, N) F(N, from, DEF, S("")) F(N, to, DEF, S("")) F(N, flags, DEF, S(""))
 #define F_Assign(F, N)     F(N, if_changed, DEF, NO) F(N, targets, DEF, UNDEF) F(N, local, DEF, NO) F(N, record, DEF, NO)

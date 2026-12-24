@@ -45,7 +45,7 @@ our $g = "a";
 sub h { $g = "z"; return $_[0] }
 print h($g // "d"), "\n";
 P
-like refusal($argv), qr/hands on as an SV/, 'a callee reading $_[0] after a store: still refused (perl prints z)';
+is refusal($argv), '', 'a callee reading $_[0] after a store: held, the scalar perl pushed (perl prints z)';
 
 my $elem = <<'P';
 use v5.42.0;
@@ -79,7 +79,7 @@ our $g = "a";
 sub h ($y) { $g = "z"; return "@_" }
 print h($g // "d"), "\n";
 P
-like refusal($mixed), qr/hands on as an SV/, 'a signature callee that also reads @_ whole after a store: still refused (perl prints z)';
+is refusal($mixed), '', 'a signature callee that also reads @_ whole after a store: held (perl prints z)';
 
 # FOUND SELF-HOSTING chalk's t/ (61 files): AuditProbe's `_one_line($1)`, a
 # signature callee that runs s/// -- its parameter holds $1's value before its

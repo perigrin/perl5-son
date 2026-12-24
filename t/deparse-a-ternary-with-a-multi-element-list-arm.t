@@ -273,17 +273,14 @@ for my $src (
 ) {
     round_trips($src, "an aliased ternary argument of pad scalars: $src");
 }
-# ANYTHING ELSE AN ARM ALIASES is still a copy: a package scalar, an
-# aggregate, an element, a foreach or map alias --
-# and an arm that calls, which merges on a Phi of copies. So does a callee
-# that copies @_ before writing it (`my @x = @_; $_[0] = 9`), whose copy is
-# bound as @_ itself: a defect of its own, not the ternary's.
+# (A PACKAGE SCALAR in an arm, and an arm that calls, are held: each item is
+# its variable.) A callee that copies @_ before writing it (`my @x = @_; $_[0] = 9`), whose copy is
+# bound as @_ itself is a defect of its own, not the ternary's.
 for my $src (
     q{sub k { 7 } sub g { $_[0] = 42 } my $s = 5; for my $c (1, 0) { g($c ? ($s, k()) : ()) } print "$s\n";},
     q{sub g { $_[0] = 1 } our $s = 5; my $c = 1; g($c ? ($s, 2) : ()); print "$s\n";},
 ) {
-    refuses($src, qr/GAP: a ternary list arm passed by alias/,
-        "an aliased ternary list arm: $src");
+    round_trips($src, "an aliased ternary list arm: $src");
 }
 # HANDED TO A CALL, A FOREACH, OR A MAP, the ternary is spelled where it
 # stands -- a list slice of it where indexed -- and a list slice yields the

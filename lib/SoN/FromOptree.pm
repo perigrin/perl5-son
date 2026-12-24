@@ -8106,7 +8106,7 @@ class SoN::FromOptree 0.01 {
                 # is each item's place)
                 my ( $tp, $fp ) = map {
                     my $a = $_;
-                    $a isa SoN::IR::Node::ArrayLiteral && !defined $a->symbol && ( $a->stamp // '' ) eq 'List'
+                    $a isa SoN::IR::Node::ArrayLiteral && !defined $a->symbol && $a->stamp && $a->stamp->type eq 'List'
                         ? do { my $in = _alias_list_items( [ grep { blessed($_) } $a->inputs->@* ], $factory );
                                grep( { refaddr( $in->[$_] ) != refaddr( ( grep { blessed($_) } $a->inputs->@* )[$_] ) } 0 .. $#$in )
                                    ? $factory->make('ArrayLiteral', inputs => $in, stamp => SoN::IR::Stamp->new(type => 'List')) : $a }
@@ -31113,7 +31113,34 @@ class SoN::FromOptree 0.01 {
         return @later ? ( $list, @later ) : ();
     }
 
+    # _call_that_may_store_it($cv, $op) -> the call $op is an argument of -- a
+    # choice (`X // Y`, a ?:) or a `$$r`, which the call takes by value -- that
+    # may itself store the scalar before it reads @_; undef when none is. The
+    # same question as _refuse_args_handed_on's, whose refusal holding answers.
+    sub _call_that_may_store_it ( $cv, $op ) {
+        return undef unless $op->name =~ /\A(?:and|or|dor|cond_expr)\z/ || $op->name eq 'rv2sv' && _strip_null( $op->first )->name ne 'gv';
+        my $call = $op;
+        do { $call = eval { $call->parent }; return undef unless $call && $$call } while $call->name =~ /\A(?:null|list)\z/;
+        return undef unless $call->name eq 'entersub';
+        my @a = _entersub_args_and_invocant($call);
+        my ($i) = grep { ${ _strip_null( $a[$_] ) } == $$op } 0 .. $#a;
+        # (an invocant is one scalar, not an item)
+        return undef if !defined $i || $i == 0 && grep { $_->name =~ /\Amethod/ } map { _strip_null($_) } @a[ 1 .. $#a ], _later_siblings( $a[-1] );
+        my $site = SoN::FromOptree::ModSets::_site( $cv, $call );
+        return undef if _feature_class_new( $cv, $call ) || !$site->{unknown} && $site->{cvs}->@*
+            && !grep { !SoN::FromOptree::ModSets::args_read_by_signature_only($_)
+                       || grep { $_->{loc} eq 'P' } SoN::FromOptree::ModSets::summary($_)->@* } $site->{cvs}->@*;
+        my @leaves = _handed_on_leaves($op);
+        # (a whole array or hash is no one scalar; `$1` and an `s///r` are no place)
+        return undef if grep { $_->name =~ /\A(?:(?:pad|rv2)[ah]v|[ah]slice|subst|lslice)\z/ && ( $_->flags & 3 ) != 2 || _capture_var( $cv, $_ ) } @leaves;
+        my $eff = [ SoN::FromOptree::ModSets::op_effects( $cv, $call ) ];
+        return ( grep { !B::SoN::EffectTable::pushes_new_value($_) && !_lexical_named_only_here( $cv, $_ ) && _sv_may_be_stored( $cv, $_, $eff, 0 ) } @leaves )
+            ? $call : undef;
+    }
+
     sub _asks_to_be_held ( $cv, $op ) {
+        my $call = _call_that_may_store_it( $cv, $op );
+        return [$call] if $call;
         my ( $list, @later ) = _later_in_list($op) or return 0;
         my $n = $list->name;
         my @kids = $n eq 'entersub' ? _entersub_args_and_invocant($list) : grep { $_->name ne 'pushmark' } _operand_kids_of_list($list);
@@ -31152,10 +31179,12 @@ class SoN::FromOptree 0.01 {
         my $list    = SoN::IR::Stamp->new(type => 'List');
         my $holds   = sub ( $n, $mem ) {
             my $held = _held_scalar( $n, $factory, $mem, \%scalar, $missing ) or return;
-            $held = $factory->make( 'ArrayLiteral', inputs => [$held], stamp => $list ) unless ( $held->stamp // '' ) eq 'List';
+            $held = $factory->make( 'ArrayLiteral', inputs => [$held], stamp => $list ) unless $held->stamp && $held->stamp->type eq 'List';
             return $factory->make( 'AliasList', inputs => [$held], mem => $mem, stamp => $list );
         };
         my ( $n, $mem ) = ( $sim->node_at( $sim->stack_depth - 1 ), $sim->memory );
+        # (the ?: made its arms' alias list itself)
+        return $HELD_ITEM{$$op} = 1 if $n isa SoN::IR::Node::AliasList;
         my $held;
         # (A CHOICE WHOSE ARM HAS AN EFFECT is a merge: each way in holds its
         # own scalar, at its own memory)
@@ -31190,12 +31219,16 @@ class SoN::FromOptree 0.01 {
             $r->set_stamp( $n->stamp ) if $n->stamp && $r->operation eq 'TernaryExpr';
             return $r;
         }
-        if ( $kind eq 'ArrayLiteral' && !defined $n->symbol && ( $n->stamp // '' ) eq 'List' ) {
+        # (a list written out: an arm's is stamped Array till its ?: is made)
+        if ( $kind eq 'ArrayLiteral' && !defined $n->symbol && $n->stamp && $n->stamp->type =~ m{\A(?:List|Array)\z} ) {
             my @in = map { $sub->($_) } $n->v1_inputs->@*;
             return undef if grep { !defined } @in;
             return $factory->make( 'ArrayLiteral', inputs => \@in, stamp => $n->stamp );
         }
         return $n if $n->can('place') && $n->place;
+        # (a signature's variable nothing stores: its value, but to a call,
+        # which may store it through @_)
+        return $missing eq 'deferred' ? undef : $n if $kind eq 'Parameter';
         if ( $kind eq 'Subscript' ) {
             my $pl = _alias_place( $n, $factory, vivify => $missing eq 'made' );
             return $pl unless $missing eq 'undef';
@@ -31208,6 +31241,13 @@ class SoN::FromOptree 0.01 {
         }
         my $pl = _alias_place( $n, $factory );
         return $pl if $pl;
+        # (`$$r`: the scalar the reference, as it is here, refers to)
+        if ( $n isa SoN::IR::Node::PostfixDeref && $n->sigil eq '$' ) {
+            my $place = $factory->make( 'PostfixDeref', sigil => '$', inputs => [ $n->v1_inputs->[0] ], place => 1,
+                map { ( $_ => $n->$_ ) } qw(eval_id file line strict package) );
+            $place->set_stamp( SoN::IR::Stamp->new( type => 'Scalar' ) );
+            return $place;
+        }
         return undef if $n isa SoN::IR::Node::Access || $n isa SoN::IR::Node::PostfixDeref || $kind =~ /\A(?:Phi|And)\z/;
         return $n;
     }

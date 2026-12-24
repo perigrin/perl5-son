@@ -23,11 +23,14 @@ class SoN::IR::Node::PostfixDeref :isa(SoN::IR::Value) {
     # ...and the package it is in: without strict refs a string there names
     # that package's variable.
     field $package :param :reader = undef;
+    # A PLACE, as Access's: `$$r` handed to a call is the scalar $r refers
+    # to, not a read of it. No mem_in.
+    field $place   :param :reader = 0;
 
     method operation() { 'PostfixDeref' }
 
     method content_hash() {
-        return join('|', 'PostfixDeref', "sigil=$sigil", ($copy ? 'copy' : ()), ( defined $line ? ( 'site', $eval_id // '', $file, $line, $strict ? 'strict' : '', $package // '' ) : () ), $self->_serialize_inputs());
+        return join('|', 'PostfixDeref', "sigil=$sigil", ($copy ? 'copy' : ()), ($place ? 'place' : ()), ( defined $line ? ( 'site', $eval_id // '', $file, $line, $strict ? 'strict' : '', $package // '' ) : () ), $self->_serialize_inputs());
     }
 }
 

@@ -321,7 +321,7 @@ sub _extract_fields ($node, $id_remap) {
         return { op => $node->op };
     }
     if ($op eq 'PostfixDeref') {
-        return { sigil => $node->sigil, ($node->copy ? (copy => 1) : ()),
+        return { sigil => $node->sigil, ($node->copy ? (copy => 1) : ()), ($node->place ? (place => JSON::PP::true) : ()),
             ( defined $node->line ? ( eval_id => $node->eval_id, file => $node->file, line => $node->line, strict => ( $node->strict ? JSON::PP::true : JSON::PP::false ), package => $node->package ) : () ) };
     }
     # A MATCH WITH CODE BLOCKS names their bodies, in pattern order; emitted
@@ -740,7 +740,7 @@ sub _serialize_graph ($graph) {
         # _all_nodes_topo's control-aware membership walk).
         # (a Loop's control is its way in, inputs[0], and only that: v2)
         if (defined _control_in($node) && $node->operation ne 'Loop'
-                && exists $id_remap{ _control_in($node)->id }) {
+                && defined $id_remap{ _control_in($node)->id }) {
             $entry{control_in} = $id_remap{ _control_in($node)->id };
         }
         $entry{mem_in} = $id_remap{ $node->mem_in->id } if defined $node->mem_in;
