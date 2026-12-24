@@ -479,3 +479,5 @@
 - [Port what moves straight across, then stop](port-what-moves-straight-across-then-stop.md) — no 100x target any more; the peephole hook and any redesign wait for the owner; ordinary chalk tests are no faster (loading B::SoN is 0.21s of 0.26s)
 - [An answer key must not call the port](an-answer-key-must-not-call-the-port.md) — the kept Perl sub calls ported helpers by name; t/lib/InPerl.pm puts them back; delete the .o before a mutant's make
 - [A module's refused sub is not on stderr](a-modules-refused-sub-is-not-on-stderr.md) — T1 is NOT complete: 78 lib subs refused, in the wire's `refused` only; count that, never stderr; where an ordinary test's time goes
+- [A silent slow path hides a broken fast one](a-silent-slow-path-hides-a-broken-fast-one.md) — the fork server is the default (SON_XS='' for the slow way); a skip and a quiet fallback hid that it asked for json
+- [When the audit probes run](when-the-audit-probes-run.md) — the relevant ones to diagnose, all of them once before a push, never otherwise

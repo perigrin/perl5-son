@@ -258,6 +258,8 @@ derived(pTHX_ const son_node *n)
         break;
     }
     /* (what does not depend on its operands was stamped when it was made) */
+    if ((n->kind == K_Add || n->kind == K_Subtract || n->kind == K_Multiply || n->kind == K_Divide || n->kind == K_Modulo) && son_is_integer(aTHX_ n))
+        return son_type_named(aTHX_ sv_2mortal(newSVpvs("Int")));    /* `use integer` */
     f = facts_of(aTHX_ n);
     if (!f->is_join || !count) return -1;
     for (i = 0; i < count; i++) {

@@ -157,8 +157,8 @@ serializes (§2.4). The rest are internal to the producer.
 | Chomp, ChompValue | Value | **kind** |
 | Length | UnaryOp | **bytes** |
 | Coerce | Value | **from_repr**, **to_repr** |
-| **Binary ops** (BinOp: left, right) | | Add, Subtract, Multiply, Divide (**eval_id**, **file**, **line**), Modulo (same three), Power, Concat, Repeat, NumEq, NumNe, NumLt, NumGt, NumLe, NumGe, NumCmp, StrEq, StrNe, StrLt, StrGt, StrLe, StrGe, StrCmp, And, Or, Xor, DefinedOr, BitAnd/BitOr/BitXor (**flavor**), LeftShift, RightShift, Range, IsaOp, Yada |
-| **Unary ops** (UnaryOp: operand) | | Not, Negate, Complement (**flavor**), Defined, UnaryPlus, Increment, Ref (**each**, **fresh_each_pass**, **file**, **line**), RefType, Length |
+| **Binary ops** (BinOp: left, right) | | Add, Subtract, Multiply, Divide (**eval_id**, **file**, **line**), Modulo (same three) (those five and the Num comparisons: **integer**), Power, Concat, Repeat, NumEq, NumNe, NumLt, NumGt, NumLe, NumGe, NumCmp, StrEq, StrNe, StrLt, StrGt, StrLe, StrGe, StrCmp, And, Or, Xor, DefinedOr, BitAnd/BitOr/BitXor (**flavor**), LeftShift, RightShift, Range, IsaOp, Yada |
+| **Unary ops** (UnaryOp: operand) | | Not, Negate (**integer**), Complement (**flavor**), Defined, UnaryPlus, Increment, Ref (**each**, **fresh_each_pass**, **file**, **line**), RefType, Length |
 
 ### 1.3 Control flow
 
@@ -645,6 +645,14 @@ CLASS, as observed:
   die: a reference to an array's element at an index not a constant not
   before the start (`\$a[$i]`, `\$a[-5]`). Part of its content, as a
   Divide's site is.
+- **Add/Subtract/Multiply/Divide/Modulo/Negate/NumEq/NumNe/NumLt/NumGt/NumLe/NumGe/NumCmp**
+  `{integer?}`: true for one under `use integer` (perl's i_add, i_lt ...).
+  Each operand is read as an IV (perl's SvIV: truncated, a UV's bits), a
+  result wraps, `/` goes toward zero and `%` takes the left side's sign; the
+  first five are stamped Int, and a constant divisor may die by what it
+  truncates to (`/ 0.5`). Negate keeps perl's string rule (`-"abc"`). Part of
+  its content. A consumer that does not know the field must refuse it. A
+  bitwise op under `use integer` is refused by B::SoN.
 - **BitAnd/BitOr/BitXor/Complement** `{flavor?}`
 - **ArrayLiteral/HashLiteral** `{sigil?, symbol?, rebinds?}`
 - **AnonSub** `{name?, captures?}`

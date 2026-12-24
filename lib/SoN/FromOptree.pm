@@ -1096,7 +1096,7 @@ class SoN::FromOptree 0.01 {
         $d = $d->v1_inputs->[0] while $d->isa('SoN::IR::Node::Coerce') && $d->v1_inputs->[0];
         return 1 unless $d->isa('SoN::IR::Node::Constant')
             && Scalar::Util::looks_like_number( $d->value // '' );
-        return ( $kind eq 'Modulo' ? int( $d->value ) : $d->value ) == 0 ? 1 : 0;
+        return ( $kind eq 'Modulo' || $node->integer ? int( $d->value ) : $d->value ) == 0 ? 1 : 0;
     }
 
     # _pin_tied_read($sim, $node): a value node that reads a tied aggregate is
@@ -5805,6 +5805,16 @@ class SoN::FromOptree 0.01 {
         return ($list, $scalar);
     }
 
+    # _integer_op($op_name, $node_type) -> (integer => 1, stamp?) or ()
+    #
+    # `use integer` arithmetic (i_add, i_lt, i_negate ...) is its own: perl
+    # truncates the operands to IVs and wraps the result. The same node, saying
+    # so. (i_preinc and its kin are pp_preinc, no different.)
+    sub _integer_op ($name, $node_type) {
+        return () unless $name =~ /\Ai_/ && $node_type ne 'Call';
+        return ( integer => 1, $node_type =~ /\A(?:Add|Subtract|Multiply|Divide|Modulo)\z/ ? ( stamp => SoN::IR::Stamp->new( type => 'Int' ) ) : () );
+    }
+
     # _bitwise_flavor($op_name) -> (flavor => 'numeric'|'string') or ()
     #
     # Under the `bitwise` feature perl compiles `&` to nbit_and and `&.` to
@@ -9333,12 +9343,8 @@ class SoN::FromOptree 0.01 {
             $SoN::IR::NodeFactory::SITE = [ $op->file, $op->line, $CURRENT_PACKAGE ];
             $SoN::IR::NodeFactory::STRICT_REFS = ( $op->hints & 0x2 ) ? 1 : 0;   # HINT_STRICT_REFS
         }
-        # `use integer` ARITHMETIC IS ITS OWN: perl truncates operands and wraps
-        # (i_add, i_multiply, ...), and a bitwise op under it is signed. Mapped
-        # onto the plain ops, `7 * 1.5` was 10.5 for perl's 7 -- refused, by
-        # the op name or the statement's HINT_INTEGER (0x1).
-        die "GAP: `use integer` arithmetic ($name) is not yet lowered -- perl truncates and wraps\n"
-            if $name =~ /\Ai_/;
+        # A BITWISE OP UNDER `use integer` is signed: refused, by the
+        # statement's HINT_INTEGER (0x1). (Its arithmetic: _integer_op.)
         die "GAP: a bitwise op under `use integer` ($name) is not yet lowered -- its result is signed\n"
             if $name =~ /\A(?:[ns]?bit_(?:and|or|xor)|[ns]?complement|left_shift|right_shift)\z/
             && do { my $cop = _cop_for($op); $cop && ( $cop->hints & 0x1 ) };
@@ -15736,7 +15742,7 @@ class SoN::FromOptree 0.01 {
                          // _result_stamp($node_type, \@inputs,
                     $node_type eq 'Call' ? $name : undef);
                 $extra{stamp} = $stamp if defined $stamp;
-                %extra = (%extra, _bitwise_flavor($name));
+                %extra = (%extra, _bitwise_flavor($name), _integer_op($name, $node_type));
                 my $node = $factory->make($node_type, inputs => \@inputs, %extra);
 
                 # A TARGMY write into a class FIELD slot (e.g. ADJUST's
@@ -17585,7 +17591,7 @@ class SoN::FromOptree 0.01 {
                 # chalk side and TypedInvariant's `Divide => Num` requirement is
                 # satisfied. Only the plain OpMap Divide is handled here; the
                 # TARGMY-Divide twin (`$x /= 2`) is out of scope.
-                if ($node_type eq 'Divide') {
+                if ($node_type eq 'Divide' && $name ne 'i_divide') {
                     @inputs = map { _coerce_int_to_num($factory, $_) } @inputs;
                 }
 
@@ -17615,8 +17621,9 @@ class SoN::FromOptree 0.01 {
                     } @inputs;
                 }
 
-                if ($node_type eq 'Add' || $node_type eq 'Subtract'
-                                        || $node_type eq 'Multiply') {
+                # (under `use integer` each operand is read as an IV, not a Num)
+                if ($name !~ /\Ai_/ && ($node_type eq 'Add' || $node_type eq 'Subtract'
+                                        || $node_type eq 'Multiply')) {
                     my $mixed = grep {
                         my $s = $_->can('stamp') ? $_->stamp : undef;
                         defined $s && $s->type eq 'Num';
@@ -17682,7 +17689,7 @@ class SoN::FromOptree 0.01 {
                     $extra{mem} = $sim->memory;
                 }
 
-                %extra = (%extra, _bitwise_flavor($name));
+                %extra = (%extra, _bitwise_flavor($name), _integer_op($name, $node_type));
                 # AN ANONYMOUS CONSTRUCTOR IS AN ALLOCATION, pinned where it
                 # runs: every name that holds it names the same aggregate, and
                 # a loop makes a new one each pass. Unpinned, each read built
@@ -17749,8 +17756,10 @@ class SoN::FromOptree 0.01 {
                     $in = $in->v1_inputs->[0] while $in->isa('SoN::IR::Node::Coerce') && $in->v1_inputs->[0];
                     ( $in->stamp ? $in->stamp->type : 'Unknown' ) =~ /\A(?:Object|BlessedRef|Unknown|Scalar)\z/
                 } grep { blessed($_) } @inputs;
-                my $ov = _overload_key_of($name);
+                my $ov = _overload_key_of($name =~ s/\Ai_//r);
                 $ov = undef unless defined $ov && @inputs == 2 && $maybe_object;
+                die "GAP: `use integer` arithmetic ($name) on what may be an object whose class overloads it is not yet lowered\n"
+                    if defined $ov && $name =~ /\Ai_/;
                 # (A STRING COMPARISON OR A REPETITION of what may be an object,
                 # where a class overloads by method name with no fallback: perl
                 # dies where no handler is found, the plain op would answer.)

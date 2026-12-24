@@ -8545,7 +8545,11 @@ class SoN::Deparse 0.01 {
                and defined(my $interp = $self->_interpolation($n->{id}))) {
             $text = $interp;
         }
-        elsif (my $sym = $BINOP{$op}) { $text = $self->_binop($sym, @in) }
+        elsif (my $sym = $BINOP{$op}) {
+            $text = ( $n->{fields} // {} )->{integer}
+                ? sprintf( 'do { use integer; %s %s %s }', $self->_plainly($in[0]), $sym, $self->_plainly($in[1]) )
+                : $self->_binop($sym, @in);
+        }
         elsif ($op eq 'TernaryExpr') {
             # cond ? then : else -- a VALUE select, distinct from the If
             # diamond, which is control. The producer builds this when both
@@ -9092,7 +9096,9 @@ class SoN::Deparse 0.01 {
         elsif ($op eq 'Negate') {
             die "GAP: a Negate with " . scalar(@in) . " inputs is not yet"
               . " rendered\n" unless @in == 1;
-            $text = sprintf('(-(%s))', $self->_expr($in[0]));
+            $text = ( $n->{fields} // {} )->{integer}
+                ? sprintf( 'do { use integer; -(%s) }', $self->_plainly($in[0]) )
+                : sprintf( '(-(%s))', $self->_expr($in[0]) );
         }
         elsif ($op eq 'FieldAccess') {
             # A FIELD IS NAMED IN ITS CLASS, and inside a method, an ADJUST or
@@ -9950,6 +9956,13 @@ class SoN::Deparse 0.01 {
     # stringified `(?^u:abc)` for the source's `(?^:abc)` (corpus 010, 191).
     sub _with_charset ($flags) {
         return $flags =~ /[lua]/ ? $flags : $flags . 'd';
+    }
+
+    # _plainly($id) -> an operand of an op spelled under `use integer`, itself
+    # out of its scope: the graph says which of the operand's ops are under it.
+    method _plainly ($id) {
+        my $text = $self->_expr($id);
+        return $text =~ /\A\$?\w+\z/ ? $text : "do { no integer; $text }";
     }
 
     method _binop ($perl_op, $l, $r) {

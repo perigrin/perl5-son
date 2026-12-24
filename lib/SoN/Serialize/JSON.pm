@@ -363,10 +363,13 @@ sub _extract_fields ($node, $id_remap) {
     # A block eval's Region names where the protected body began. Emitted only
     # when set, so every other Region's wire is unchanged.
     # A die names the block eval that lexically holds it; emitted only then.
+    # `use integer` arithmetic says so.
+    my @integer = $node->can('integer') && $node->integer ? ( integer => JSON::PP::true ) : ();
     if (( $op eq 'Divide' || $op eq 'Modulo' ) && defined $node->line) {
         return { ( defined $node->eval_id ? ( eval_id => $node->eval_id ) : () ),
-                 file => $node->file, line => $node->line };
+                 file => $node->file, line => $node->line, @integer };
     }
+    return {@integer} if @integer;
     if ($op eq 'Unwind') {
         my %f = (
             ( defined $node->eval_id ? ( eval_id => $node->eval_id ) : () ),

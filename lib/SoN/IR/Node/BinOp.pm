@@ -9,6 +9,10 @@ use SoN::IR::Value;
 class SoN::IR::Node::BinOp :isa(SoN::IR::Value) {
     field $left  :param :reader = undef;
     field $right :param :reader = undef;
+    # Under `use integer`: the operands are read as IVs, the result wraps.
+    field $integer :param :reader = undef;
+
+    method content_hash() { return $integer ? $self->SUPER::content_hash() . '|integer' : $self->SUPER::content_hash() }
 
     ADJUST {
         $left  //= $self->inputs()->[0];

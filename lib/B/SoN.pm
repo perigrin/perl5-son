@@ -2664,6 +2664,8 @@ sub _derived_type {
     # calls the wrong shape. result_for already draws the line: an op with a
     # fixed result answers with NO operands, and one whose result is a join
     # cannot. So the question is asked in the vocabulary of answers.
+    return 'Int' if $op =~ /\A(?:Add|Subtract|Multiply|Divide|Modulo)\z/ && $node->integer;    # (`use integer`)
+
     return undef if defined B::SoN::TypeLibrary::result_for($key);
 
     my @types = map { $_ && $_->stamp ? $_->stamp->type : undef } @inputs;

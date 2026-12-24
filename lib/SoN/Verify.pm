@@ -285,7 +285,7 @@ sub _may_fault ( $n, $by ) {
     $d = $by->{ $d->{inputs}[0] // '' } // return 1 while $d->{op} eq 'Coerce';
     return 1 unless $d->{op} eq 'Constant' && ( _fields($d)->{const_type} // '' ) =~ /\A(?:integer|number)\z/;
     my $v = _fields($d)->{value} // 0;
-    return ( $n->{op} eq 'Modulo' ? int($v) : $v ) == 0 ? 1 : 0;
+    return ( $n->{op} eq 'Modulo' || _fields($n)->{integer} ? int($v) : $v ) == 0 ? 1 : 0;
 }
 
 # The kinds that store whenever they run (the plan's 3.3: each a version).

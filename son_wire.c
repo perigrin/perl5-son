@@ -269,10 +269,12 @@ fields_of(pTHX_ son_node *n, HV *places)
     case K_Divide:
         always = FALSE;
         if (x[Divide_line]) { IF_SET("eval_id", Divide_eval_id); SITE(Divide); }
+        IF_TRUE("integer", BinOp_integer);
         break;
     case K_Modulo:
         always = FALSE;
         if (x[Modulo_line]) { IF_SET("eval_id", Modulo_eval_id); SITE(Modulo); }
+        IF_TRUE("integer", BinOp_integer);
         break;
     case K_Unwind:
         always = FALSE;
@@ -336,7 +338,7 @@ fields_of(pTHX_ son_node *n, HV *places)
         always = FALSE;
         if (IS_TRUE(x[Length_bytes])) PUT(h, "bytes", newSViv(1));
         break;
-    default: always = FALSE;
+    default: always = FALSE; if (son_is_integer(aTHX_ n)) PUT(h, "integer", J_TRUE);
     }
 #undef ALWAYS
 #undef IF_SET

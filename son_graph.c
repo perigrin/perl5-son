@@ -115,7 +115,7 @@ sv_is(pTHX_ SV *sv, const char *text)
 }
 
 static bool
-op_may_die(pTHX_ int kind, AV *in)
+op_may_die(pTHX_ int kind, AV *in, SV *integer)
 {
     son_node *n;
     if (!in) return FALSE;
@@ -123,7 +123,7 @@ op_may_die(pTHX_ int kind, AV *in)
         n = under_coerce(element(in, 1));
         return !(n && n->kind == K_Constant
             && (sv_is(aTHX_ n->x[Constant_const_type], "integer") || sv_is(aTHX_ n->x[Constant_const_type], "number"))
-            && n->x[Constant_value] && SvNV(n->x[Constant_value]) != 0);
+            && n->x[Constant_value] && (kind == K_Modulo || (integer && SvTRUE(integer)) ? fabs(SvNV(n->x[Constant_value])) >= 1 : SvNV(n->x[Constant_value]) != 0));
     }
     if (kind == K_Ref) {
         n = element(in, 0);
@@ -388,13 +388,13 @@ make_node(pTHX_ factory_t *f, SV *op, son_args *a)
     default_stamp(aTHX_ kind, a);
     in = list_of(son_arg(a, "inputs"));
     if (kind == K_Divide || kind == K_Modulo) {
-        if (op_may_die(aTHX_ kind, in)) {
+        if (op_may_die(aTHX_ kind, in, son_arg(a, "integer"))) {
             eval_of(aTHX_ a);
             site_of(aTHX_ a);
         }
     }
     else if (kind == K_Ref) {
-        if (op_may_die(aTHX_ kind, in)) {
+        if (op_may_die(aTHX_ kind, in, son_arg(a, "integer"))) {
             son_node *i = constant_index(in);
             if (AvFILLp(in) == 0 && given(aTHX_ a, "mem")
                 && !(i && sv_is(aTHX_ i->x[Constant_const_type], "integer") && is_digits(aTHX_ i->x[Constant_value], '+', FALSE)))
@@ -494,7 +494,7 @@ make(pTHX_ factory_t *f, SV *op, son_args *a)
     }
     if (kind == K_Divide || kind == K_Modulo || kind == K_Ref) {
         AV *in = list_of(son_arg(a, "inputs"));
-        dies = op_may_die(aTHX_ kind, in);
+        dies = op_may_die(aTHX_ kind, in, son_arg(a, "integer"));
         if (dies && kind == K_Ref) {
             son_node *i = constant_index(in);
             dies = i && is_digits(aTHX_ i->x[Constant_value], '-', TRUE);

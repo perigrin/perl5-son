@@ -10,7 +10,8 @@
 #define F_NONE(F, N)
 #define F_Node(F, N)       F(N, stamp, DEF, UNDEF) F(N, compat_class, DEF, UNDEF) F(N, representation, OWN, UNDEF) F(N, schedule_data, OWN, UNDEF)
 #define F_Access(F, N)     F(N, place, DEF, ZERO) F(N, vivify, DEF, ZERO)
-#define F_BinOp(F, N)      F(N, left, DEF, UNDEF) F(N, right, DEF, UNDEF)
+#define F_INTEGER(F, N)    F(N, integer, DEF, UNDEF)
+#define F_BinOp(F, N)      F(N, left, DEF, UNDEF) F(N, right, DEF, UNDEF) F_INTEGER(F, N)
 #define F_UnaryOp(F, N)    F(N, operand, DEF, UNDEF)
 #define F_Regex(F, N)      F(N, pattern, DEF, S("")) F(N, flags, DEF, S("")) F(N, code_bodies, DEF, UNDEF)
 #define F_SITE(F, N)       F(N, eval_id, DEF, UNDEF) F(N, file, DEF, UNDEF) F(N, line, DEF, UNDEF)
@@ -120,7 +121,7 @@
     C(Yada, BinOp, "...", F_NONE, DATA) \
     C(IsaOp, BinOp, "isa", F_NONE, DATA) \
     C(Not, UnaryOp, "!", F_NONE, DATA) \
-    C(Negate, UnaryOp, "-", F_NONE, DATA) \
+    C(Negate, UnaryOp, "-", F_INTEGER, DATA) \
     C(Complement, UnaryOp, "~", F_FLAVOR, DATA) \
     C(Defined, UnaryOp, "defined", F_NONE, DATA) \
     C(UnaryPlus, UnaryOp, "+", F_NONE, DATA) \
@@ -228,6 +229,7 @@ void son_nodes_boot(pTHX);
 son_id   *son_id_of(pTHX_ SV *name);
 const char *son_kind_name(son_kind k);
 bool      son_kind_isa(son_kind k, son_kind parent);
+bool      son_is_integer(pTHX_ const son_node *n);   /* arithmetic under `use integer` */
 int       son_kind_how(son_kind k);
 int       son_kind_of(pTHX_ SV *op);                  /* -1 for none */
 enum { DATA = 1, NUMBERED = 2, CFG = 4, MEM = 8 };

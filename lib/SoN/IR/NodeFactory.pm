@@ -213,14 +213,15 @@ $SoN::IR::NodeFactory::WHOLE_DEREF_DIES = 0;
 $SoN::IR::NodeFactory::ON_VALUE = undef;
 
 # _may_die($op, \@inputs) -- a division or modulus by what may be zero, or a
-# reference to an array element (one before the start dies).
-sub SoN::IR::NodeFactory::_may_die ($op, $in) {
+# reference to an array element (one before the start dies). A % and, under
+# `use integer`, a / divide by what the constant truncates to.
+sub SoN::IR::NodeFactory::_may_die ($op, $in, $integer = 0) {
     return 0 unless ref $in eq 'ARRAY';
     if ($op eq 'Divide' || $op eq 'Modulo') {
         my $d = $in->[1];
         $d = $d->inputs->[0] while blessed($d) && $d->isa('SoN::IR::Node::Coerce');
         return !( blessed($d) && $d->isa('SoN::IR::Node::Constant')
-            && ($d->const_type // '') =~ /\A(?:integer|number)\z/ && ($d->value // 0) != 0 );
+            && ($d->const_type // '') =~ /\A(?:integer|number)\z/ && ( $integer || $op eq 'Modulo' ? int( $d->value // 0 ) : $d->value // 0 ) != 0 );
     }
     if ($op eq 'Ref') {
         my $e = $in->[0];
@@ -386,7 +387,7 @@ class SoN::IR::NodeFactory {
         # A reference to an element counts only with an index before the start
         # (`\$a[-5]`): the walk makes alias references (`\$a[$i]` for a
         # foreach) it may not use, and those cannot die.
-        my $may_die = SoN::IR::NodeFactory::_may_die($op_name, $args{inputs})
+        my $may_die = SoN::IR::NodeFactory::_may_die($op_name, $args{inputs}, $args{integer})
             && ( $op_name ne 'Ref' || SoN::IR::NodeFactory::_negative_constant_index($args{inputs}) );
         my $node = $self->_make($op_name, %args);
         # Remembered as made, so a walk that never reaches it can refuse the
@@ -400,7 +401,7 @@ class SoN::IR::NodeFactory {
         %args = $self->_default_stamp($op_name, %args);
         # A DIVISION THAT MAY DIE names its eval and its site (Divide's).
         if (( $op_name eq 'Divide' || $op_name eq 'Modulo' )
-                && SoN::IR::NodeFactory::_may_die($op_name, $args{inputs})) {
+                && SoN::IR::NodeFactory::_may_die($op_name, $args{inputs}, $args{integer})) {
             $args{eval_id} //= $SoN::FromOptree::EVAL_ID
                 if $SoN::FromOptree::IN_EVAL_BODY && defined $SoN::FromOptree::EVAL_ID;
             @args{qw(file line)} = $SoN::IR::NodeFactory::SITE->@*
@@ -410,7 +411,7 @@ class SoN::IR::NodeFactory {
         # that may be before the start), taken where it stands, names its
         # site (Ref's).
         if ($op_name eq 'Ref' && ref $args{inputs} eq 'ARRAY' && $args{inputs}->@* == 1 && defined $args{mem}
-                && SoN::IR::NodeFactory::_may_die($op_name, $args{inputs})
+                && SoN::IR::NodeFactory::_may_die($op_name, $args{inputs}, $args{integer})
                 && !SoN::IR::NodeFactory::_index_not_before_start($args{inputs})) {
             @args{qw(file line)} = $SoN::IR::NodeFactory::SITE->@[0, 1]
                 if $SoN::IR::NodeFactory::SITE && !defined $args{line};
@@ -435,7 +436,7 @@ class SoN::IR::NodeFactory {
         # eval. One that names its site stands on the body's chain, where it
         # dies, and the eval catches it there.
         $$SoN::IR::NodeFactory::MAY_DIE = 1
-            if $SoN::IR::NodeFactory::MAY_DIE && SoN::IR::NodeFactory::_may_die($op_name, $args{inputs})
+            if $SoN::IR::NodeFactory::MAY_DIE && SoN::IR::NodeFactory::_may_die($op_name, $args{inputs}, $args{integer})
             && $op_name ne 'Divide' && $op_name ne 'Modulo'
             && !( $op_name eq 'Ref' && defined $args{line} );
 
