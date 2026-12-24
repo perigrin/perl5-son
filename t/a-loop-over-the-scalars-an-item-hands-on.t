@@ -94,4 +94,14 @@ use v5.42; my @a = (3, 1, 2); my @b = (9); my $f = sub { $_[0] .= "!" }; for my 
 EOP
 unlike producer_stderr(), qr/GAP:/, q{a sort and a reverse beside an array, stored through: built};
 
+# (an iterator kept in memory over arrays beside other items: never a copy of the item -- refused by name until the
+# arrays are known to be stored through it)
+for my $t (
+    [ 'stored through',       'for my $e (@a, @b) { my $r = \$e; $$r .= "!"; print $e }' ],
+    [ 'a nested s///',        'for my $e (@a, @b) { s/^/X/ for $e; print $e }' ],
+) {
+    graph_of(qq{use v5.42; my \@a = ("ab"); my \@b = ("cd"); $t->[1] print "\@a \@b\\n";\n});
+    like producer_stderr(), qr/GAP: a foreach, map or grep over .* an array beside other items/, "an iterator over two arrays, $t->[0]: refused, not wrong";
+}
+
 done_testing;

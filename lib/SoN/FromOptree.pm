@@ -7886,8 +7886,11 @@ class SoN::FromOptree 0.01 {
             }
             # (AN ARRAY BESIDE OTHER ITEMS under a `my` iterator: its scalars
             # are taken as perl pushed them, an AliasList, and read there. Where
-            # the body may remove one, perl dies at a freed item: refused still)
-            if ( @stale && $my_iter && !grep { !( $direct{$$_} && $_->name =~ /\A(?:pad|rv2)av\z/ ) } @stale
+            # the body may remove one, perl dies at a freed item: refused still.
+            # So is an iterator kept in memory -- referred to, or handed to a
+            # call: nothing marks the arrays as stored through it, and a later
+            # read of one is its value from before the loop)
+            if ( @stale && $my_iter && !( $ADDR_TAKEN && $ADDR_TAKEN->{$my_iter} ) && !grep { !( $direct{$$_} && $_->name =~ /\A(?:pad|rv2)av\z/ ) } @stale
                  and !grep { $_->{reshape} && !$_->{grows} } @eff ) {
                 my %is = map { $$_ => 1 } @stale;
                 $ALIAS_ITEMS{$$op}{$_} = 1 for grep { $is{ ${ _strip_null( $items[$_] ) } } } 0 .. $#items;
