@@ -5507,6 +5507,8 @@ class SoN::FromOptree 0.01 {
                         my $n = $names->ARRAYelt($i);
                         next unless ref($n) eq 'B::PADNAME' && ( $n->PV // '' ) eq $want;
                         my $p = eval { $n->PROTOCV };
+                        # (a sub imported lexically has no PROTOCV: it is in the slot)
+                        $p = eval { $out->PADLIST->ARRAYelt(1)->ARRAYelt($i) } unless ref($p) eq 'B::CV';
                         $proto = $p, last if ref($p) eq 'B::CV';
                     }
                     last if ref($proto) eq 'B::CV';
@@ -5520,6 +5522,16 @@ class SoN::FromOptree 0.01 {
             $inner = $proto if ref($proto) eq 'B::CV';
         }
         return ref($inner) eq 'B::CV' ? $inner : undef;
+    }
+
+    # _imported_sub_gv($cv, $op) -> the B::GV of the package sub a padcv op
+    # names, or undef for a lexical sub: builtin::export_lexically puts a
+    # package's own sub under a lexical name, and a call of it is Pkg::sub's.
+    sub _imported_sub_gv ($cv, $op) {
+        my $sub = _anoncode_cv( $cv, $op );
+        return undef if !$sub || $sub->CvFLAGS & ( B::CVf_LEXICAL() | B::CVf_ANON() );
+        my $gv = eval { $sub->GV };
+        return ref($gv) eq 'B::GV' && ref( $gv->STASH ) eq 'B::HV' ? $gv : undef;
     }
 
     # The lexicals an anon sub closes over, by name, or () for none.
@@ -12044,8 +12056,8 @@ class SoN::FromOptree 0.01 {
             return ($op->next, 'handled');
         }
 
-        if ($name eq 'gv') {
-            my $gv = _op_gv($cv, $op);
+        if ( $name eq 'gv' || $name eq 'padcv' && _imported_sub_gv( $cv, $op ) ) {
+            my $gv = $name eq 'gv' ? _op_gv( $cv, $op ) : _imported_sub_gv( $cv, $op );
             my $value = 'unknown';
             my $stash_name = '';
             if ($gv) {
@@ -31939,6 +31951,7 @@ class SoN::FromOptree 0.01 {
         while ($callee->name eq 'null' && $callee->can('first')) {
             $callee = $callee->first;            # peel ex-rv2cv
         }
+        return _imported_sub_gv( $cv, $callee ) if $callee->name eq 'padcv';
         return undef unless $callee->name eq 'gv';
         my $gv = _op_gv($cv, $callee);
         return ($gv && $gv->isa('B::GV')) ? $gv : undef;
