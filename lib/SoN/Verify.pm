@@ -610,6 +610,8 @@ sub _graph_v2 ( $name, $g, $res ) {
             return $alias_list{ $c->{id} } = ( @u && !grep { !__SUB__->(@$_) } @u ) ? 1 : 0;
         }
         return $i < ( $f->{targets} // 1 ) if $op eq 'Assign';
+        # (an AliasList is only ever a container, its own version the list's)
+        return 1 if $op eq 'AliasList';
         # (a control node's control predecessor -- an alias list made where it
         # stands, as one that makes an element exist is -- is no value use)
         return 1 if $op =~ /^(?:Loop|Region|Proj)$/ || $op eq 'If' && $i == 0;
@@ -760,7 +762,8 @@ sub _graph_v2 ( $name, $g, $res ) {
             my @c = grep { $_->[0]{op} !~ $CONTROL && !$memphi->( $_->[0] ) } ( $cons{$id} // [] )->@*;
             return $ok{$id} = @c && !grep {
                 my ( $c, $i ) = @$_;
-                !( $c->{op} eq 'Return' && $i == 0
+                # (a Return's list reading, or its scalar one)
+                !( $c->{op} eq 'Return' && $i <= 1
                    || ( $c->{op} eq 'Phi' && !_fields($c)->{memory} || $c->{op} =~ /\A(?:And|Or|DefinedOr|TernaryExpr)\z/ )
                       && __SUB__->( $c->{id}, $seen ) )
             } @c;

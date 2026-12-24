@@ -1239,7 +1239,13 @@ class SoN::FromOptree 0.01 {
             # as a select, and as a Phi it was a list no merge can hold.)
             return _op_reads_through_ref($op) && ( $op->flags & 3 ) == 2;   # OPf_WANT_SCALAR
         }
-        return !( $op->flags & B::OPf_MOD() );
+        return 1 unless $op->flags & B::OPf_MOD();
+        # (A call's argument, OPpLVAL_DEFER, READ where the call is an op of its own:
+        # `refaddr($_->{r})`. It makes the container. A call's own is the element,
+        # through an arm too: `g($c ? $n->{p} : ())`.)
+        return 0 unless $name =~ /\A[ah]elem\z/ && ( $op->private & B::OPpLVAL_DEFER() );
+        my $p = eval { $op->parent };
+        return $p && $$p && B::class($p) eq 'UNOP' && $p->name !~ /\A(?:null|entersub)\z/ ? 1 : 0;
     }
     # _op_reads_through_ref($op) -> true for an rv2av or rv2hv of what is not a glob
     # (`@$r`, `%{ $h->{k} }`) that READS: not marked for a write, or marked

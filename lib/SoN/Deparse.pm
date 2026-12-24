@@ -1569,8 +1569,10 @@ class SoN::Deparse 0.01 {
             # `return`, where perl ran it.
             if ($is_call && $want eq '') {
                 # A Region or Loop names it as a predecessor, not a value.
+                # NOR DOES A MERGE OF MEMORY read its value: it says what ran.
                 my @readers = grep {
                     ($_->{op} // '') !~ /\A(?:Region|Loop|Proj|If)\z/
+                    && !($_->{fields} // {})->{memory}
                     && grep { defined && $_ == $id } ($_->{inputs} // [])->@*
                 } $self->_nodes_in_order;
                 # SO IS ONE AN ARM ENDS ON, merged at a join the function's
@@ -1589,7 +1591,7 @@ class SoN::Deparse 0.01 {
                         && ($_->{control_in} // -1) == $r->{id}
                         && grep { defined && $_ == $p->{id} } ($_->{inputs} // [])->@*
                     } $self->_nodes_in_order;
-                    my @up = grep { grep { defined && $_ == $p->{id} } ($_->{inputs} // [])->@* }
+                    my @up = grep { !($_->{fields} // {})->{memory} && grep { defined && $_ == $p->{id} } ($_->{inputs} // [])->@* }
                         $self->_nodes_in_order;
                     return @up && !grep { !$exit_merge->($_, $r->{id}, { %$seen }) } @up;   # per path: a shared set made order matter
                 };
