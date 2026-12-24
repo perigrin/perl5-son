@@ -24,7 +24,6 @@ sub compile ($src) {
     close $o;
     return scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1);
 }
-my $gap = qr/GAP: an element handed to a sub as its \$_\[N\] where that sub localizes it/;
 use JSON::PP ();
 sub wire_of ($src) {
     my $f = "$dir/w" . ++$n . '.pl';
@@ -45,7 +44,10 @@ for my $src (
     ok( ( grep { $_->{op} eq 'EntryWrite' && ( $_->{fields} // {} )->{local} } @n ), "  a local is a new scalar (EntryWrite local)" );
     ok( ( grep { my $v = $_; $v->{op} eq 'EntryWrite' && ( $v->{fields} // {} )->{binds} } @n ), "  its restore binds the saved scalar back" );
 }
-like compile('our %h=(k=>1); sub f { local $h{k}=5; $_[0] } print f($h{k}), "\n";'), $gap, 'refused: an element localized under an alias';
+{
+    my $w = wire_of('our %h=(k=>1); sub f { local $h{k}=5; $_[0] } print f($h{k}), "\n";');
+    ok( ( grep { $_->{op} eq 'AliasList' } map { $_->{nodes}->@* } values $w->{methods}->%* ), 'an element localized under an alias: its scalar is taken before the call' );
+}
 
 # (no place, or no local of what it names: lowered as before)
 for my $src (

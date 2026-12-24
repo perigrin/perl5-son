@@ -30,6 +30,10 @@ sub check ( $src, $lowered = 0 ) {
     is run_perl($out), run_perl($src), "perl's answer: $src" or diag $out;
 }
 
+# (a choice of a `my` scalar is that scalar: the late store is seen)
+check( $_, 1 ) for
+    'my $x = 1; my $z = shift @ARGV; my @l = map { $_ // "u" } ($z // $x), do { $x = 9; "d" }; print join(",", @l), "\n";',
+    'my $x = 1; my $z; my @l = map { $_ // "u" } ($z ? $z : $x), do { $x = 9; "d" }; print join(",", @l), "\n";';
 check($_) for
     'my $x = 1; my $z; my @l = map { $_ // "u" } ($z // $x), do { $x = 9; "d" }; print join(",", @l), "\n";',
     'my $x = 1; my @l = map { $_ // "u" } do { $x }, do { $x = 9; "d" }; print join(",", @l), "\n";',

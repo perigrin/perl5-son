@@ -185,12 +185,14 @@ refuses(q{my @a=(0); for my $c (1,0) { my $x = $c ? (local $a[0] = 7) : 8; print
 
 # An lvalue ternary yields the element itself; a merged value is a copy.
 my $lvalue = qr/GAP: a ternary whose arm stores an element is an lvalue/;
-refuses(q{sub set { $_[0] = "w" } my @a=(0); my $z=8; for my $c (1,0) { set($c ? ($a[0]=7) : $z); print "@a $z\n" }},
-    $lvalue, 'a call argument');
+round_trips(q{sub set { $_[0] = "w" } my @a=(0); my $z=8; for my $c (1,0) { set($c ? ($a[0]=7) : $z); print "@a $z\n" }},
+    'a call argument: the sub writes the arm\'s scalar');
+round_trips(q{sub set { $_[0] = "w" } my @a=(0); my ($y, $z) = (3, 8); for my $c (1,0) { for my $d (1, 0) { set($c ? ($a[0]=7) : $d ? $y : $z); print "@a $y $z\n" } }},
+    'a call argument, a choice in an arm');
 refuses(q{my @a=(0); my $z=8; for my $c (1,0) { my $r = \($c ? ($a[0]=7) : $z); $$r = 9; print "@a $z\n" }},
     $lvalue, 'a reference to the ternary');
-refuses(q{sub set { $_[0] = "w" } my @a=(1,2); for my $c (1,0) { set($c ? $a[0] : $a[1]) } print "@a\n"},
-    $lvalue, 'a ternary of lexical array elements passed to a writing call');
+round_trips(q{sub set { $_[0] = "w" } my @a=(1,2); for my $c (1,0) { set($c ? $a[0] : $a[1]) } print "@a\n"},
+    'a ternary of lexical array elements passed to a writing call');
 
 # Refused as before.
 refuses(q{my @a=(0); for my $c (1,0) { my $x = eval { $c ? ($a[0]=7) : die "no\n" }; print defined $x ? $x : "u", " $a[0]\n" }},

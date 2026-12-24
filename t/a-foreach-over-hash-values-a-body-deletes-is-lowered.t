@@ -28,7 +28,7 @@ for my $src (
 }
 for my $c (
     [ q{my %x = (k => 1); for my $e (%x) { delete $x{k}; print $e // "u", "\n" }}, qr/GAP: a foreach, map or grep over a slice or a hash.s values, whose body may store/ ],
-    [ 'my %x = (k => 1); for my $e (@x{"k"}) { delete $x{k}; print $e // "u", "\n" }', qr/GAP: a foreach, map or grep over a hash's values/ ],
+    [ 'my %x = (k => 1); for my $e (@x{"k"}) { delete $x{k}; print $e // "u", "\n" }', qr/GAP: a foreach, map or grep over a slice or a hash's values, whose body may store/ ],
 ) {
     like wire_err( $c->[0] ), $c->[1], "refused by name: $c->[0]";
 }

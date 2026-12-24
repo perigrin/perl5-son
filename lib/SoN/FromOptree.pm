@@ -592,6 +592,7 @@ class SoN::FromOptree 0.01 {
     # the demotion for exactly the aliased key, for exactly the loop's extent,
     # leaves every other package scalar demoted as before.
     our @ALIAS_BOUND_KEYS;
+    our $TOPIC_BY_NAME;   # (in a foreach's body that aliases `$_` and reads it past a call)
 
     # A LOOP PHI IS THE SAME CLAIM ONE CONSTRUCT OVER. `_scout_mutated_targs`
     # detects a mutated STASH key as readily as a pad one and Phase 2 binds it
@@ -786,6 +787,7 @@ class SoN::FromOptree 0.01 {
     # (`s/(b)/$1/`): its placeholder, keyed by address, to the group number.
     # perl reads the magic $1 inside the substitution, after its own match.
     our %SUBST_OWN_CAPTURE;
+    our $IN_SUBST_BODY;   # (a s///g's replacement, a graph of its own, is being walked)
     # TWO FILE LEXICALS OF ONE NAME, BOTH SHARED WITH SUBS, are two variables
     # -- `{ my $c; sub a {...} } { my $c; sub b {...} }` -- and a LexicalAccess is
     # spelled by its name, so both were `$c` on the wire and in the emission
@@ -1748,7 +1750,7 @@ class SoN::FromOptree 0.01 {
         my @it = _alias_list_item_ops($op);
         return 0 unless @it == 1;
         my $n = _strip_null( $it[0] )->name;
-        return $n =~ /\A(?:reverse|sort|[ah]slice)\z/ || $n eq 'values' && $op->name ne 'enteriter' ? _hands_on_scalars( $cv, $it[0] ) : 0;
+        return $n =~ /\A(?:reverse|sort|split|[ah]slice)\z/ || $n eq 'values' && $op->name ne 'enteriter' ? _hands_on_scalars( $cv, $it[0] ) : 0;
     }
     # _walks_taken_places($cv, $op) -> true when a foreach's ($op) one item is
     # a grep collecting its elements' places, or a ?: of one and an array
@@ -1766,7 +1768,8 @@ class SoN::FromOptree 0.01 {
         $o = _strip_null($o);
         my $n = $o->name;
         return 1 if B::SoN::EffectTable::pushes_new_value($o) || $n =~ /\A(?:pad|rv2)av\z/ && ( $o->flags & 3 ) != 2
-            || $n =~ /\A[ah]slice\z/;    # (its elements)
+            || $n =~ /\A[ah]slice\z/     # (its elements)
+            || $n eq 'entersub' && !_call_may_return_alias( $cv, $o );    # (copies no other holds)
         my @k = grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && $_->flags & B::OPf_SPECIAL ) } _operand_kids_of_list($o);
         return @k && _strip_null( $k[0] )->name =~ /hv\z/ ? 1 : 0 if $n eq 'values';
         if ( $n =~ /\A(?:reverse|sort)\z/ ) {
@@ -2091,6 +2094,7 @@ class SoN::FromOptree 0.01 {
     }
     sub _translate_subst_body ($entry) {
         my ($cv, $start, $stop, $pattern, $flags) = $entry->@*;
+        local $IN_SUBST_BODY = 1;
         my $graph = _translate_from($cv, $start,
             stop => $stop, subst_match => [ $pattern, $flags ]);
         _refuse_outer_reach($graph, $cv, $start, $stop, 'a s///ge replacement');
@@ -2432,7 +2436,18 @@ class SoN::FromOptree 0.01 {
 
         # (every op a rule below asks about)
         for my $op ( _ops_named( $root, qw(anoncode entereval srefgen rv2sv refgen entersub enteriter mapstart grepstart
-                poptry leavetry match qr subst pos substr trans) ) ) {
+                poptry leavetry match qr subst pos substr trans dor or and cond_expr) ) ) {
+
+            # A LIST ITEM THAT IS A CHOICE of a `my` scalar (`($z // $x), do {
+            # $x = 9; "d" }`) is that scalar: stored by a later item, it lives
+            # in memory, so the item can be held (_hold_item).
+            if ( $op->name =~ /\A(?:dor|or|and|cond_expr)\z/ ) {
+                my ( $list, @later ) = _later_in_list($op) or next;
+                my %stored = map { $_->targ => 1 } grep { $_->targ && ( $_->name eq 'padsv' ? $_->flags & B::OPf_MOD : $_->name eq 'padsv_store' || _stores_its_targ($_) ) }
+                    map { _subtree_ops($_) } @later;
+                $taken{ $_->targ } = 1 for grep { $_->name eq 'padsv' && $stored{ $_->targ } } %stored ? _handed_on_leaves($op) : ();
+                next;
+            }
 
             # A CAPTURE ALIASES ITS SLOT EXACTLY AS `\\$x` DOES. Measured:
             #
@@ -5729,14 +5744,16 @@ class SoN::FromOptree 0.01 {
         # item's) for one value (audit 8, R10: `return (0, reverse @x)` gave
         # reverse's joined string). One this does not make is refused.
         state %FACE = ( reverse => 'Str', keys => 'Int', values => 'Int', localtime => 'Scalar',
-                        gmtime => 'Scalar', caller => 'Scalar' );
+                        gmtime => 'Scalar', caller => 'Scalar', sort => 'Undef' );
         my $face = sub ($v, $want) {
             return $v unless blessed($v) && $v->operation eq 'Call' && ( $v->dispatch_kind // '' ) eq 'builtin'
                 && !defined $v->want && B::SoN::TypeLibrary::list_in_list( $v->name )
                 && ( !$v->stamp || $v->stamp->type eq 'Unknown' );   # (one in a stated context is stamped)
             die "GAP: a list builtin (" . $v->name . ") among a returned list's items, in its caller's context, is not yet lowered\n"
-                unless $FACE{ $v->name };
+                unless $FACE{ $v->name } && !defined $v->sort_cmp_body;   # (a comparator's own body runs for the list only)
+            return _undef_constant($factory) if $v->name eq 'sort' && $want eq 'scalar';   # (what perl's pp_sort pushes there)
             return $factory->make('Call', inputs => [ $v->inputs->@* ], dispatch_kind => 'builtin', name => $v->name,
+                ( $v->name eq 'sort' ? ( sort_cmp => $v->sort_cmp, sort_order => $v->sort_order ) : () ),
                 want => $want, stamp => SoN::IR::Stamp->new( type => $want eq 'list' ? 'List' : $FACE{ $v->name } ),
                 ( $v->mem_operand ? ( mem => $v->mem_in ) : () ));
         };
@@ -7283,11 +7300,13 @@ class SoN::FromOptree 0.01 {
         # (t/from-optree-while-one.t, t/deparse-infinite-loop-with-last.t,
         # t/from-optree-loop-gaps.t) -- the six probes I measured all
         # had a real condition or none, and never the FOLDED case.
+        # (`for (;; $i++)` and `while (1) {} continue {}` have it too, after
+        # the continue, whose first op nextop is: _goes_round)
         my $rd    = $op->can('redoop') ? $op->redoop : undef;
         my $entry = $op->next;
         if (ref $rd && $$rd && ref $entry && $$entry
                 && $$entry == $$rd
-                && !(ref $nx && $$nx && $nx->name eq 'unstack')) {
+                && !_goes_round($op)) {
             # A CONTINUE WITH NO LOOP-EXIT IS STRAIGHT-LINE CODE. The
             # block runs once, falls into the continue, and leaves --
             # measured, the answer matches the same statements written
@@ -7332,6 +7351,15 @@ class SoN::FromOptree 0.01 {
         return $op->can('lastop') ? $op->lastop : $op->next;
     }
 
+    # _goes_round($enterloop) -> its body ends in an `unstack`, perl's back edge:
+    # a loop with no condition, and no block.
+    sub _goes_round ($op) {
+        my $body = $op->sibling;
+        return 0 unless ref $body && $$body && ( $body->flags & B::OPf_KIDS() );
+        for ( my $k = $body->first; ref $k && $$k; $k = $k->sibling ) { return 1 if $k->name eq 'unstack' }
+        return 0;
+    }
+
     # A BARE BLOCK INSIDE A LOOP BODY CANNOT HOLD next/last/redo: those target
     # the BLOCK, and the loop-body walk binds them to the ENCLOSING loop --
     # `for (1..3) { { $s+=$_; last if $_==2; $s+=100 } }` would leave the
@@ -7351,6 +7379,19 @@ class SoN::FromOptree 0.01 {
         return undef unless ref $nx && $$nx;
         return undef if $nx->name eq 'unstack';
         return $nx;
+    }
+
+    # _foreach_label($enteriter) -> its label: its own statement's. (The last
+    # statement walked may be one of its list's: `T: for (grep { ...; } @l)`.)
+    sub _foreach_label ($enteriter) {
+        for ( my $o = $enteriter->parent; $o && $$o; $o = eval { $o->parent } ) {
+            my $up = eval { $o->parent };
+            last unless $up && $$up;
+            my $cop;
+            for ( my $k = $up->first; ref $k && $$k && $$k != $$o; $k = $k->sibling ) { $cop = $k if $k->isa('B::COP') }
+            return $cop->label if $cop;
+        }
+        return $STMT_LABEL;
     }
 
     # _runs_into_continue($op) -- true when $op, past any ex-ops (`null`,
@@ -7640,7 +7681,7 @@ class SoN::FromOptree 0.01 {
              && _body_may_delete( $cv, map { _subtree_ops($_) } @body ) ) {
             die "GAP: a foreach, map or grep over a hash's values whose body may delete an entry is not yet lowered -- perl's"
               . " alias keeps the deleted value, the wire's is the entry\n"
-                unless _listed_as_aliases( $cv, $op ) && !grep { _strip_null($_)->name =~ /slice\z/ } @items;
+                unless _listed_as_aliases( $cv, $op );
             $SNAP_LIST{$$op} = 1;   # (`values`: its scalars, whatever becomes of their entries)
         }
         # (a variable, an element or an assignment item is aliased as its
@@ -7707,8 +7748,8 @@ class SoN::FromOptree 0.01 {
             and !_walks_taken_places( $cv, $op )
             and grep { my $p = _strip_null($_); ( $p->name eq 'grepwhile' || $p->name eq 'cond_expr' && _foreach_walking_cond($p)
                        || $p->name =~ /\A(?:reverse|sort)\z/ && grep { $_->name eq 'grepwhile' } _subtree_ops($p) ) && !( @items > 1 && $taken->($_) ) } @items;
-        # (a slice's elements, stored through the alias)
-        $SNAP_LIST{$$op} = 1 if _listed_as_aliases( $cv, $op ) && _strip_null( $items[0] )->name =~ /slice\z/
+        # (a slice's elements, or a split's new values, stored through the alias)
+        $SNAP_LIST{$$op} = 1 if _listed_as_aliases( $cv, $op ) && _strip_null( $items[0] )->name =~ /(?:slice|split)\z/
             && _its_alias_is_stored( $cv, $op );
         # (A SORT'S OR REVERSE'S LIST whose alias the body stores: the scalars
         # it hands on, an AliasList; one beside other items is not yet)
@@ -7823,6 +7864,15 @@ class SoN::FromOptree 0.01 {
                 @stale = () if $ADDR_TAKEN && !grep { !$ADDR_TAKEN->{$_} } ( $my_iter || () ), @pad,
                     ( grep { $_->name eq 'values' } @stale ) ? "values-alias:$$op" : ();
             }
+            # (AN ARRAY BESIDE OTHER ITEMS under a `my` iterator: its scalars
+            # are taken as perl pushed them, an AliasList, and read there. Where
+            # the body may remove one, perl dies at a freed item: refused still)
+            if ( @stale && $my_iter && !grep { !( $direct{$$_} && $_->name =~ /\A(?:pad|rv2)av\z/ ) } @stale
+                 and !grep { $_->{reshape} && !$_->{grows} } @eff ) {
+                my %is = map { $$_ => 1 } @stale;
+                $ALIAS_ITEMS{$$op}{$_} = 1 for grep { $is{ ${ _strip_null( $items[$_] ) } } } 0 .. $#items;
+                @stale = ();
+            }
             die "GAP: a foreach, map or grep over a variable, a hash element or an array beside other items, which its"
               . " body may store by name, is not yet lowered -- perl's alias reads it as it then is, the walk binds its value\n"
                 if @stale;
@@ -7898,6 +7948,8 @@ class SoN::FromOptree 0.01 {
             next if _nothing_else( $cv, $p );
             # (a list slice of new values only: temporaries nothing else names)
             next if $p->name eq 'lslice' && _hands_on_only_new_values( $p->last );
+            # (a list of constants in its own parens, `qw(...)`, beside others)
+            next if $p->name eq 'null' && !grep { _strip_null($_)->name !~ /\A(?:const|pushmark|null)\z/ } _operand_kids_of_list($p);
             die "GAP: a foreach, map or grep over an item that hands on SVs the walk has no place for (" . $p->name . "),"
               . " whose body may store, is not yet lowered\n";
         }
@@ -8115,7 +8167,8 @@ class SoN::FromOptree 0.01 {
         # reaches the new value, where perl's keeps the saved one (z/qb05).
         die "GAP: an element handed to a sub as its \$_[N] where that sub localizes it is not yet lowered -- "
           . "perl's alias keeps the saved element, and chalk's element alias is the aggregate and key\n"
-            if SoN::FromOptree::ModSets::arg_localized_by_call($cv, $op, 1, 1);
+            if grep( { $_->name =~ /\A(?:aelem|helem|multideref|aelemfast(?:_lex)?)\z/ && !$HELD_ITEM{$$_} } map { _strip_null($_) } _entersub_args_and_invocant($op) )
+            && SoN::FromOptree::ModSets::arg_localized_by_call($cv, $op, 1, 1);
         # (NOR `$_`, whose `local` keeps the value save and restore: the
         # caller's $_[N] would see the callee's value -- z/qb14)
         # Where that sub neither stores through @_ nor stores `$_` by name
@@ -9827,7 +9880,7 @@ class SoN::FromOptree 0.01 {
             && ( my $loop = _aliasing_loop_of($op) ) ) {
             if ( grep { $$_ == $$op } _alias_slices_made( $cv, $loop, $sim ) ) {
                 my $inputs = $sim->pop_to_mark;
-                my $node = $factory->make('Slice', inputs => $inputs, vivify => 1,
+                my $node = $factory->make_unique('Slice', inputs => $inputs, vivify => 1,
                     kind  => ($name eq 'hslice' ? 'hash' : 'array'),
                     stamp => _result_stamp('Slice', $inputs));
                 _place($sim, $node);
@@ -12032,7 +12085,8 @@ class SoN::FromOptree 0.01 {
                 # after that substitution's own match: a placeholder the
                 # subst handler builds over its match half.
                 my $nx = $op->next;
-                if ($nx && $$nx && $nx->name eq 'subst'
+                # (NOT IN ITS BODY under /g, called for each match)
+                if ($nx && $$nx && $nx->name eq 'subst' && !$IN_SUBST_BODY
                         && !(ref($nx->pmreplroot) && ${ $nx->pmreplroot })) {
                     my $ph = $factory->make_unique('Constant',
                         value => undef, const_type => 'undef',
@@ -12291,14 +12345,18 @@ class SoN::FromOptree 0.01 {
                 # key to its element Subscript in THIS graph, so the binding is
                 # the alias perl refers to, not a value some other sub may have
                 # replaced.
-                my $aliased = grep { $_ eq $key } @ALIAS_BOUND_KEYS;
+                # (NOT THE TOPIC READ PAST A CALL: the callee may have moved the
+                # list, or stored `$_`. The global is this pass's element,
+                # LocalAlias, so it is read by its name, here)
+                my $by_name = $TOPIC_BY_NAME && $key eq '$main::_' && !$is_lvalue;
+                my $aliased = !$by_name && grep { $_ eq $key } @ALIAS_BOUND_KEYS;
                 # A LOOP-CARRIED KEY OUTRANKS THE DEMOTION for the same reason
                 # an alias does: this loop bound it, in this graph, and the Phi
                 # is what the iteration carries. See @LOOP_PHI_KEYS.
                 my $carried = grep { $_ eq $key } @LOOP_PHI_KEYS;
                 # `$@` NEVER FORWARDS: every eval rewrites it without a store
                 # the graph can see, so no earlier read or binding is current.
-                my $forwardable = ( $aliased || $carried
+                my $forwardable = !$by_name && ( $aliased || $carried
                     || !_scalar_written($key) ) && $gv_name ne '@';
                 # A CALL ARGUMENT IS OPf_MOD AND A READ. Perl passes arguments
                 # by alias, so it marks them as potential lvalues -- the padsv
@@ -12396,7 +12454,7 @@ class SoN::FromOptree 0.01 {
                     # through memory, and both are CLEAN again with the stamp
                     # carried across. The stamp is the binding's, not a guess:
                     # an unbound name still yields the class default.
-                    my $read_stamp = $existing && $existing->can('stamp')
+                    my $read_stamp = $by_name ? SoN::IR::Stamp->new(type => 'Scalar') : $existing && $existing->can('stamp')
                         ? $existing->stamp : undef;
 
                     # `$@` IS WRITTEN BY EVERY eval, with no store in the graph
@@ -12414,8 +12472,11 @@ class SoN::FromOptree 0.01 {
                     # (`$@ =~ /.../ ? "ok" : "not ok '$@'"`) refused with "a
                     # control node with 2 successors". An arm's read keeps the
                     # earlier behaviour: spelled at its use.
+                    # (SO IS THE TOPIC READ BY NAME: a callee may store it.
+                    # As _iter_alias_read's: not a call's argument, nor in an arm)
                     my $errsv_read = !$is_lvalue && $gv_name eq '@'
-                        && ( $ctx->{mode} // '' ) eq 'main';
+                        && ( $ctx->{mode} // '' ) eq 'main'
+                        || $by_name && !_is_call_argument($op) && !_under_a_branch($op);
                     # AN ITEM OF AN ALIAS LIST -- the list a foreach, map or
                     # grep walks -- is the variable itself, and names the
                     # memory version the list is made at: the per-pass read
@@ -12607,7 +12668,7 @@ class SoN::FromOptree 0.01 {
                 # hash-consed to one node feeding both a `shift @_` and this
                 # match.
                 my $key = '$main::_';
-                $target = $sim->lookup($key);
+                $target = $TOPIC_BY_NAME ? undef : $sim->lookup($key);
                 # UNBOUND, it is the caller's (or a loop's) $_, read here at
                 # this memory version as any package scalar is -- not the
                 # bare name, which is the place (V6, `package`).
@@ -15094,6 +15155,10 @@ class SoN::FromOptree 0.01 {
                 my $arr = $factory->make('ArrayLiteral',
                     inputs => _alias_list_items($bounds, $factory, [ _alias_list_item_ops($op) ], $cv, $ctx),
                     stamp  => SoN::IR::Stamp->new(type => 'Array'));
+                # (A CALL THAT MAY KEEP OR HAND BACK A REFERENCE TO THE ITERATOR:
+                # the loop walks the items' own scalars, not a copy of each)
+                $arr = _alias_list_here( $factory, $arr, $sim )
+                    if $iter_key =~ /\A\d+\z/ && _iterator_call_values( $cv, $op->parent, $iter_key );
                 _translate_foreach_array($cv, $op, $sim, $factory, $opmap,
                     $ctx->{visited}, $arr, $iter_key);
                 return (($op->can('lastop') ? $op->lastop : $op->next),
@@ -15750,6 +15815,9 @@ class SoN::FromOptree 0.01 {
                 my $yields = sub ($o) {
                     $o = _strip_null($o);
                     return 1 if $o->name =~ /\A(?:grepwhile|mapwhile|sort|aslice)\z/;
+                    # (the array a call's value names, be it this one: perl copies
+                    # its elements before it clears the target)
+                    return 1 if $o->name eq 'rv2av' && ( $o->flags & B::OPf_KIDS() ) && _strip_null( $o->first )->name eq 'entersub';
                     my @k = $o->name eq 'reverse' ? grep { $_->name ne 'pushmark' } _operand_kids_of_list($o) : ();
                     return @k && !grep { !__SUB__->($_) } @k;
                 };
@@ -18736,8 +18804,7 @@ class SoN::FromOptree 0.01 {
                 if $name =~ /\A(?:entereval|dofile|require|tie|untie)\z/
                 || ($name eq 'entersub'
                     && !($private && ($enteriter->targ || $topic_aliased))
-                    && !($topic_aliased && defined $cv
-                         && !_topic_read_after_a_call($cv, $enteriter)));
+                    && !$topic_aliased);
             return 'a shift, pop, unshift or splice'
                 if $name =~ /\A(?:shift|pop|unshift|splice)\z/ && $reaches->($op);
             if ($name eq 'push') {
@@ -20350,7 +20417,7 @@ class SoN::FromOptree 0.01 {
     sub _translate_foreach_range ($cv, $enteriter, $sim, $factory, $opmap, $visited, $low, $high, $iter_key = undef) {
         # nexts from creation: the walk records this loop's own `next` edges,
         # merged at the latch.
-        my $frame = { label => $STMT_LABEL, nexts => [], entry_match => $sim->last_match, loop_root => $enteriter->parent };
+        my $frame = { label => _foreach_label($enteriter), nexts => [], entry_match => $sim->last_match, loop_root => $enteriter->parent };
         local @LOOP_STACK = (@LOOP_STACK, $frame);
         # A RANGE OF STRINGS STEPS BY THE MAGIC INCREMENT ("a".."c", "aa".."ad"),
         # which the count below does not: it coerces each bound to a number
@@ -20857,7 +20924,6 @@ class SoN::FromOptree 0.01 {
             my @k; for (my $k = $t->first; $k && $$k; $k = $k->sibling) { push @k, $k }
             my $container = $n eq 'aelemfast_lex' ? $t : $slice ? $k[-1] : $k[0];
             next unless $n eq 'aelemfast_lex' || $named->($container);
-            next if $stores;
             next if _element_is_there($cv, $t, $sim);
             push @made, $t;
         }
@@ -21324,7 +21390,7 @@ class SoN::FromOptree 0.01 {
     sub _translate_foreach_array ($cv, $enteriter, $sim, $factory, $opmap, $visited, $array, $iter_key = undef, $body_start = undef, $collect = undef, $collect_op = undef) {
         # A map or grep is not a loop `next`/`last` can name, whatever label
         # its statement carries.
-        my $frame = { label => ($collect ? undef : $STMT_LABEL), nexts => [], entry_match => $sim->last_match, loop_root => $enteriter->parent };
+        my $frame = { label => ($collect ? undef : _foreach_label($enteriter)), nexts => [], entry_match => $sim->last_match, loop_root => $enteriter->parent };
         local @LOOP_STACK = (@LOOP_STACK, $frame);
         my $x_targ = $iter_key // $enteriter->targ;
 
@@ -21638,10 +21704,11 @@ class SoN::FromOptree 0.01 {
             $acc_phi = _make_loop_phi($factory, $loop_node, $empty);
         }
 
-        # (the iterator reads its element: stamped from a literal's, Scalar
-        # through the reference perl's alias is taken by)
+        # (the iterator reads its element: stamped from a literal's. Through
+        # the reference perl's alias is taken by it is a Scalar, but not each
+        # read goes through that)
         my %phis = _braun_phis($cv, $factory, $sim, $loop_node, $body_start, $pre_scope,
-            [ $x_targ, $alias_ref || _is_narrowed($elem_stamp) ? 'S' : 'E' ], $x_targ)->%*;
+            [ $x_targ, _is_narrowed($elem_stamp) ? 'S' : 'E' ], $x_targ)->%*;
 
         # Continuation: loop while i < len, authored as NumGt(len, i_phi), at
         # the header's memory Phi (Braun's `#mem`: forwarded at sealing where
@@ -21783,6 +21850,8 @@ class SoN::FromOptree 0.01 {
         # restores the OUTER loop's alias when the inner one ends rather than
         # clearing it outright.
         local @ALIAS_BOUND_KEYS = (@ALIAS_BOUND_KEYS, $x_targ);
+        # (a nested loop over `$_` says its own; one over another variable leaves it)
+        local $TOPIC_BY_NAME = $x_targ eq '$main::_' ? $topic_alias && _topic_read_after_a_call( $cv, $enteriter ) : $TOPIC_BY_NAME;
 
         # A DEMOTED ITERATOR IS STORED EACH PASS -- the range form's rule: the
         # body reads it through its slot, so the element goes there first.
@@ -23674,7 +23743,11 @@ class SoN::FromOptree 0.01 {
     # (`while (1)`, `for (;;)`) has a chain that cycles in its body and never
     # reaches the op after it, so the arm holding one found no join, and what
     # follows the if was walked as that arm's alone.
+    # NOT ROUND THE LOOP THEY STAND IN: past the end of a `while (1)`'s body
+    # the chain comes back to the branch itself, and one arm's start was taken
+    # for the join.
     sub _find_join_addr ($a_start, $b_start) {
+        my $round = sub ($op) { $op->name eq 'unstack' && !( $op->flags & B::OPf_SPECIAL() ) };
         my $step = sub ($op) {
             $op = $op->lastop if $op->name =~ /\Aenter(?:loop|iter)\z/ && $op->can('lastop') && ${ $op->lastop };
             return $op->next;
@@ -23682,11 +23755,13 @@ class SoN::FromOptree 0.01 {
         my %a_seen;
         for (my $op = $a_start; $$op && !$a_seen{$$op}; $op = $step->($op)) {
             $a_seen{$$op} = 1;
+            last if $round->($op);
         }
         my %b_seen;
         for (my $op = $b_start; $$op && !$b_seen{$$op}; $op = $step->($op)) {
             return $$op if $a_seen{$$op};
             $b_seen{$$op} = 1;
+            last if $round->($op);
         }
         return 0;
     }
@@ -26147,17 +26222,18 @@ class SoN::FromOptree 0.01 {
         # unmerged residual would silently read undef.)
         # A CLASS FIELD STORE keeps its own rule (below): its arm residual is
         # unstamped, and a consumer cannot take an unstamped value Phi.
-        my $alloc_only = $mem_branch
+        # AN ARM THAT LEAVES THE LOOP -- `if (C) { ... } else { ...; next }` --
+        # needs the branch built, so the leaving arm has its own Proj; of
+        # `my $x = C ? next : V` the value is the staying arm's.
+        my $loop_branch = $loop && ( _arm_has_loop_control($op->other, $join_addr)
+                                  || _arm_has_loop_control($op->next, $join_addr) );
+        my $alloc_only = ( $mem_branch || $loop_branch && ( $op->flags & 3 ) >= 2 )
             && !_arm_has_field_store($cv, $op->other, $op->next, $join_addr, 1)
             && !_arm_has_field_store($cv, $op->next, $op->other, $join_addr, 1)
             && !_arm_has_die($op->other, $op->next, $join_addr)
             && !_arm_has_die($op->next, $op->other, $join_addr)
             && !_arm_has_return($op->other, $op->next, $join_addr)
             && !_arm_has_return($op->next, $op->other, $join_addr);
-        # AN ARM THAT LEAVES THE LOOP -- `if (C) { ... } else { ...; next }` --
-        # needs the branch built, so the leaving arm has its own Proj.
-        my $loop_branch = $loop && ( _arm_has_loop_control($op->other, $join_addr)
-                                  || _arm_has_loop_control($op->next, $join_addr) );
         if ($mem_branch || $loop_branch) {
             # A value-context ternary whose arms store an ELEMENT
             # (`my $x = $c ? ($a[0]=7) : ($a[0]=8)`) would need the pushed
@@ -26175,8 +26251,6 @@ class SoN::FromOptree 0.01 {
             # 019f5368 review). The discarded form (WANT=0) is unaffected.
             my $want    = $op->flags & 3;   # OPf_WANT: 0=void/context 1=void 2=scalar 3=list
             my $is_void = $want == 1 || $want == 0;
-            die "GAP: a value-context ternary whose arm leaves the loop is not"
-              . " yet lowered\n" if $loop_branch && !$is_void;
             # A die arm aborts -- it produces no value and does not rejoin. When
             # the if/else IS the consumed expression (WANT==0 last-statement or
             # scalar), its value is the LIVE (non-die) arm's value alone; a die
@@ -26198,7 +26272,8 @@ class SoN::FromOptree 0.01 {
             # (A PLACE-SELECT: one a foreach, map or grep aliases yields the
             # arm taken's places -- _alias_list_items -- read when the loop
             # runs; each arm's own store, its element made, is on its Proj.)
-            my $place_select = $elem_branch && ( $op->flags & B::OPf_MOD() ) && _aliasing_loop_of($op) ? 1 : 0;
+            # (SO DOES A CALL'S ARGUMENT, `f( $c ? $h->{a}{b} : () )`, whose arm makes $h->{a})
+            my $place_select = $elem_branch && ( $op->flags & B::OPf_MOD() ) && ( _aliasing_loop_of($op) || _is_call_argument($op) ) ? 1 : 0;
             die "GAP: a ternary whose arm stores an element is an lvalue (a"
               . " call argument, a reference or a foreach list); the alias is"
               . " not yet lowered\n"
@@ -26370,6 +26445,14 @@ class SoN::FromOptree 0.01 {
                 # counts its elements, where an unstamped Phi counts as one.
                 $merged->set_stamp(SoN::IR::Stamp->new(type => 'List'))
                     if $list_arms || $place_select;   # (a place-select is read as a list: a scalar arm one item)
+                # (a call's argument: the arms' scalars, whatever an arm stored before the call)
+                if ( $place_select && ( my $up = $op->parent )->$* ) {
+                    $up = $up->parent while $up->name eq 'null';
+                    my $places = $up->name eq 'entersub' ? _held_scalar( $merged, $factory, $true_sim->memory, {}, 'deferred' ) : undef;
+                    my $list = SoN::IR::Stamp->new(type => 'List');
+                    $merged = $factory->make( 'AliasList', inputs => [ $factory->make( 'ArrayLiteral', inputs => [$places], stamp => $list ) ], mem => $true_sim->memory, stamp => $list )
+                        if $places;
+                }
                 $sim->push_node($merged);
                 $sim->set_control($true_sim->control);
                 $sim->set_memory($true_sim->memory);
@@ -27446,16 +27529,20 @@ class SoN::FromOptree 0.01 {
             # arm refused it ("a loop control (`next`) inside a branch arm"),
             # and a second `next if` IS in an arm -- the first one's rest.
             # Corpus 007. The rest stops at the latch (see $CONTINUE_START).
-            if ($in_loop && $name eq 'and' && $sim->stack_depth > 0
+            # (`next LABEL unless C`, an `or`, leaves by the If's other way: a
+            # plain `next unless` is the modifier's, below)
+            if ($in_loop && $name =~ /\A(?:and|or)\z/ && $sim->stack_depth > 0
                 && $op->can('other') && ${$op->other}
-                && (_guarded_loop_control($op->other) // '') eq 'next') {
+                && (_guarded_loop_control($op->other) // '') eq 'next'
+                && ( $name eq 'and' || ( $op->flags & 3 ) < 2 && _loop_control_frame( _guarded_loop_control_op($op->other) ) )) {
                 my $cond = $sim->pop_node;
                 my $if_node = $factory->make_cfg('If',
                     inputs => [$sim->control, $cond]);
+                my $by = $name eq 'and' ? 0 : 1;
                 my $taken = $factory->make_cfg('Proj',
-                    inputs => [$if_node], index => 0);
+                    inputs => [$if_node], index => $by);
                 my $rest  = $factory->make_cfg('Proj',
-                    inputs => [$if_node], index => 1);
+                    inputs => [$if_node], index => 1 - $by);
                 # A `next LABEL` NAMING AN OUTER LOOP leaves this one: the taken
                 # Proj is an edge to that loop's latch, and this walk goes on
                 # along the rest.
@@ -28222,7 +28309,8 @@ class SoN::FromOptree 0.01 {
         return undef if $op->targ || !( $op->flags & B::OPf_STACKED() );
         my $k = $op->first;
         $k = $k->first if $k->name eq 'null' && ( $k->flags & B::OPf_KIDS() );
-        return undef unless $k->name eq 'substr';
+        # (`substr(...) =~ s///r` stores nothing: the part read is a value)
+        return undef unless $k->name eq 'substr' && !( $op->pmflags & PMf_NONDESTRUCT );
         my $s = $k->first;
         $s = $s->sibling while $s->name =~ /\A(?:pushmark|null)\z/ && !( $s->flags & B::OPf_KIDS() );
         die "GAP: s/// into a substr of other than a `my` scalar, or without a length, is not yet lowered\n"
@@ -29258,8 +29346,6 @@ class SoN::FromOptree 0.01 {
         return ($node->value // '', undef)
             if !defined $n && $node->isa('SoN::IR::Node::Constant');
         return ('', $node) unless defined $n;
-        die "GAP: a lone capture replacement under /g is not yet lowered\n"
-            if $op->pmflags & B::PMf_GLOBAL();
         my $match_half = $factory->make('RegexMatch',
             inputs  => [$target],
             pattern => $pattern,
@@ -29287,7 +29373,9 @@ class SoN::FromOptree 0.01 {
             # A /ge BODY IS EXTRACTED BEFORE THE TARGET IS RESOLVED: a lone
             # variable replacement is stacked on top of the subject, and the
             # body re-reads it, so it is not an operand here.
-            my ($repl_body, $stacked) = ( $op->pmflags & PMf_EVAL )
+            # (SO IS A LONE CAPTURE'S, `s/\\(.)/$1/g`: each match's own)
+            my $own = $sim->stack_depth ? $SUBST_OWN_CAPTURE{ builtin::refaddr( $sim->node_at( $sim->stack_depth - 1 ) ) } : undef;
+            my ($repl_body, $stacked) = ( $op->pmflags & PMf_EVAL || defined $own )
                 && ( $op->pmflags & B::PMf_GLOBAL() )
                 ? _subst_ge_body($cv, $op, $pattern,
                     _pmflags_to_str($op->pmflags), $pat_node)
@@ -29666,7 +29754,8 @@ class SoN::FromOptree 0.01 {
         add subtract multiply divide modulo negate
         concat multiconcat stringify
         ord chr uc lc ucfirst lcfirst length sprintf join hex oct
-        defined cond_expr and or int
+        defined cond_expr and or int not
+        seq sne slt sgt sle sge scmp eq ne lt gt le ge ncmp
         aelemfast aelem rv2av
         padav aelemfast_lex
         rand
@@ -30945,29 +31034,38 @@ class SoN::FromOptree 0.01 {
     sub _item_to_hold ( $cv, $op ) {
         return $ITEM_TO_HOLD{ $$cv . ':' . $$op } //= _asks_to_be_held( $cv, $op );
     }
-    sub _asks_to_be_held ( $cv, $op ) {
+    # _later_in_list($op) -> the list op $op is an item of, and the ops that run
+    # after it and before the list is used; () when it is none's or the last
+    sub _later_in_list ($op) {
         my ( $p, @later ) = ($op);
         while (1) {
             push @later, _later_siblings($p);
             my $up = eval { $p->parent };
-            return 0 unless $up && $$up;
+            return unless $up && $$up;
             last if $up->name !~ /\A(?:null|list)\z/;
             $p = $up;
         }
         my $list = $p->parent;
-        my $n    = $list->name;
-        return 0 unless $n =~ /\A(?:entersub|anonlist|anonhash|join|mapstart|grepstart)\z/;
+        return unless $list->name =~ /\A(?:entersub|anonlist|anonhash|join|mapstart|grepstart)\z/;
         # (a map's block runs over what is on the stack: later than each item)
-        if ( $n =~ /start\z/ ) {
+        if ( $list->name =~ /start\z/ ) {
             my $block = $list->first->sibling;
-            return 0 if !$$block || $$block == $$p;
+            return if !$$block || $$block == $$p;
             push @later, $block;
         }
-        return 0 unless @later;
+        return @later ? ( $list, @later ) : ();
+    }
+
+    sub _asks_to_be_held ( $cv, $op ) {
+        my ( $list, @later ) = _later_in_list($op) or return 0;
+        my $n = $list->name;
         my @kids = $n eq 'entersub' ? _entersub_args_and_invocant($list) : grep { $_->name ne 'pushmark' } _operand_kids_of_list($list);
         # (an invocant, a join's separator: one scalar, not an item)
         return 0 if ( $n eq 'join' || $n eq 'entersub' && grep { $_->name =~ /\Amethod/ } map { _strip_null($_) } _later_siblings( $kids[-1] ), @later )
             && @kids && ${ _strip_null( $kids[0] ) } == $$op;
+        # (an element the callee may `local`: its `$_[N]` stays the scalar saved)
+        return [$list] if $n eq 'entersub' && $op->name =~ /\A(?:aelem|helem|multideref|aelemfast(?:_lex)?)\z/
+            && SoN::FromOptree::ModSets::arg_localized_by_call( $cv, $list, 1, 1 );
         my @eff = map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @later;
         if ( $op->name =~ /\A(?:aelem|helem|multideref|aelemfast(?:_lex)?|rv2sv)\z/ ) {
             my $pl = SoN::FromOptree::ModSets::place( $cv, $op );

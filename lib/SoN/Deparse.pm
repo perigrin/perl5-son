@@ -1642,6 +1642,10 @@ class SoN::Deparse 0.01 {
                               ? $want eq 'list'
                               : ($n->{stamp} // '') eq 'List' )
                 ? sprintf('@eff%d', $id) : sprintf('$eff%d', $id);
+            # A SLICE WHOSE SCALARS A LOOP WALKS is bound as references to
+            # them: an array of copies would take the loop's stores.
+            $alias_refs{$id} = "eff$id"
+                if $n->{op} eq 'Slice' && ( $n->{fields} // {} )->{vivify} && grep { $_->{op} eq 'AliasList' && $_->{inputs}[0] == $id } $self->_nodes_in_order;
         }
 
         my ( @local_saves, @late_saves );
@@ -4274,6 +4278,7 @@ class SoN::Deparse 0.01 {
                 }
                 else {
                     my $expr = $self->_expr_uncached($n->{id});
+                    $expr = "\\($expr)" if ( $alias_refs{ $n->{id} } // '' ) =~ /\Aeff/;
                     $out .= sprintf("my %s = %s;\n", $var, $expr);
                 }
             }
@@ -4514,8 +4519,13 @@ class SoN::Deparse 0.01 {
         for my $l ( grep { $walks{ $_->{id} } && $_->{op} eq 'AliasList' } $self->_nodes_in_order ) {
             $self->_refuse_copied_aliases($l);
             my $refs = $self->_expr( $l->{inputs}[0] );
+            # (`\(@a)` is a reference to each element, but `\(@a, 4)` one to @a)
+            my $lit  = $nodes->{ $l->{inputs}[0] };
+            my @each = $lit->{op} eq 'ArrayLiteral' && !defined $lit->{fields}{symbol} && $lit->{inputs}->@* > 1 ? map { $self->_expr($_) } $lit->{inputs}->@* : ();
+            $refs = grep( { /\A[\@%]/ } @each ) ? '(' . join( ', ', map { "\\($_)" } @each ) . ')' : "\\($refs)";
+            $refs = "\@$alias_refs{ $lit->{id} }" if ( $alias_refs{ $lit->{id} } // '' ) =~ /\Aeff/;
             $alias_refs{ $l->{id} } = "aliases$l->{id}";
-            $init .= "my \@aliases$l->{id} = \\($refs);\n";
+            $init .= "my \@aliases$l->{id} = $refs;\n";
         }
 
         # A LOOP-INVARIANT PART OF THE TEST IS COMPUTED ONCE, AT ENTRY.
@@ -8101,7 +8111,7 @@ class SoN::Deparse 0.01 {
         # A BOUND EFFECT IS READ, NOT RE-RUN. It already happened at its place
         # in the chain, and the variable holds what it produced.
         # (a list of references to an alias list's scalars: read through them)
-        return "(map { \$_->\$* } \@$alias_refs{$id})" if exists $bound{$id} && ( $alias_refs{$id} // '' ) =~ /\Astale/;
+        return "(map { \$_->\$* } \@$alias_refs{$id})" if exists $bound{$id} && ( $alias_refs{$id} // '' ) =~ /\A(?:stale|eff)/;
         return $bound{$id} if exists $bound{$id};
         return $rendered{$id} if exists $rendered{$id};
         my $n = $nodes->{$id} or die "GAP: dangling input $id\n";
@@ -9119,10 +9129,27 @@ class SoN::Deparse 0.01 {
             # same memory: in place, as the list's other items are)
             my $users = sub ($x) { grep { my $u = $_; grep { defined && !ref && $_ == $x->{id} } ( $u->{inputs} // [] )->@* } $self->_nodes_in_order };
             my @lists = $users->($n);
+            # (a call's argument, taken as the call is made: perl's own alias)
+            my $at = $nodes->{ $n->{inputs}[-1] };
+            $at = $at->{fields}{region} // $at->{id};
+            my $version = sub ($c) {
+                # (an If and its ways change no memory, nor a join none merges at)
+                while ( defined $c && $c != $at ) {
+                    my $x = $nodes->{$c};
+                    $c = $x->{op} eq 'Proj' ? $x->{inputs}[0]
+                       : $x->{op} eq 'If'   ? $x->{control_in}
+                       : $x->{op} eq 'Region' && !( grep { $_->{op} eq 'Phi' && $_->{fields}{memory} && $_->{fields}{region} == $c } $self->_nodes_in_order )
+                           && !( grep { $nodes->{$_}{op} ne 'Proj' } $x->{inputs}->@* ) ? $x->{inputs}[0]
+                       : return undef;
+                }
+                return $c;
+            };
+            return $self->_expr( $in[0] )
+                if !$alias_refs{ $n->{id} } && @lists && !grep { !( $_->{op} eq 'Call' && ( $version->( $_->{control_in} ) // -1 ) == $at ) } @lists;
             my @takers = map { $users->($_) } @lists;
             return $self->_expr( $in[0] )
                 if !$alias_refs{ $n->{id} } && @takers && !( grep { $_->{op} ne 'ArrayLiteral' || defined( ( $_->{fields} // {} )->{symbol} ) } @lists )
-                && !grep { $_->{op} !~ /\A(?:Count|Subscript)\z/ && ( $_->{op} ne 'AliasList' || $_->{inputs}[-1] != $in[-1] ) } @takers;
+                && !grep { $_->{op} !~ /\A(?:Count|Subscript)\z/ && ( $_->{op} ne 'AliasList' || $_->{inputs}[-1] != $n->{inputs}[-1] ) } @takers;
             die "GAP: an AliasList (scalars taken before a loop) no loop walks is not yet rendered\n"
                 unless $alias_refs{ $n->{id} };
             $text = $alias_refs{ $n->{id} } =~ /\Astale/ ? '\\(' . $self->_expr( $in[0] ) . ')'
