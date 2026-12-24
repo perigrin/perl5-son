@@ -1,5 +1,5 @@
 # ABOUTME: What runs before the main line and is not on the wire -- INIT/CHECK blocks, a followed module's
-# ABOUTME: import storing elsewhere -- is named on the wire; its file-level code, of any kind, is there to run.
+# ABOUTME: import storing elsewhere -- refuses the program by name; its file-level code, of any kind, is there to run.
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
@@ -42,8 +42,9 @@ sub compile ($src) {
     open my $o, '>', $f or die $!;
     print $o "use lib '$dir'; $src";
     close $o;
-    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null);
-    return eval { JSON::PP->new->decode($json)->{start_up} } // '';
+    my $json = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
+    return '' if eval { JSON::PP->new->decode($json) };
+    return do { local ( @ARGV, $/ ) = "$dir/err"; <> };   # (why there is no wire)
 }
 
 for my $case (
@@ -52,7 +53,7 @@ for my $case (
     [ 'INIT { print "i" } print "r\n";',                   qr/an INIT block of the program/ ],
     [ 'CHECK { print "c" } print "r\n";',                  qr/a CHECK block of the program/ ],
 ) {
-    like compile( $case->[0] ), qr/\AGAP: .*$case->[1]/, "refused on the wire (start_up): $case->[0]";
+    like compile( $case->[0] ), qr/^B::SoN: GAP: .*$case->[1]/m, "refused by name: $case->[0]";
 }
 
 # (plain data, and code in a module the program reads nothing of: as before)

@@ -27,13 +27,14 @@ sub plain ($d) {
     return $d;
 }
 
+{ open my $o, '>', "$dir/Loaded.pm" or die $!; print $o "package Loaded;\nsub one { 1 }\n1;\n"; close $o }
 my %program = (
     numbers  => 'my @n = (0, 15, -16, 300, -300, 1.5, 2**40); print "@n\n";',
     strings  => 'my $s = "caf\x{e9} \x{263a}"; print length($s), "\n";',
     subs     => 'sub f ($x) { $x > 2 ? "big" : undef } print f(3) // "u", "\n";',
     # (a program that loads modules of its own: the encoder is B::SoN's,
     # loaded before the program is, not required once it has run)
-    loads    => 'use POSIX (); print "POSIX loaded: ", ($INC{"POSIX.pm"} ? "yes" : "no"), "\\n";',
+    loads    => qq{use lib '$dir'; use Loaded (); print "loaded: ", (\$INC{"Loaded.pm"} ? "yes" : "no"), "\\n";},
     classes  => 'use experimental "class"; class P { field $x :param :reader = 1; method d { $x * 2 } } print P->new(x => 2)->d, "\n";',
 );
 

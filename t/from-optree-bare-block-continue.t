@@ -27,7 +27,7 @@ sub graph_of ($src) {
     my $j = qx($^X -Ilib -MO=SoN,json,package=main $f 2>$dir/err);
     my $e = do { open my $h, '<', "$dir/err"; local $/; <$h> } // '';
     unlink $f;
-    return ( eval { JSON::PP->new->decode($j) }, $e );
+    return ( scalar( eval { JSON::PP->new->decode($j) } ), $e );
 }
 
 sub round_trips ($src, $name) {

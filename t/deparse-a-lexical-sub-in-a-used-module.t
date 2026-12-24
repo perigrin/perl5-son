@@ -30,7 +30,7 @@ sub translate ($modules, $main) {
     my $json = qx($^X -Ilib -I$dir/lib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
     my $err = do { local (@ARGV, $/) = "$dir/err"; <> } =~ s/^\S+ syntax OK\n//mr;
     unlink "$dir/lib/$_.pm" for keys %$modules;
-    return (eval { JSON::PP->new->decode($json) }, $err);
+    return (scalar(eval { JSON::PP->new->decode($json) }), $err);
 }
 
 sub round_trips ($modules, $main, $name) {
@@ -89,10 +89,9 @@ class N { my $x = 100; my sub f ($v) { $v * $x } method m ($v) { f($v) } }
     my ($w, $err) = translate({ M => 'use v5.36; use experimental "class";
 class M { my $x = 1; my sub f { $x } { my $x = 2; my sub g { $x } method n { g() } } method m ($v) { f() + $v } }
 1;' }, $main);
-    # A FOLLOWED MODULE'S REFUSAL rides the wire, where a consumer reaching
-    # the sub refuses in its words; the producer does not print it.
-    like $w->{refused}{'M::m'} // '', qr/a lexical sub closing over \$x is not yet lowered -- the file declares that name more than once/,
-        'a module declaring the captured name twice refuses';
+    is $w, undef, 'a module declaring the captured name twice: no wire';
+    like $err, qr/skipped M::m: GAP: a lexical sub closing over \$x is not yet lowered -- the file declares that name more than once/,
+        '... refused by name';
 }
 
 done_testing;

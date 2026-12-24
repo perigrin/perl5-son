@@ -24,7 +24,7 @@ sub graph_of ($src) {
 }
 
 sub producer_stderr () {
-    open my $fh, '<', "$dir/err" or return ''; local $/; return <$fh> =~ s/^B::SoN: skipped Scalar::Util::__FILE__: .*\n//mgr =~ s/^\S+ syntax OK\n//mr; # (an outside module's own file)
+    open my $fh, '<', "$dir/err" or return ''; local $/; return <$fh> =~ s/^\S+ syntax OK\n//mr;
 }
 
 sub round_trips ($src, $name) {
@@ -181,7 +181,7 @@ SRC
 # (`1!=1!`). The stale-read rule took the read for a copy made before the
 # call and refused (chalk's LLVM::Context::_collect_positional_arg_reads).
 round_trips(<<'SRC', 'an alias read under an if statement, after calls on it');
-use v5.42; use Scalar::Util qw(blessed);
+use v5.42;
 package Nd { sub new { my ($c, %a) = @_; bless {%a}, $c } sub index { $_[0]{i} } sub name { $_[0]{n} } sub op { $_[0]{o} } sub consumers { $_[0]{c} // [] } }
 package Gr { sub new { bless { n => $_[1] }, $_[0] } sub nodes { $_[0]{n} } }
 package main;

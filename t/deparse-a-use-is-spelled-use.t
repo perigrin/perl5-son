@@ -14,16 +14,34 @@ use SoN::Deparse;
 
 my $dir = tempdir(CLEANUP => 1);
 
+{
+    open my $o, '>', "$dir/Sums.pm" or die $!;
+    print $o <<'PM';
+package Sums;
+use v5.42;
+no warnings;
+sub import ( $class, @names ) {
+    my %sub = ( total => \&total, biggest => \&biggest );
+    builtin::export_lexically( $_ => $sub{$_} ) for @names;
+    return;
+}
+sub total (@n) { my $t = 0; $t += $_ for @n; return $t }
+sub biggest ( $m, $n ) { return $m > $n ? $m : $n }
+1;
+PM
+    close $o;
+}
+
 sub run_perl ($src) {
     my $f = "$dir/r." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $out = qx(/usr/bin/timeout 10 $^X $f 2>/dev/null); unlink $f; return $out;
+    my $out = qx(/usr/bin/timeout 10 $^X -I$dir $f 2>/dev/null); unlink $f; return $out;
 }
 
 sub graph_of ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
+    my $j = qx($^X -Ilib -I$dir -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
     unlink $f; return eval { JSON::PP->new->decode($j) };
 }
 
@@ -58,16 +76,16 @@ round_trips(<<'SRC', 'use utf8', qr/^use utf8;$/m);
 use utf8; my $s = "abc"; print length($s), "\n";
 SRC
 
-round_trips(<<'SRC', 'use with a constant list', qr/^use List::Util "sum", "max";$/m);
-use List::Util qw(sum max); print sum(1, 2, 3), max(4, 5), "\n";
+round_trips(<<'SRC', 'use with a constant list', qr/^use Sums "total", "biggest";$/m);
+use Sums qw(total biggest); print total(1, 2, 3), biggest(4, 5), "\n";
 SRC
 
 round_trips(<<'SRC', 'no with a constant list', qr/^no warnings "once";$/m);
 no warnings 'once'; $main::x = 1; print "ok\n";
 SRC
 
-round_trips(<<'SRC', 'use with an empty list', qr/^use List::Util \(\);$/m);
-use List::Util (); print List::Util::sum(1, 2), "\n";
+round_trips(<<'SRC', 'use with an empty list', qr/^use Sums \(\);$/m);
+use Sums (); print Sums::total(1, 2), "\n";
 SRC
 
 round_trips(<<'SRC', 'use experimental in a class', qr/^use experimental "class";$/m);

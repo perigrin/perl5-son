@@ -42,10 +42,8 @@ round_trips($_) for
 {
     my $src = 'class P { field $c = __CLASS__; method c { $c } } class Q :isa(P) { } say P->new->c, Q->new->c;';
     my $f   = file($src);
-    my $d   = SoN::Deparse->new;
-    my $out = $d->render( JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null) ) );
-    is $out, undef, "refused: $src";
-    like $d->gap // '', qr/default of field `\$c`/, 'naming the field default';
+    is scalar qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err), '', "refused: $src";
+    like do { local ( @ARGV, $/ ) = "$dir/err"; <> }, qr/GAP: .*a field default the producer does not model \(P \$c\)/, 'naming the field default';
 }
 
 done_testing;

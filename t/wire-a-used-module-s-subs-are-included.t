@@ -43,20 +43,21 @@ ok !( grep { /\A(?:B::SoN|SoN::|O::|B::)/ } @methods ), 'the compiler\'s own mod
 ok !( grep { /\A(?:B|O|SoN)(?:::|\z)/ } keys %mod ), 'nor listed in modules, even one B loads late (B::Op_private)'
     or diag join ' ', sort keys %mod;
 
-# A MODULE THE COMPILER HAD ALREADY LOADED (Carp, Scalar::Util, Exporter) is
+# A MODULE THE COMPILER HAD ALREADY LOADED (here by -M) is
 # followed when the program -- or a module it follows -- `use`s it, and only then.
-my $carp_of = sub ($src) {
+write_file( "$dir/lib/Early.pm", "package Early;\nsub two { 2 }\n1;\n" );
+my $early_of = sub ($src) {
     write_file( "$dir/c.pl", $src );
-    my $c = JSON::PP->new->decode( scalar qx{$^X -Ilib -MO=-q,SoN,json $dir/c.pl 2>/dev/null} );
-    return ( ( grep { $_->{name} eq 'Carp' } @{ $c->{modules} // [] } ) ? 1 : 0, $c );
+    my $c = JSON::PP->new->decode( scalar qx{$^X -Ilib -I$dir/lib -MEarly -MO=-q,SoN,json $dir/c.pl 2>/dev/null} );
+    return ( ( grep { $_->{name} eq 'Early' } @{ $c->{modules} // [] } ) ? 1 : 0, $c );
 };
-my ( $followed, $c ) = $carp_of->("use Carp ();\nprint \"x\\n\";\n");
+my ( $followed, $c ) = $early_of->("use Early ();\nprint \"x\\n\";\n");
 ok $followed, 'a preloaded module the program uses is followed';
-ok( ( grep { /\ACarp::/ } keys %{ $c->{methods} } ), '... its subs on the wire' );
-($followed) = $carp_of->("print \"x\\n\";\n");
+ok( ( grep { /\AEarly::/ } keys %{ $c->{methods} } ), '... its subs on the wire' );
+($followed) = $early_of->("print \"x\\n\";\n");
 ok !$followed, 'one the program does not use is not';
-write_file( "$dir/lib/UsesCarp.pm", "package UsesCarp;\nuse Carp ();\nsub f { 1 }\n1;\n" );
-($followed) = $carp_of->("use lib '$dir/lib';\nuse UsesCarp;\nprint UsesCarp::f(), \"\\n\";\n");
+write_file( "$dir/lib/UsesEarly.pm", "package UsesEarly;\nuse Early ();\nsub f { 1 }\n1;\n" );
+($followed) = $early_of->("use lib '$dir/lib';\nuse UsesEarly;\nprint UsesEarly::f(), \"\\n\";\n");
 ok $followed, 'a preloaded module a followed module uses is followed too';
 
 # A MODULE PERL LOADS TO IMPLEMENT A BUILTIN is the builtin, not the program's
@@ -67,10 +68,10 @@ is_deeply [ map { $_->{name} } @{ $b->{modules} // [] } ], [], 'a builtin\'s own
 ok !( grep { /\A(?:Errno|File::Glob|Tie::Hash::NamedCapture)::/ } keys %{ $b->{methods} } ),
     '... nor its subs on the wire';
 
-# AN IMPORTED NAME IS AN ALIAS: `use MyExp qw(g)` makes main::g the same CV as
+# AN IMPORTED NAME IS AN ALIAS: `use MyExp qw(g)` makes g the same CV as
 # MyExp::g. The call names the CV's real home, where its sub is on the wire.
 write_file( "$dir/lib/MyExp.pm",
-    "package MyExp;\nuse Exporter 'import';\nour \@EXPORT_OK = qw(g);\nsub g { return \$_[0] + 1 }\n1;\n" );
+    "package MyExp;\nuse v5.42;\nno warnings;\nsub import { builtin::export_lexically( g => \\&g ) }\nsub g (\$n) { return \$n + 1 }\n1;\n" );
 write_file( "$dir/q.pl", "use lib '$dir/lib';\nuse MyExp qw(g);\nprint g(41), \"\\n\";\n" );
 my $q = JSON::PP->new->decode( scalar qx{$^X -Ilib -MO=-q,SoN,json $dir/q.pl 2>/dev/null} );
 my @calls = map { $_->{fields}{name} } grep { $_->{op} eq 'Call' } @{ $q->{methods}{'main::__PROGRAM__'}{nodes} };

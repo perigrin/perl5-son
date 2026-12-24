@@ -24,7 +24,7 @@ sub graph_of ($src) {
 }
 
 sub producer_stderr () {
-    open my $fh, '<', "$dir/err" or return ''; local $/; return <$fh> =~ s/^B::SoN: skipped Scalar::Util::__FILE__: .*\n//mgr =~ s/^\S+ syntax OK\n//mr; # (an outside module's own file)
+    open my $fh, '<', "$dir/err" or return ''; local $/; return <$fh> =~ s/^\S+ syntax OK\n//mr;
 }
 
 sub round_trips ($src, $name) {
@@ -93,7 +93,7 @@ print th(10), th(100), th(1), "\n";
 SRC
 
 round_trips(<<'SRC', 'the shape of chalk BackwardInference::_thread_through_coerce');
-use Scalar::Util qw(blessed);
+use builtin qw(blessed);
 sub N::new { bless {op => $_[1], in => $_[2]}, $_[0] } sub N::operation { $_[0]{op} } sub N::inputs { $_[0]{in} }
 sub th { my $node = shift; my $hops = 0; while ($node && blessed($node) && $node->operation eq "Coerce" && $hops++ < 8) { $node = ($node->inputs // [])->[0]; } return $node }
 my $x = N->new("X", []); my $c = N->new("Coerce", [N->new("Coerce", [$x])]);

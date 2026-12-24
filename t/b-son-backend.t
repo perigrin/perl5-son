@@ -164,7 +164,7 @@ subtest 'no package filter emits all packages (backwards compat)' => sub {
 # GAP refusals surface on stderr, not silent omission
 # ====================================================
 
-subtest 'a GAP-refused sub is reported on stderr and other subs survive' => sub {
+subtest 'a GAP-refused sub is reported on stderr and stops the compile' => sub {
     # The discovery catch swallows genuinely-untranslatable subs, but a
     # deliberate "GAP: ..." die is the translator refusing loudly; hiding it
     # made the sub vanish from the JSON with no trace anywhere.
@@ -180,11 +180,7 @@ subtest 'a GAP-refused sub is reported on stderr and other subs survive' => sub 
         'the refusal names the sub and the GAP on stderr');
 
     my $json = `$perl -Ilib -MO=SoN,json -e '$src' 2>/dev/null`;
-    my $data = eval { JSON::PP::decode_json($json) };
-    ok(exists $data->{methods}{'main::ok_one'},
-        'the translatable sub still appears in the JSON');
-    ok(!exists $data->{methods}{'main::refused'},
-        'the refused sub is omitted (skip, not crash)');
+    is($json, '', 'no wire: a program is translated whole or not at all');
 };
 
 done_testing;

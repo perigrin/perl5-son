@@ -24,7 +24,7 @@ sub graph_of ($src) {
 }
 
 sub producer_stderr () {
-    open my $fh, '<', "$dir/err" or return ''; local $/; return <$fh> =~ s/^B::SoN: skipped Scalar::Util::__FILE__: .*\n//mgr =~ s/^\S+ syntax OK\n//mr; # (an outside module's own file)
+    open my $fh, '<', "$dir/err" or return ''; local $/; return <$fh> =~ s/^\S+ syntax OK\n//mr;
 }
 
 sub round_trips ($src, $name) {
@@ -84,7 +84,6 @@ use v5.42.0;
 package N { sub new { my ($c, %a) = @_; bless {%a}, $c } sub operation { $_[0]{op} } sub control_in { $_[0]{ci} } sub inputs { $_[0]{in} } sub head { $_[0]{head} } }
 package R { our @ISA = ('N') }
 package main;
-use Scalar::Util qw(blessed);
 sub walk {
     my ($exit) = @_;
     my @reverse;

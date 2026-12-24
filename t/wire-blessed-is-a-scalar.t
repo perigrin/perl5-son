@@ -16,7 +16,7 @@ sub nodes_of ($src) {
     return decode_json($out)->{methods}{'main::__PROGRAM__'}{nodes};
 }
 
-my @n = nodes_of(q{use Scalar::Util qw(blessed); my $b = bless [], "P"; print blessed($b), "\n";})->@*;
+my @n = nodes_of(q{use builtin qw(blessed); my $b = bless [], "P"; print blessed($b), "\n";})->@*;
 my ($p) = grep { $_->{op} eq 'Call' && ( $_->{fields}{name} // '' ) eq 'blessed' } @n;
 is $p->{stamp}, 'Scalar', 'blessed() is a Scalar';
 

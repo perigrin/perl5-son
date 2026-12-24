@@ -35,13 +35,14 @@ class P {
     my ($w) = wire( $P . q{class Q :isa(P) { method go ($j) { return 9 } } my @r = Q->new->run(1); print "@r\n";} );
     is [ calls($w, 'P::run') ], ['method go'], 'a subclass overrides: a method';
 }
-# (THE OWNER'S RULE: a class is closed unless an eval could name it)
+# (THE OWNER'S RULE: a class is closed unless an eval could name it. The evals of
+# known code stand before `use v5.42`: under its %^H they are refused.)
 {
-    my ($w) = wire( $P . q{eval "1"; my @r = P->new->run(1); print "@r\n";} );
+    my ($w) = wire( q{eval "1"; } . $P . q{my @r = P->new->run(1); print "@r\n";} );
     is [ calls($w, 'P::run') ], ['direct P::go'], 'a string eval that cannot name the class: direct';
 }
 {
-    my ($w) = wire( $P . q{eval "class Q :isa(P) { method go (\$j) { 9 } }"; my @r = P->new->run(1); print "@r\n";} );
+    my ($w) = wire( q{eval 'my $n = "P"; 1'; } . $P . q{my @r = P->new->run(1); print "@r\n";} );
     is [ calls($w, 'P::run') ], ['method go'], 'a string eval that names the class: a method';
 }
 {

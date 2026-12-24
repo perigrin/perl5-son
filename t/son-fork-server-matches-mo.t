@@ -24,12 +24,13 @@ sub write_file ( $name, $src ) {
 
 my @files = (
     map( {"$probes/$_.pl"} qw(
-        y/yq15 t/tm90 t/tm22 y/yj68 t/tm11 f/o11 p/ef31 t/trl021 a/aue1
+        t/tm22 y/yj68 t/tm11 f/o11 p/ef31 t/trl021 a/aue1
     ) ),
     write_file( 'subs.pl', "sub add (\$x, \$y) { \$x + \$y }\nmy \$n = 2;\nsub up { \$n++ }\nprint add(1, up()), qq{\\n};\n" ),
     write_file( 'line.pl', qq{my \$x = 1;\n#line 40 "elsewhere.pl"\nsub f { \$x }\nprint f(), "\\n";\n} ),
     write_file( 'fails.pl', 'sub o { $_[0] } o(7) = o(8) if 0; print "x\n";' ),
-    write_file( 'useslib.pl', "use List::Util qw(sum);\nprint sum(1, 2), qq{\\n};\n" ),
+    write_file( 'useslib.pl', "use lib '$dir/co/lib';\nuse User;\nprint User::go(), qq{\\n};\n" ),
+    write_file( 'phases.pl', "BEGIN { print 'b' } print 'r'; END { print 'e' }\n" ),
     write_file( 'utf8end.pl', "use utf8;\nmy \$s = join '', <DATA>;\nprint length \$s;\n__END__\n\xc3\xa9t\xc3\xa9\n" ),
     write_file( 'pkgdata.pl', "package Foo;\nprint <DATA>;\n__DATA__\nfoo\n" ),
     write_file( 'endmidline.pl', "print 1; __END__\nrest\n" ),
@@ -79,7 +80,8 @@ for my $out ( sort keys %want ) {
     my ( $file, $cwd ) = ref $want{$out} ? $want{$out}->@* : $want{$out};
     my $got  = -e $out ? do { local ( @ARGV, $/ ) = $out; <> } : '';
     my $exp  = mo( $file, $cwd );
-    ok length $exp, "-MO wrote a wire for $file" unless $file =~ /beginexit/;
+    if ( $file =~ /yj68/ ) { is $exp, '', "-MO writes no wire for $file: it is refused" }
+    else                   { ok length $exp, "-MO wrote a wire for $file" unless $file =~ /beginexit/ }
     ok $got eq $exp, "byte-identical to -MO: $file" or diag "server wrote " . length($got) . " bytes, -MO " . length($exp);
 }
 

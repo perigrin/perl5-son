@@ -1,4 +1,4 @@
-# ABOUTME: A `method DESTROY` of a class refuses the program by name on the wire (start_up):
+# ABOUTME: A `method DESTROY` of a class refuses the program by name (no wire is written):
 # ABOUTME: perl runs it when the last reference goes, and nothing on the wire ever would.
 use v5.42.0;
 use Test2::V0;
@@ -13,12 +13,14 @@ use File::Temp qw(tempdir);
 my $dir = tempdir( CLEANUP => 1 );
 sub wire ($src) {
     my $f = "$dir/p.pl"; open my $o, '>', $f or die $!; print $o $src; close $o;
-    return JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>/dev/null) );
+    my $j = qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
+    return ( scalar( eval { JSON::PP->new->decode($j) } ), do { local ( @ARGV, $/ ) = "$dir/err"; <> } );
 }
-my $w = wire('use v5.38; use experimental "class"; my @log; class P { field $n :param; method DESTROY { push @log, "d$n" } } { my $o = P->new(n => 1); } say "@log";');
-like( $w->{start_up} // '', qr/\AGAP: P's DESTROY method/, 'a class DESTROY refuses the program, by name' );
+my ( $w, $err ) = wire('use v5.38; use experimental "class"; my @log; class P { field $n :param; method DESTROY { push @log, "d$n" } } { my $o = P->new(n => 1); } say "@log";');
+is( $w, undef, 'a class DESTROY: no wire' );
+like( $err, qr/^B::SoN: GAP: P's DESTROY method/m, '... refused by name' );
 
 # (a class with no DESTROY refuses nothing)
-$w = wire('use v5.38; use experimental "class"; class P { field $n :param; method n { $n } } say P->new(n => 1)->n;');
-is( $w->{start_up}, undef, 'a class with no DESTROY refuses nothing' );
+( $w, $err ) = wire('use v5.38; use experimental "class"; class P { field $n :param; method n { $n } } say P->new(n => 1)->n;');
+ok( $w, 'a class with no DESTROY refuses nothing' ) or diag $err;
 done_testing;

@@ -19,7 +19,7 @@ for my $case (
 ) {
     my ( $name, $built, $src ) = @$case;
     my $f   = file($src);
-    my $w   = JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err) );
+    my $w   = eval { JSON::PP->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>$dir/err) ) };
     my $err = do { open my $h, '<', "$dir/err" or die $!; local $/; <$h> };
     if ( !$built ) { like $err, qr/skipped main::f: GAP: a foreach whose body writes its alias and may reshape the array/, "$name: refused by name"; next }
     unlike $err, qr/skipped/, "$name: built" or next;

@@ -96,11 +96,7 @@ sub body_refuses ($src, $gap, $name) {
     my $data = graph_of($src);
     like producer_stderr(), qr/^B::SoN: skipped \S+__SORTCMP__:\d+: \Q$gap\E$/m,
         "$name: the comparator body refuses";
-    ok $data, "$name: the enclosing graph still translates" or return;
-    my $d = SoN::Deparse->new;
-    is $d->render($data), undef, "$name: it does not render";
-    like $d->gap // '', qr/\AGAP: a sort comparator `[^`]+`, which is not in the graph/,
-        "$name: the sort names its missing comparator";
+    is $data, undef, "$name: and the program with it";
 }
 
 my $CAPTURE = 'is not yet lowered -- the body graph has no edge to that variable';

@@ -24,7 +24,7 @@ sub graph_of ($src) {
 }
 
 sub producer_stderr () {
-    open my $fh, '<', "$dir/err" or return ''; local $/; return <$fh> =~ s/^B::SoN: skipped Scalar::Util::__FILE__: .*\n//mgr; # (an outside module's own file)
+    open my $fh, '<', "$dir/err" or return ''; local $/; return <$fh>;
 }
 
 sub round_trips ($src, $name) {
@@ -50,7 +50,7 @@ sub round_trips ($src, $name) {
 # TypedInvariant::check_nodes -- found a ternary with no sigil to switch to a
 # `$`, and refused. A read of it is a list slice: `(C ? A->@* : B->@*)[$i]`.
 round_trips(<<'SRC', 'an element of a conditionally rebound array, read by a grep');
-use v5.42; use Scalar::Util qw(blessed);
+use v5.42;
 package N { sub new { my ($c, %a) = @_; bless {%a}, $c } sub region { $_[0]{region} } sub inputs { $_[0]{inputs} } sub operation { $_[0]{op} } sub predecessors { undef } sub id { $_[0]{id} } }
 sub arm { my ($n) = @_; return ref $n }
 sub check { my ($nodes) = @_; my @v;

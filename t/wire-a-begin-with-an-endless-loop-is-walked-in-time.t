@@ -14,7 +14,7 @@ my $dir = tempdir(CLEANUP => 1);
 sub producer ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx(/usr/bin/timeout 300 $^X -Ilib -MO=-q,SoN,json $f 2>$dir/err);
+    my $j = qx(/usr/bin/timeout 300 $^X -Ilib -I$dir -MO=-q,SoN,json $f 2>$dir/err);
     my $exit = $? >> 8;
     unlink $f;
     return ( $exit, eval { JSON::PP->new->decode($j) } );
@@ -40,10 +40,15 @@ BEGIN { for (my $j = 0; ; $j++) { last if $j > 2 } }
 print "ok\n";
 SRC
 
-# Math::BigInt::Calc has such a loop in a BEGIN of its own, and a followed
-# module's BEGIN blocks are walked too.
-wire_in_time(<<'SRC', 'use Math::BigInt');
-use Math::BigInt;
+# A followed module's BEGIN blocks are walked too (found on Math::BigInt::Calc,
+# which counts its word size in one).
+{
+    open my $o, '>', "$dir/LoopMod.pm" or die $!;
+    print $o "package LoopMod;\nour \$e = 0;\nBEGIN { while (1) { last if ++\$e > 4 } }\nsub e { \$e }\n1;\n";
+    close $o;
+}
+wire_in_time(<<'SRC', 'use of a module with such a BEGIN');
+use LoopMod;
 print "ok\n";
 SRC
 

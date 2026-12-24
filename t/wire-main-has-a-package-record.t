@@ -18,13 +18,13 @@ sub wire_of ($src) {
 # `$main::{floor}` after `use POSIX` -- main had no record, so chalk could not
 # say what its stash holds.
 {
-    my $w = wire_of(qq{use POSIX;\nour \$answer = 1;\nour \@list = (1);\nprint floor(2.5), "\\n";\n});
+    my $w = wire_of(qq{package Low;\nsub floor { int \$_[0] }\npackage main;\nBEGIN { *floor = \\&Low::floor }\nour \$answer = 1;\nour \@list = (1);\nprint floor(2.5), "\\n";\n});
     my $m = $w->{classes}{main};
     ok($m, 'main has a record with no sub of its own');
     is($m->{name}, 'main', 'named main');
     my $s = $m->{symbols} // {};
     is($s->{floor}{code}, 1, 'an imported sub is one of its symbols');
-    is($s->{floor}{code_from}, 'POSIX', '... from the package that defines it');
+    is($s->{floor}{code_from}, 'Low', '... from the package that defines it');
     is($s->{answer}{scalar}, 1, 'an our scalar is one');
     is($s->{list}{array}, 1, 'an our array is one');
     ok(!exists $s->{nosuch}, 'what nothing made is not');
@@ -32,10 +32,11 @@ sub wire_of ($src) {
     ok(( grep { $_ eq 'SIG' } ( $m->{symbols_unknown} // [] )->@* ), '... it is listed as unknown (plain perl may or may not have it)');
 }
 
-# `use POSIX ()` imports nothing: floor is not main's.
+# Another package's sub, not imported, is not main's.
 {
-    my $w = wire_of(qq{use POSIX ();\nprint POSIX::floor(2.5), "\\n";\n});
-    ok(!exists +( $w->{classes}{main}{symbols} // {} )->{floor}, 'use POSIX () imports no floor');
+    my $w = wire_of(qq{package Low;\nsub floor { int \$_[0] }\npackage main;\nprint Low::floor(2.5), "\\n";\n});
+    ok($w->{classes}{main}, 'main has its record');
+    ok(!exists +( $w->{classes}{main}{symbols} // {} )->{floor}, 'a sub nothing imported is not a symbol of main');
 }
 
 # A sub of main's own: its record keeps its subs and adds its symbols.

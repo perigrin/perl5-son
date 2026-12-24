@@ -13,7 +13,7 @@ sub wire_of ($src) {
     my $err = "$f.err";
     my $j = qx($^X -Ilib -MO=SoN,json $f 2>$err);
     my $e = do { open my $h, '<', $err; local $/; <$h> // '' };
-    return ( eval { JSON::PP->new->decode($j) }, $e );
+    return ( scalar( eval { JSON::PP->new->decode($j) } ), $e );
 }
 
 # Chalk::Test::Temp::_free's shape: refused "loop without a lowerable

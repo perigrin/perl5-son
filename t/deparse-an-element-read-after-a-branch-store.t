@@ -45,6 +45,12 @@ sub round_trips ($src, $name) {
 }
 
 # The renderer refuses: the producer translated it.
+# (the producer refuses this one itself, on stderr)
+sub refused ($src, $cause, $name) {
+    is graph_of($src), undef, "$name: no wire";
+    like producer_stderr(), $cause, "$name: refused, naming its cause";
+}
+
 sub render_refuses ($src, $cause, $name) {
     my $d = SoN::Deparse->new;
     my $out = $d->render(graph_of($src) // {});
@@ -86,8 +92,8 @@ round_trips($ci . q{tie my %h, 'CI'; $h{a} = 0; my $x = 0; for my $i (1..2) { $x
     'a case-folding tie, an accumulator');
 round_trips(q{package K; sub TIEHASH { bless [0], shift } sub STORE { $_[0][0] = $_[2] } sub FETCH { $_[0][0] } package main; tie my %h, 'K'; my $x = 0; for my $i (1..2) { $x += $h{a}; $h{b} = $i } print "$x\n";},
     'a tie that ignores the key');
-render_refuses($ci . q{sub t { tie %{$_[0]}, 'CI' } my %h; t(\%h); $h{a} = 0; my $x = ""; for my $i (1..3) { my $y = $h{a}; $h{A} = $i; $x .= $y } print "$x\n";},
-    $loop_gap, 'tied through a reference');
+refused($ci . q{sub t { tie %{$_[0]}, 'CI' } my %h; t(\%h); $h{a} = 0; my $x = ""; for my $i (1..3) { my $y = $h{a}; $h{A} = $i; $x .= $y } print "$x\n";},
+    qr/skipped main::t: GAP: a tie of an aggregate through a reference is not yet lowered/, 'tied through a reference');
 render_refuses($ci . q{my %h; sub t { tie %h, 'CI' } t(); $h{a} = 0; my $x = ""; for my $i (1..3) { my $y = $h{a}; $h{A} = $i; $x .= $y } print "$x\n";},
     $loop_gap, 'a closed-over hash tied in a sub');
 render_refuses(q{use feature "refaliasing"; no warnings; my %h = (a => 0); my $x = ""; for my $i (1..3) { \$h{b} = \$h{a}; my $y = $h{a}; $h{b} = $i; $x .= $y } print "$x\n";},

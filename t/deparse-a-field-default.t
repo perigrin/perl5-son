@@ -155,7 +155,7 @@ SRC
 # has no edge to it. Refused by name, not emitted reading an undeclared
 # variable.
 for my $case (
-    [ 'a file lexical', <<'SRC', qr/GAP: the default of field `\$b` in class K/ ],
+    [ 'a file lexical', <<'SRC', qr/GAP: .*a field default the producer does not model \(K \$b\)/ ],
 use v5.42; use experimental 'class';
 my $base = 5;
 class K { field $b = $base * 2; method b { $b } }
@@ -163,11 +163,8 @@ print K->new->b, "\n";
 SRC
 ) {
     my ($what, $src, $want) = @$case;
-    my $data = graph_of($src);
-    my $d = SoN::Deparse->new;
-    my $out = $d->render($data);
-    ok !defined $out, "a default that reads $what refuses";
-    like $d->gap // '', $want, '... naming the field and its class';
+    is graph_of($src), undef, "a default that reads $what refuses";
+    like producer_stderr(), $want, '... naming the field and its class';
 }
 
 done_testing;

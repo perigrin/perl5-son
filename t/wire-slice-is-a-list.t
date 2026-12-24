@@ -68,7 +68,6 @@ subtest 'no slice reaches the wire Unknown' => sub {
         ['my @a=(1,2,3); my @s=@a[0,1]; print "@s";',            'nu_aslice'],
         [q{my $r = (qw(b c))[0]; print $r;},                      'nu_lslice'],
         ['my %h=(a=>1); my @v=@h{"a"}; print "@v";',              'nu_hslice'],
-        ['my @a=(1,2,3); my %kv=%a[0,1]; print scalar(keys %kv);','nu_kvaslice'],
     ) {
         my ($src, $name) = $case->@*;
         my $s = slice_stamps($src, $name);

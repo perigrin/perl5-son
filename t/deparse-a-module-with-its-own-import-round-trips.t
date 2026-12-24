@@ -1,4 +1,4 @@
-# ABOUTME: a module built on Exporter, which the program `use`s with an import list,
+# ABOUTME: a module that exports its subs lexically, which the program `use`s with an import list,
 # ABOUTME: is followed onto the wire and the emission still loads and imports it.
 
 use v5.42.0;
@@ -14,9 +14,10 @@ sub write_file ($path, $text) { open my $fh, '>', $path or die $!; print $fh $te
 
 write_file( "$dir/lib/ExMod.pm", <<'PM' );
 package ExMod;
-use Exporter 'import';
-our @EXPORT_OK = qw(twice);
-sub twice { return $_[0] * 2 }
+use v5.42;
+no warnings;
+sub import ( $class, @names ) { builtin::export_lexically( $_ => { twice => \&twice }->{$_} ) for @names; return }
+sub twice ($n) { return $n * 2 }
 1;
 PM
 my $src = "use lib '$dir/lib';\nuse ExMod qw(twice);\nprint twice(21), \"\\n\";\n";
@@ -25,8 +26,7 @@ write_file( "$dir/p.pl", $src );
 my $json = qx($^X -Ilib -MO=-q,SoN,json $dir/p.pl 2>$dir/err);
 my $w = JSON::PP->new->decode($json);
 my %mod = map { $_->{name} => 1 } @{ $w->{modules} // [] };
-ok $mod{ExMod},    'the module is followed';
-ok $mod{Exporter}, '... and Exporter, which it uses';
+ok $mod{ExMod}, 'the module is followed';
 is $w->{methods}{'ExMod::twice'}{module}, 'ExMod', 'its sub is on the wire, marked as its module\'s';
 
 my $d   = SoN::Deparse->new;

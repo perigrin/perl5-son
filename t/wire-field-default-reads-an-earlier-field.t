@@ -39,11 +39,10 @@ for my $case (
     is_deeply [ map { $_->{fields}{field_index} } @fa ], [ map { 0 } @fa ], "$name: the field read is the earlier one";
 }
 
-# A LEXICAL OUTSIDE THE CLASS is no field: still said unmodeled.
+# A LEXICAL OUTSIDE THE CLASS is no field: refused by name.
 {
-    my $w = wire_for('my $x = 4; class K { field $b = $x; method b { $b } }', 'outer');
-    my ($f) = $w->{classes}{K}{fields}->@*;
-    ok $f->{default_unmodeled}, 'a file lexical in a default is still unmodeled';
+    ok !eval { wire_for('my $x = 4; class K { field $b = $x; method b { $b } }', 'outer') }, 'a file lexical in a default: no wire';
+    like do { local ( @ARGV, $/ ) = "$dir/outer.err"; <> }, qr/GAP: .*a field default the producer does not model \(K \$b\)/, '... refused by name';
 }
 
 done_testing;

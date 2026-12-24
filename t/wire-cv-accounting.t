@@ -56,22 +56,20 @@ subtest 'a translated sub is on the wire' => sub {
     is scalar($a->{internal}->@*), 0, 'no internal errors';
 };
 
-# THE CASE THE IDENTITY EXISTS FOR. One sub refuses; the others must still
-# arrive, and the refused one must be NAMED rather than silently absent.
+# THE CASE THE IDENTITY EXISTS FOR. One sub refuses: the program has no wire,
+# and the refused one must be NAMED.
 #
 # The refused op here is INCIDENTAL -- this subtest is about CV accounting, not
 # about which construct refuses. It used `delete`, then a forward `goto`, until
 # each was lowered; a backward `goto` still refuses. If that is lowered too,
 # swap in any other still-refused construct rather than reading this failure
 # as an accounting regression.
-subtest 'a refused sub is named, and its neighbours still translate' => sub {
+subtest 'a refused sub is named, and no wire is written' => sub {
     my $a = account(
         'sub a { 1 } sub b { FOO: 1; goto FOO } sub c { 3 } print a(), c();',
         'mixed');
-    ok $a->{wire}{'main::a'}, 'a translated';
-    ok $a->{wire}{'main::c'}, 'c translated';
-    ok !$a->{wire}{'main::b'}, 'b did not reach the wire';
-    ok $a->{refused}{'main::b'}, 'and b is ACCOUNTED FOR by a named refusal';
+    is_deeply $a->{wire}, {}, 'no wire';
+    is_deeply [ sort keys $a->{refused}->%* ], ['main::b'], 'b, and only b, is ACCOUNTED FOR by a named refusal';
     is scalar($a->{internal}->@*), 0, 'a refusal is not an internal error';
 };
 

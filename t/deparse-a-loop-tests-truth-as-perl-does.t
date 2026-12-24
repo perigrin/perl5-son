@@ -24,7 +24,7 @@ sub graph_of ($src) {
 }
 
 sub producer_stderr () {
-    open my $fh, '<', "$dir/err" or return ''; local $/; return <$fh> =~ s/^B::SoN: skipped Scalar::Util::__FILE__: .*\n//mgr =~ s/^\S+ syntax OK\n//mr; # (an outside module's own file)
+    open my $fh, '<', "$dir/err" or return ''; local $/; return <$fh> =~ s/^\S+ syntax OK\n//mr;
 }
 
 sub round_trips ($src, $name) {
@@ -66,7 +66,7 @@ my @a = ("abc", "x"); my $s = shift @a; my $n = 0; while (defined $s && $s) { $n
 SRC
 
 round_trips(<<'SRC', 'a while over a blessed object: the shape of chalk _pick_outer_return');
-use Scalar::Util qw(blessed);
+use builtin qw(blessed);
 sub N::new { my ($c, %a) = @_; bless {%a}, $c } sub N::next { $_[0]{next} }
 sub len_of { my $cur = shift; my $len = 0; while (defined $cur && blessed($cur)) { $len++; $cur = $cur->next } return $len }
 my $c = N->new(next => N->new(next => N->new)); print len_of($c), len_of(undef), "\n";

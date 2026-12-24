@@ -19,7 +19,7 @@ sub run_perl ($src) {
 sub graph_of ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>/dev/null);
+    my $j = qx($^X -Ilib -MO=-q,SoN,json,not_package=SoN $f 2>$dir/err);
     unlink $f; return eval { JSON::PP->new->decode($j) };
 }
 
@@ -37,10 +37,8 @@ sub round_trips ($src) {
 }
 
 sub refuses ($src, $re) {
-    my $d = SoN::Deparse->new;
-    my $out = $d->render(graph_of($src) // {});
-    ok !defined $out, "refuses: $src" or diag $out;
-    like $d->gap // '', $re, "names the cause: $src";
+    ok !defined graph_of($src), "refuses: $src";
+    like do { local (@ARGV, $/) = "$dir/err"; <> }, $re, "names the cause: $src";
 }
 
 # A STRING APPEND INTO A SHARED OR CAPTURED LEXICAL is a store, not a rebind
@@ -87,9 +85,9 @@ round_trips($_) for
     'use v5.36; package P; my sub f { 7 } print f(), "\n";',
     'use v5.36; package P; my $f = sub { 7 }; print $f->(), "\n";';
 
-# A REFUSED BODY IS ABSENT, and its callers refuse rather than die.
+# A REFUSED BODY refuses the program.
 refuses('use v5.36; my $x = 1; my sub a { my sub b { $x } b() + 1 } print a(), "\n";',
-    qr/a call to `main::__PROGRAM__::__ANON__:\d+:\d+`, which is not in the graph/);
+    qr/skipped main::__PROGRAM__::__ANON__:\d+:\d+: GAP: a lexical sub closing over \$x is not yet lowered/);
 # A foreach over a file array inside a lifted body lowers, so these run.
 round_trips('use v5.36; my @a = (1, 2, 3); my sub f { $_ *= 2 for @a } f(); print "@a\n";');
 round_trips('use v5.36; my @a = (1, 2, 3); my sub f { $_ *= 2 for @a } sub g { f() } g(); print "@a\n";');

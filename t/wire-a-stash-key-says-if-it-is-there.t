@@ -25,10 +25,10 @@ sub has_of ($nodes, $key) {
 }
 
 # pvm 013 316 317 346: an import made the key, `our` made it, nothing did.
-my $n = nodes_of(qq{use POSIX;\nour \$answer = 1;\nprint exists \$::{answer}, exists \$::{nosuch}, (\$main::{"floor"} ? 1 : 0), "\\n";\n});
+my $n = nodes_of(qq{use constant LIMIT => 3;\nour \$answer = 1;\nprint exists \$::{answer}, exists \$::{nosuch}, (\$main::{"LIMIT"} ? 1 : 0), "\\n";\n});
 is has_of($n, 'answer'), 1, 'our made it';
 is has_of($n, 'nosuch'), 0, 'nothing made it';
-is has_of($n, 'floor'), 1, 'an import made it';
+is has_of($n, 'LIMIT'), 1, 'an import made it';
 
 # B::SoN's own code makes SIG (and others) in main:: before the program
 # compiles; plain perl would not have it, so no fact is given.

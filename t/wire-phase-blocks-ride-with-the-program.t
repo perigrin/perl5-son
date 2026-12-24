@@ -13,7 +13,7 @@ my $dir = tempdir(CLEANUP => 1);
 sub run_perl ($src) {
     my $f = "$dir/r." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $out = qx($^X $f 2>&1); unlink $f; return $out;
+    my $out = qx($^X -I$dir $f 2>&1); unlink $f; return $out;
 }
 
 # -q, as the censuses pass it: O.pm then captures what a BEGIN block prints
@@ -21,7 +21,7 @@ sub run_perl ($src) {
 sub graph_of ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
-    my $j = qx($^X -Ilib -MO=-q,SoN,json,package=main $f 2>$dir/err);
+    my $j = qx($^X -Ilib -I$dir -MO=-q,SoN,json,package=main $f 2>$dir/err);
     unlink $f; return eval { JSON::PP->new->decode($j) };
 }
 
@@ -54,16 +54,21 @@ SRC
 
 # `use` IS A BEGIN BLOCK: require, then import. With `()` there is no import.
 # Corpus 125 and 126.
+{
+    open my $o, '>', "$dir/PhImp.pm" or die $!;
+    print $o "package PhImp;\nour \$n = 0;\nsub import { \$n++; return }\nsub n { \$n }\n1;\n";
+    close $o;
+}
 round_trips(<<'SRC', 'use with the default import');
-use POSIX;
-print "POSIX loaded: ", ($INC{"POSIX.pm"} ? "yes" : "no"), "\n";
-print "floor imported: ", ($main::{"floor"} ? "yes" : "no"), "\n";
+use PhImp;
+print "loaded: ", ($INC{"PhImp.pm"} ? "yes" : "no"), "\n";
+print "imports: ", PhImp::n(), "\n";
 SRC
 
 round_trips(<<'SRC', 'use with an empty import list');
-use POSIX ();
-print "POSIX loaded: ", ($INC{"POSIX.pm"} ? "yes" : "no"), "\n";
-print "floor imported: ", ($main::{"floor"} ? "yes" : "no"), "\n";
+use PhImp ();
+print "loaded: ", ($INC{"PhImp.pm"} ? "yes" : "no"), "\n";
+print "imports: ", PhImp::n(), "\n";
 SRC
 
 # ONLY THE PROGRAM'S OWN BLOCKS. begin_av also holds every BEGIN of every

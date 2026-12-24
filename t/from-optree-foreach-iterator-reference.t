@@ -23,7 +23,7 @@ sub produce ($src) {
     unlink $f;
     open my $eh, '<', "$dir/err" or die $!;
     my $err = do { local $/; <$eh> } =~ s/^\S+ syntax OK\n//mr;
-    return (eval { JSON::PP->new->decode($j) }, $err);
+    return (scalar(eval { JSON::PP->new->decode($j) }), $err);
 }
 
 my $GAP = qr/GAP: a reference to a foreach iterator is not yet lowered/;

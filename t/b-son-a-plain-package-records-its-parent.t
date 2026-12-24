@@ -5,11 +5,14 @@ use Test2::V0;
 use JSON::PP ();
 use File::Temp ();
 
+my $dir = File::Temp->newdir;
+{ open my $o, '>', "$dir/ParOther.pm" or die $!; print $o "package ParOther;\nsub hi { 'p' }\n1;\n"; close $o }
+
 sub son_json ($source) {
     my ($fh, $tmp) = File::Temp::tempfile(SUFFIX => '.pl', UNLINK => 1);
     print $fh $source;
     close $fh;
-    return JSON::PP->new->decode(scalar `$^X -Ilib -MO=-q,SoN,json $tmp 2>/dev/null`);
+    return JSON::PP->new->decode(scalar `$^X -Ilib -I$dir -MO=-q,SoN,json $tmp 2>/dev/null`);
 }
 
 # pvm 056: Derived has no subs of its own, so it had no record at all, and
@@ -50,13 +53,13 @@ for my $case (
     ok(!defined(($d->{classes}{Derived} // {})->{parent}), "$name: no parent claimed");
 }
 
-# A parent from another file (Exporter) is not the program's: not claimed,
+# A parent from another file is not the program's: not claimed,
 # or a consumer would need its declaration.
 {
-    my $d = son_json(q{package B2; use Exporter; our @ISA = ('Exporter'); sub new { bless {}, shift } sub m { "m" }
+    my $d = son_json(q{package B2; use ParOther; our @ISA = ('ParOther'); sub new { bless {}, shift } sub m { "m" }
         package main; print B2->new->m, "\n";});
-    ok(exists $d->{classes}{B2}, 'Exporter parent: the program was translated');
-    ok(!defined(($d->{classes}{B2} // {})->{parent}), 'Exporter parent: not claimed');
+    ok(exists $d->{classes}{B2}, 'another file\'s parent: the program was translated');
+    ok(!defined(($d->{classes}{B2} // {})->{parent}), 'another file\'s parent: not claimed');
 }
 
 # Not one constant parent: no parent is claimed.

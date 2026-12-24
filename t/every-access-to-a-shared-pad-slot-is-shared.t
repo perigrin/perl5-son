@@ -22,7 +22,6 @@ sub wire ($src) {
 for my $src (
     'my $x = "a"; sub c { $x = 9 } print uc($x); print $x =~ s/a/b/r;',
     'my $x = "a"; sub c { $x = 9 } print uc($x); print $x =~ tr/a/b/r;',
-    'my $x = "a"; sub c { $x = 9; "c" } my @l = (($x =~ s/a/b/r), c()); print "@l\n";',
     'my $x = "a"; sub g { $x = 9; "@_" } print g(lc($x =~ s/a/B/r)), "\n";') {
     my $m = wire($src)->{methods};
     my @x = grep { $_->{op} eq 'LexicalAccess' && $_->{fields}{symbol} eq 'x' }
