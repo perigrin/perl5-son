@@ -30481,9 +30481,13 @@ class SoN::FromOptree 0.01 {
             push @kid, grep { $_->name !~ /\A(?:pushmark|null|stub)\z/ } map { _strip_null($_) } map { my $a = $_; my @k; for ( my $c = $a->first; $$c; $c = $c->sibling ) { push @k, $c } @k }
                 grep { ( $_->name eq 'list' || $_->name eq 'null' && $_->targ == B::opnumber(q{list}) ) && ( $_->flags & B::OPf_KIDS ) } ( $t, $t->sibling );
             my @arms = grep { $hands_sv->($_) || $_->name =~ /\A(?:padsv|gvsv|rv2sv)\z/ && !B::SoN::EffectTable::pushes_new_value($_) } @kid;
+            # (each scalar the arms hand on, asked as what is held asks it: an arm
+            # that is a choice itself is no one place)
             die "GAP: an SV operand handed on by ?: is read when its consumer runs, after a later operand may store it"
               . " -- not yet lowered\n"
-                if @arms && $later_stores->(@arms);
+                if grep { !B::SoN::EffectTable::pushes_new_value($_) && $_->name !~ /\A(?:pushmark|null|stub)\z/
+                        && ( $_->name ne 'entersub' || _call_may_return_alias( $cv, $_ ) ) && _later_may_store_sv( $cv, $_, $later ) }
+                    map { _handed_on_leaves($_) } @arms;
             $note_of->($_) for grep { !$hands_sv->($_) } @kid;
             return undef;
         }
