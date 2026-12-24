@@ -9147,13 +9147,19 @@ class SoN::FromOptree 0.01 {
                         : _has_lvalue_subs() };
         return;
     }
+    # _saves_live($ctx): the `local`s standing, of this walk and those it is in
+    sub _saves_live ($ctx) {
+        my ( $n, %seen ) = (0);
+        $n += scalar @$_ for grep { $_ && !$seen{ refaddr $_ }++ } $ctx->{local_saves}, @SAVES_STACK;
+        return $n;
+    }
     sub _step ($cv, $op, $sim, $factory, $opmap, $ctx) {
         my $case = _step_cases($op);
         _refuse_step( $cv, $op ) if $case & 1;
         # (a `local` of an element at program scope is a plain store: the
         # aelem/helem handler reads that, _restored_at_program_end)
-        my $local = $case & 2 && !( $op->name =~ /\A[ah]elem\z/ && _restored_at_program_end( $cv, $op ) )
-            ? scalar( ( $ctx->{local_saves} // [] )->@* ) + 1 : 0;
+        my $local = $case & 2 && !( $op->name =~ /\A(?:[ah]elem|delete)\z/ && _restored_at_program_end( $cv, $op ) )
+            ? _saves_live($ctx) + 1 : 0;
         my $targmy = $case & 4
             ? [ $sim->defined_count( $op->targ ), Scalar::Util::refaddr( $sim->memory ) // 0 ] : undef;
         my $target = $case & 32 ? _alias_result_target($op, $sim) : undef;
@@ -9168,7 +9174,7 @@ class SoN::FromOptree 0.01 {
         _boolean_index( $op, $sim, $factory, $top ) if $case & 16;
         die "GAP: `local` on " . $op->name . " (a symbolic name, a dereference, a glob expression) is not yet lowered -- no"
           . " handler saves and restores it\n"
-            if $local && scalar( ( $ctx->{local_saves} // [] )->@* ) < $local;
+            if $local && _saves_live($ctx) < $local;
         die "GAP: " . $op->name . " stores into a `my` (OPpTARGET_MY) and its handler made no store, so it is not yet lowered\n"
             if $targmy && $targmy->[0] == $sim->defined_count( $op->targ )
             && $targmy->[1] == ( Scalar::Util::refaddr( $sim->memory ) // 0 );
@@ -13836,8 +13842,8 @@ class SoN::FromOptree 0.01 {
         if ($name eq 'delete') {
             # `delete local $h{k}`: deleted now, put back at the block's end --
             # the restore is not modelled (audit 3, N8 yj41): refused by name.
-            die "GAP: `delete local` is not yet lowered -- the element is put back at the block's end\n"
-                if $op->private & 128;   # OPpLVAL_INTRO
+            my $local = $op->private & 128 && !_restored_at_program_end( $cv, $op );   # OPpLVAL_INTRO
+            _local_elem_scope($op) if $local;
             # A SLICE DELETES MANY KEYS AT ONCE and its operands arrive as a
             # list, not as one key -- a different arity, and popping two would
             # take one key and whatever happened to sit under it. Refused rather
@@ -13930,6 +13936,8 @@ class SoN::FromOptree 0.01 {
                 if $container->can('operation')
                 && $container->operation =~ /\A(?:Array|Hash)Literal\z/;
 
+            # (`delete local $h{k}`: put back at the block's end)
+            _save_local_elem( $op, $sim, $factory, $ctx, _element_kind($op), $container, $key ) if $local;
             my $node = $factory->make('Delete',
                 kind   => _element_kind($op),
                 inputs => [$container, $key], mem => $sim->memory);
@@ -14025,7 +14033,7 @@ class SoN::FromOptree 0.01 {
                 && !_restored_at_program_end($cv, $op);
             die "GAP: local on an array or hash element (restored at scope"
               . " exit) not yet lowered\n"
-                if $local && !(${ $op->next } && $op->next->name eq 'sassign');
+                if $local && !(${ $op->next } && $op->next->name eq 'sassign') && _is_list_assign_target($op);
             # (WITH NO VALUE it makes the element a new undef, which exists --
             # at program scope too, where no store came of it: `local $x{k};`
             # left $x{k} as it was, eighth final audit, R21. The graph stores
@@ -14035,7 +14043,7 @@ class SoN::FromOptree 0.01 {
             my $local_undef = ( $op->private & B::OPpLVAL_INTRO() ) && !( ${ $op->next } && $op->next->name eq 'sassign' )
                 && !_is_list_assign_target($op)
                 # (a package aggregate's: lowered, `f(local($x[0]), ...)` -- tp10)
-                && _strip_null( $op->first )->name =~ /\Apad[ah]v\z/;
+                && ( $local || _strip_null( $op->first )->name =~ /\Apad[ah]v\z/ );
             die "GAP: local on an array or hash element with no value assigned, whose result is not"
               . " dropped or read by defined, is not yet lowered\n"
                 if $local_undef && !( ${ $op->next } && $op->next->name =~ /\A(?:nextstate|dbstate|defined|leave|unstack)\z/ );
@@ -14046,20 +14054,8 @@ class SoN::FromOptree 0.01 {
             # element held -- and whether it existed -- is read now, for the
             # restore at the block's exit (_restore_locals).
             if ($local) {
-                die "GAP: local on an element with no memory chain is not yet"
-                  . " lowered\n" unless defined $sim->memory;
-                my $kind = $name eq 'helem' ? 'hash' : 'array';
-                $SoN::FromOptree::LOCAL_ELEM_STORE{ ${ $op->next } } = 1;
-                push $ctx->{local_saves}->@*, { elem => {
-                    kind      => $kind,
-                    container => $container,
-                    index     => $index,
-                    saved     => $factory->make('Subscript', kind => $kind,
-                                     inputs => [$container, $index], mem => $sim->memory),
-                    existed   => $factory->make('Exists', kind => $kind,
-                                     inputs => [$container, $index], mem => $sim->memory,
-                                     stamp  => SoN::IR::Stamp->new(type => 'Boolean')),
-                } };
+                $SoN::FromOptree::LOCAL_ELEM_STORE{ ${ $op->next } } = 1 unless $local_undef;
+                _save_local_elem( $op, $sim, $factory, $ctx, $name eq 'helem' ? 'hash' : 'array', $container, $index );
             }
             # A sprintf ARGUMENT is OPf_MOD with OPpLVAL_DEFER, as a call's
             # is, but sprintf only reads it -- nor does the multiconcat perl
@@ -14165,7 +14161,7 @@ class SoN::FromOptree 0.01 {
             if ($local_undef) {
                 my $undef = _undef_constant($factory);
                 _note_literal_mutation($sub);
-                _place($sim, $factory->make('Assign', inputs => [ $sub, $undef ]));
+                _place($sim, $factory->make('Assign', inputs => [ $sub, $undef ], ( $local ? ( local => 1 ) : () )));
                 $sim->push_node($undef);
                 return ($op->next, 'handled');
             }
@@ -18021,7 +18017,7 @@ class SoN::FromOptree 0.01 {
     # loop body: put back, on this path only, the elements it localized so far
     # (_loop_controls_follow_local_elems allowed only those). From a copy, as
     # for a return; a restore the iteration's end repeats puts back the same.
-    sub _restore_local_elems_on_edge ($sim, $factory) {
+    sub _restore_local_elems_on_edge ($sim, $factory, $no_names = 0) {
         return if !defined $LOOP_SAVES_BASE;
         my %seen;
         # A NAME'S TOO (audit 2026-11-19, W6, probe lo3): `local $g` in a loop
@@ -18029,10 +18025,74 @@ class SoN::FromOptree 0.01 {
         # the elements were restored here, so a `last` or `next` after a
         # `local $g = ...` left the loop with the local's value in $g --
         # and the wire was a plain store's, byte for byte.
-        my @elems = grep { !$seen{ refaddr $_ }++ }
+        my @elems = grep { !$seen{ refaddr $_ }++ && ( $_->{elem} || !$no_names ) }
                     map { $_->@* } @SAVES_STACK[ $LOOP_SAVES_BASE .. $#SAVES_STACK ];
         # at_return: on a path that leaves the block, as a return's.
         _restore_locals($sim, { local_saves => \@elems }, $factory, 0, 1) if @elems;
+        return;
+    }
+
+    # _save_local_elem(...): a `local` of an element: what it held, and whether
+    # it was there, read now for the restore at the block's exit. A flag of its
+    # own in the walk's scope says it stands: each path restores it once, where
+    # it leaves the block, and lowers the flag.
+    # UNDER A CONDITION (`local $h{k} = 1 if $c`) it is restored where the
+    # condition let it run: its container, index and the two are bound in the
+    # scope beside the flag, so each join merges them with the path that
+    # skipped it.
+    my @SAVED = qw(container index saved existed);
+    sub _save_local_elem ( $op, $sim, $factory, $ctx, $kind, $container, $index ) {
+        die "GAP: local on an element with no memory chain is not yet lowered\n" unless defined $sim->memory;
+        my %e = ( kind => $kind, container => $container, index => $index, key => "saved:$$op",
+            saved   => $factory->make( 'Subscript', kind => $kind, inputs => [ $container, $index ], mem => $sim->memory ),
+            existed => $factory->make( 'Exists', kind => $kind, inputs => [ $container, $index ], mem => $sim->memory,
+                stamp => SoN::IR::Stamp->new(type => 'Boolean') ) );
+        $sim->define( "$e{key}:ran", _ran_flag( $factory, 1 ) );
+        # (whose block's end: a loop's body, which the walks of what follows
+        # its guards share; or the walk's own, a condition's arm being one more)
+        my $of = _is_loop_body( _local_elem_scope($op) ) && defined $LOOP_SAVES_BASE ? $SAVES_STACK[$LOOP_SAVES_BASE] : undef;
+        if ( _local_is_under($op) ) {
+            die "GAP: a `local` under a condition in an arm that is no walk of its own is not yet lowered\n"
+                unless @SAVES_STACK > 1 && $SAVES_STACK[-1] == $ctx->{local_saves};
+            $sim->define( "$e{key}:$_", delete $e{$_} ) for @SAVED;
+            $of //= $SAVES_STACK[-2];
+        }
+        push( ( $of // $ctx->{local_saves} )->@*, { elem => \%e } );
+        return;
+    }
+    # _is_loop_body($block) -> a loop's leaveloop, not a bare block's
+    sub _is_loop_body ($block) {
+        return 0 unless $block->name eq 'leaveloop';
+        for my $o ( grep { $_->name eq 'unstack' } _subtree_ops($block) ) {
+            my $p = $o->parent;
+            $p = $p->parent while $$p && $p->name ne 'leaveloop';
+            return 1 if $$p == $$block;
+        }
+        return 0;
+    }
+    sub _ran_flag ( $factory, $ran ) {
+        return $factory->make( 'Constant', value => $ran, const_type => 'integer', stamp => SoN::IR::Stamp->new(type => 'Int') );
+    }
+    # _restore_local_elem(...): the restore, on the paths it stands on.
+    sub _restore_local_elem ( $sim, $factory, $e, $at_return ) {
+        my $ran = $sim->lookup("$e->{key}:ran") or return;    # (no path here came by it)
+        my $put_back = sub ($s) {
+            _place( $s, $factory->${ \( $EXC_EDGE ? 'make_unique' : 'make' ) }( 'ElemRestore', kind => $e->{kind}, at_return => $at_return,
+                inputs => [ map { $e->{$_} // $s->lookup("$e->{key}:$_") } @SAVED ], mem => $s->memory ) );
+        };
+        if ( $ran->operation eq 'Constant' ) {
+            return unless $ran->value;
+            $put_back->($sim);
+        }
+        else {
+            my $if = $factory->make_cfg( 'If', inputs => [ $sim->control, $ran ] );
+            my ( $taken, $not ) = map { my $s = $sim->snapshot; $s->set_control( $factory->make_cfg( 'Proj', inputs => [$if], index => $_ ) ); $s } 0, 1;
+            $put_back->($taken);
+            $taken->merge( $not, $factory, $if );
+            $sim->set_control( $taken->control );
+            $sim->set_memory( $taken->memory );
+        }
+        $sim->define( "$e->{key}:ran", _ran_flag( $factory, 0 ) );
         return;
     }
 
@@ -18045,10 +18105,7 @@ class SoN::FromOptree 0.01 {
             # deparser spells nothing for it -- the store was spelled `local`.
             if (my $e = $save->{elem}) {
                 next unless $factory && defined $sim->memory;
-                my $r = $factory->${ \( $EXC_EDGE ? 'make_unique' : 'make' ) }('ElemRestore', kind => $e->{kind},
-                    at_return => $at_return,
-                    inputs => [ @$e{qw(container index saved existed)}], mem => $sim->memory);
-                _place($sim, $r);
+                _restore_local_elem( $sim, $factory, $e, $at_return );
                 next;
             }
             # A `local` on a name with NO prior binding leaves the name unbound
@@ -18385,20 +18442,16 @@ class SoN::FromOptree 0.01 {
     # _loop_controls_follow_local_elems($leaveloop) -- may each loop control
     # in this loop's body restore, on its own edge, the elements localized
     # before it (_restore_local_elems_on_edge)? Only an unlabeled next or last
-    # of this loop, with no element localized after it in source order -- a
-    # `next` before the local would restore one its path never made.
+    # of this loop. (The saves are the walk's so far: a `next` before a local
+    # finds none of it.)
     sub _loop_controls_follow_local_elems ($block) {
         return 0 unless $block->name eq 'leaveloop';
-        my $control_seen = 0;
         my $walk; $walk = sub ($o, $nested) {
             my $n = $o->name;
             if ($n =~ /\A(?:next|last|redo|goto|dump)\z/) {
                 return 0 if $nested || $n !~ /\A(?:next|last)\z/ || ref($o) eq 'B::PVOP'
                     || !($o->flags & B::OPf_SPECIAL());
-                $control_seen = 1;
             }
-            return 0 if $control_seen && ($n eq 'aelem' || $n eq 'helem')
-                && $o->private & B::OPpLVAL_INTRO();
             $nested ||= $n eq 'leaveloop' && $$o != $$block;
             return 1 unless $o->flags & B::OPf_KIDS();
             for (my $k = $o->first; ref($k) && $$k; $k = $k->sibling) {
@@ -23027,6 +23080,7 @@ class SoN::FromOptree 0.01 {
                     my $skip_sim = $sim->snapshot;
                     $skip_sim->set_control($taken_proj);
                     _restore_local_elems_on_edge($skip_sim, $factory);
+                    _restore_local_elems_on_edge($rest_sim, $factory, 1);   # (a name's: at the pass's end)
                     my $pre = $sim->scope_bindings;
                     $skip_sim->merge($rest_sim, $factory, $if_node);
                     # Adopt the merged control / memory / scope into the main sim.
@@ -23599,12 +23653,12 @@ class SoN::FromOptree 0.01 {
         # saves -- and the `local`s made before the guard were never put
         # back (`local $g = $g + $i; last if ...; ...` carried one pass's
         # local into the next).
-        # (A NAME'S. A localized element keeps the restores its own rules
-        # place -- _local_elem_scope, _restore_local_elems_on_edge -- which
-        # the deparser reads the block's end from; a second one here closed
-        # the block before the statements after the guard.)
+        # (A localized element's is at_return: the pass's own block ends it)
         if (my @names = grep { !$_->{elem} } $ctx->{local_saves}->@*) {
             _restore_locals($sim, { local_saves => \@names }, $factory);
+        }
+        if (my @elems = grep { $_->{elem} } $ctx->{local_saves}->@*) {
+            _restore_locals($sim, { local_saves => \@elems }, $factory, 0, 1);
         }
         _merge_labeled_nexts($sim, $factory);
         return $exit_proj;
@@ -23908,18 +23962,25 @@ class SoN::FromOptree 0.01 {
         return unless $n =~ /\A(?:gvsv|rv2[ash]v|aelem|helem|delete|[ah]slice)\z/;
         # (`local` of a package variable; a `my` is a pad op)
         return if $n =~ /\Arv2[ash]v\z/ && !( ( $op->flags & B::OPf_KIDS() ) && ${ $op->first } && $op->first->name =~ /\A(?:gv|rv2gv|padsv|null)\z/ );
-        die "GAP: `delete local` is not yet lowered -- the element would not be put back\n" if $n eq 'delete';
+        die "GAP: `delete local` of a slice is not yet lowered -- its elements would not be put back\n" if $n eq 'delete' && $op->private & 64;   # OPpSLICE
         # (fourth final audit, X3: no handler saves or restores a slice's elements)
         die "GAP: `local` on an array or hash slice is not yet lowered -- its elements would not be put back\n"
             if $n =~ /\A[ah]slice\z/;
+        my @under = _local_is_under($op) or return;
+        # (an element's in a statement of its own: _save_local_elem)
+        return if $n =~ /\A(?:[ah]elem|delete)\z/ && @under == 1 && $under[0]->name =~ /\A(?:and|or)\z/ && ( $under[0]->flags & 3 ) == 1
+            && !grep { $$_ == $$op } _subtree_ops( $under[0]->first );
+        die "GAP: a `local` under a condition (`local ... if`, `and local`, `?:`) is not yet lowered -- its"
+          . " restore would be made on every path or none\n";
+    }
+    # _local_is_under($op) -> the conditions between $op and its block
+    sub _local_is_under ($op) {
+        my @under;
         for ( my $p = eval { $op->parent }; $p && $$p; $p = eval { $p->parent } ) {
-            my $pn = $p->name;
-            last if $pn =~ /\A(?:lineseq|leave|leavesub|leaveloop|scope|leavetry|leaveeval|leavesublv)\z/;
-            die "GAP: a `local` under a condition (`local ... if`, `and local`, `?:`) is not yet lowered -- its"
-              . " restore would be made on every path or none\n"
-                if $p->isa('B::LOGOP');
+            last if $p->name =~ /\A(?:lineseq|leave|leavesub|leaveloop|scope|leavetry|leaveeval|leavesublv)\z/;
+            push @under, $p if $p->isa('B::LOGOP');
         }
-        return;
+        return @under;
     }
 
     # _local_is_assigned($op) -> true when the `local` $op is an assignment's
@@ -24774,6 +24835,8 @@ class SoN::FromOptree 0.01 {
     # arm bound, where the binding is a value (a first read of a field or of
     # a pad aggregate binds the container, which is no `my` of the arm).
     sub _arm_my_skip_value ($factory, $targ, $armv) {
+        # (what a `local` under a condition saved: _save_local_elem)
+        return $targ =~ /:ran\z/ ? _ran_flag( $factory, 0 ) : _undef_constant($factory) if $targ =~ /\Asaved:/;
         return undef unless defined $armv && $targ =~ /\A\d+\z/
             && !$armv->isa(q{SoN::IR::Node::FieldAccess})
             && !($armv->isa(q{SoN::IR::Node::LexicalAccess}) && !$armv->v1_inputs->@*);

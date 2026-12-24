@@ -239,7 +239,7 @@ subtest 'V2: a write that is no memory version' => sub {
     is rule_names( rules($c) ), ['version-off-chain'], 'a builtin that is a version (bless) with no mem_out';
     my $w2 = good( nd( 6, 'Call', [2], ctl => 4, mem => 4, dispatch_kind => 'builtin', name => 'unlink' ) );
     $w2->{methods}{g}{nodes}[7]{control_in} = 6;
-    is rules($w2), {}, '... but one that writes the world (unlink) follows memory and is ordered by control, as Print';
+    is rule_names( rules($w2) ), ['version-off-chain'], '... and one that writes the world (unlink), a version too';
 };
 
 # V6, ITS CLASSES (moved from the v1 rules' test): a read of changeable state

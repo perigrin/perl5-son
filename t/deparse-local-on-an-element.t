@@ -114,8 +114,8 @@ sub refuses ($src, $cause, $name) {
     graph_of($src);
     like producer_stderr(), $cause, "$name: refused, naming its cause";
 }
-refuses(q{our %h = (k => 0); for my $i (1..3) { next if $i == 2; local $h{k} = $i; print "$h{k} " } print "$h{k}\n";},
-    $lc, 'a next before the local');
+round_trips(q{our %h = (k => 0); for my $i (1..3) { next if $i == 2; local $h{k} = $i; print "$h{k} " } print "$h{k}\n";},
+    'a next before the local');
 refuses(q{our %h = (k => 0); O: for my $i (1..3) { local $h{k} = $i; next O if $i == 2; print "$h{k} " } print "$h{k}\n";},
     $lc, 'a labeled next');
 

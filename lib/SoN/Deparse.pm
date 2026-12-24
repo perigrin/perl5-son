@@ -217,6 +217,20 @@ class SoN::Deparse 0.01 {
         } $self->_nodes_in_order;
     }
 
+    # _refuse_delete_local(@inputs): a Delete an ElemRestore puts back what was
+    # read just before
+    method _refuse_delete_local (@in) {
+        my %at = map { ( $_->{id} => $_ ) } my @all = $self->_nodes_in_order;
+        my ( %seen, @from );
+        push @from, map { $_->{inputs}[2] } grep { $_->{op} eq 'ElemRestore' } @all;
+        while ( defined( my $id = shift @from ) ) {
+            next if $seen{$id}++;
+            my $r = $at{$id} or next;
+            die "GAP: `delete local` is not yet rendered\n" if $r->{op} eq 'Subscript' && "@{ $r->{inputs} }[ 0, 1 ]" eq "@in[ 0, 1 ]";
+            push @from, $r->{inputs}->@* if $r->{op} eq 'Phi';
+        }
+        return;
+    }
     method _nodes_in_order () {
         if (!defined $ordered_for || $ordered_for != $nodes) {
             $ordered_for = $nodes;
@@ -7027,6 +7041,7 @@ class SoN::Deparse 0.01 {
 
         if ($op eq 'Delete') {
             my @din = ($n->{inputs} // [])->@*;
+            $self->_refuse_delete_local(@din);
             die "GAP: a Delete with " . scalar(@din) . " inputs is not yet"
               . " rendered\n" unless @din >= 2;
             # (A HASH SLICE OF A LIST: each key deleted in order, the list
@@ -7572,6 +7587,10 @@ class SoN::Deparse 0.01 {
             # its end was.
             if (($n->{fields} // {})->{local}) {
                 my ($tc, $tk) = ($nodes->{ $in[0] }{inputs} // [])->@*;
+                die "GAP: a `local` under a condition is not yet rendered\n" if grep {
+                    my $of = $nodes->{ $_->{inputs}[0] // -1 } // {};
+                    ( $_->{op} // '' ) eq 'ElemRestore' && ( $of->{op} // '' ) eq 'Phi' && grep { $_ == ( $tc // -2 ) } $of->{inputs}->@*
+                } $self->_nodes_in_order;
                 my $restored = grep {
                     ( $_->{op} // '' ) eq 'ElemRestore'
                         && !( $_->{fields} // {} )->{at_return}
@@ -8614,6 +8633,7 @@ class SoN::Deparse 0.01 {
             }
         }
         elsif ($op eq 'Delete') {
+            $self->_refuse_delete_local(@in);
             # DELETE YIELDS THE REMOVED VALUE, so it is reached as a value as
             # well as a statement -- and when it is, the removal still has to
             # happen. Same expression either way; only the trailing semicolon
