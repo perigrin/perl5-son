@@ -7079,6 +7079,10 @@ class SoN::FromOptree 0.01 {
     my %UNBUILT_OP_GAP = (
         once => $ONCE_GAP,
 
+        # (reference aliasing, experimental: the wire binds no name to another's scalar)
+        ( map { ( $_ => 'GAP: an assignment that makes a name an alias (`\$x = \$y`) is not yet lowered' ) }
+            qw(refassign lvref lvavref lvrefslice) ),
+
         # `goto` transfers control and builds no node, so the jump, whatever
         # it skipped, and the label all vanished: `sub { my $x = 1; goto SKIP;
         # $x = 999; SKIP: $x }` gave Start/Constant/Return. Unlike `write`,
@@ -15754,6 +15758,7 @@ class SoN::FromOptree 0.01 {
         # returns the new value.
         if ($opmap->is_known($name) && $op->can('targ') && $op->targ
             && ($op->private & 16)) {  # OPpTARGET_MY = 0x10
+            die $UNBUILT_OP_GAP{$name} . "\n" if exists $UNBUILT_OP_GAP{$name};
             my $pop_count = _variadic_pop_count($op, $name)
                          // $opmap->pop_count($name);
             my $node_type = $opmap->node_type($name);

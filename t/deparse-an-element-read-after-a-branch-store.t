@@ -96,8 +96,8 @@ refused($ci . q{sub t { tie %{$_[0]}, 'CI' } my %h; t(\%h); $h{a} = 0; my $x = "
     qr/skipped main::t: GAP: a tie of an aggregate through a reference is not yet lowered/, 'tied through a reference');
 render_refuses($ci . q{my %h; sub t { tie %h, 'CI' } t(); $h{a} = 0; my $x = ""; for my $i (1..3) { my $y = $h{a}; $h{A} = $i; $x .= $y } print "$x\n";},
     $loop_gap, 'a closed-over hash tied in a sub');
-render_refuses(q{use feature "refaliasing"; no warnings; my %h = (a => 0); my $x = ""; for my $i (1..3) { \$h{b} = \$h{a}; my $y = $h{a}; $h{b} = $i; $x .= $y } print "$x\n";},
-    $loop_gap, 'a refaliased key');
+refused(q{use feature "refaliasing"; no warnings; my %h = (a => 0); my $x = ""; for my $i (1..3) { \$h{b} = \$h{a}; my $y = $h{a}; $h{b} = $i; $x .= $y } print "$x\n";},
+    qr{GAP: an assignment that makes a name an alias}, 'a refaliased key');
 
 # The consumed ternary: the same join, newly translated.
 round_trips(q{my %h = (a=>1); my $c = shift // 1; my $y = $h{a}; my $x = $c ? ($h{a} = 7) : 8; print "$y $x $h{a}\n";},
