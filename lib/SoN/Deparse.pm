@@ -8540,7 +8540,9 @@ class SoN::Deparse 0.01 {
               . " rendered\n" unless @in == 2;
             my $flavor = ($n->{fields} // {})->{flavor};
             my $sym = $BINOP{$op} . (($flavor // '') eq 'string' ? '.' : '');
-            $text = '(' . $self->_expr($in[0]) . " $sym " . $self->_expr($in[1]) . ')';
+            $text = ($n->{fields} // {})->{integer}
+                ? sprintf( 'do { use integer; %s %s %s }', $self->_plainly($in[0]), $sym, $self->_plainly($in[1]) )
+                : '(' . $self->_expr($in[0]) . " $sym " . $self->_expr($in[1]) . ')';
             $text = "do { no feature 'bitwise'; $text }" unless defined $flavor;
         }
         elsif ($op eq 'Concat'
@@ -9186,7 +9188,9 @@ class SoN::Deparse 0.01 {
             # Spelled for the target bundle, as the binary forms are.
             my $flavor = ($n->{fields} // {})->{flavor};
             my $op1 = ($flavor // '') eq 'string' ? '~.' : '~';
-            $text = sprintf('(%s(%s))', $op1, $self->_expr($in[0]));
+            $text = ($n->{fields} // {})->{integer}
+                ? sprintf( 'do { use integer; ~(%s) }', $self->_plainly($in[0]) )
+                : sprintf('(%s(%s))', $op1, $self->_expr($in[0]));
             $text = "do { no feature 'bitwise'; $text }" unless defined $flavor;
         }
         elsif ($op eq 'Phi') {

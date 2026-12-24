@@ -135,7 +135,8 @@ sub _extract_fields ($node, $id_remap) {
     # 'numeric' (& | ^ ~) or 'string' (&. |. ^. ~.). Absent for the dual
     # operator, which decides from its operands at runtime.
     if ($op =~ /\A(?:BitAnd|BitOr|BitXor|Complement)\z/) {
-        return defined $node->flavor ? { flavor => $node->flavor } : undef;
+        my %f = ( ( defined $node->flavor ? ( flavor => $node->flavor ) : () ), ( $node->integer ? ( integer => JSON::PP::true ) : () ) );
+        return %f ? \%f : undef;
     }
     # A PAD-BOUND AGGREGATE CARRIES THE NAME IT WAS BOUND TO, so a consumer can
     # WRITE the container. Without it an element store is unrenderable: the

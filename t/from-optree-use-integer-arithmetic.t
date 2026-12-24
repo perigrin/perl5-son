@@ -1,5 +1,5 @@
 # ABOUTME: `use integer` arithmetic is the plain nodes with `integer` set: operands
-# ABOUTME: truncated, results wrapped. A bitwise op under it is refused by name.
+# ABOUTME: truncated, results wrapped. A bitwise op under it is signed; one on strings is not touched.
 use 5.42.0;
 use utf8;
 use Test::More;
@@ -34,6 +34,11 @@ for my $case (
     [ Divide   => 'do { my $z = $f; $z /= 2; $z }' ], [ Add => 'do { my %h = (k => 1.9); $h{k} += $f; $h{k} }' ],
     [ Subtract => 'do { my @a = (1.9); $a[0] -= $f; $a[0] }' ], [ Multiply => 'do { our $g = $f; $g *= 2.9; $g }' ],
     [ Add      => 'do { my $z; $z = $f + 1.9; $z }' ], [ Add => 'do { my $t = 0.5; for my $i (1 .. 3) { $t += $i + 0.9 } $t }' ],
+    [ BitAnd => '$y & -1' ], [ BitOr => '$y | 1' ], [ BitXor => '$y ^ 1' ], [ Complement => '~$x' ], [ BitAnd => '$x & 3' ],
+    [ BitAnd => 'do { use feature "bitwise"; "$y" & -1 }' ], [ Complement => 'do { use feature "bitwise"; ~"$x" }' ],
+    [ LeftShift => '$x << 61' ], [ RightShift => '$y >> 1' ], [ RightShift => '$y >> 64' ], [ RightShift => '$y >> -2' ], [ LeftShift => '$y << -1' ],
+    [ RightShift => 'do { my $z = $y; $z >>= 1; $z }' ], [ BitOr => 'do { my %h = (k => $y); $h{k} |= 1; $h{k} }' ],
+    [ Complement => '~~$y' ], [ RightShift => '($y >> 1) . do { no integer; "," . ($y >> 1) }' ],
     [ Divide   => '($f / 2) . do { no integer; "," . $f / 2 }' ],
 ) {
     my ($op, $expr) = @$case;
@@ -57,7 +62,14 @@ for my $case (
     is( run_perl( SoN::Deparse->new->render($wire) // '' ), run_perl($src), '++: perl\'s answer' );
 }
 
-like( ( produce(q{use integer; my $a = $ENV{X} // 5; print $a & -2, "\n";}) )[1], qr/GAP: .*use integer/, 'a bitwise op: refused by name' );
+# A string bitwise op is no different under it, and does not say so.
+{
+    my $src = q{use integer; use feature 'bitwise'; my $s = $ENV{X} // 'ab'; print $s |. '  ', "\n";};
+    my ($wire, $err) = produce($src);
+    is( $err, '', '|.: the producer says nothing' );
+    ok( !( grep { $_->{fields} && exists $_->{fields}{integer} } map { $_->{nodes}->@* } values $wire->{methods}->%* ), '|.: no integer' );
+    is( run_perl( SoN::Deparse->new->render($wire) // '' ), run_perl($src), '|.: perl\'s answer' );
+}
 
 # Outside its scope, the plain ops say nothing.
 {

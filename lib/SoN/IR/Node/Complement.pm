@@ -11,11 +11,14 @@ class SoN::IR::Node::Complement :isa(SoN::IR::Node::UnaryOp) {
     # `use v5.28`), 'string' (&. |. ^. ~.), or undef for the dual operator that
     # reads its operands. In the content hash, so the three are three nodes.
     field $flavor :param :reader = undef;
+    # Under `use integer`: the result is signed.
+    field $integer :param :reader = undef;
 
     method content_hash() {
         return join('|', $self->operation(),
             (defined $flavor ? "flavor=$flavor" : ()),
-            $self->_serialize_inputs());
+            $self->_serialize_inputs(),
+            ($self->integer ? 'integer' : ()));
     }
 
     method operation() { 'Complement' }

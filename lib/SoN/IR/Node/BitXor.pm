@@ -15,7 +15,8 @@ class SoN::IR::Node::BitXor :isa(SoN::IR::Node::BinOp) {
     method content_hash() {
         return join('|', $self->operation(),
             (defined $flavor ? "flavor=$flavor" : ()),
-            $self->_serialize_inputs());
+            $self->_serialize_inputs(),
+            ($self->integer ? 'integer' : ()));
     }
 
     method operation() { 'BitXor' }

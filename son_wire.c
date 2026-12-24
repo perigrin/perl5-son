@@ -101,6 +101,7 @@ fields_of(pTHX_ son_node *n, HV *places)
     bool always = TRUE;                  /* told even when empty */
 #define ALWAYS(name, f)  PUT(h, name, COPY(x[f]))
 #define IF_SET(name, f)  if (x[f]) PUT(h, name, newSVsv(x[f]))
+#define INTEGER          if (son_is_integer(aTHX_ n)) PUT(h, "integer", J_TRUE)
 #define IF_TRUE(name, f) if (IS_TRUE(x[f])) PUT(h, name, J_TRUE)
 #define SITE(K)          if (x[K##_line]) { ALWAYS("file", K##_file); ALWAYS("line", K##_line); }
     switch (n->kind) {
@@ -141,10 +142,10 @@ fields_of(pTHX_ son_node *n, HV *places)
         IF_TRUE("anon", Ref_anon);
         SITE(Ref);
         break;
-    case K_BitAnd:     always = FALSE; IF_SET("flavor", BitAnd_flavor); break;
-    case K_BitOr:      always = FALSE; IF_SET("flavor", BitOr_flavor); break;
-    case K_BitXor:     always = FALSE; IF_SET("flavor", BitXor_flavor); break;
-    case K_Complement: always = FALSE; IF_SET("flavor", Complement_flavor); break;
+    case K_BitAnd:     always = FALSE; IF_SET("flavor", BitAnd_flavor); INTEGER; break;
+    case K_BitOr:      always = FALSE; IF_SET("flavor", BitOr_flavor); INTEGER; break;
+    case K_BitXor:     always = FALSE; IF_SET("flavor", BitXor_flavor); INTEGER; break;
+    case K_Complement: always = FALSE; IF_SET("flavor", Complement_flavor); INTEGER; break;
     case K_ArrayLiteral:
         IF_SET("sigil", ArrayLiteral_sigil);
         IF_SET("symbol", ArrayLiteral_symbol);
@@ -342,6 +343,7 @@ fields_of(pTHX_ son_node *n, HV *places)
     }
 #undef ALWAYS
 #undef IF_SET
+#undef INTEGER
 #undef IF_TRUE
 #undef SITE
     if (always || HvUSEDKEYS(h)) return h;

@@ -210,7 +210,8 @@ is_true(pTHX_ const son_node *n, int slot)
 bool
 son_is_integer(pTHX_ const son_node *n)
 {
-    const SV *sv = son_kind_isa(n->kind, K_BinOp) ? n->x[BinOp_integer] : n->kind == K_Negate ? n->x[Negate_integer] : NULL;
+    const SV *sv = son_kind_isa(n->kind, K_BinOp) ? n->x[BinOp_integer] : n->kind == K_Negate ? n->x[Negate_integer]
+        : n->kind == K_Complement ? n->x[Complement_integer] : NULL;
     return sv && SvTRUE_nomg_NN((SV *)sv);
 }
 
@@ -404,7 +405,7 @@ son_content_hash(pTHX_ son_node *n)
     }
     part_inputs(aTHX_ h, n);
     /* and what is told after the inputs */
-    if (son_is_integer(aTHX_ n) && n->kind != K_BitAnd && n->kind != K_BitOr && n->kind != K_BitXor) part(aTHX_ h, "integer");
+    if (son_is_integer(aTHX_ n)) part(aTHX_ h, "integer");
     switch (n->kind) {
 #define SITE(N) if (x[N##_line]) { part(aTHX_ h, "site"); ALWAYS(N##_eval_id, ""); ALWAYS(N##_file, ""); ALWAYS(N##_line, ""); } break
     case K_Divide: SITE(Divide);

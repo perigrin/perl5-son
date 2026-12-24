@@ -157,8 +157,8 @@ serializes (§2.4). The rest are internal to the producer.
 | Chomp, ChompValue | Value | **kind** |
 | Length | UnaryOp | **bytes** |
 | Coerce | Value | **from_repr**, **to_repr** |
-| **Binary ops** (BinOp: left, right) | | Add, Subtract, Multiply, Divide (**eval_id**, **file**, **line**), Modulo (same three) (those five and the Num comparisons: **integer**), Power, Concat, Repeat, NumEq, NumNe, NumLt, NumGt, NumLe, NumGe, NumCmp, StrEq, StrNe, StrLt, StrGt, StrLe, StrGe, StrCmp, And, Or, Xor, DefinedOr, BitAnd/BitOr/BitXor (**flavor**), LeftShift, RightShift, Range, IsaOp, Yada |
-| **Unary ops** (UnaryOp: operand) | | Not, Negate (**integer**), Complement (**flavor**), Defined, UnaryPlus, Increment, Ref (**each**, **fresh_each_pass**, **file**, **line**), RefType, Length |
+| **Binary ops** (BinOp: left, right) | | Add, Subtract, Multiply, Divide (**eval_id**, **file**, **line**), Modulo (same three) (those five and the Num comparisons: **integer**), Power, Concat, Repeat, NumEq, NumNe, NumLt, NumGt, NumLe, NumGe, NumCmp, StrEq, StrNe, StrLt, StrGt, StrLe, StrGe, StrCmp, And, Or, Xor, DefinedOr, BitAnd/BitOr/BitXor (**flavor**, **integer**), LeftShift, RightShift (both **integer**), Range, IsaOp, Yada |
+| **Unary ops** (UnaryOp: operand) | | Not, Negate (**integer**), Complement (**flavor**, **integer**), Defined, UnaryPlus, Increment, Ref (**each**, **fresh_each_pass**, **file**, **line**), RefType, Length |
 
 ### 1.3 Control flow
 
@@ -651,9 +651,13 @@ CLASS, as observed:
   result wraps, `/` goes toward zero and `%` takes the left side's sign; the
   first five are stamped Int, and a constant divisor may die by what it
   truncates to (`/ 0.5`). Negate keeps perl's string rule (`-"abc"`). Part of
-  its content. A consumer that does not know the field must refuse it. A
-  bitwise op under `use integer` is refused by B::SoN.
-- **BitAnd/BitOr/BitXor/Complement** `{flavor?}`
+  its content. A consumer that does not know the field must refuse it.
+- **BitAnd/BitOr/BitXor/Complement** `{flavor?, integer?}`, **LeftShift/RightShift** `{integer?}`:
+  `integer` true for one under `use integer`: the result, where it is a number,
+  is an IV of the same bits (`~0` is -1), and `>>` keeps the left side's sign
+  (`-8 >> 1` is -4; by 64 or more, -1). Never with the string flavor; on two
+  strings the dual op is the string one still. Part of its content; a consumer
+  that does not know it must refuse it.
 - **ArrayLiteral/HashLiteral** `{sigil?, symbol?, rebinds?}`
 - **AnonSub** `{name?, captures?}`
 - **MakeCell** `{cell_name?, captured_written}`

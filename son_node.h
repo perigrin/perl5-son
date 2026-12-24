@@ -16,6 +16,7 @@
 #define F_Regex(F, N)      F(N, pattern, DEF, S("")) F(N, flags, DEF, S("")) F(N, code_bodies, DEF, UNDEF)
 #define F_SITE(F, N)       F(N, eval_id, DEF, UNDEF) F(N, file, DEF, UNDEF) F(N, line, DEF, UNDEF)
 #define F_FLAVOR(F, N)     F(N, flavor, DEF, UNDEF)
+#define F_Complement(F, N) F_FLAVOR(F, N) F_INTEGER(F, N)
 #define F_LITERAL(F, N)    F(N, sigil, DEF, UNDEF) F(N, symbol, DEF, UNDEF) F(N, rebinds, DEF, UNDEF)
 #define F_FIELD(F, N)      F(N, field_index, REQ, UNDEF) F(N, field_stash, REQ, UNDEF)
 #define F_CHOMP(F, N)      F(N, kind, DEF, S("chomp"))
@@ -122,7 +123,7 @@
     C(IsaOp, BinOp, "isa", F_NONE, DATA) \
     C(Not, UnaryOp, "!", F_NONE, DATA) \
     C(Negate, UnaryOp, "-", F_INTEGER, DATA) \
-    C(Complement, UnaryOp, "~", F_FLAVOR, DATA) \
+    C(Complement, UnaryOp, "~", F_Complement, DATA) \
     C(Defined, UnaryOp, "defined", F_NONE, DATA) \
     C(UnaryPlus, UnaryOp, "+", F_NONE, DATA) \
     C(Increment, UnaryOp, "++", F_NONE, DATA) \
@@ -229,7 +230,7 @@ void son_nodes_boot(pTHX);
 son_id   *son_id_of(pTHX_ SV *name);
 const char *son_kind_name(son_kind k);
 bool      son_kind_isa(son_kind k, son_kind parent);
-bool      son_is_integer(pTHX_ const son_node *n);   /* arithmetic under `use integer` */
+bool      son_is_integer(pTHX_ const son_node *n);   /* one under `use integer` */
 int       son_kind_how(son_kind k);
 int       son_kind_of(pTHX_ SV *op);                  /* -1 for none */
 enum { DATA = 1, NUMBERED = 2, CFG = 4, MEM = 8 };

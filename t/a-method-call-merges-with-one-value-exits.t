@@ -44,18 +44,16 @@ my $out = SoN::Deparse->new->render( eval { JSON::PP->new->decode($json) } // {}
 ok defined $out, 'it renders' or done_testing, exit;
 is run_perl($out), run_perl($src), 'and prints what perl prints, every context';
 
-# THE CALL IN A ?: ARM: the producer lowers it (chalk keeps its count), but
-# the deparser bound it to a `$eff`, one element for q's () -- it refuses.
-( $json, $err ) = produce(<<'P');
+# THE CALL IN A ?: ARM: the producer lowers it (chalk keeps its count), and
+# the deparser returns it from its arm, in the caller's context.
+( $json, $err ) = produce( my $arm = <<'P' );
 package K; sub p { ("a","b") } sub q { () }
 package main;
 sub h { my ($c, $w) = @_; return $c->p unless $w; my $x = "x$w"; return $w > 5 ? $x : $c->q }
 my @b = h("K", 1); print scalar(@b), "\n";
 P
 is $err, '', 'a ?: arm holding the call is lowered too';
-my $d = SoN::Deparse->new;
-is scalar( eval { $d->render( JSON::PP->new->decode($json) ) } ), undef, 'and the deparser refuses it';
-like $d->gap // $@, qr/a call of an unknown callee made in the caller's context, read other than by the exit/, '... by name';
+is run_perl( SoN::Deparse->new->render( JSON::PP->new->decode($json) ) // '' ), run_perl($arm), 'and deparsed answers as perl';
 
 # A SUB'S CALL beside it: its graph gives its count (File::Temp's croak).
 ( undef, $err ) = produce( "package K; sub p { ('a','b') } package main; sub k { () }\nsub f { return k() if \$_[1]; \$_[0]->p }\nmy \@x = f('K', 0); print \"\@x\\n\";\n" );
