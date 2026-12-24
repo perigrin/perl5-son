@@ -320,6 +320,10 @@ sub compile {
         local %SoN::Serialize::JSON::STASH_KEYS =
             map { $_ => ( $LOADED_KEYS{$_} ? undef : 1 ) } keys %main::;
         my ( $graphs, $classes, $phases ) = _translate_program($filter);
+        # A REFUSAL STOPS THE COMPILE (perigrin, 2026-12-24): each was named on
+        # stderr as it was met, and a wire without them would hide a T1 bug.
+        warn "B::SoN: $START_UP\n" if defined $START_UP;
+        if ( my $n = keys(%REFUSED) + defined $START_UP ) { die "B::SoN: no wire: $n refused\n" }
 
         if ( $format eq 'json' || $format eq 'sereal' ) {
             my $mods = _followed_modules();
@@ -336,7 +340,7 @@ sub compile {
             print +( $format eq 'sereal' ? \&SoN::Serialize::JSON::to_sereal : \&to_json )->( $graphs, $classes, _data_section(),
                 $phases,
                 [ map { { name => $_, file => $mods->{$_} } } sort keys %$mods ],
-                _graph_modules($graphs), \%REFUSED, \%switch, $START_UP );
+                _graph_modules($graphs), \%switch );
             # (tools/alias-fastpath.pl: how often the alias fast path held;
             # shortcut: a sub walked again inside one translation counts twice)
             print STDERR 'ALIAS_STATS ' . do { my %st = ( %SoN::FromOptree::ALIAS_STATS, %SoN::Promote::STATS ); join( ' ', map { "$_=$st{$_}" } sort keys %st ) } . "\n"
@@ -3272,7 +3276,7 @@ sub _translate_class_subs {
         }
         catch ($e) {
             if ( $e =~ /^GAP:/ ) {
-                _warn_skipped( $cv, $full_name, $e );
+                _warn_skipped( $full_name, $e );
             }
             else {
                 warn "B::SoN: INTERNAL ERROR translating $full_name (masked as "
@@ -3496,7 +3500,7 @@ sub _walk_package {
             # noise (a builtin/XS optree with no chance of lowering) also lands
             # here, so this is a warn, not a die.
             if ($e =~ /^GAP:/) {
-                _warn_skipped( $cv, $full_name, $e );
+                _warn_skipped( $full_name, $e );
             }
             else {
                 warn "B::SoN: INTERNAL ERROR translating $full_name (masked as "
@@ -3587,17 +3591,12 @@ sub _stash_is_other_file {
     return exists $INC{$pm} ? 1 : 0;
 }
 
-# _warn_skipped($cv, $name, $gap) -- say a sub was refused. THE PROGRAM'S GAPS
-# ARE PRINTED: a followed module's sub the program never calls is none of its
-# business (List::Util::import's goto). Its refusal rides the wire (`refused`),
-# so a consumer that reaches the sub refuses in the module's own words.
+# _warn_skipped($name, $gap) -- say a sub was refused, the program's or a
+# followed module's, called or not: the compile dies once all are named.
 sub _warn_skipped {
-    my ( $cv, $name, $e ) = @_;
+    my ( $name, $e ) = @_;
     chomp( $REFUSED{$name} = $e );
-    # (the program's own too: a consumer that reaches it refuses by name, where
-    # finding no sub it would make a call perl never fails -- re-audit
-    # 2026-11-23, section 3 H)
-    warn "B::SoN: skipped $name: $e" unless defined _cv_module($cv);
+    warn "B::SoN: skipped $name: $REFUSED{$name}\n";
 }
 
 # _stash_is_followed($name, $stash) -- did this package come from a followed

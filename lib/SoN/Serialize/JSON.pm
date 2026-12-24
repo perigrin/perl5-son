@@ -827,8 +827,8 @@ sub _perl_booleans ($d) {
 
 # wire_data(...) -> the wire as a perl structure, promoted, ready to encode.
 sub wire_data ($named_graphs, $classes = undef, $data_section = undef,
-             $phase_blocks = [], $modules = [], $graph_module = {}, $refused = {},
-             $dowarn = undef, $start_up = undef) {
+             $phase_blocks = [], $modules = [], $graph_module = {},
+             $dowarn = undef) {
     my %methods;
     for my $name (sort keys $named_graphs->%*) {
         $methods{$name} = _serialize_graph($named_graphs->{$name});
@@ -868,14 +868,6 @@ sub wire_data ($named_graphs, $classes = undef, $data_section = undef,
     # The modules the program loaded and whose subs are on this wire
     # (B::SoN::_followed_modules), [{ name, file }], sorted. Absent when none.
     $data->{modules} = $modules if $modules && @$modules;
-    # A followed module's subs B::SoN refused, { name => "GAP: ..." }: a
-    # consumer that reaches one refuses in the module's words. Absent: none.
-    $data->{refused} = $refused if $refused && %$refused;
-    # WHAT RAN BEFORE THE MAIN LINE AND IS NOT ON THE WIRE (B::SoN's
-    # _start_up_refusal, audit 3, N9): "GAP: ...". A consumer that runs the
-    # program from this wire refuses it; one that loads the modules itself
-    # (the deparser's output does) need not.
-    $data->{start_up} = $start_up if defined $start_up;
 
     # PERL'S WARNING SWITCHES for the program, a fact of the whole run:
     # { on => -w or $^W, all_on => -W, all_off => -X }, each a boolean. A
