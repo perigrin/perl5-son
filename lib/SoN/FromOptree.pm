@@ -6874,7 +6874,7 @@ class SoN::FromOptree 0.01 {
     # A loop Phi's backedge input and the value it reads form a genuine
     # data cycle (Phi -> backedge value -> ... -> Phi). Since all objects
     # here are already fully-constructed, live Perl references (no
-    # serialization order to patch, unlike the JSON loader's deferred
+    # serialization order to patch, unlike the loader's deferred
     # loop-Phi backedge wiring), a plain visited-set walk crosses the
     # cycle exactly once in each direction and terminates.
     #
@@ -31126,6 +31126,9 @@ class SoN::FromOptree 0.01 {
         my ($i) = grep { ${ _strip_null( $a[$_] ) } == $$op } 0 .. $#a;
         # (an invocant is one scalar, not an item)
         return undef if !defined $i || $i == 0 && grep { $_->name =~ /\Amethod/ } map { _strip_null($_) } @a[ 1 .. $#a ], _later_siblings( $a[-1] );
+        # (a class's own steps, the object made and a field set, are nodes, not calls)
+        my $gv = _entersub_callee_gv( $cv, $call );
+        return undef if $gv && ref( $gv->STASH ) eq 'B::HV' && $gv->STASH->NAME eq 'SoN::Construct';
         my $site = SoN::FromOptree::ModSets::_site( $cv, $call );
         return undef if _feature_class_new( $cv, $call ) || !$site->{unknown} && $site->{cvs}->@*
             && !grep { !SoN::FromOptree::ModSets::args_read_by_signature_only($_)
