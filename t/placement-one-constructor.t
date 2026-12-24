@@ -36,7 +36,7 @@ for my $i ( 0 .. $#lines ) {
     next if ( $s2 // "" ) =~ /\A(?:_pin|_place|_call_memory_barrier)\z/;
     push @versions_by_hand, sprintf( '%s:%d (in %s)', $file, $i + 1, $s2 // 'file' )
         if $lines[$i] =~ /->set_mem_out\(/
-        || $lines[$i] =~ /->set_memory\(\s*(?!\$\w+->memory\b|\$mem_phi\b|\$memory\[|\$factory->make(?:_unique)?\('Phi')/;
+        || $lines[$i] =~ /->set_memory\(\s*+(?!\$\w+->memory\b|\$mem_phi\b|\$memory\[|\$factory->make(?:_unique)?\('Phi')/;
 }
 is \@versions_by_hand, [], 'no handler makes a memory version by hand';
 is \@by_hand, [], 'no handler takes control_in from the sim by hand';

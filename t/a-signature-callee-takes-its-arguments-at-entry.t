@@ -62,7 +62,7 @@ sub f ($x, $y) { return "$x$y" }
 print f($g // "d", $g = "q"), "\n";
 P
 isnt refusal($later) =~ /\ADID NOT/ ? 1 : 0, 1, 'a later argument storing it: compiles';
-like do { my $f = "$dir/l.pl"; open my $fh, ">", $f or die; print $fh $later; close $fh; scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null) }, qr/GAP/, 'a later argument storing it: still refused by name (perl prints qq)';
+like do { my $f = "$dir/l.pl"; open my $fh, ">", $f or die; print $fh $later; close $fh; scalar qx($^X -Ilib -MO=-q,SoN,json $f 2>&1 >/dev/null) }, qr/\A(?!.*GAP)/s, 'a later argument storing it: lowered (perl prints qq)';
 
 my $ctor = <<'P';
 use v5.42.0; use experimental 'class';

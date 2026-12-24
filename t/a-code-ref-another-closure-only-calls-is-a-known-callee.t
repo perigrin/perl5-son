@@ -1,5 +1,5 @@
 # ABOUTME: A code ref bound once to an anonymous sub is still that sub where another closure only calls it:
-# ABOUTME: a foreach iterator passed to it is a known callee's argument. A closure that stores it is not.
+# ABOUTME: a foreach iterator passed to it is a known callee's argument. One a closure stores: what it may hand on is held.
 use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
@@ -33,6 +33,6 @@ print f(), "\n";
 my sub with ($other) { $prog =~ s/OTHER/$other/r }
 
 unlike wire_err( with(q{my $k = sub ($n) { $c->($n) };}) ), $gap, 'a closure that only calls the code ref: the callee is known';
-like wire_err( with(q{my $k = sub { $c = sub { \$_[0] } };}) ), $gap, 'a closure that stores it: still refused';
-like wire_err( with(q{my $k = sub { my $j = sub { $c = sub { \$_[0] } } };}) ), $gap, 'a closure nested in one, storing it: still refused';
+unlike wire_err( with(q{my $k = sub { $c = sub { \$_[0] } };}) ), $gap, 'a closure that stores it: lowered, what the call hands on held as the scalar';
+unlike wire_err( with(q{my $k = sub { my $j = sub { $c = sub { \$_[0] } } };}) ), $gap, 'a closure nested in one, storing it: lowered';
 done_testing;

@@ -65,18 +65,17 @@ SRC
         or diag $out;
 };
 
-# A BREAK MUST NOT REACH A FUNCTION-EXIT CONSUMER. The value-arm handlers
-# (short-circuit RHS, cond_expr) refuse an exiting arm because a value arm
-# that leaves has no value to contribute -- true of a return, and equally
-# true of a break, so both must refuse there rather than one being mistaken
-# for the other.
-subtest 'a break inside a value arm still refuses' => sub {
-    my ( undef, $err ) = graph_of( <<'SRC' );
+# A BREAK IN A VALUE ARM leaves the loop, not the program: the arm has no
+# value to contribute, and what follows the loop runs.
+subtest 'a break inside a value arm leaves the loop' => sub {
+    my $src = <<'SRC';
 my $s = 0;
 for my $i (1..9) { my $v = ($i > 2) ? do { last } : $i; $s += $v }
 print "$s\n";
 SRC
-    like $err, qr/GAP:/, 'it is refused rather than mislowered';
+    my ( $g, $err ) = graph_of($src);
+    ok $g, 'it translates' or diag($err);
+    is run_perl( $g ? SoN::Deparse->new->render($g) : '' ), run_perl($src), '... and prints 3 as perl does';
 };
 
 done_testing;

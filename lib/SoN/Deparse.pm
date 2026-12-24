@@ -9136,6 +9136,7 @@ class SoN::Deparse 0.01 {
                 # (an If and its ways change no memory, nor a join none merges at)
                 while ( defined $c && $c != $at ) {
                     my $x = $nodes->{$c};
+                    return $at if $x->{op} eq 'Start' && $nodes->{$at}{op} eq 'MemStart';
                     $c = $x->{op} eq 'Proj' ? $x->{inputs}[0]
                        : $x->{op} eq 'If'   ? $x->{control_in}
                        : $x->{op} eq 'Region' && !( grep { $_->{op} eq 'Phi' && $_->{fields}{memory} && $_->{fields}{region} == $c } $self->_nodes_in_order )
