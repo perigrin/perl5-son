@@ -50,4 +50,21 @@ for my $src (
     unlike producer_stderr($src), $W, "only read: $src";
 }
 
+# A COMPARATOR CALLING CODE THAT MAY BE ANY SUB A REFERENCE IS TAKEN OF (Chalk::IR::Graph's `$a->id cmp $b->id`) reads $a and $b as values
+# unless code outside every sort may store them: another sort's $a is its own, put back as it ends, and a class's
+# `new`, perl's own, runs the field defaults and ADJUST blocks, which are read.
+my $CALLS = qr/GAP: a sort comparator block that calls a sub which may write \$a or \$b/;
+my sub program ($also) {
+    return "use v5.42; use experimental 'class'; our \$code; $also"
+        . q{ sub P::id ($s) { my $f = $code; $f->() if $f; return $s->{id} } sub by_id (@l) { return sort { $a->id cmp $b->id } @l }}
+        . q{ print map( { $_->id } by_id( map { bless { id => $_ }, 'P' } 2, 1 ) ), "\n";};
+}
+unlike producer_stderr( program('class C { field $z = 1; } my $h = sub { C->new };') ), $CALLS, q{no store of $a: a class's new is none};
+unlike producer_stderr( program('sub g (@l) { return sort { $a->{n} <=> $b->{n} } @l } my $h = \&g;') ), $CALLS, q{another sort's $a is its own};
+like producer_stderr( program('sub g { $a->{n} = 1 } my $h = \&g;') ), $CALLS, 'a store outside a sort block';
+like producer_stderr( program(q{sub g (@l) { return sort { $a->{n} <=> $b->{n} } map { $a .= 'x'; $_ } @l } my $h = \&g;}) ), $CALLS, q{a store in a sort's list};
+like producer_stderr( program(q{package Q { sub g (@l) { return sort { $main::a .= 'x'; $a cmp $b } @l } } my $h = \&Q::g;}) ), $CALLS, q{a store to another package's $a in a sort block};
+like producer_stderr( program(q{class C { ADJUST { $main::a = 'z' } } my $h = sub { C->new };}) ), $CALLS, 'a store in an ADJUST block';
+like producer_stderr( program(q{class C { field $z = ( $main::a = 'z' ); } my $h = sub { C->new };}) ), $CALLS, 'a store in a field default';
+
 done_testing;

@@ -2833,6 +2833,8 @@ class SoN::FromOptree 0.01 {
     # The keys some op stores into by name -- the written set less the call
     # arguments, whose OPf_MOD says only that a callee may write $_[N].
     my %PKG_SCALAR_STORED;
+    # (every $a and $b stored other than by a sort block that is its own: _in_its_sort_block)
+    my %AB_STORED;
     # (the calls handed $a or $b, [cv, entersub]: one that may write an
     # argument writes the element a comparator's $a aliases -- audit 11, F3)
     my @AB_HANDED;
@@ -3017,8 +3019,8 @@ class SoN::FromOptree 0.01 {
     sub _ab_may_be_written ($pkg) {
         _package_scalars_written();
         my %pkgs = map { $_ => 1 } $pkg, map( { $_->[2] } @AB_HANDED ),
-            map { /\A\$(.+)::[ab]\z/s ? $1 : () } keys %PKG_SCALAR_STORED;
-        return scalar grep { _scalar_stored("\$${_}::a") || _scalar_stored("\$${_}::b") || _ab_handed_to_a_writer($_) } sort keys %pkgs;
+            map { /\A\$(.+)::[ab]\z/s ? $1 : () } keys %AB_STORED;
+        return scalar grep { $AB_STORED{"\$${_}::a"} || $AB_STORED{"\$${_}::b"} || _ab_unread($_) || _ab_handed_to_a_writer($_) } sort keys %pkgs;
     }
     # _comparators_calls_may_write_ab($cv, $start) -> whether a call THIS sort
     # block makes may store $a or $b: by name, through an argument it hands
@@ -3033,6 +3035,22 @@ class SoN::FromOptree 0.01 {
     sub _ab_handed_to_a_writer ($pkg) {
         _package_scalars_written();
         return scalar grep { $_->[2] eq $pkg && _call_may_write_an_argument( $_->[0], $_->[1] ) } @AB_HANDED;
+    }
+
+    # _ab_unread($pkg) -> whether code the scan could not read may store its $a or $b
+    sub _ab_unread ($pkg) { return _package_scalars_written()->{'*'} || $PKG_UNREAD{$pkg} ? 1 : 0 }
+
+    # _in_its_sort_block($op, $gv) -> whether $op is in a sort's block and $gv
+    # the $a or $b perl gives that sort (its package's), put back as it ends:
+    # no other code's. (Not in the list the sort takes.)
+    sub _in_its_sort_block ($op, $gv) {
+        for ( my ( $c, $p ) = ( $op, eval { $op->parent } ); $p && $$p; ( $c, $p ) = ( $p, eval { $p->parent } ) ) {
+            next unless $p->name eq 'sort' && ( $p->flags & 192 ) == 192;    # OPf_STACKED | OPf_SPECIAL: a block
+            next unless ${ $p->first->sibling } == $$c;
+            my $cop = _cop_for($p);
+            return $cop && $cop->stashpv eq $gv->STASH->NAME ? 1 : 0;
+        }
+        return 0;
     }
 
     sub _scalar_stored ($key) {
@@ -3128,6 +3146,8 @@ class SoN::FromOptree 0.01 {
             $p = $p->parent while $p && $$p && $p->name eq 'null';
             $PKG_SCALAR_STORED{ _stash_name_key('$', $gv->STASH->NAME, $gv->NAME) } = 1
                 if $gv && $$gv && !( $p && $$p && $p->name eq 'entersub' );
+            $AB_STORED{ _stash_name_key('$', $gv->STASH->NAME, $gv->NAME) } = 1
+                if $gv && $$gv && $gv->NAME =~ /\A[ab]\z/ && !( $p && $$p && $p->name eq 'entersub' ) && !_in_its_sort_block( $op, $gv );
             push @AB_HANDED, [ $cv, $p, $gv->STASH->NAME ]
                 if $gv && $$gv && $p && $$p && $p->name eq 'entersub' && $gv->NAME =~ /\A[ab]\z/;
         }
@@ -3190,6 +3210,14 @@ class SoN::FromOptree 0.01 {
             # program, so a write in one is a write the program makes --
             # Test::Chalk's subtest saving and restoring its counters.)
             my $ours = B::SoN->can('_cv_is_user_code');
+            # (A CLASS'S `new` IS PERL'S OWN: what it runs of the program's is
+            # the field defaults and ADJUST blocks, read here)
+            if ( $sub_cv->XSUB && ( eval { $sub_cv->FILE } // '' ) =~ m{(?:\A|/)class\.c\z} ) {
+                no strict 'refs';
+                _scan_cv_package_writes( B::svref_2object($_) )
+                    for grep { ref } SoN::ClassAux::adjust_cvs( \%{$st} ), SoN::ClassAux::initfields_cv( \%{$st} );
+                next;
+            }
             if ( $st ne 'main::' && !( $ours ? $ours->($sub_cv)
                 : defined $file && ( eval { $sub_cv->FILE } // '' ) eq $file ) ) {
                 $PKG_UNREAD{ $st =~ s/::\z//r } = 1;
