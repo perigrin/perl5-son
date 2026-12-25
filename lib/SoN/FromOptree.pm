@@ -18853,6 +18853,29 @@ class SoN::FromOptree 0.01 {
         }
         return 0;
     }
+    # _elements_unaliased($cv, $targ) -> true when nothing in the sub makes a
+    # name for an element of the pad array $targ: each mention of it is one
+    # known to copy or count (any other -- a loop, map or grep over it, a call's
+    # argument, an element taken by reference or stored -- may), so no $_ and
+    # no scalar reference names one of its elements.
+    sub _elements_unaliased ($cv, $targ) {
+        my $root = $$cv == ${ _main_cv() } ? _main_root() : eval { $cv->ROOT };
+        return 0 unless $root && $$root;
+        for my $o ( _subtree_ops($root) ) {
+            my $n = $o->name;
+            return 0 if $n eq 'entereval';
+            return 0 if $n eq 'aelemfast_lex' && $o->targ == $targ && ( $o->flags & B::OPf_MOD );
+            return 0 if $n eq 'multideref' && grep { ref eq '' && /\A\d+\z/ && $_ == $targ } eval { $o->aux_list($cv) };
+            next unless $n eq 'padav' && $o->targ == $targ;
+            next if $o->private & B::OPpLVAL_INTRO || ( $o->flags & 3 ) == 2 && !( $o->flags & B::OPf_REF );
+            my ( $k, $p ) = ( $o, eval { $o->parent } );
+            ( $k, $p ) = ( $p, eval { $p->parent } ) while $p && $$p && $p->name eq 'null';
+            my $by = $p && $$p ? $p->name : '';
+            next if $by =~ /\A(?:push|unshift|shift|pop|aassign|return|leavesub|lineseq|join|anonlist|anonhash)\z/ || $by eq 'aelem' && !( $p->flags & B::OPf_MOD );
+            return 0;
+        }
+        return 1;
+    }
     sub _list_is_private ($cv, $targ) {
         my $names = eval { $cv->PADLIST->ARRAYelt(0) } or return 0;
         my $pn = $names->ARRAYelt($targ);
@@ -30425,6 +30448,12 @@ class SoN::FromOptree 0.01 {
             my $worst = '';
             my $any_new_key = 0;
             my $kv_only = 1;   # (every reshape only a key that may be new: a key/value slice reads it)
+            # (a store through $_ or a scalar reference is into none of an
+            # array's elements where nothing ever names one)
+            if ( @src == 1 && $src[0]->name eq 'padav' && !SoN::FromOptree::ModSets::_referenced($cv)->{ $src[0]->targ }
+                && ( SoN::FromOptree::ModSets::_lex( $cv, $src[0]->targ ) )[1] && _elements_unaliased( $cv, $src[0]->targ ) ) {
+                @eff = grep { $_->{loc} ne 'R:scalar' && $_->{loc} ne 'N:$main::_' } @eff;
+            }
             for my $s (@src) {
                 my $pl = SoN::FromOptree::ModSets::aggregate_place( $cv, $s );
                 # (a key the hash's literal does not hold is a new one: no
