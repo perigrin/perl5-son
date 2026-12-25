@@ -52,12 +52,15 @@ set -u
 # (426 -> 423: three cases of adjacency-12_packages.md and loading.md load POSIX, whose file runs
 # XSLoader; a followed module's file is code on the wire now, and T2 loads no XS. perigrin,
 # 2026-12-23: POSIX is no pragma or builtin, and XSLoader is out.)
-ROUNDTRIP_MIN=423
+# (423 -> 422: the corpus dropped its four cases that load POSIX, Exporter or Scalar::Util, one of
+# them a pass; B::SoN compiles no core module. perigrin, 2026-12-25.)
+ROUNDTRIP_MIN=422
 # (430 -> 429, fail closed, fifth audit: the deparser refuses chalk-found-gaps.md case 225 by name,
 # "an element read in a loop is spelled after a store to its aggregate in the same iteration", on
 # the fail-closed wire; Chalk::Target::Perl replaces the deparser. The user accepts SAME -> REFUSED
 # by name for a while.)
-DEPARSE_MIN=429
+# (429 -> 427: every case, now 225 renders and the corpus has dropped its four that load core modules)
+DEPARSE_MIN=427
 GATE_GREEN_MIN=222
 GATES="producer-suite chalk-suite census corpus-gate probes ratchet"
 # A FILE THAT MUST RUN ITS TESTS: chalk's wire verifier is `plan skip_all`

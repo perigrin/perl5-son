@@ -18,6 +18,13 @@ modules in chalk's lib/ that B::SoN refused or emitted wrongly, and two on
 tiers; at the next copy from pvm, replace this file with pvm's versions of
 the cases.
 
+FOUR CASES DROPPED, 2026-12-25 (perigrin): `adjacency-12_packages.md`, the two
+`use POSIX` cases of `loading.md`, and `A builtin of the topic in a grep`. They
+loaded POSIX, Exporter or Scalar::Util, and B::SoN compiles no core module. Do
+not bring them back at the next copy from pvm. A CASE'S NUMBER IS ITS POSITION,
+so a number written before this day moved: 14-179 are one lower, 181-315 two
+lower, 318 and up four lower.
+
 ## The graph block
 
 Compact flow YAML any YAML parser reads, written by
