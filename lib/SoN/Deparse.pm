@@ -7426,6 +7426,15 @@ class SoN::Deparse 0.01 {
                         && ( ( $tg->{fields} // {} )->{sigil} // '' ) eq '$'
                         && ( $tg->{inputs} // [] )->@*;
                 };
+                # A WHOLE ARRAY OR HASH IS NO SCALAR'S VALUE -- `($x, @q) = @q`:
+                # no target is read back as it, nor as any value after it.
+                my $whole = sub ($i) {
+                    my $v = $nodes->{ $in[$i] } // {};
+                    ( $v->{op} // '' ) =~ /\A(?:LexicalAccess|EntryDef)\z/
+                        && ( ( $v->{fields} // {} )->{sigil} // '' ) =~ /\A[\@%]\z/;
+                };
+                my ($end) = grep { $whole->($_) } $counted .. $t - 1;
+                $end //= $t;
                 die "GAP: a list assign's value reads a named scalar, which"
                   . " the target list would take for a target\n"
                     # AN ELEMENT READ IS NO NAMED SCALAR: the walk counts a
@@ -7433,13 +7442,13 @@ class SoN::Deparse 0.01 {
                     if $scalar_target && grep {
                         ( $nodes->{ $in[$_] }{op} // '' ) =~ /\A(?:LexicalAccess|EntryDef)\z/
                         && !( $_ - $counted < $counted && $in_memory->( $_ - $counted ) )
-                    } $counted .. $t - 1;
+                    } $counted .. $end - 1;
                 # THE TARGET'S LATER READS ARE THE VALUE NODE, spelled again
                 # where they are read -- after a store to its container they
                 # saw the new element (`9 2 9` for perl's `1 2 9`). So the
                 # value is bound to the target's name, which holds it for
                 # good only if nothing writes the target again.
-                for my $i ($counted .. $t - 1) {
+                for my $i ($counted .. $end - 1) {
                     my $j = $i - $counted;
                     next if $j >= $counted || $in_memory->($j);
                     my $tg = $nodes->{ $in[$j] } // {};

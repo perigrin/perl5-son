@@ -1452,6 +1452,25 @@ class SoN::FromOptree 0.01 {
         return @args;
     }
 
+    # _list_assign_fills($root) -> { targ => 1 }: the `my` arrays and hashes a
+    # list assignment under $root fills beside other targets (`($x, @q) =
+    # f()`), none it declares. Each lives in its slot, and an assign of it
+    # whole is a store there: bound to its list instead, `my @q = (4, 5); ($x,
+    # @q) = (6, 7)` was two arrays, and a read after it was of the first.
+    our $SLOT_FILLED = {};
+    sub _list_assign_fills ($root) {
+        my %slot;
+        return \%slot unless $root && $$root;
+        for my $op (_ops_named($root, 'aassign')) {
+            my @to = grep { $_->name ne 'pushmark' } map { _strip_null($_) } _list_kids( $op->last );
+            next unless @to > 1;
+            $slot{ $_->targ } = 1 for grep {
+                $_->name =~ /\A(?:padav|padhv)\z/ && $_->targ && !( $_->private & 128 )   # OPpLVAL_INTRO
+            } @to;
+        }
+        return \%slot;
+    }
+
     sub _mutated_aggregate_slots ($cv, $root = undef) {
         my %slot;
         $root //= eval { $cv->ROOT };
@@ -3951,6 +3970,10 @@ class SoN::FromOptree 0.01 {
         local $MUTATED_SLOTS = _mutated_aggregate_slots($cv,
             defined $program_root ? _main_root() : undef);
         local $HASH_WRITTEN = _hash_slots_written(defined $program_root ? _main_root() : eval { $cv->ROOT });
+        # (not one a closure captures: its cell is its place)
+        local $SLOT_FILLED = _list_assign_fills(defined $program_root ? _main_root() : eval { $cv->ROOT });
+        delete $SLOT_FILLED->@{ grep { $ctx->{cells}{$_} || $ctx->{cell_params}{$_} } keys $SLOT_FILLED->%* };
+        $MUTATED_SLOTS->{$_} ||= $MUTATED_AGGREGATE->{$_} = 1 for keys $SLOT_FILLED->%*;
         local %TIED_AGG = _tied_aggregates($cv, defined $program_root ? _main_root() : eval { $cv->ROOT })->%*;
         local %TIED_SCALAR = ();
         # (not a BEGIN block: it has run, as perl compiled the program, and
@@ -16055,15 +16078,17 @@ class SoN::FromOptree 0.01 {
                     # with the old contents.
                     my $store_observable = sub ($node) {
                         _entry_store($factory, $sim, $target, $node) unless $is_pad;
-                        return unless $is_pad && $ctx->{shared_lexicals}{ $target->targ };
+                        return unless $is_pad && ( $ctx->{shared_lexicals}{ $target->targ } || $SLOT_FILLED->{ $target->targ } );
                         # THE SLOT IS ITS CONTAINER, not this value: a loop
                         # that reassigns it carried a copy on a Phi, and a
                         # closure's pushes went to the original.
-                        $sim->define($key, _make_pad_or_field($cv, $target->targ, $factory));
-                        my $loc = $factory->make('LexicalAccess',
+                        $sim->define($key, my $slot = _make_pad_or_field($cv, $target->targ, $factory));
+                        # (one no other sub reaches is its slot, as a list
+                        # assign's target is: at a version it is a read)
+                        my $loc = $ctx->{shared_lexicals}{ $target->targ } ? $factory->make('LexicalAccess',
                             targ => $target->targ, sigil => $sigil,
                             symbol => $target->symbol, shared => 1,
-                            mem => $sim->memory);
+                            mem => $sim->memory) : $slot;
                         my $store = $factory->make('Assign',
                             inputs => [$loc, $node]);
                         _place($sim, $store);
@@ -16279,12 +16304,12 @@ class SoN::FromOptree 0.01 {
                     # store, reading loop values not yet defined (`@g = (1,
                     # $i)`).
                     my $observable = !$is_pad
-                        || $ctx->{shared_lexicals}{ $target->targ };
+                        || $ctx->{shared_lexicals}{ $target->targ } || $SLOT_FILLED->{ $target->targ };
                     # A SHARED PAD AGGREGATE IS ASSIGNED WHERE IT STANDS: its
                     # binding is the container, so the literal is read only by
                     # the store, and floating it spelled `@p = ()` above the
                     # calls whose pushes it was to clear.
-                    my $shared_pad = $is_pad && $ctx->{shared_lexicals}{ $target->targ };
+                    my $shared_pad = $is_pad && ( $ctx->{shared_lexicals}{ $target->targ } || $SLOT_FILLED->{ $target->targ } );
                     # A COPY OF A CONTAINER IS A READ AT ITS PLACE, reassigning
                     # or not: `@l = @n` floated to the prologue, ahead of the
                     # loop that filled @n.
