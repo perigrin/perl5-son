@@ -52,17 +52,6 @@ hi
 one quote-like operator whose text is "qx{echo hi}"
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [6], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "echo hi"}, ~, ~, Str], # 2
-  [BacktickExpr, ~, [2], ~, Str], # 3
-  [Print, ~, [3], 0, "Maybe[Boolean]"], # 4
-  [MemStart], # 5
-  [Return, {implicit: true}, [1], 4, ~, 5]]} # 6
-```
-
 ## The angle-bracket glob
 
 `<*.pattern>` in term position is a GLOB, not a pair of comparisons, and
@@ -94,28 +83,6 @@ got 0
 
 ```tokens
 one readline operator whose text is "<*.nonexistent-xyz>"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [11], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "got "}, ~, ~, Str], # 2
-  [Constant, {const_type: string, value: "*.nonexistent-xyz"}, ~, ~, Str], # 3
-  [MemStart], # 4
-  [Call, {dispatch_kind: builtin, name: glob, param_names: []}, [3], ~, List, 4], # 5
-  [ArrayLiteral, {sigil: "@", symbol: none}, [5], ~, Array], # 6
-  [Count, ~, [6], ~, Int, 4], # 7
-  [Coerce, {from_repr: Int, to_repr: Str}, [7], ~, Str], # 8
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
-  [Print, ~, [2, 8, 9], 0, "Maybe[Boolean]"], # 10
-  [Return, {implicit: true}, [1], 10, ~, 4]]} # 11
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: "File/Glob.pm"}, ~, ~, Str], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```
 
 ## The `pack` template
@@ -165,26 +132,6 @@ one string literal whose text is "\"C3\""
 no numeric literal whose text is "3"
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [15], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: C3}, ~, ~, Str], # 2
-  [EnvRead, {key: X}, ~, ~, Str], # 3
-  [Constant, {const_type: integer, value: "65"}, ~, ~, Int], # 4
-  [DefinedOr, ~, [3, 4], ~, Str], # 5
-  [Coerce, {from_repr: Str, to_repr: Num}, [5], ~, Num], # 6
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 7
-  [Add, ~, [6, 7], ~, Num], # 8
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 9
-  [Add, ~, [6, 9], ~, Num], # 10
-  [Call, {dispatch_kind: builtin, name: pack, param_names: []}, [2, 5, 8, 10], ~, Str], # 11
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 12
-  [Print, ~, [11, 12], 0, "Maybe[Boolean]"], # 13
-  [MemStart], # 14
-  [Return, {implicit: true}, [1], 13, ~, 14]]} # 15
-```
-
 ## The `unpack` template
 
 `unpack` reads the same opaque template `pack` writes, and returns a LIST
@@ -228,26 +175,6 @@ parses: yes
 ```tokens
 one string literal whose text is "\"C3\""
 no word whose text is "C3"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [14], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 2], # 3
-  [Coerce, {from_repr: Scalar, to_repr: Str}, [3], ~, Str], # 4
-  [Constant, {const_type: string, value: C3}, ~, ~, Str], # 5
-  [EnvRead, {key: X}, ~, ~, Str], # 6
-  [Constant, {const_type: string, value: ABC}, ~, ~, Str], # 7
-  [DefinedOr, ~, [6, 7], ~, Str], # 8
-  [Call, {dispatch_kind: builtin, name: unpack, param_names: []}, [5, 8], ~, List], # 9
-  [Call, {dispatch_kind: builtin, name: join, param_names: []}, [4, 9], ~, Str, 2], # 10
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 11
-  [Concat, ~, [10, 11], ~, Str], # 12
-  [Print, ~, [12], 0, "Maybe[Boolean]"], # 13
-  [Return, {implicit: true}, [1], 13, ~, 2], # 14
-  [ArrayLiteral, {sigil: "@", symbol: c}, [9], ~, Array]]} # 15
 ```
 
 ## `qq`'s arbitrary delimiters
@@ -295,25 +222,6 @@ no quote-like operator whose text is "qq{a{b}"
 one quote-like operator whose text is "qq(p)"
 one quote-like operator whose text is "qq[q]"
 one quote-like operator whose text is "qq!r!"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [14], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "a{b}c="}, ~, ~, Str], # 2
-  [EnvRead, {key: X}, ~, ~, Str], # 3
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 4
-  [DefinedOr, ~, [3, 4], ~, Str], # 5
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [5], ~, Str], # 6
-  [Concat, ~, [2, 6], ~, Str], # 7
-  [Constant, {const_type: string, value: p}, ~, ~, Str], # 8
-  [Constant, {const_type: string, value: q}, ~, ~, Str], # 9
-  [Constant, {const_type: string, value: r}, ~, ~, Str], # 10
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 11
-  [Print, ~, [7, 8, 9, 10, 11], 0, "Maybe[Boolean]"], # 12
-  [MemStart], # 13
-  [Return, {implicit: true}, [1], 12, ~, 13]]} # 14
 ```
 
 ## `glob` and `readpipe`, spelled as functions without parens
@@ -368,31 +276,4 @@ got 0 hi
 one word whose text is "glob"
 one word whose text is "readpipe"
 no quote-like operator whose text is "readpipe"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [16], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "got "}, ~, ~, Str], # 2
-  [EnvRead, {key: X}, ~, ~, Str], # 3
-  [Constant, {const_type: string, value: "*.nonexistent-xyz"}, ~, ~, Str], # 4
-  [DefinedOr, ~, [3, 4], ~, Str], # 5
-  [MemStart], # 6
-  [Call, {dispatch_kind: builtin, name: glob, param_names: []}, [5], ~, List, 6], # 7
-  [ArrayLiteral, {sigil: "@", symbol: none}, [7], ~, Array], # 8
-  [Count, ~, [8], ~, Int, 6], # 9
-  [Coerce, {from_repr: Int, to_repr: Str}, [9], ~, Str], # 10
-  [Constant, {const_type: string, value: " "}, ~, ~, Str], # 11
-  [Constant, {const_type: string, value: "echo hi"}, ~, ~, Str], # 12
-  [DefinedOr, ~, [3, 12], ~, Str], # 13
-  [BacktickExpr, ~, [13], ~, Str], # 14
-  [Print, ~, [2, 10, 11, 14], 0, "Maybe[Boolean]"], # 15
-  [Return, {implicit: true}, [1], 15, ~, 6]]} # 16
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: "File/Glob.pm"}, ~, ~, Str], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```

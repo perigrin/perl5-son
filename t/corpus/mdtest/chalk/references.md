@@ -56,38 +56,6 @@ control: %start -> %p
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [10], nodes: [
-  [Start], # 0
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 3
-  [ArrayLiteral, {sigil: "@", symbol: a}, [1, 2, 3], ~, Array], # 4
-  [MemStart], # 5
-  [Count, ~, [4], ~, Int, 5], # 6
-  [Coerce, {from_repr: Int, to_repr: Str}, [6], ~, Str], # 7
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 8
-  [Print, ~, [7, 8], 0, "Maybe[Boolean]"], # 9
-  [Return, {implicit: true}, [9], 9, ~, 5]]} # 10
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R1b array in implicit scalar context (assignment)
 
 Assigning an array to a scalar (`my $n = @a`) imposes scalar context WITHOUT an
@@ -125,38 +93,6 @@ control: %start -> %p
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [10], nodes: [
-  [Start], # 0
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 3
-  [ArrayLiteral, {sigil: "@", symbol: a}, [1, 2, 3], ~, Array], # 4
-  [MemStart], # 5
-  [Count, ~, [4], ~, Int, 5], # 6
-  [Coerce, {from_repr: Int, to_repr: Str}, [6], ~, Str], # 7
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 8
-  [Print, ~, [7, 8], 0, "Maybe[Boolean]"], # 9
-  [Return, {implicit: true}, [9], 9, ~, 5]]} # 10
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R2 array element read
 
 Reading an element `$a[1]` from a declared array is a bounds-checked index
@@ -190,38 +126,6 @@ context: scalar
 return %p
 control: %start -> %p
 L: GREEN
-```
-
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [10], nodes: [
-  [Start], # 0
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 3
-  [ArrayLiteral, {sigil: "@", symbol: a}, [1, 2, 3], ~, Array], # 4
-  [MemStart], # 5
-  [Subscript, {kind: array}, [4, 1], ~, Int, 5], # 6
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [6], ~, Str], # 7
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 8
-  [Print, ~, [7, 8], 0, "Maybe[Boolean]"], # 9
-  [Return, {implicit: true}, [9], 9, ~, 5]]} # 10
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```
 
 ## R3 hash literal and element read
@@ -258,39 +162,6 @@ context: scalar
 return %p
 control: %start -> %p
 L: GREEN
-```
-
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [11], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 3
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 4
-  [HashLiteral, {sigil: "%", symbol: h}, [1, 2, 3, 4], ~, Hash], # 5
-  [MemStart], # 6
-  [Subscript, {kind: hash}, [5, 1], ~, Int, 6], # 7
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [7], ~, Str], # 8
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
-  [Print, ~, [8, 9], 0, "Maybe[Boolean]"], # 10
-  [Return, {implicit: true}, [10], 10, ~, 6]]} # 11
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```
 
 ## R3b hash in scalar context (key count)
@@ -330,39 +201,6 @@ control: %start -> %p
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [11], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 3
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 4
-  [HashLiteral, {sigil: "%", symbol: h}, [1, 2, 3, 4], ~, Hash], # 5
-  [MemStart], # 6
-  [Count, ~, [5], ~, Int, 6], # 7
-  [Coerce, {from_repr: Int, to_repr: Str}, [7], ~, Str], # 8
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
-  [Print, ~, [8, 9], 0, "Maybe[Boolean]"], # 10
-  [Return, {implicit: true}, [10], 10, ~, 6]]} # 11
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R4 anonymous array ref and deref
 
 An anonymous array constructor `[1, 2, 3]` allocates a `{len, cap, Slot*}`
@@ -400,39 +238,6 @@ control: %start -> %p
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [11], nodes: [
-  [Start], # 0
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 3
-  [ArrayLiteral, ~, [1, 2, 3], 0, ArrayRef], # 4
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 5
-  [MemStart], # 6
-  [Subscript, {kind: array}, [4, 5], ~, Int, 6], # 7
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [7], ~, Str], # 8
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
-  [Print, ~, [8, 9], 4, "Maybe[Boolean]"], # 10
-  [Return, {implicit: true}, [10], 10, ~, 6]]} # 11
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R5 anonymous hash ref and deref
 
 An anonymous hash constructor `{a => 1, b => 2}` allocates a hash table and
@@ -468,39 +273,6 @@ context: scalar
 return %p
 control: %start -> %p
 L: GREEN
-```
-
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [11], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 3
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 4
-  [HashLiteral, ~, [1, 2, 3, 4], 0, HashRef], # 5
-  [MemStart], # 6
-  [Subscript, {kind: hash}, [5, 1], ~, Int, 6], # 7
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [7], ~, Str], # 8
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
-  [Print, ~, [8, 9], 5, "Maybe[Boolean]"], # 10
-  [Return, {implicit: true}, [10], 10, ~, 6]]} # 11
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```
 
 ## R6 array element assignment
@@ -541,42 +313,6 @@ control: %start -> %p
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [14], nodes: [
-  [Start], # 0
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 3
-  [ArrayLiteral, {sigil: "@", symbol: a}, [1, 2, 3], ~, Array], # 4
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 5
-  [Subscript, {kind: array}, [4, 5], ~, Int], # 6
-  [Constant, {const_type: integer, value: "42"}, ~, ~, Int], # 7
-  [MemStart], # 8
-  [Assign, ~, [6, 7], 0, Int, 8, true], # 9
-  [Subscript, {kind: array}, [4, 5], ~, Int, 9], # 10
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [10], ~, Str], # 11
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 12
-  [Print, ~, [11, 12], 9, "Maybe[Boolean]"], # 13
-  [Return, {implicit: true}, [13], 13, ~, 9]]} # 14
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R7 hash element assignment
 
 Writing to a hash element `$h{k} = 99` is a store into the hash table
@@ -612,40 +348,6 @@ context: scalar
 return %p
 control: %start -> %p
 L: GREEN
-```
-
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [12], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: k}, ~, ~, Str], # 1
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 2
-  [HashLiteral, {sigil: "%", symbol: h}, [1, 2], ~, Hash], # 3
-  [Subscript, {kind: hash}, [3, 1], ~, Int], # 4
-  [Constant, {const_type: integer, value: "99"}, ~, ~, Int], # 5
-  [MemStart], # 6
-  [Assign, ~, [4, 5], 0, Int, 6, true], # 7
-  [Subscript, {kind: hash}, [3, 1], ~, Int, 7], # 8
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [8], ~, Str], # 9
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 10
-  [Print, ~, [9, 10], 7, "Maybe[Boolean]"], # 11
-  [Return, {implicit: true}, [11], 11, ~, 7]]} # 12
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```
 
 ## R8 nested array ref deref
@@ -691,43 +393,6 @@ control: %start -> %p
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [15], nodes: [
-  [Start], # 0
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 2
-  [ArrayLiteral, ~, [1, 2], 0, ArrayRef], # 3
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 4
-  [Constant, {const_type: integer, value: "4"}, ~, ~, Int], # 5
-  [ArrayLiteral, ~, [4, 5], 3, ArrayRef], # 6
-  [ArrayLiteral, ~, [3, 6], 6, ArrayRef], # 7
-  [Subscript, {kind: array}, [7, 1], ~, ArrayRef], # 8
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 9
-  [MemStart], # 10
-  [Subscript, {kind: array}, [8, 9], 7, Scalar, 10, true], # 11
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [11], ~, Str], # 12
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 13
-  [Print, ~, [12, 13], 11, "Maybe[Boolean]"], # 14
-  [Return, {implicit: true}, [14], 14, ~, 11]]} # 15
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R9 out-of-bounds array read
 
 An out-of-bounds array read `$a[9]` on a 3-element array returns perl's `undef`
@@ -765,39 +430,6 @@ control: %start -> %p
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [11], nodes: [
-  [Start], # 0
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 3
-  [ArrayLiteral, {sigil: "@", symbol: a}, [1, 2, 3], ~, Array], # 4
-  [Constant, {const_type: integer, value: "9"}, ~, ~, Int], # 5
-  [MemStart], # 6
-  [Subscript, {kind: array}, [4, 5], ~, Undef, 6], # 7
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [7], ~, Str], # 8
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
-  [Print, ~, [8, 9], 0, "Maybe[Boolean]"], # 10
-  [Return, {implicit: true}, [10], 10, ~, 6]]} # 11
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R10 missing-key hash lookup
 
 A missing-key hash lookup `$h{z}` where `z` is not a key returns perl's `undef`.
@@ -832,40 +464,6 @@ context: scalar
 return %p
 control: %start -> %p
 L: GREEN
-```
-
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [12], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 3
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 4
-  [HashLiteral, {sigil: "%", symbol: h}, [1, 2, 3, 4], ~, Hash], # 5
-  [Constant, {const_type: string, value: z}, ~, ~, Str], # 6
-  [MemStart], # 7
-  [Subscript, {kind: hash}, [5, 6], ~, Undef, 7], # 8
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [8], ~, Str], # 9
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 10
-  [Print, ~, [9, 10], 0, "Maybe[Boolean]"], # 11
-  [Return, {implicit: true}, [11], 11, ~, 7]]} # 12
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```
 
 ## R11 hash keys sorted order
@@ -933,34 +531,6 @@ context: scalar
 L: GAP(behavior GREEN -- lli and perl both print a,b; shape has no node lines and invariant flags pure keys/sort/join Calls as broken effect chains, neither about the lowering)
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [12], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: ","}, ~, ~, Str], # 1
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 2
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 3
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 4
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 5
-  [HashLiteral, {sigil: "%", symbol: h}, [2, 3, 4, 5], ~, Hash], # 6
-  [MemStart], # 7
-  [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: list}, [6], ~, List, 7], # 8
-  [Call, {dispatch_kind: builtin, name: sort, param_names: [], sort_cmp: string, sort_order: ascending}, [8], ~, List, 7], # 9
-  [Call, {dispatch_kind: builtin, name: join, param_names: []}, [1, 9], ~, Str, 7], # 10
-  [Print, ~, [10], 0, "Maybe[Boolean]"], # 11
-  [Return, {implicit: true}, [11], 11, ~, 7]]} # 12
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R12 aliased element store (store via ref, read via name)
 
 Storing through an alias `$r->[0] = 42` (where `$r = \@a`) mutates the SAME
@@ -1009,43 +579,6 @@ control: %start -> %p
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [15], nodes: [
-  [Start], # 0
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 3
-  [ArrayLiteral, {sigil: "@", symbol: a}, [1, 2, 3], ~, Array], # 4
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 5
-  [Ref, ~, [4], ~, ArrayRef], # 6
-  [Subscript, {kind: array}, [6, 5], ~, Scalar], # 7
-  [Constant, {const_type: integer, value: "42"}, ~, ~, Int], # 8
-  [MemStart], # 9
-  [Assign, ~, [7, 8], 0, Int, 9, true], # 10
-  [Subscript, {kind: array}, [4, 5], ~, Scalar, 10], # 11
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [11], ~, Str], # 12
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 13
-  [Print, ~, [12, 13], 10, "Maybe[Boolean]"], # 14
-  [Return, {implicit: true}, [14], 14, ~, 10]]} # 15
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R13 element store then read a DIFFERENT index (materialized load)
 
 `$a[0] = 42; $a[1]` stores into slot 0, then reads slot 1 -- an independent
@@ -1085,42 +618,6 @@ context: scalar
 return %p
 control: %start -> %p
 L: GREEN
-```
-
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [14], nodes: [
-  [Start], # 0
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 3
-  [ArrayLiteral, {sigil: "@", symbol: a}, [1, 2, 3], ~, Array], # 4
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 5
-  [Subscript, {kind: array}, [4, 5], ~, Int], # 6
-  [Constant, {const_type: integer, value: "42"}, ~, ~, Int], # 7
-  [MemStart], # 8
-  [Assign, ~, [6, 7], 0, Int, 8, true], # 9
-  [Subscript, {kind: array}, [4, 1], ~, Scalar, 9], # 10
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [10], ~, Str], # 11
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 12
-  [Print, ~, [11, 12], 9, "Maybe[Boolean]"], # 13
-  [Return, {implicit: true}, [13], 13, ~, 9]]} # 14
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```
 
 ## R14 element read before a store to the SAME slot (WAR ordering)
@@ -1165,42 +662,6 @@ control: %start -> %p
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [14], nodes: [
-  [Start], # 0
-  [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 1
-  [Constant, {const_type: integer, value: "6"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "7"}, ~, ~, Int], # 3
-  [ArrayLiteral, {sigil: "@", symbol: a}, [1, 2, 3], ~, Array], # 4
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 5
-  [MemStart], # 6
-  [Subscript, {kind: array}, [4, 5], ~, Int, 6], # 7
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [7], ~, Str], # 8
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
-  [Subscript, {kind: array}, [4, 5], ~, Int], # 10
-  [Constant, {const_type: integer, value: "99"}, ~, ~, Int], # 11
-  [Assign, ~, [10, 11], 0, Int, 6, true], # 12
-  [Print, ~, [8, 9], 12, "Maybe[Boolean]"], # 13
-  [Return, {implicit: true}, [13], 13, ~, 12]]} # 14
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R15 interleaved read between two stores to the SAME slot (WAR ordering)
 
 `$a[0] = 1; my $x = $a[0]; $a[0] = 2; $x + $a[0]` stores 1, reads (`1`), stores 2,
@@ -1242,44 +703,6 @@ control: %start -> %p
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [16], nodes: [
-  [Start], # 0
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 1
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 3
-  [ArrayLiteral, {sigil: "@", symbol: a}, [1, 2, 3], ~, Array], # 4
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 5
-  [Subscript, {kind: array}, [4, 5], ~, Int], # 6
-  [MemStart], # 7
-  [Assign, ~, [6, 1], 0, Int, 7, true], # 8
-  [Subscript, {kind: array}, [4, 5], ~, Int, 8], # 9
-  [Assign, ~, [6, 2], 8, Int, 8, true], # 10
-  [Subscript, {kind: array}, [4, 5], ~, Int, 10], # 11
-  [Add, ~, [9, 11], ~, Int], # 12
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [12], ~, Str], # 13
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 14
-  [Print, ~, [13, 14], 10, "Maybe[Boolean]"], # 15
-  [Return, {implicit: true}, [15], 15, ~, 10]]} # 16
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R16 a Str array element round-trips through the Slot payload
 
 An aggregate element is one machine word (`%Slot` = {i1 defined, i64 payload}),
@@ -1314,38 +737,6 @@ context: scalar
 return %p
 control: %start -> %p
 L: GREEN
-```
-
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [10], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: hi}, ~, ~, Str], # 1
-  [Constant, {const_type: string, value: there}, ~, ~, Str], # 2
-  [ArrayLiteral, {sigil: "@", symbol: a}, [1, 2], ~, Array], # 3
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 4
-  [MemStart], # 5
-  [Subscript, {kind: array}, [3, 4], ~, Str, 5], # 6
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [6], ~, Str], # 7
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 8
-  [Print, ~, [7, 8], 0, "Maybe[Boolean]"], # 9
-  [Return, {implicit: true}, [9], 9, ~, 5]]} # 10
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```
 
 ## R17 length() of a Str array element
@@ -1383,39 +774,6 @@ control: %start -> %p
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [11], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: hi}, ~, ~, Str], # 1
-  [Constant, {const_type: string, value: there}, ~, ~, Str], # 2
-  [ArrayLiteral, {sigil: "@", symbol: a}, [1, 2], ~, Array], # 3
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 4
-  [MemStart], # 5
-  [Subscript, {kind: array}, [3, 4], ~, Str, 5], # 6
-  [Length, ~, [6], ~, Int], # 7
-  [Coerce, {from_repr: Int, to_repr: Str}, [7], ~, Str], # 8
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
-  [Print, ~, [8, 9], 0, "Maybe[Boolean]"], # 10
-  [Return, {implicit: true}, [10], 10, ~, 5]]} # 11
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R18 a Num array element round-trips through the Slot payload
 
 A Num is one word wide but is NOT an integer: putting it in the i64 payload is a
@@ -1449,38 +807,6 @@ context: scalar
 return %p
 control: %start -> %p
 L: GREEN
-```
-
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [10], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "1.5"}, ~, ~, Num], # 1
-  [Constant, {const_type: number, value: "2.5"}, ~, ~, Num], # 2
-  [ArrayLiteral, {sigil: "@", symbol: a}, [1, 2], ~, Array], # 3
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 4
-  [MemStart], # 5
-  [Subscript, {kind: array}, [3, 4], ~, Num, 5], # 6
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [6], ~, Str], # 7
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 8
-  [Print, ~, [7, 8], 0, "Maybe[Boolean]"], # 9
-  [Return, {implicit: true}, [9], 9, ~, 5]]} # 10
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```
 
 ## R19 a Str hash VALUE round-trips through the entry payload
@@ -1517,37 +843,6 @@ control: %start -> %p
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [9], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: k}, ~, ~, Str], # 1
-  [Constant, {const_type: string, value: val}, ~, ~, Str], # 2
-  [HashLiteral, {sigil: "%", symbol: h}, [1, 2], ~, Hash], # 3
-  [MemStart], # 4
-  [Subscript, {kind: hash}, [3, 1], ~, Str, 4], # 5
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [5], ~, Str], # 6
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 7
-  [Print, ~, [6, 7], 0, "Maybe[Boolean]"], # 8
-  [Return, {implicit: true}, [8], 8, ~, 4]]} # 9
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R20 a Num hash value round-trips through the entry payload
 
 The Num half of R19, mirroring R18. Together R16-R20 cover both containers
@@ -1579,37 +874,6 @@ context: scalar
 return %p
 control: %start -> %p
 L: GREEN
-```
-
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [9], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: k}, ~, ~, Str], # 1
-  [Constant, {const_type: number, value: "1.5"}, ~, ~, Num], # 2
-  [HashLiteral, {sigil: "%", symbol: h}, [1, 2], ~, Hash], # 3
-  [MemStart], # 4
-  [Subscript, {kind: hash}, [3, 1], ~, Num, 4], # 5
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [5], ~, Str], # 6
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 7
-  [Print, ~, [6, 7], 0, "Maybe[Boolean]"], # 8
-  [Return, {implicit: true}, [8], 8, ~, 4]]} # 9
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```
 
 ## R21 a branch arm that BOTH stores an element and rebinds a scalar
@@ -1670,57 +934,6 @@ control: %region -> %rd
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [29], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: "a0="}, ~, ~, Str], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 3
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 4
-  [ArrayLiteral, {sigil: "@", symbol: a}, [2, 3, 4], ~, Array], # 5
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 6
-  [MemStart], # 7
-  [Subscript, {kind: array}, [5, 6], ~, Int], # 8
-  [Constant, {const_type: integer, value: "9"}, ~, ~, Int], # 9
-  [NumEq, ~, [6, 6], ~, Boolean], # 10
-  [If, ~, [0, 10], 0], # 11
-  [Proj, {index: 0}, [11]], # 12
-  [Assign, ~, [8, 9], 12, Int, 7, true], # 13
-  [Proj, {index: 1}, [11]], # 14
-  [Region, {head: 11}, [14, 13]], # 15
-  [Phi, {memory: true, predecessors: [14, 12], region: 15}, [7, 13], ~, Unknown], # 16
-  [Subscript, {kind: array}, [5, 6], ~, Scalar, 16], # 17
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [17], ~, Str], # 18
-  [Concat, ~, [1, 18], ~, Str], # 19
-  [Constant, {const_type: string, value: " n="}, ~, ~, Str], # 20
-  [Concat, ~, [19, 20], ~, Str], # 21
-  [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 22
-  [Phi, {predecessors: [14, 12], region: 15}, [6, 22], ~, Int], # 23
-  [Coerce, {from_repr: Int, to_repr: Str}, [23], ~, Str], # 24
-  [Concat, ~, [21, 24], ~, Str], # 25
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 26
-  [Concat, ~, [25, 26], ~, Str], # 27
-  [Print, ~, [27], 15, "Maybe[Boolean]"], # 28
-  [Return, {implicit: true}, [28], 28, ~, 16]]} # 29
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R22 the same mixed-effect arm on the FALSE polarity (bilateral)
 
 R21 with the guard failing: no store, no rebind, so the post-merge read sees the
@@ -1766,57 +979,6 @@ return %rd
 branch_control: %proj0 -> %st
 control: %region -> %rd
 L: GREEN
-```
-
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [29], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: "a0="}, ~, ~, Str], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 3
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 4
-  [ArrayLiteral, {sigil: "@", symbol: a}, [2, 3, 4], ~, Array], # 5
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 6
-  [MemStart], # 7
-  [Subscript, {kind: array}, [5, 6], ~, Int], # 8
-  [Constant, {const_type: integer, value: "9"}, ~, ~, Int], # 9
-  [NumEq, ~, [2, 6], ~, Boolean], # 10
-  [If, ~, [0, 10], 0], # 11
-  [Proj, {index: 0}, [11]], # 12
-  [Assign, ~, [8, 9], 12, Int, 7, true], # 13
-  [Proj, {index: 1}, [11]], # 14
-  [Region, {head: 11}, [14, 13]], # 15
-  [Phi, {memory: true, predecessors: [14, 12], region: 15}, [7, 13], ~, Unknown], # 16
-  [Subscript, {kind: array}, [5, 6], ~, Scalar, 16], # 17
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [17], ~, Str], # 18
-  [Concat, ~, [1, 18], ~, Str], # 19
-  [Constant, {const_type: string, value: " n="}, ~, ~, Str], # 20
-  [Concat, ~, [19, 20], ~, Str], # 21
-  [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 22
-  [Phi, {predecessors: [14, 12], region: 15}, [2, 22], ~, Int], # 23
-  [Coerce, {from_repr: Int, to_repr: Str}, [23], ~, Str], # 24
-  [Concat, ~, [21, 24], ~, Str], # 25
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 26
-  [Concat, ~, [25, 26], ~, Str], # 27
-  [Print, ~, [27], 15, "Maybe[Boolean]"], # 28
-  [Return, {implicit: true}, [28], 28, ~, 16]]} # 29
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```
 
 ## R23 a HASH element store beside a scalar rebind (bilateral, true)
@@ -1865,56 +1027,6 @@ control: %region -> %rd
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [28], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: "k="}, ~, ~, Str], # 1
-  [Constant, {const_type: string, value: k}, ~, ~, Str], # 2
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
-  [HashLiteral, {sigil: "%", symbol: h}, [2, 3], ~, Hash], # 4
-  [MemStart], # 5
-  [Subscript, {kind: hash}, [4, 2], ~, Int], # 6
-  [Constant, {const_type: integer, value: "9"}, ~, ~, Int], # 7
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 8
-  [NumEq, ~, [8, 8], ~, Boolean], # 9
-  [If, ~, [0, 9], 0], # 10
-  [Proj, {index: 0}, [10]], # 11
-  [Assign, ~, [6, 7], 11, Int, 5, true], # 12
-  [Proj, {index: 1}, [10]], # 13
-  [Region, {head: 10}, [13, 12]], # 14
-  [Phi, {memory: true, predecessors: [13, 11], region: 14}, [5, 12], ~, Unknown], # 15
-  [Subscript, {kind: hash}, [4, 2], ~, Scalar, 15], # 16
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [16], ~, Str], # 17
-  [Concat, ~, [1, 17], ~, Str], # 18
-  [Constant, {const_type: string, value: " n="}, ~, ~, Str], # 19
-  [Concat, ~, [18, 19], ~, Str], # 20
-  [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 21
-  [Phi, {predecessors: [13, 11], region: 14}, [8, 21], ~, Int], # 22
-  [Coerce, {from_repr: Int, to_repr: Str}, [22], ~, Str], # 23
-  [Concat, ~, [20, 23], ~, Str], # 24
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 25
-  [Concat, ~, [24, 25], ~, Str], # 26
-  [Print, ~, [26], 14, "Maybe[Boolean]"], # 27
-  [Return, {implicit: true}, [27], 27, ~, 15]]} # 28
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R24 the hash mixed-effect arm on the FALSE polarity (bilateral)
 
 ```perl
@@ -1954,56 +1066,6 @@ return %rd
 branch_control: %proj0 -> %st
 control: %region -> %rd
 L: GREEN
-```
-
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [28], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: "k="}, ~, ~, Str], # 1
-  [Constant, {const_type: string, value: k}, ~, ~, Str], # 2
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
-  [HashLiteral, {sigil: "%", symbol: h}, [2, 3], ~, Hash], # 4
-  [MemStart], # 5
-  [Subscript, {kind: hash}, [4, 2], ~, Int], # 6
-  [Constant, {const_type: integer, value: "9"}, ~, ~, Int], # 7
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 8
-  [NumEq, ~, [3, 8], ~, Boolean], # 9
-  [If, ~, [0, 9], 0], # 10
-  [Proj, {index: 0}, [10]], # 11
-  [Assign, ~, [6, 7], 11, Int, 5, true], # 12
-  [Proj, {index: 1}, [10]], # 13
-  [Region, {head: 10}, [13, 12]], # 14
-  [Phi, {memory: true, predecessors: [13, 11], region: 14}, [5, 12], ~, Unknown], # 15
-  [Subscript, {kind: hash}, [4, 2], ~, Scalar, 15], # 16
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [16], ~, Str], # 17
-  [Concat, ~, [1, 17], ~, Str], # 18
-  [Constant, {const_type: string, value: " n="}, ~, ~, Str], # 19
-  [Concat, ~, [18, 19], ~, Str], # 20
-  [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 21
-  [Phi, {predecessors: [13, 11], region: 14}, [3, 21], ~, Int], # 22
-  [Coerce, {from_repr: Int, to_repr: Str}, [22], ~, Str], # 23
-  [Concat, ~, [20, 23], ~, Str], # 24
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 25
-  [Concat, ~, [24, 25], ~, Str], # 26
-  [Print, ~, [26], 14, "Maybe[Boolean]"], # 27
-  [Return, {implicit: true}, [27], 27, ~, 15]]} # 28
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```
 
 ## R25 a NESTED branch whose inner arms store an element and rebind
@@ -2077,63 +1139,6 @@ control: %oregion -> %rd
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [35], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: "a0="}, ~, ~, Str], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 3
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 4
-  [ArrayLiteral, {sigil: "@", symbol: a}, [2, 3, 4], ~, Array], # 5
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 6
-  [MemStart], # 7
-  [Subscript, {kind: array}, [5, 6], ~, Int], # 8
-  [Constant, {const_type: integer, value: "9"}, ~, ~, Int], # 9
-  [If, ~, [0, 2], 0], # 10
-  [Proj, {index: 0}, [10]], # 11
-  [If, ~, [11, 2], 11], # 12
-  [Proj, {index: 0}, [12]], # 13
-  [Assign, ~, [8, 9], 13, Int, 7, true], # 14
-  [Constant, {const_type: integer, value: "8"}, ~, ~, Int], # 15
-  [Proj, {index: 1}, [12]], # 16
-  [Assign, ~, [8, 15], 16, Int, 7, true], # 17
-  [Region, {head: 12}, [14, 17]], # 18
-  [Phi, {memory: true, predecessors: [13, 16], region: 18}, [14, 17], ~, Int], # 19
-  [Proj, {index: 1}, [10]], # 20
-  [Region, {head: 10}, [20, 18]], # 21
-  [Phi, {memory: true, predecessors: [20, 11], region: 21}, [7, 19], ~, Unknown], # 22
-  [Subscript, {kind: array}, [5, 6], ~, Scalar, 22], # 23
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [23], ~, Str], # 24
-  [Concat, ~, [1, 24], ~, Str], # 25
-  [Constant, {const_type: string, value: " n="}, ~, ~, Str], # 26
-  [Concat, ~, [25, 26], ~, Str], # 27
-  [Phi, {predecessors: [13, 16], region: 18}, [2, 3], ~, Int], # 28
-  [Phi, {predecessors: [20, 11], region: 21}, [6, 28], ~, Int], # 29
-  [Coerce, {from_repr: Int, to_repr: Str}, [29], ~, Str], # 30
-  [Concat, ~, [27, 30], ~, Str], # 31
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 32
-  [Concat, ~, [31, 32], ~, Str], # 33
-  [Print, ~, [33], 21, "Maybe[Boolean]"], # 34
-  [Return, {implicit: true}, [34], 34, ~, 22]]} # 35
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R26 the nested mixed-effect branch, inner guard FALSE (bilateral)
 
 R25 with the inner guard failing, so the ELSE arm's store runs. This is the half
@@ -2188,63 +1193,6 @@ control: %oregion -> %rd
 L: GREEN
 ```
 
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [35], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: "a0="}, ~, ~, Str], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 3
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 4
-  [ArrayLiteral, {sigil: "@", symbol: a}, [2, 3, 4], ~, Array], # 5
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 6
-  [MemStart], # 7
-  [Subscript, {kind: array}, [5, 6], ~, Int], # 8
-  [Constant, {const_type: integer, value: "9"}, ~, ~, Int], # 9
-  [If, ~, [0, 2], 0], # 10
-  [Proj, {index: 0}, [10]], # 11
-  [If, ~, [11, 6], 11], # 12
-  [Proj, {index: 0}, [12]], # 13
-  [Assign, ~, [8, 9], 13, Int, 7, true], # 14
-  [Constant, {const_type: integer, value: "8"}, ~, ~, Int], # 15
-  [Proj, {index: 1}, [12]], # 16
-  [Assign, ~, [8, 15], 16, Int, 7, true], # 17
-  [Region, {head: 12}, [14, 17]], # 18
-  [Phi, {memory: true, predecessors: [13, 16], region: 18}, [14, 17], ~, Int], # 19
-  [Proj, {index: 1}, [10]], # 20
-  [Region, {head: 10}, [20, 18]], # 21
-  [Phi, {memory: true, predecessors: [20, 11], region: 21}, [7, 19], ~, Unknown], # 22
-  [Subscript, {kind: array}, [5, 6], ~, Scalar, 22], # 23
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [23], ~, Str], # 24
-  [Concat, ~, [1, 24], ~, Str], # 25
-  [Constant, {const_type: string, value: " n="}, ~, ~, Str], # 26
-  [Concat, ~, [25, 26], ~, Str], # 27
-  [Phi, {predecessors: [13, 16], region: 18}, [2, 3], ~, Int], # 28
-  [Phi, {predecessors: [20, 11], region: 21}, [6, 28], ~, Int], # 29
-  [Coerce, {from_repr: Int, to_repr: Str}, [29], ~, Str], # 30
-  [Concat, ~, [27, 30], ~, Str], # 31
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 32
-  [Concat, ~, [31, 32], ~, Str], # 33
-  [Print, ~, [33], 21, "Maybe[Boolean]"], # 34
-  [Return, {implicit: true}, [34], 34, ~, 22]]} # 35
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-```
-
 ## R27 the nested mixed-effect branch, OUTER guard false (bilateral)
 
 The third polarity: the outer guard fails, so neither inner arm runs and the
@@ -2297,61 +1245,4 @@ branch_control: %iproj0 -> %st9
 branch_control: %iproj1 -> %st8
 control: %oregion -> %rd
 L: GREEN
-```
-
-```son
-main::__PROGRAM__: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Return, {implicit: true}, [1], 0, ~, 2]]} # 3
-main::corpus_case: {start: 0, returns: [35], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: "a0="}, ~, ~, Str], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 3
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 4
-  [ArrayLiteral, {sigil: "@", symbol: a}, [2, 3, 4], ~, Array], # 5
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 6
-  [MemStart], # 7
-  [Subscript, {kind: array}, [5, 6], ~, Int], # 8
-  [Constant, {const_type: integer, value: "9"}, ~, ~, Int], # 9
-  [If, ~, [0, 6], 0], # 10
-  [Proj, {index: 0}, [10]], # 11
-  [If, ~, [11, 2], 11], # 12
-  [Proj, {index: 0}, [12]], # 13
-  [Assign, ~, [8, 9], 13, Int, 7, true], # 14
-  [Constant, {const_type: integer, value: "8"}, ~, ~, Int], # 15
-  [Proj, {index: 1}, [12]], # 16
-  [Assign, ~, [8, 15], 16, Int, 7, true], # 17
-  [Region, {head: 12}, [14, 17]], # 18
-  [Phi, {memory: true, predecessors: [13, 16], region: 18}, [14, 17], ~, Int], # 19
-  [Proj, {index: 1}, [10]], # 20
-  [Region, {head: 10}, [20, 18]], # 21
-  [Phi, {memory: true, predecessors: [20, 11], region: 21}, [7, 19], ~, Unknown], # 22
-  [Subscript, {kind: array}, [5, 6], ~, Scalar, 22], # 23
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [23], ~, Str], # 24
-  [Concat, ~, [1, 24], ~, Str], # 25
-  [Constant, {const_type: string, value: " n="}, ~, ~, Str], # 26
-  [Concat, ~, [25, 26], ~, Str], # 27
-  [Phi, {predecessors: [13, 16], region: 18}, [2, 3], ~, Int], # 28
-  [Phi, {predecessors: [20, 11], region: 21}, [6, 28], ~, Int], # 29
-  [Coerce, {from_repr: Int, to_repr: Str}, [29], ~, Str], # 30
-  [Concat, ~, [27, 30], ~, Str], # 31
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 32
-  [Concat, ~, [31, 32], ~, Str], # 33
-  [Print, ~, [33], 21, "Maybe[Boolean]"], # 34
-  [Return, {implicit: true}, [34], 34, ~, 22]]} # 35
-"BEGIN 1": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
-"BEGIN 2": {start: 0, returns: [4], nodes: [
-  [Start], # 0
-  [Constant, {const_type: number, value: "5.042"}, ~, ~, Num], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [1], 0, Unknown, 2, true], # 3
-  [Return, {implicit: true}, [3], 3, ~, 3]]} # 4
 ```

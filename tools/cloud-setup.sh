@@ -18,7 +18,7 @@ ln -sf "$PREFIX/bin/prove" /usr/local/bin/prove
 export PATH="$PREFIX/bin:$PATH"
 perl -e 'die "wrong perl $^V\n" unless $^V eq v5.44.0'
 
-# cpanfile deps: only YAML::PP is not core; chalk needs nothing beyond core.
+# cpanfile deps that are not core; chalk needs nothing beyond core.
 # cpanm from CPAN itself. The cloud proxy allows www.cpan.org but not cpanmin.us,
 # cpan.metacpan.org or cpanmetadb, so both cpanm and its package index come from there, and
 # Debian's cpanm is a wrapper that needs the system perl's libraries. The dist's bin/cpanm
@@ -26,8 +26,8 @@ perl -e 'die "wrong perl $^V\n" unless $^V eq v5.44.0'
 curl -fsSL -o /tmp/cpanm.tgz https://www.cpan.org/authors/id/M/MI/MIYAGAWA/App-cpanminus-1.7047.tar.gz
 echo "963e63c6e1a8725ff2f624e9086396ae150db51dd0a337c3781d09a994af05a5  /tmp/cpanm.tgz" | sha256sum -c -
 tar -xzOf /tmp/cpanm.tgz App-cpanminus-1.7047/bin/cpanm > /usr/local/bin/cpanm
-perl /usr/local/bin/cpanm --no-lwp --mirror https://www.cpan.org --mirror-only --notest YAML::PP Module::Build
-perl -MYAML::PP -MModule::Build -e 1   # fails here if cpanm installed into the wrong perl
+perl /usr/local/bin/cpanm --no-lwp --mirror https://www.cpan.org --mirror-only --notest Module::Build
+perl -MModule::Build -e 1   # fails here if cpanm installed into the wrong perl
 
 # SoN's XS (FieldInfo.xs). Tests load SoN.so from site_perl, so it is installed, not left in blib.
 command -v cc >/dev/null || { apt-get update -q && apt-get install -yq build-essential; }

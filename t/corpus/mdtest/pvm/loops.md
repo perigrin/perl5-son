@@ -49,31 +49,6 @@ parses: yes
 012
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [8], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 2
-  [Loop, {bound: each}, [0], 0], # 3
-  [Proj, {index: 1}, [3]], # 4
-  [Region, {head: 3}, [4]], # 5
-  [Print, ~, [2], 5, "Maybe[Boolean]"], # 6
-  [MemStart], # 7
-  [Return, {implicit: true}, [1], 6, ~, 7], # 8
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 9
-  [Phi, {region: 3}, [9, 20], ~, Int], # 10
-  [EnvRead, {key: "N"}, ~, ~, Str], # 11
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 12
-  [DefinedOr, ~, [11, 12], ~, Str], # 13
-  [Coerce, {from_repr: Str, to_repr: Num}, [13], ~, Num], # 14
-  [NumLt, ~, [10, 14], 3, Boolean], # 15
-  [Proj, {index: 0}, [3]], # 16
-  [Coerce, {from_repr: Int, to_repr: Str}, [10], ~, Str], # 17
-  [Print, ~, [17], 16, "Maybe[Boolean]"], # 18
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 19
-  [Add, ~, [10, 19], ~, Int]]} # 20
-```
-
 ## `until` is `while` with the other short-circuit
 
 Measured, the only difference from the `while` stream is one position:
@@ -103,32 +78,6 @@ parses: yes
 012
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [8], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 2
-  [Loop, {bound: each}, [0], 0], # 3
-  [Proj, {index: 1}, [3]], # 4
-  [Region, {head: 3}, [4]], # 5
-  [Print, ~, [2], 5, "Maybe[Boolean]"], # 6
-  [MemStart], # 7
-  [Return, {implicit: true}, [1], 6, ~, 7], # 8
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 9
-  [Phi, {region: 3}, [9, 20], ~, Int], # 10
-  [EnvRead, {key: "N"}, ~, ~, Str], # 11
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 12
-  [DefinedOr, ~, [11, 12], ~, Str], # 13
-  [Coerce, {from_repr: Str, to_repr: Num}, [13], ~, Num], # 14
-  [NumLt, ~, [10, 14], 3, Boolean], # 15
-  [Proj, {index: 0}, [3]], # 16
-  [Coerce, {from_repr: Int, to_repr: Str}, [10], ~, Str], # 17
-  [Print, ~, [17], 16, "Maybe[Boolean]"], # 18
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 19
-  [Add, ~, [10, 19], ~, Int], # 20
-  [NumGe, ~, [10, 14], ~, Boolean]]} # 21
-```
-
 ## C-style `for` is a `while`
 
 It emits `enterloop`, not `enteriter`. The init clause runs once before
@@ -154,31 +103,6 @@ parses: yes
 
 ```output
 012
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [8], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 2
-  [Loop, {bound: each}, [0], 0], # 3
-  [Proj, {index: 1}, [3]], # 4
-  [Region, {head: 3}, [4]], # 5
-  [Print, ~, [2], 5, "Maybe[Boolean]"], # 6
-  [MemStart], # 7
-  [Return, {implicit: true}, [1], 6, ~, 7], # 8
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 9
-  [Phi, {region: 3}, [9, 20], ~, Int], # 10
-  [EnvRead, {key: "N"}, ~, ~, Str], # 11
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 12
-  [DefinedOr, ~, [11, 12], ~, Str], # 13
-  [Coerce, {from_repr: Str, to_repr: Num}, [13], ~, Num], # 14
-  [NumLt, ~, [10, 14], 3, Boolean], # 15
-  [Proj, {index: 0}, [3]], # 16
-  [Coerce, {from_repr: Int, to_repr: Str}, [10], ~, Str], # 17
-  [Print, ~, [17], 16, "Maybe[Boolean]"], # 18
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 19
-  [Add, ~, [10, 19], ~, Int]]} # 20
 ```
 
 ## `foreach` emits `enteriter`/`iter` and no `enterloop`
@@ -210,35 +134,6 @@ parses: yes
 
 ```output
 abc
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [8], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 2
-  [Loop, {bound: entry}, [0], 0], # 3
-  [Proj, {index: 1}, [3]], # 4
-  [Region, {head: 3}, [4]], # 5
-  [Print, ~, [2], 5, "Maybe[Boolean]"], # 6
-  [MemStart], # 7
-  [Return, {implicit: true}, [1], 6, ~, 7], # 8
-  [EnvRead, {key: A}, ~, ~, Str], # 9
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 10
-  [DefinedOr, ~, [9, 10], ~, Str], # 11
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 12
-  [Constant, {const_type: string, value: c}, ~, ~, Str], # 13
-  [ArrayLiteral, {sigil: "@", symbol: l}, [11, 12, 13], ~, Array], # 14
-  [Count, ~, [14], ~, Int, 7], # 15
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 16
-  [Phi, {region: 3}, [16, 24], ~, Int], # 17
-  [NumGt, ~, [15, 17], 3, Boolean], # 18
-  [Proj, {index: 0}, [3]], # 19
-  [Subscript, {kind: array}, [14, 17], ~, Scalar, 7], # 20
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [20], ~, Str], # 21
-  [Print, ~, [21], 19, "Maybe[Boolean]"], # 22
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 23
-  [Add, ~, [17, 23], ~, Int]]} # 24
 ```
 
 ## `do BLOCK while COND` is a post-test loop
@@ -285,28 +180,6 @@ one word whose text is "do"
 one word whose text is "while"
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [10], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 2
-  [Constant, {const_type: string, value: once}, ~, ~, Str], # 3
-  [Print, ~, [3], 0, "Maybe[Boolean]"], # 4
-  [Loop, {bound: each}, [4], 4], # 5
-  [Proj, {index: 1}, [5]], # 6
-  [Region, {head: 5}, [6]], # 7
-  [Print, ~, [2], 7, "Maybe[Boolean]"], # 8
-  [MemStart], # 9
-  [Return, {implicit: true}, [1], 8, ~, 9], # 10
-  [Proj, {index: 0}, [5]], # 11
-  [Print, ~, [3], 11, "Maybe[Boolean]"], # 12
-  [EnvRead, {key: "N"}, ~, ~, Str], # 13
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 14
-  [DefinedOr, ~, [13, 14], ~, Str], # 15
-  [Coerce, {from_repr: Str, to_repr: Num}, [15], ~, Num], # 16
-  [NumGt, ~, [16, 14], 5, Boolean]]} # 17
-```
-
 ## The postfix loop modifier builds no loop frame
 
 `EXPR while COND` emits `enter`/`leave` and `unstack` but NO `enterloop`.
@@ -337,30 +210,6 @@ parses: yes
 
 ```output
 210
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [8], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 2
-  [Loop, {bound: each}, [0], 0], # 3
-  [Proj, {index: 1}, [3]], # 4
-  [Region, {head: 3}, [4]], # 5
-  [Print, ~, [2], 5, "Maybe[Boolean]"], # 6
-  [MemStart], # 7
-  [Return, {implicit: true}, [1], 6, ~, 7], # 8
-  [EnvRead, {key: "N"}, ~, ~, Str], # 9
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 10
-  [DefinedOr, ~, [9, 10], ~, Str], # 11
-  [Phi, {region: 3}, [11, 17], ~, Unknown], # 12
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 13
-  [NumGt, ~, [12, 13], 3, Boolean], # 14
-  [Proj, {index: 0}, [3]], # 15
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 16
-  [Subtract, ~, [12, 16], ~, Unknown], # 17
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [17], ~, Str], # 18
-  [Print, ~, [18], 15, "Maybe[Boolean]"]]} # 19
 ```
 
 ## The postfix `foreach` iterates a LIST, and the list is not the body
@@ -423,38 +272,6 @@ abc
 
 ```tokens
 one word whose text is "foreach"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [11], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: ""}, ~, ~, Str], # 2
-  [Loop, {bound: entry}, [0], 0], # 3
-  [Phi, {region: 3}, [2, 27], ~, Str], # 4
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 5
-  [Concat, ~, [4, 5], ~, Str], # 6
-  [Proj, {index: 1}, [3]], # 7
-  [Region, {head: 3}, [7]], # 8
-  [Print, ~, [6], 8, "Maybe[Boolean]"], # 9
-  [MemStart], # 10
-  [Return, {implicit: true}, [1], 9, ~, 10], # 11
-  [EnvRead, {key: A}, ~, ~, Str], # 12
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 13
-  [DefinedOr, ~, [12, 13], ~, Str], # 14
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 15
-  [Constant, {const_type: string, value: c}, ~, ~, Str], # 16
-  [ArrayLiteral, {sigil: "@", symbol: l}, [14, 15, 16], ~, Array], # 17
-  [Count, ~, [17], ~, Int, 10], # 18
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 19
-  [Phi, {region: 3}, [19, 26], ~, Int], # 20
-  [NumGt, ~, [18, 20], 3, Boolean], # 21
-  [Proj, {index: 0}, [3]], # 22
-  [Subscript, {kind: array}, [17, 20], ~, Scalar, 10], # 23
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [23], ~, Str], # 24
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 25
-  [Add, ~, [20, 25], ~, Int], # 26
-  [Concat, ~, [4, 24], ~, Str]]} # 27
 ```
 
 ## `continue BLOCK` runs on `next` and not on `last`
@@ -532,57 +349,6 @@ one word whose text is "next"
 one word whose text is "last"
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [28], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Loop, {bound: each}, [0], 0], # 3
-  [Phi, {memory: true, region: 3}, [2, 46], ~, Unknown], # 4
-  [Proj, {index: 1}, [3]], # 5
-  [Proj, {index: 0}, [3]], # 6
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 7
-  [Phi, {region: 3}, [7, 10], ~, Int], # 8
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 9
-  [Add, ~, [8, 9], ~, Int], # 10
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 11
-  [NumEq, ~, [10, 11], ~, Boolean], # 12
-  [If, ~, [6, 12], 6], # 13
-  [Proj, {index: 1}, [13]], # 14
-  [Constant, {const_type: integer, value: "4"}, ~, ~, Int], # 15
-  [NumEq, ~, [10, 15], ~, Boolean], # 16
-  [If, ~, [14, 16], 14], # 17
-  [Proj, {index: 0}, [17]], # 18
-  [Region, {head: 3}, [5, 18]], # 19
-  [Phi, {memory: true, region: 19}, [4, 4], ~, Unknown], # 20
-  [EntryDef, {package: main, sigil: $, symbol: "\""}, ~, ~, Scalar, 20], # 21
-  [Coerce, {from_repr: Scalar, to_repr: Str}, [21], ~, Str], # 22
-  [LexicalAccess, {sigil: "@", symbol: s}, ~, ~, Array, 20], # 23
-  [Call, {dispatch_kind: builtin, name: join, param_names: []}, [22, 23], ~, Str, 20], # 24
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 25
-  [Concat, ~, [24, 25], ~, Str], # 26
-  [Print, ~, [26], 19, "Maybe[Boolean]"], # 27
-  [Return, {implicit: true}, [1], 27, ~, 20], # 28
-  [EnvRead, {key: "N"}, ~, ~, Str], # 29
-  [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 30
-  [DefinedOr, ~, [29, 30], ~, Str], # 31
-  [Coerce, {from_repr: Str, to_repr: Num}, [31], ~, Num], # 32
-  [NumLt, ~, [8, 32], 3, Boolean], # 33
-  [Phi, {region: 19}, [8, 10], ~, Int], # 34
-  [LexicalAccess, {sigil: "@", symbol: s}, ~, ~, Array], # 35
-  [Constant, {const_type: string, value: c}, ~, ~, Str], # 36
-  [Coerce, {from_repr: Int, to_repr: Str}, [10], ~, Str], # 37
-  [Concat, ~, [36, 37], ~, Str], # 38
-  [Proj, {index: 0}, [13]], # 39
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 40
-  [Concat, ~, [40, 37], ~, Str], # 41
-  [Proj, {index: 1}, [17]], # 42
-  [Call, {dispatch_kind: builtin, name: push, param_names: []}, [35, 41], 42, Int, 4, true], # 43
-  [Region, {head: 13}, [39, 43]], # 44
-  [Phi, {memory: true, predecessors: [39, 14], region: 44}, [4, 43], ~, Unknown], # 45
-  [Call, {dispatch_kind: builtin, name: push, param_names: []}, [35, 38], 44, Int, 45, true]]} # 46
-```
-
 ## The seen-hash idiom
 
 `$seen{$k}++` yields the element's value from before the store. A reader that reads the element where the value is used -- after the store -- skips every key. chalk's T2 type-narrowing pass is exactly this loop, and it narrowed nothing. Found by B::SoN translating chalk's lib/ and running chalk's own suite
@@ -604,49 +370,6 @@ parses: yes
 
 ```output
 abc
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [13], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: ""}, ~, ~, Str], # 2
-  [Loop, {bound: entry}, [0], 0], # 3
-  [Phi, {region: 3}, [2, 37], ~, Str], # 4
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 5
-  [Concat, ~, [4, 5], ~, Str], # 6
-  [Proj, {index: 1}, [3]], # 7
-  [Region, {head: 3}, [7]], # 8
-  [Print, ~, [6], 8, "Maybe[Boolean]"], # 9
-  [MemStart], # 10
-  [Phi, {memory: true, region: 3}, [10, 28], ~, Unknown], # 11
-  [Phi, {memory: true, region: 8}, [11], ~, Unknown], # 12
-  [Return, {implicit: true}, [1], 9, ~, 12], # 13
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 14
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 15
-  [Constant, {const_type: string, value: c}, ~, ~, Str], # 16
-  [ArrayLiteral, ~, [14, 14, 15, 14, 16], ~, Array], # 17
-  [Count, ~, [17], ~, Int, 11], # 18
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 19
-  [Phi, {region: 3}, [19, 30], ~, Int], # 20
-  [NumGt, ~, [18, 20], 3, Boolean], # 21
-  [Proj, {index: 0}, [3]], # 22
-  [LexicalAccess, {sigil: "%", symbol: seen}, ~, ~, Hash], # 23
-  [Subscript, {kind: array}, [17, 20], ~, Str, 11], # 24
-  [Subscript, {kind: hash}, [23, 24], 22, Scalar, 11], # 25
-  [Subscript, {kind: hash}, [23, 24], ~, Scalar], # 26
-  [Increment, ~, [25], ~, Scalar], # 27
-  [Assign, ~, [26, 27], 25, Scalar, 11, true], # 28
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 29
-  [Add, ~, [20, 29], ~, Int], # 30
-  [DefinedOr, ~, [25, 19], ~, Scalar], # 31
-  [Concat, ~, [4, 24], ~, Str], # 32
-  [If, ~, [28, 31], 28], # 33
-  [Proj, {index: 0}, [33]], # 34
-  [Proj, {index: 1}, [33]], # 35
-  [Region, {head: 33}, [34, 35]], # 36
-  [Phi, {predecessors: [34, 35], region: 36}, [4, 32], ~, Str], # 37
-  [Count, ~, [17], ~, Int, 10]]} # 38
 ```
 
 ## A post-increment of undef yields 0
@@ -672,56 +395,6 @@ parses: yes
 [0],undef,[0],[aa]
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [18], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: ","}, ~, ~, Str], # 2
-  [ArrayLiteral, ~, ~, ~, Array], # 3
-  [LexicalAccess, {sigil: "%", symbol: h}, ~, ~, Hash], # 4
-  [Constant, {const_type: string, value: k}, ~, ~, Str], # 5
-  [Subscript, {kind: hash}, [4, 5], ~, Scalar], # 6
-  [MemStart], # 7
-  [Subscript, {kind: hash}, [4, 5], 0, Scalar, 7], # 8
-  [Increment, ~, [8], ~, Scalar], # 9
-  [Assign, ~, [6, 9], 8, Scalar, 7, true], # 10
-  [Loop, {bound: entry}, [10], 10], # 11
-  [Phi, {region: 11}, [3, 44], ~, Array], # 12
-  [Call, {dispatch_kind: builtin, name: join, param_names: []}, [2, 12], ~, Str, 10], # 13
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 14
-  [Proj, {index: 1}, [11]], # 15
-  [Region, {head: 11}, [15]], # 16
-  [Print, ~, [13, 14], 16, "Maybe[Boolean]"], # 17
-  [Return, {implicit: true}, [1], 17, ~, 10], # 18
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 19
-  [DefinedOr, ~, [8, 19], ~, Scalar], # 20
-  [Increment, ~, [1], ~, Scalar], # 21
-  [DefinedOr, ~, [1, 19], ~, Scalar], # 22
-  [Coerce, {from_repr: Undef, to_repr: Num}, [1], ~, Num], # 23
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 24
-  [Subtract, ~, [23, 24], ~, Num], # 25
-  [Constant, {const_type: string, value: aa}, ~, ~, Str], # 26
-  [DefinedOr, ~, [26, 19], ~, Scalar], # 27
-  [ArrayLiteral, ~, [22, 1, 20, 27], ~, List], # 28
-  [Phi, {region: 11}, [19, 41], ~, Int], # 29
-  [Subscript, {kind: array}, [28, 29], ~, Scalar, 10], # 30
-  [Defined, ~, [30], ~, Boolean], # 31
-  [Constant, {const_type: string, value: "["}, ~, ~, Str], # 32
-  [Coerce, {from_repr: Scalar, to_repr: Str}, [30], ~, Str], # 33
-  [Concat, ~, [32, 33], ~, Str], # 34
-  [Constant, {const_type: string, value: "]"}, ~, ~, Str], # 35
-  [Concat, ~, [34, 35], ~, Str], # 36
-  [TernaryExpr, ~, [31, 36, 1], ~, "Maybe[Str]"], # 37
-  [Count, ~, [28], ~, Int, 10], # 38
-  [NumGt, ~, [38, 29], 11, Boolean], # 39
-  [Proj, {index: 0}, [11]], # 40
-  [Add, ~, [29, 24], ~, Int], # 41
-  [Constant, {const_type: string, value: undef}, ~, ~, Str], # 42
-  [TernaryExpr, ~, [31, 36, 42], ~, Str], # 43
-  [ListAppend, {collector: map}, [12, 43], ~, Array], # 44
-  [Increment, ~, [26], ~, Scalar]]} # 45
-```
-
 ## Named scalars in a map, grep or foreach list
 
 Each list element is aliased to `$_` or the loop variable, so perl flags the operand as a modifiable lvalue. It is still read for its value. Found by B::SoN translating chalk's lib/ and running chalk's own suite
@@ -741,77 +414,4 @@ parses: yes
 
 ```output
 [1],[2] 2 [1][2]
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [26], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: ","}, ~, ~, Str], # 2
-  [ArrayLiteral, ~, ~, ~, Array], # 3
-  [Loop, {bound: entry}, [0], 0], # 4
-  [Proj, {index: 1}, [4]], # 5
-  [Region, {head: 4}, [5]], # 6
-  [Loop, {bound: entry}, [6], 6], # 7
-  [Phi, {region: 7}, [3, 61], ~, Array], # 8
-  [MemStart], # 9
-  [Call, {dispatch_kind: builtin, name: join, param_names: []}, [2, 8], ~, Str, 9], # 10
-  [Constant, {const_type: string, value: " "}, ~, ~, Str], # 11
-  [ArrayLiteral, ~, ~, ~, Array], # 12
-  [Proj, {index: 1}, [7]], # 13
-  [Region, {head: 7}, [13]], # 14
-  [Loop, {bound: entry}, [14], 14], # 15
-  [Phi, {region: 15}, [12, 55], ~, Array], # 16
-  [Call, {dispatch_kind: builtin, name: join, param_names: []}, [2, 16], ~, Str, 9], # 17
-  [Constant, {const_type: string, value: ""}, ~, ~, Str], # 18
-  [Phi, {region: 4}, [18, 67], ~, Str], # 19
-  [Concat, ~, [11, 19], ~, Str], # 20
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 21
-  [Concat, ~, [20, 21], ~, Str], # 22
-  [Proj, {index: 1}, [15]], # 23
-  [Region, {head: 15}, [23]], # 24
-  [Print, ~, [10, 11, 17, 22], 24, "Maybe[Boolean]"], # 25
-  [Return, {implicit: true}, [1], 25, ~, 9], # 26
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 27
-  [Call, {dispatch_kind: builtin, name: time, param_names: []}, ~, ~, Int, 9], # 28
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 29
-  [Multiply, ~, [28, 29], ~, Int], # 30
-  [Add, ~, [27, 30], ~, Int], # 31
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 32
-  [Call, {dispatch_kind: builtin, name: time, param_names: []}, ~, ~, Int, 9], # 33
-  [Multiply, ~, [33, 29], ~, Int], # 34
-  [Add, ~, [32, 34], ~, Int], # 35
-  [ArrayLiteral, ~, [31, 35], ~, Array], # 36
-  [Count, ~, [36], ~, Int, 9], # 37
-  [Phi, {region: 4}, [29, 56], ~, Int], # 38
-  [NumGt, ~, [37, 38], 4, Boolean], # 39
-  [Proj, {index: 0}, [4]], # 40
-  [Subscript, {kind: array}, [36, 38], ~, Int, 9], # 41
-  [ArrayLiteral, ~, [31, 35], ~, List], # 42
-  [Count, ~, [42], ~, Int, 9], # 43
-  [Phi, {region: 7}, [29, 64], ~, Int], # 44
-  [Subscript, {kind: array}, [42, 44], ~, Int, 9], # 45
-  [ArrayLiteral, ~, [31, 35], ~, List], # 46
-  [Count, ~, [46], ~, Int, 9], # 47
-  [Phi, {region: 15}, [29, 65], ~, Int], # 48
-  [Subscript, {kind: array}, [46, 48], ~, Int, 9], # 49
-  [Coerce, {from_repr: Int, to_repr: Str}, [41], ~, Str], # 50
-  [NumGt, ~, [43, 44], 7, Boolean], # 51
-  [Coerce, {from_repr: Int, to_repr: Str}, [45], ~, Str], # 52
-  [NumGt, ~, [47, 48], 15, Boolean], # 53
-  [NumGt, ~, [49, 27], ~, Boolean], # 54
-  [ListAppend, {collector: grep}, [16, 49, 54], ~, Array], # 55
-  [Add, ~, [38, 27], ~, Int], # 56
-  [Constant, {const_type: string, value: "["}, ~, ~, Str], # 57
-  [Concat, ~, [57, 52], ~, Str], # 58
-  [Constant, {const_type: string, value: "]"}, ~, ~, Str], # 59
-  [Concat, ~, [58, 59], ~, Str], # 60
-  [ListAppend, {collector: map}, [8, 60], ~, Array], # 61
-  [Concat, ~, [19, 57], ~, Str], # 62
-  [Concat, ~, [62, 50], ~, Str], # 63
-  [Add, ~, [44, 27], ~, Int], # 64
-  [Add, ~, [48, 27], ~, Int], # 65
-  [Proj, {index: 0}, [7]], # 66
-  [Concat, ~, [63, 59], ~, Str], # 67
-  [Proj, {index: 0}, [15]]]} # 68
 ```

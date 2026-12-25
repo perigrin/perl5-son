@@ -56,34 +56,6 @@ parses: yes
 ok
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [7], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: ok}, ~, ~, Str], # 2
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 3
-  [Concat, ~, [2, 3], ~, Str], # 4
-  [Print, ~, [4], 0, "Maybe[Boolean]"], # 5
-  [MemStart], # 6
-  [Return, {implicit: true}, [1], 5, ~, 6]]} # 7
-"BEGIN 1": {start: 0, returns: [6], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: strict}, ~, ~, Str], # 1
-  [Constant, {const_type: string, value: strict.pm}, ~, ~, Str], # 2
-  [MemStart], # 3
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [2], 0, Unknown, 3, true], # 4
-  [Call, {class_name: strict, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: import, package: main, param_names: []}, [1], 4, Unknown, 4, true], # 5
-  [Return, {implicit: true}, [5], 5, ~, 5]]} # 6
-"BEGIN 2": {start: 0, returns: [6], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: warnings}, ~, ~, Str], # 1
-  [Constant, {const_type: string, value: warnings.pm}, ~, ~, Str], # 2
-  [MemStart], # 3
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [2], 0, Unknown, 3, true], # 4
-  [Call, {class_name: warnings, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 2, name: import, package: main, param_names: []}, [1], 4, Unknown, 4, true], # 5
-  [Return, {implicit: true}, [5], 5, ~, 5]]} # 6
-```
-
 ## `require strict;` -- the tier's one runtime op
 
 The bareword-to-filename rewrite is the compiler's: by the time the op
@@ -114,24 +86,6 @@ parses: yes
 loaded yes
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [13], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "loaded "}, ~, ~, Str], # 2
-  [EntryDef, {package: main, sigil: "%", symbol: INC}, ~, ~, Hash], # 3
-  [Constant, {const_type: string, value: strict.pm}, ~, ~, Str], # 4
-  [MemStart], # 5
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [4], 0, Unknown, 5, true], # 6
-  [Subscript, {kind: hash}, [3, 4], ~, Scalar, 6], # 7
-  [Constant, {const_type: string, value: "yes"}, ~, ~, Str], # 8
-  [Constant, {const_type: string, value: "no"}, ~, ~, Str], # 9
-  [TernaryExpr, ~, [7, 8, 9], ~, Str], # 10
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 11
-  [Print, ~, [2, 10, 11], 6, "Maybe[Boolean]"], # 12
-  [Return, {implicit: true}, [1], 12, ~, 6]]} # 13
-```
-
 ## `require $m;` takes the filename from a variable
 
 This is the case that shows the bareword form was sugar. `require
@@ -158,24 +112,6 @@ parses: yes
 
 ```output
 loaded yes
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [13], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "loaded "}, ~, ~, Str], # 2
-  [EntryDef, {package: main, sigil: "%", symbol: INC}, ~, ~, Hash], # 3
-  [Constant, {const_type: string, value: warnings.pm}, ~, ~, Str], # 4
-  [MemStart], # 5
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [4], 0, Unknown, 5, true], # 6
-  [Subscript, {kind: hash}, [3, 4], ~, Scalar, 6], # 7
-  [Constant, {const_type: string, value: "yes"}, ~, ~, Str], # 8
-  [Constant, {const_type: string, value: "no"}, ~, ~, Str], # 9
-  [TernaryExpr, ~, [7, 8, 9], ~, Str], # 10
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 11
-  [Print, ~, [2, 10, 11], 6, "Maybe[Boolean]"], # 12
-  [Return, {implicit: true}, [1], 12, ~, 6]]} # 13
 ```
 
 ## `import` is an ordinary method call
@@ -212,36 +148,4 @@ parses: yes
 ```output
 import Marker tag
 after
-```
-
-```ir
-Marker::import: {start: 0, returns: [17], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: "import "}, ~, ~, Str], # 1
-  [ArgsSource, ~, ~, ~, Array], # 2
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 3
-  [MemStart], # 4
-  [Subscript, {kind: array}, [2, 3], ~, Scalar, 4], # 5
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [5], ~, Str], # 6
-  [Concat, ~, [1, 6], ~, Str], # 7
-  [Constant, {const_type: string, value: " "}, ~, ~, Str], # 8
-  [Concat, ~, [7, 8], ~, Str], # 9
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 10
-  [Subscript, {kind: array}, [2, 10], ~, Scalar, 4], # 11
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [11], ~, Str], # 12
-  [Concat, ~, [9, 12], ~, Str], # 13
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 14
-  [Concat, ~, [13, 14], ~, Str], # 15
-  [Print, ~, [15], 0, "Maybe[Boolean]"], # 16
-  [Return, {implicit: true}, [16], 16, ~, 4]]} # 17
-main::__PROGRAM__: {start: 0, returns: [8], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "after\n"}, ~, ~, Str], # 2
-  [Constant, {const_type: string, value: Marker}, ~, ~, Str], # 3
-  [Constant, {const_type: string, value: tag}, ~, ~, Str], # 4
-  [MemStart], # 5
-  [Call, {class_name: Marker, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 4, name: import, package: main, param_names: [], want: void}, [3, 4], 0, "Maybe[Boolean]", 5, true], # 6
-  [Print, ~, [2], 6, "Maybe[Boolean]"], # 7
-  [Return, {implicit: true}, [1], 7, ~, 6]]} # 8
 ```

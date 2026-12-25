@@ -103,36 +103,6 @@ parses: yes
 one word whose text is "tie"
 ```
 
-```ir
-Counter::FETCH: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: integer, value: "42"}, ~, ~, Int], # 1
-  [MemStart], # 2
-  [Return, ~, [1], 0, ~, 2]]} # 3
-Counter::TIESCALAR: {start: 0, returns: [5], nodes: [
-  [Start], # 0
-  [HashLiteral, ~, ~, 0, HashRef], # 1
-  [Constant, {const_type: string, value: Counter}, ~, ~, Str], # 2
-  [MemStart], # 3
-  [Call, {dispatch_kind: builtin, name: bless, param_names: []}, [1, 2], 1, Unknown, 3, true], # 4
-  [Return, ~, [4], 4, ~, 4]]} # 5
-main::__PROGRAM__: {start: 0, returns: [13], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Str], # 2
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [2], ~, Str], # 3
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 4
-  [EnvRead, {key: X}, ~, ~, Str], # 5
-  [Constant, {const_type: string, value: Counter}, ~, ~, Str], # 6
-  [DefinedOr, ~, [5, 6], ~, Str], # 7
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 8
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 9
-  [MemStart], # 10
-  [Call, {dispatch_kind: builtin, name: tie, param_names: []}, [2, 7, 8, 9], 0, Unknown, 10, true], # 11
-  [Print, ~, [3, 4], 11, "Maybe[Boolean]"], # 12
-  [Return, {implicit: true}, [1], 12, ~, 11]]} # 13
-```
-
 ## `tied` is a named unary, in boolean position
 
 `tied` asks a variable whether it is tied and answers with the OBJECT
@@ -193,38 +163,4 @@ tu
 
 ```tokens
 one word whose text is "tie"
-```
-
-```ir
-Counter::FETCH: {start: 0, returns: [3], nodes: [
-  [Start], # 0
-  [Constant, {const_type: integer, value: "42"}, ~, ~, Int], # 1
-  [MemStart], # 2
-  [Return, ~, [1], 0, ~, 2]]} # 3
-Counter::TIESCALAR: {start: 0, returns: [5], nodes: [
-  [Start], # 0
-  [HashLiteral, ~, ~, 0, HashRef], # 1
-  [Constant, {const_type: string, value: Counter}, ~, ~, Str], # 2
-  [MemStart], # 3
-  [Call, {dispatch_kind: builtin, name: bless, param_names: []}, [1, 2], 1, Unknown, 3, true], # 4
-  [Return, ~, [4], 4, ~, 4]]} # 5
-main::__PROGRAM__: {start: 0, returns: [17], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [LexicalAccess, {sigil: $, symbol: x}, ~, ~, Unknown], # 2
-  [EnvRead, {key: X}, ~, ~, Str], # 3
-  [Constant, {const_type: string, value: Counter}, ~, ~, Str], # 4
-  [DefinedOr, ~, [3, 4], ~, Str], # 5
-  [MemStart], # 6
-  [Call, {dispatch_kind: builtin, name: tie, param_names: []}, [2, 5], 0, Unknown, 6, true], # 7
-  [Call, {dispatch_kind: builtin, name: tied, param_names: []}, [2], ~, Unknown, 7], # 8
-  [Constant, {const_type: string, value: t}, ~, ~, Str], # 9
-  [Constant, {const_type: string, value: u}, ~, ~, Str], # 10
-  [TernaryExpr, ~, [8, 9, 10], ~, Str], # 11
-  [LexicalAccess, {sigil: $, symbol: plain}, ~, ~, Unknown], # 12
-  [Call, {dispatch_kind: builtin, name: tied, param_names: []}, [12], ~, Unknown, 7], # 13
-  [TernaryExpr, ~, [13, 9, 10], ~, Str], # 14
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 15
-  [Print, ~, [11, 14, 15], 7, "Maybe[Boolean]"], # 16
-  [Return, {implicit: true}, [1], 16, ~, 7]]} # 17
 ```

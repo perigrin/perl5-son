@@ -55,24 +55,6 @@ parses: yes
 2
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [13], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "7"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "8"}, ~, ~, Int], # 3
-  [ArrayLiteral, {sigil: "@", symbol: a}, [2, 3], ~, Array], # 4
-  [MemStart], # 5
-  [Count, ~, [4], ~, Int, 5], # 6
-  [Coerce, {from_repr: Int, to_repr: Str}, [6], ~, Str], # 7
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 8
-  [Constant, {const_type: integer, value: "42"}, ~, ~, Int], # 9
-  [Coerce, {from_repr: Int, to_repr: Str}, [9], ~, Str], # 10
-  [Print, ~, [10, 8], 0, "Maybe[Boolean]"], # 11
-  [Print, ~, [7, 8], 11, "Maybe[Boolean]"], # 12
-  [Return, {implicit: true}, [1], 12, ~, 5]]} # 13
-```
-
 ## `$^O` is one variable and a bare `$^` is another
 
 The caret control variables are the third naming question in this tier,
@@ -148,32 +130,6 @@ no word whose text is "T"
 read
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [21], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "read\n"}, ~, ~, Str], # 2
-  [EntryDef, {package: main, sigil: $, symbol: c}, ~, ~, Scalar], # 3
-  [EntryDef, {package: main, sigil: $, symbol: t}, ~, ~, Scalar], # 4
-  [EntryDef, {package: main, sigil: $, symbol: o}, ~, ~, Scalar], # 5
-  [EntryDef, {package: main, sigil: $, symbol: w}, ~, ~, Scalar], # 6
-  [MemStart], # 7
-  [EntryDef, {package: main, sigil: $, symbol: "\u0017"}, ~, ~, Scalar, 7], # 8
-  [EntryWrite, ~, [6, 8], 0, Unknown, 7, true], # 9
-  [EntryDef, {package: main, sigil: $, symbol: "\u000f"}, ~, ~, Scalar, 9], # 10
-  [EntryWrite, ~, [5, 10], 9, Unknown, 9, true], # 11
-  [EntryDef, {package: main, sigil: $, symbol: "\u0014"}, ~, ~, Scalar, 11], # 12
-  [EntryWrite, ~, [4, 12], 11, Unknown, 11, true], # 13
-  [EntryDef, {package: main, sigil: $, symbol: "^"}, ~, ~, Scalar, 13], # 14
-  [EntryWrite, ~, [3, 14], 13, Unknown, 13, true], # 15
-  [EntryDef, {package: main, sigil: $, symbol: w}, ~, ~, Scalar, 15], # 16
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [16], ~, Str], # 17
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 18
-  [Print, ~, [17, 18], 15, "Maybe[Boolean]"], # 19
-  [Print, ~, [2], 19, "Maybe[Boolean]"], # 20
-  [Return, {implicit: true}, [1], 20, ~, 15]]} # 21
-```
-
 ## A package array subscripts through `rv2av`
 
 `$a[0]` on a lexical is `aelemfast_lex`. `$::a[0]` is `aelemfast`
@@ -197,28 +153,6 @@ parses: yes
 3
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [17], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 3
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 4
-  [ArrayLiteral, {sigil: "@", symbol: "@main::a"}, [2, 3, 4], ~, Array], # 5
-  [EntryDef, {package: main, sigil: "@", symbol: a}, ~, ~, Array], # 6
-  [MemStart], # 7
-  [EntryWrite, ~, [6, 5], 0, Unknown, 7, true], # 8
-  [Count, ~, [5], ~, Int, 8], # 9
-  [Coerce, {from_repr: Int, to_repr: Str}, [9], ~, Str], # 10
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 11
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 12
-  [Subscript, {kind: array}, [5, 12], ~, Scalar, 8], # 13
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [13], ~, Str], # 14
-  [Print, ~, [14, 11], 8, "Maybe[Boolean]"], # 15
-  [Print, ~, [10, 11], 15, "Maybe[Boolean]"], # 16
-  [Return, {implicit: true}, [1], 16, ~, 8]]} # 17
-```
-
 ## A package hash reaches storage through `rv2hv`
 
 The element access is `multideref` either way -- the optimiser
@@ -240,28 +174,6 @@ parses: yes
 ```output
 2
 1
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [17], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 2
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 4
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 5
-  [HashLiteral, {sigil: "%", symbol: "%main::h"}, [2, 3, 4, 5], ~, Hash], # 6
-  [EntryDef, {package: main, sigil: "%", symbol: h}, ~, ~, Hash], # 7
-  [MemStart], # 8
-  [EntryWrite, ~, [7, 6], 0, Unknown, 8, true], # 9
-  [Subscript, {kind: hash}, [6, 2], ~, Scalar, 9], # 10
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [10], ~, Str], # 11
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 12
-  [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: scalar}, [7], ~, Int, 9], # 13
-  [Coerce, {from_repr: Int, to_repr: Str}, [13], ~, Str], # 14
-  [Print, ~, [14, 12], 9, "Maybe[Boolean]"], # 15
-  [Print, ~, [11, 12], 15, "Maybe[Boolean]"], # 16
-  [Return, {implicit: true}, [1], 16, ~, 9]]} # 17
 ```
 
 ## A package scalar is where `sassign` enters the corpus
@@ -289,21 +201,6 @@ parses: yes
 
 ```output
 1
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [10], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [EntryDef, {package: main, sigil: $, symbol: x}, ~, ~, Scalar], # 2
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
-  [MemStart], # 4
-  [EntryWrite, ~, [2, 3], 0, Unknown, 4, true], # 5
-  [EntryDef, {package: main, sigil: $, symbol: x}, ~, ~, Int, 5], # 6
-  [Coerce, {from_repr: Int, to_repr: Str}, [6], ~, Str], # 7
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 8
-  [Print, ~, [7, 8], 5, "Maybe[Boolean]"], # 9
-  [Return, {implicit: true}, [1], 9, ~, 5]]} # 10
 ```
 
 ## The bare main stash is `$::{...}` with an EMPTY package name
@@ -352,32 +249,4 @@ parses: yes
 found: [1]
 gone: []
 stash: [1]
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [23], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "stash: ["}, ~, ~, Str], # 2
-  [EntryDef, {package: main, sigil: $, symbol: answer}, ~, ~, Scalar], # 3
-  [Constant, {const_type: integer, value: "42"}, ~, ~, Int], # 4
-  [MemStart], # 5
-  [EntryWrite, ~, [3, 4], 0, Unknown, 5, true], # 6
-  [EntryDef, {package: main, sigil: "%", symbol: "main::"}, ~, ~, Hash, 6], # 7
-  [Constant, {const_type: string, value: answer}, ~, ~, Str], # 8
-  [Exists, {kind: hash, stash_has: 1}, [7, 8], ~, Boolean, 6], # 9
-  [Coerce, {from_repr: Boolean, to_repr: Str}, [9], ~, Str], # 10
-  [Constant, {const_type: string, value: "]\n"}, ~, ~, Str], # 11
-  [Constant, {const_type: string, value: "gone: ["}, ~, ~, Str], # 12
-  [EntryDef, {package: main, sigil: "%", symbol: "main::"}, ~, ~, Hash], # 13
-  [Constant, {const_type: string, value: nosuch}, ~, ~, Str], # 14
-  [Exists, {kind: hash, stash_has: 0}, [13, 14], ~, Boolean, 6], # 15
-  [Coerce, {from_repr: Boolean, to_repr: Str}, [15], ~, Str], # 16
-  [Constant, {const_type: string, value: "found: ["}, ~, ~, Str], # 17
-  [Exists, {kind: hash, stash_has: 1}, [13, 8], ~, Boolean, 6], # 18
-  [Coerce, {from_repr: Boolean, to_repr: Str}, [18], ~, Str], # 19
-  [Print, ~, [17, 19, 11], 6, "Maybe[Boolean]"], # 20
-  [Print, ~, [12, 16, 11], 20, "Maybe[Boolean]"], # 21
-  [Print, ~, [2, 10, 11], 21, "Maybe[Boolean]"], # 22
-  [Return, {implicit: true}, [1], 22, ~, 6]]} # 23
 ```

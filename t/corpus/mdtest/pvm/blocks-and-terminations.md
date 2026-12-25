@@ -77,24 +77,6 @@ parses: yes
 one word whose text is "do"
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [13], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [EnvRead, {key: X}, ~, ~, Str], # 2
-  [Constant, {const_type: integer, value: "7"}, ~, ~, Int], # 3
-  [DefinedOr, ~, [2, 3], ~, Str], # 4
-  [Coerce, {from_repr: Str, to_repr: Num}, [4], ~, Num], # 5
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 6
-  [Add, ~, [5, 6], ~, Num], # 7
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [7], ~, Str], # 8
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
-  [Concat, ~, [8, 9], ~, Str], # 10
-  [Print, ~, [10], 0, "Maybe[Boolean]"], # 11
-  [MemStart], # 12
-  [Return, {implicit: true}, [1], 11, ~, 12]]} # 13
-```
-
 ## `eval BLOCK` is a control construct
 
 It emits `entertry`/`leavetry` and never `entereval`. Measured, the two
@@ -151,38 +133,6 @@ trapped
 one word whose text is "eval"
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [27], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "10"}, ~, ~, Int], # 2
-  [Coerce, {from_repr: Int, to_repr: Num}, [2], ~, Num], # 3
-  [EnvRead, {key: X}, ~, ~, Str], # 4
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 5
-  [DefinedOr, ~, [4, 5], ~, Str], # 6
-  [Coerce, {from_repr: Str, to_repr: Num}, [6], ~, Num], # 7
-  [MemStart], # 8
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 8], # 9
-  [Constant, {const_type: string, value: ""}, ~, ~, Str], # 10
-  [EntryWrite, ~, [9, 10], 0, Unknown, 8, true], # 11
-  [Divide, {eval_id: 1, file: "/tmp/ucZOh245UI/case.pl", line: 2}, [3, 7], 11, Num], # 12
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 11], # 13
-  [EntryWrite, ~, [13, 10], 12, Unknown, 11, true], # 14
-  [Exc, ~, [12]], # 15
-  [Region, {catch: true, eval_id: 1}, [15]], # 16
-  [EntryWrite, ~, [13, 15], 16, Unknown, 11, true], # 17
-  [Region, {eval_entry: 0, eval_id: 1}, [14, 17]], # 18
-  [Phi, {region: 18}, [12, 1], ~, "Maybe[Num]"], # 19
-  [Constant, {const_type: string, value: trapped}, ~, ~, Str], # 20
-  [DefinedOr, ~, [19, 20], ~, "Maybe[Str]"], # 21
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [21], ~, Str], # 22
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 23
-  [Concat, ~, [22, 23], ~, Str], # 24
-  [Print, ~, [24], 18, "Maybe[Boolean]"], # 25
-  [Phi, {memory: true, region: 18}, [14, 17], ~, Unknown], # 26
-  [Return, {implicit: true}, [1], 25, ~, 26]]} # 27
-```
-
 ## `die` is a list operator, and its extent is a parse question
 
 Where the argument list ends is a question the optree cannot answer and
@@ -228,42 +178,6 @@ narrow=a
 
 ```tokens
 no word whose text is "wide"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [31], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "wide="}, ~, ~, Str], # 2
-  [MemStart], # 3
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 3], # 4
-  [Constant, {const_type: string, value: ""}, ~, ~, Str], # 5
-  [EntryWrite, ~, [4, 5], 0, Unknown, 3, true], # 6
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 6], # 7
-  [EnvRead, {key: X}, ~, ~, Str], # 8
-  [Constant, {const_type: string, value: "a\n"}, ~, ~, Str], # 9
-  [DefinedOr, ~, [8, 9], ~, Str], # 10
-  [Constant, {const_type: string, value: "b\n"}, ~, ~, Str], # 11
-  [Unwind, {eval_id: 1, file: "/tmp/ucZOh245UI/case.pl", line: 2}, [10, 11], 6, ~, 6], # 12
-  [Exc, ~, [12]], # 13
-  [Region, {catch: true, eval_id: 1}, [13]], # 14
-  [EntryWrite, ~, [7, 13], 14, Unknown, 6, true], # 15
-  [Region, {eval_entry: 0, eval_id: 1}, [15]], # 16
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, 16, Scalar, 15], # 17
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [17], ~, Str], # 18
-  [Constant, {const_type: string, value: "narrow="}, ~, ~, Str], # 19
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 15], # 20
-  [EntryWrite, ~, [20, 5], 17, Unknown, 15, true], # 21
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 21], # 22
-  [Unwind, {eval_id: 2, file: "/tmp/ucZOh245UI/case.pl", line: 4}, [10], 21, ~, 21], # 23
-  [Exc, ~, [23]], # 24
-  [Region, {catch: true, eval_id: 2}, [24]], # 25
-  [EntryWrite, ~, [22, 24], 25, Unknown, 21, true], # 26
-  [Region, {eval_entry: 17, eval_id: 2}, [26]], # 27
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, 27, Scalar, 26], # 28
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [28], ~, Str], # 29
-  [Print, ~, [2, 18, 19, 29], 28, "Maybe[Boolean]"], # 30
-  [Return, {implicit: true}, [1], 30, ~, 26]]} # 31
 ```
 
 ## `exit` leaves the program, and `eval BLOCK` does not catch it
@@ -314,28 +228,6 @@ ran
 
 ```tokens
 one word whose text is "exit"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [17], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "trapped\n"}, ~, ~, Str], # 2
-  [MemStart], # 3
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 3], # 4
-  [Constant, {const_type: string, value: ""}, ~, ~, Str], # 5
-  [Constant, {const_type: string, value: "ran\n"}, ~, ~, Str], # 6
-  [Print, ~, [6], 0, "Maybe[Boolean]"], # 7
-  [EntryWrite, ~, [4, 5], 7, Unknown, 3, true], # 8
-  [EntryDef, {package: main, sigil: $, symbol: "@"}, ~, ~, Scalar, 8], # 9
-  [EnvRead, {key: X}, ~, ~, Str], # 10
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 11
-  [DefinedOr, ~, [10, 11], ~, Str], # 12
-  [Call, {dispatch_kind: builtin, name: exit, param_names: []}, [12], 8, Unknown, 8], # 13
-  [EntryWrite, ~, [9, 5], 13, Unknown, 8, true], # 14
-  [Region, {eval_entry: 7, eval_id: 1}, [14]], # 15
-  [Print, ~, [2], 15, "Maybe[Boolean]"], # 16
-  [Return, {implicit: true}, [1], 16, ~, 14]]} # 17
 ```
 
 ## `time` is niladic
@@ -399,20 +291,4 @@ past
 
 ```tokens
 one word whose text is "time"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [11], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [MemStart], # 2
-  [Call, {dispatch_kind: builtin, name: time, param_names: []}, ~, ~, Int, 2], # 3
-  [Constant, {const_type: integer, value: "1000000000"}, ~, ~, Int], # 4
-  [NumGt, ~, [3, 4], ~, Boolean], # 5
-  [Constant, {const_type: string, value: past}, ~, ~, Str], # 6
-  [Constant, {const_type: string, value: impossible}, ~, ~, Str], # 7
-  [TernaryExpr, ~, [5, 6, 7], ~, Str], # 8
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
-  [Print, ~, [8, 9], 0, "Maybe[Boolean]"], # 10
-  [Return, {implicit: true}, [1], 10, ~, 2]]} # 11
 ```

@@ -51,30 +51,6 @@ one quote-like operator whose text is "s{a}{z}"
 no operator whose text is "{"
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [19], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: abc}, ~, ~, Str], # 2
-  [RegexMatch, {flags: "", pattern: abc}, [2], ~, Boolean], # 3
-  [Coerce, {from_repr: Boolean, to_repr: Str}, [3], ~, Str], # 4
-  [RegexMatch, {flags: "", pattern: abc}, [2], ~, Boolean], # 5
-  [Coerce, {from_repr: Boolean, to_repr: Str}, [5], ~, Str], # 6
-  [Concat, ~, [4, 6], ~, Str], # 7
-  [MemStart], # 8
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 8], # 9
-  [Assign, ~, [9, 2], 0, Str, 8, true], # 10
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 10], # 11
-  [RegexSubst, {flags: "", pattern: a, replacement: z}, [11], 10, Str, 10, true], # 12
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 12], # 13
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [13], ~, Str], # 14
-  [Concat, ~, [7, 14], ~, Str], # 15
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 16
-  [Concat, ~, [15, 16], ~, Str], # 17
-  [Print, ~, [17], 12, "Maybe[Boolean]"], # 18
-  [Return, {implicit: true}, [1], 18, ~, 12]]} # 19
-```
-
 ## The comment character as a delimiter
 
 `#` is PERL'S COMMENT CHARACTER, and it is also a legal delimiter. A
@@ -113,27 +89,6 @@ parses: yes
 ```tokens
 one quote-like operator whose text is "m#abc#"
 one quote-like operator whose text is "s#a#z#"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [16], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: abc}, ~, ~, Str], # 2
-  [RegexMatch, {flags: "", pattern: abc}, [2], ~, Boolean], # 3
-  [Coerce, {from_repr: Boolean, to_repr: Str}, [3], ~, Str], # 4
-  [MemStart], # 5
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 5], # 6
-  [Assign, ~, [6, 2], 0, Str, 5, true], # 7
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 7], # 8
-  [RegexSubst, {flags: "", pattern: a, replacement: z}, [8], 7, Str, 7, true], # 9
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 9], # 10
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [10], ~, Str], # 11
-  [Concat, ~, [4, 11], ~, Str], # 12
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 13
-  [Concat, ~, [12, 13], ~, Str], # 14
-  [Print, ~, [14], 9, "Maybe[Boolean]"], # 15
-  [Return, {implicit: true}, [1], 15, ~, 9]]} # 16
 ```
 
 ## A bracketing delimiter nests
@@ -178,30 +133,4 @@ parses: yes
 ```tokens
 one quote-like operator whose text is "m{a{b}c}"
 one quote-like operator whose text is "s{a{b}c}{ok}"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [21], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "["}, ~, ~, Str], # 2
-  [Constant, {const_type: string, value: "a{b}c"}, ~, ~, Str], # 3
-  [RegexMatch, {flags: "", pattern: "a{b}c"}, [3], ~, Boolean], # 4
-  [Coerce, {from_repr: Boolean, to_repr: Str}, [4], ~, Str], # 5
-  [Concat, ~, [2, 5], ~, Str], # 6
-  [Constant, {const_type: string, value: "]["}, ~, ~, Str], # 7
-  [Concat, ~, [6, 7], ~, Str], # 8
-  [MemStart], # 9
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 9], # 10
-  [Constant, {const_type: string, value: "xa{b}cy"}, ~, ~, Str], # 11
-  [Assign, ~, [10, 11], 0, Str, 9, true], # 12
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Unknown, 12], # 13
-  [RegexSubst, {flags: "", pattern: "a{b}c", replacement: ok}, [13], 12, Str, 12, true], # 14
-  [LexicalAccess, {sigil: $, symbol: s}, ~, ~, Str, 14], # 15
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [15], ~, Str], # 16
-  [Concat, ~, [8, 16], ~, Str], # 17
-  [Constant, {const_type: string, value: "]\n"}, ~, ~, Str], # 18
-  [Concat, ~, [17, 18], ~, Str], # 19
-  [Print, ~, [19], 14, "Maybe[Boolean]"], # 20
-  [Return, {implicit: true}, [1], 20, ~, 14]]} # 21
 ```

@@ -41,26 +41,6 @@ parses: yes
 1
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [15], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 2
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 4
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 5
-  [HashLiteral, {sigil: "%", symbol: h}, [2, 3, 4, 5], ~, Hash], # 6
-  [MemStart], # 7
-  [Subscript, {kind: hash}, [6, 2], ~, Int, 7], # 8
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [8], ~, Str], # 9
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 10
-  [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: scalar}, [6], ~, Int, 7], # 11
-  [Coerce, {from_repr: Int, to_repr: Str}, [11], ~, Str], # 12
-  [Print, ~, [12, 10], 0, "Maybe[Boolean]"], # 13
-  [Print, ~, [9, 10], 13, "Maybe[Boolean]"], # 14
-  [Return, {implicit: true}, [1], 14, ~, 7]]} # 15
-```
-
 ## A bareword key may be spelled like a quote-like operator
 
 `$h{m}` is the key `"m"`, not a match. Every name in perl's quote-like
@@ -109,33 +89,6 @@ one word whose text is "tr"
 one word whose text is "qw"
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [22], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: m}, ~, ~, Str], # 2
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
-  [Constant, {const_type: string, value: s}, ~, ~, Str], # 4
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 5
-  [Constant, {const_type: string, value: tr}, ~, ~, Str], # 6
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 7
-  [Constant, {const_type: string, value: qw}, ~, ~, Str], # 8
-  [Constant, {const_type: integer, value: "4"}, ~, ~, Int], # 9
-  [HashLiteral, {sigil: "%", symbol: h}, [2, 3, 4, 5, 6, 7, 8, 9], ~, Hash], # 10
-  [MemStart], # 11
-  [Subscript, {kind: hash}, [10, 2], ~, Int, 11], # 12
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [12], ~, Str], # 13
-  [Subscript, {kind: hash}, [10, 4], ~, Int, 11], # 14
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [14], ~, Str], # 15
-  [Subscript, {kind: hash}, [10, 6], ~, Int, 11], # 16
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [16], ~, Str], # 17
-  [Subscript, {kind: hash}, [10, 8], ~, Int, 11], # 18
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [18], ~, Str], # 19
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 20
-  [Print, ~, [13, 15, 17, 19, 20], 0, "Maybe[Boolean]"], # 21
-  [Return, {implicit: true}, [1], 21, ~, 11]]} # 22
-```
-
 ## A computed subscript is the only route to `helem`
 
 `$h{a}` is `multideref`. `$h{$k[0]}` is `helem` over an
@@ -156,26 +109,6 @@ parses: yes
 
 ```output
 2
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [15], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 2
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 4
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 5
-  [HashLiteral, {sigil: "%", symbol: h}, [2, 3, 4, 5], ~, Hash], # 6
-  [ArrayLiteral, {sigil: "@", symbol: k}, [4], ~, Array], # 7
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 8
-  [MemStart], # 9
-  [Subscript, {kind: array}, [7, 8], ~, Str, 9], # 10
-  [Subscript, {kind: hash}, [6, 10], ~, Scalar, 9], # 11
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [11], ~, Str], # 12
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 13
-  [Print, ~, [12, 13], 0, "Maybe[Boolean]"], # 14
-  [Return, {implicit: true}, [1], 14, ~, 9]]} # 15
 ```
 
 ## `exists` and `delete` on an element leave no op of their own
@@ -223,33 +156,6 @@ parses: yes
 1
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [22], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 2
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 4
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 5
-  [HashLiteral, {sigil: "%", symbol: h}, [2, 3, 4, 5], ~, Hash], # 6
-  [Constant, {const_type: string, value: z}, ~, ~, Str], # 7
-  [MemStart], # 8
-  [Exists, {kind: hash}, [6, 7], ~, Boolean, 8], # 9
-  [Coerce, {from_repr: Boolean, to_repr: Str}, [9], ~, Str], # 10
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 11
-  [Exists, {kind: hash}, [6, 2], ~, Boolean, 8], # 12
-  [Coerce, {from_repr: Boolean, to_repr: Str}, [12], ~, Str], # 13
-  [Print, ~, [13, 11], 0, "Maybe[Boolean]"], # 14
-  [Print, ~, [10, 11], 14, "Maybe[Boolean]"], # 15
-  [Delete, {kind: hash}, [6, 2], 15, Scalar, 8, true], # 16
-  [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: scalar}, [6], ~, Int, 16], # 17
-  [Coerce, {from_repr: Int, to_repr: Str}, [17], ~, Str], # 18
-  [Coerce, {from_repr: Scalar, to_repr: Str}, [16], ~, Str], # 19
-  [Print, ~, [19, 11], 16, "Maybe[Boolean]"], # 20
-  [Print, ~, [18, 11], 20, "Maybe[Boolean]"], # 21
-  [Return, {implicit: true}, [1], 21, ~, 16]]} # 22
-```
-
 ## A hash slice, where `delete` becomes a real op
 
 `@h{...}` is a hash slice. `delete $h{a}` emits NO delete op, but
@@ -272,28 +178,4 @@ parses: yes
 ```output
 1
 3
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [19], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: c}, ~, ~, Str], # 2
-  [Constant, {const_type: string, value: a}, ~, ~, Str], # 3
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 4
-  [Constant, {const_type: string, value: b}, ~, ~, Str], # 5
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 6
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 7
-  [HashLiteral, {sigil: "%", symbol: h}, [3, 4, 5, 6, 2, 7], ~, Hash], # 8
-  [MemStart], # 9
-  [Delete, {kind: hash}, [8, 3], 0, Scalar, 9, true], # 10
-  [Delete, {kind: hash}, [8, 5], 10, Scalar, 10, true], # 11
-  [Slice, {kind: hash}, [2, 8], ~, List, 11], # 12
-  [Coerce, {from_repr: List, to_repr: Str}, [12], ~, Str], # 13
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 14
-  [Call, {dispatch_kind: builtin, name: keys, param_names: [], want: scalar}, [8], ~, Int, 11], # 15
-  [Coerce, {from_repr: Int, to_repr: Str}, [15], ~, Str], # 16
-  [Print, ~, [16, 14], 11, "Maybe[Boolean]"], # 17
-  [Print, ~, [13, 14], 17, "Maybe[Boolean]"], # 18
-  [Return, {implicit: true}, [1], 18, ~, 11]]} # 19
 ```

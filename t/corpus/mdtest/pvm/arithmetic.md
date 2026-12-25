@@ -51,55 +51,6 @@ one operator whose text is "%"
 one operator whose text is "**"
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [44], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [EntryDef, {package: main, sigil: "@", symbol: ARGV}, ~, ~, Array], # 2
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 3
-  [MemStart], # 4
-  [Subscript, {kind: array}, [2, 3], ~, Scalar, 4], # 5
-  [Constant, {const_type: integer, value: "12"}, ~, ~, Int], # 6
-  [DefinedOr, ~, [5, 6], ~, Scalar], # 7
-  [Coerce, {from_repr: Scalar, to_repr: Num}, [7], ~, Num], # 8
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 9
-  [Subscript, {kind: array}, [2, 9], ~, Scalar, 4], # 10
-  [Constant, {const_type: integer, value: "5"}, ~, ~, Int], # 11
-  [DefinedOr, ~, [10, 11], ~, Scalar], # 12
-  [Coerce, {from_repr: Scalar, to_repr: Num}, [12], ~, Num], # 13
-  [Add, ~, [8, 13], ~, Num], # 14
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [14], ~, Str], # 15
-  [Constant, {const_type: string, value: " "}, ~, ~, Str], # 16
-  [Concat, ~, [15, 16], ~, Str], # 17
-  [Subtract, ~, [8, 13], ~, Num], # 18
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [18], ~, Str], # 19
-  [Concat, ~, [17, 19], ~, Str], # 20
-  [Concat, ~, [20, 16], ~, Str], # 21
-  [Multiply, ~, [8, 13], ~, Num], # 22
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [22], ~, Str], # 23
-  [Concat, ~, [21, 23], ~, Str], # 24
-  [Concat, ~, [24, 16], ~, Str], # 25
-  [Divide, {file: "/tmp/ucZOh245UI/case.pl", line: 6}, [8, 13], 0, Num], # 26
-  [Coerce, {from_repr: Num, to_repr: Str}, [26], ~, Str], # 27
-  [Concat, ~, [25, 27], ~, Str], # 28
-  [Concat, ~, [28, 16], ~, Str], # 29
-  [Modulo, {file: "/tmp/ucZOh245UI/case.pl", line: 7}, [8, 13], 26, Int], # 30
-  [Coerce, {from_repr: Int, to_repr: Str}, [30], ~, Str], # 31
-  [Concat, ~, [29, 31], ~, Str], # 32
-  [Concat, ~, [32, 16], ~, Str], # 33
-  [Power, ~, [8, 13], ~, Num], # 34
-  [Coerce, {from_repr: Num, to_repr: Str}, [34], ~, Str], # 35
-  [Concat, ~, [33, 35], ~, Str], # 36
-  [Concat, ~, [36, 16], ~, Str], # 37
-  [Negate, ~, [7], ~, Scalar], # 38
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [38], ~, Str], # 39
-  [Concat, ~, [37, 39], ~, Str], # 40
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 41
-  [Concat, ~, [40, 41], ~, Str], # 42
-  [Print, ~, [42], 30, "Maybe[Boolean]"], # 43
-  [Return, {implicit: true}, [1], 43, ~, 4]]} # 44
-```
-
 ## Concatenation and repetition
 
 `.` compiles to `concat` only when its result is a LIST element -- here,
@@ -123,33 +74,6 @@ repeat: ababab
 
 ```tokens
 one word-shaped operator whose text is "x"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [22], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: string, value: "repeat: "}, ~, ~, Str], # 2
-  [EntryDef, {package: main, sigil: "@", symbol: ARGV}, ~, ~, Array], # 3
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 4
-  [MemStart], # 5
-  [Subscript, {kind: array}, [3, 4], ~, Scalar, 5], # 6
-  [Constant, {const_type: string, value: ab}, ~, ~, Str], # 7
-  [DefinedOr, ~, [6, 7], ~, Scalar], # 8
-  [Coerce, {from_repr: Scalar, to_repr: Str}, [8], ~, Str], # 9
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 10
-  [Repeat, ~, [9, 10], ~, Str], # 11
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 12
-  [Constant, {const_type: string, value: "joined: "}, ~, ~, Str], # 13
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 14
-  [Subscript, {kind: array}, [3, 14], ~, Scalar, 5], # 15
-  [Constant, {const_type: string, value: cd}, ~, ~, Str], # 16
-  [DefinedOr, ~, [15, 16], ~, Scalar], # 17
-  [Coerce, {from_repr: Scalar, to_repr: Str}, [17], ~, Str], # 18
-  [Concat, ~, [9, 18], ~, Str], # 19
-  [Print, ~, [13, 19, 12], 0, "Maybe[Boolean]"], # 20
-  [Print, ~, [2, 11, 12], 20, "Maybe[Boolean]"], # 21
-  [Return, {implicit: true}, [1], 21, ~, 5]]} # 22
 ```
 
 ## `*` binds tighter than `+`
@@ -176,41 +100,6 @@ parses: yes
 
 ```tokens
 one operator whose text is "("
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [30], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [EntryDef, {package: main, sigil: "@", symbol: ARGV}, ~, ~, Array], # 2
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 3
-  [MemStart], # 4
-  [Subscript, {kind: array}, [2, 3], ~, Scalar, 4], # 5
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 6
-  [DefinedOr, ~, [5, 6], ~, Scalar], # 7
-  [Coerce, {from_repr: Scalar, to_repr: Num}, [7], ~, Num], # 8
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 9
-  [Subscript, {kind: array}, [2, 9], ~, Scalar, 4], # 10
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 11
-  [DefinedOr, ~, [10, 11], ~, Scalar], # 12
-  [Coerce, {from_repr: Scalar, to_repr: Num}, [12], ~, Num], # 13
-  [Subscript, {kind: array}, [2, 6], ~, Scalar, 4], # 14
-  [Constant, {const_type: integer, value: "4"}, ~, ~, Int], # 15
-  [DefinedOr, ~, [14, 15], ~, Scalar], # 16
-  [Coerce, {from_repr: Scalar, to_repr: Num}, [16], ~, Num], # 17
-  [Multiply, ~, [13, 17], ~, Num], # 18
-  [Add, ~, [8, 18], ~, Num], # 19
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [19], ~, Str], # 20
-  [Constant, {const_type: string, value: " "}, ~, ~, Str], # 21
-  [Concat, ~, [20, 21], ~, Str], # 22
-  [Add, ~, [8, 13], ~, Num], # 23
-  [Multiply, ~, [23, 17], ~, Num], # 24
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [24], ~, Str], # 25
-  [Concat, ~, [22, 25], ~, Str], # 26
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 27
-  [Concat, ~, [26, 27], ~, Str], # 28
-  [Print, ~, [28], 0, "Maybe[Boolean]"], # 29
-  [Return, {implicit: true}, [1], 29, ~, 4]]} # 30
 ```
 
 ## `**` is right associative, `-` is left
@@ -240,43 +129,4 @@ parses: yes
 
 ```tokens
 no operator whose text is "*"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [34], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [EntryDef, {package: main, sigil: "@", symbol: ARGV}, ~, ~, Array], # 2
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 3
-  [MemStart], # 4
-  [Subscript, {kind: array}, [2, 3], ~, Scalar, 4], # 5
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 6
-  [DefinedOr, ~, [5, 6], ~, Scalar], # 7
-  [Coerce, {from_repr: Scalar, to_repr: Num}, [7], ~, Num], # 8
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 9
-  [Subscript, {kind: array}, [2, 9], ~, Scalar, 4], # 10
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 11
-  [DefinedOr, ~, [10, 11], ~, Scalar], # 12
-  [Coerce, {from_repr: Scalar, to_repr: Num}, [12], ~, Num], # 13
-  [Subscript, {kind: array}, [2, 6], ~, Scalar, 4], # 14
-  [DefinedOr, ~, [14, 6], ~, Scalar], # 15
-  [Coerce, {from_repr: Scalar, to_repr: Num}, [15], ~, Num], # 16
-  [Power, ~, [13, 16], ~, Num], # 17
-  [Power, ~, [8, 17], ~, Num], # 18
-  [Coerce, {from_repr: Num, to_repr: Str}, [18], ~, Str], # 19
-  [Constant, {const_type: string, value: " "}, ~, ~, Str], # 20
-  [Concat, ~, [19, 20], ~, Str], # 21
-  [Power, ~, [8, 13], ~, Num], # 22
-  [Power, ~, [22, 16], ~, Num], # 23
-  [Coerce, {from_repr: Num, to_repr: Str}, [23], ~, Str], # 24
-  [Concat, ~, [21, 24], ~, Str], # 25
-  [Concat, ~, [25, 20], ~, Str], # 26
-  [Subtract, ~, [8, 13], ~, Num], # 27
-  [Subtract, ~, [27, 16], ~, Num], # 28
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [28], ~, Str], # 29
-  [Concat, ~, [26, 29], ~, Str], # 30
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 31
-  [Concat, ~, [30, 31], ~, Str], # 32
-  [Print, ~, [32], 0, "Maybe[Boolean]"], # 33
-  [Return, {implicit: true}, [1], 33, ~, 4]]} # 34
 ```

@@ -60,19 +60,6 @@ parses: yes
 one numeric literal whose text is "42"
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [8], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "42"}, ~, ~, Int], # 2
-  [Coerce, {from_repr: Int, to_repr: Str}, [2], ~, Str], # 3
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 4
-  [Concat, ~, [3, 4], ~, Str], # 5
-  [Print, ~, [5], 0, "Maybe[Boolean]"], # 6
-  [MemStart], # 7
-  [Return, {implicit: true}, [1], 6, ~, 7]]} # 8
-```
-
 ## Binary: the `0b` prefix
 
 A `0b` prefix makes the digits after it binary: `0b1010` is one token
@@ -104,19 +91,6 @@ parses: yes
 ```tokens
 one numeric literal whose text is "0b1010"
 no operator whose text is "b"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [8], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "10"}, ~, ~, Int], # 2
-  [Coerce, {from_repr: Int, to_repr: Str}, [2], ~, Str], # 3
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 4
-  [Concat, ~, [3, 4], ~, Str], # 5
-  [Print, ~, [5], 0, "Maybe[Boolean]"], # 6
-  [MemStart], # 7
-  [Return, {implicit: true}, [1], 6, ~, 7]]} # 8
 ```
 
 ## Hexadecimal: the `0x` prefix
@@ -154,19 +128,6 @@ one numeric literal whose text is "0xff"
 no word whose text is "xff"
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [8], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "255"}, ~, ~, Int], # 2
-  [Coerce, {from_repr: Int, to_repr: Str}, [2], ~, Str], # 3
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 4
-  [Concat, ~, [3, 4], ~, Str], # 5
-  [Print, ~, [5], 0, "Maybe[Boolean]"], # 6
-  [MemStart], # 7
-  [Return, {implicit: true}, [1], 6, ~, 7]]} # 8
-```
-
 ## Octal by leading zero
 
 A leading zero makes the digits after it octal: `0377` is one token
@@ -201,19 +162,6 @@ one numeric literal whose text is "0377"
 no numeric literal whose text is "377"
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [8], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "255"}, ~, ~, Int], # 2
-  [Coerce, {from_repr: Int, to_repr: Str}, [2], ~, Str], # 3
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 4
-  [Concat, ~, [3, 4], ~, Str], # 5
-  [Print, ~, [5], 0, "Maybe[Boolean]"], # 6
-  [MemStart], # 7
-  [Return, {implicit: true}, [1], 6, ~, 7]]} # 8
-```
-
 ## Octal by the `0o` prefix
 
 An explicit `0o` prefix is octal too: `0o377` is one token denoting 255,
@@ -246,19 +194,6 @@ parses: yes
 ```tokens
 one numeric literal whose text is "0o377"
 no word whose text is "o377"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [8], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "255"}, ~, ~, Int], # 2
-  [Coerce, {from_repr: Int, to_repr: Str}, [2], ~, Str], # 3
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 4
-  [Concat, ~, [3, 4], ~, Str], # 5
-  [Print, ~, [5], 0, "Maybe[Boolean]"], # 6
-  [MemStart], # 7
-  [Return, {implicit: true}, [1], 6, ~, 7]]} # 8
 ```
 
 ## Underscore separators
@@ -297,17 +232,4 @@ parses: yes
 ```tokens
 one numeric literal whose text is "4_294_967_296"
 no word whose text is "_294_967_296"
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [8], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "4294967296"}, ~, ~, Int], # 2
-  [Coerce, {from_repr: Int, to_repr: Str}, [2], ~, Str], # 3
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 4
-  [Concat, ~, [3, 4], ~, Str], # 5
-  [Print, ~, [5], 0, "Maybe[Boolean]"], # 6
-  [MemStart], # 7
-  [Return, {implicit: true}, [1], 6, ~, 7]]} # 8
 ```

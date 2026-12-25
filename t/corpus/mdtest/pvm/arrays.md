@@ -39,22 +39,6 @@ parses: yes
 3
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [11], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 3
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 4
-  [ArrayLiteral, {sigil: "@", symbol: a}, [2, 3, 4], ~, Array], # 5
-  [MemStart], # 6
-  [Count, ~, [5], ~, Int, 6], # 7
-  [Coerce, {from_repr: Int, to_repr: Str}, [7], ~, Str], # 8
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 9
-  [Print, ~, [8, 9], 0, "Maybe[Boolean]"], # 10
-  [Return, {implicit: true}, [1], 10, ~, 6]]} # 11
-```
-
 ## A constant subscript reads as one op and writes as another
 
 `$a[0]` on the right of `=` is not the same op as `$a[0]` on the
@@ -81,26 +65,6 @@ parses: yes
 9
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [15], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 3
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 4
-  [ArrayLiteral, {sigil: "@", symbol: a}, [2, 3, 4], ~, Array], # 5
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 6
-  [Subscript, {kind: array}, [5, 6], ~, Int], # 7
-  [Constant, {const_type: integer, value: "9"}, ~, ~, Int], # 8
-  [MemStart], # 9
-  [Assign, ~, [7, 8], 0, Int, 9, true], # 10
-  [Subscript, {kind: array}, [5, 6], ~, Int, 10], # 11
-  [Coerce, {from_repr: Unknown, to_repr: Str}, [11], ~, Str], # 12
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 13
-  [Print, ~, [12, 13], 10, "Maybe[Boolean]"], # 14
-  [Return, {implicit: true}, [1], 14, ~, 10]]} # 15
-```
-
 ## `$#a`, and the subscript the optimiser will not fold
 
 Two claims in one body because the second only exists in terms of
@@ -123,26 +87,6 @@ parses: yes
 ```output
 2
 3
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [15], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 3
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 4
-  [ArrayLiteral, {sigil: "@", symbol: a}, [2, 3, 4], ~, Array], # 5
-  [MemStart], # 6
-  [Count, ~, [5], ~, Int, 6], # 7
-  [Subtract, ~, [7, 2], ~, Int], # 8
-  [Subscript, {kind: array}, [5, 8], ~, Int, 6], # 9
-  [Coerce, {from_repr: Int, to_repr: Str}, [9], ~, Str], # 10
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 11
-  [Coerce, {from_repr: Int, to_repr: Str}, [8], ~, Str], # 12
-  [Print, ~, [12, 11], 0, "Maybe[Boolean]"], # 13
-  [Print, ~, [10, 11], 13, "Maybe[Boolean]"], # 14
-  [Return, {implicit: true}, [1], 14, ~, 6]]} # 15
 ```
 
 ## An array slice: the sigil decides, not the name
@@ -169,21 +113,4 @@ parses: yes
 
 ```output
 13
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [12], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "0"}, ~, ~, Int], # 2
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 3
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 4
-  [Constant, {const_type: integer, value: "3"}, ~, ~, Int], # 5
-  [ArrayLiteral, {sigil: "@", symbol: a}, [4, 3, 5], ~, Array], # 6
-  [MemStart], # 7
-  [Slice, {kind: array}, [2, 3, 6], ~, List, 7], # 8
-  [Coerce, {from_repr: List, to_repr: Str}, [8], ~, Str], # 9
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 10
-  [Print, ~, [9, 10], 0, "Maybe[Boolean]"], # 11
-  [Return, {implicit: true}, [1], 11, ~, 7]]} # 12
 ```

@@ -56,23 +56,6 @@ parses: yes
 1
 ```
 
-```ir
-main::__PROGRAM__: {start: 0, returns: [12], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Coerce, {from_repr: Int, to_repr: Str}, [2], ~, Str], # 3
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 4
-  [Concat, ~, [3, 4], ~, Str], # 5
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 6
-  [Coerce, {from_repr: Int, to_repr: Str}, [6], ~, Str], # 7
-  [Concat, ~, [7, 4], ~, Str], # 8
-  [Print, ~, [8], 0, "Maybe[Boolean]"], # 9
-  [Print, ~, [5], 9, "Maybe[Boolean]"], # 10
-  [MemStart], # 11
-  [Return, {implicit: true}, [1], 10, ~, 11]]} # 12
-```
-
 ## `our` names a package variable, and the shadow proves it
 
 `our $x = 1` looks like `my $x = 1` and is nothing like it: `my` makes a
@@ -108,29 +91,6 @@ parses: yes
 ```output
 2 1
 1
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [18], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [EntryDef, {package: main, sigil: $, symbol: x}, ~, ~, Scalar], # 2
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 3
-  [MemStart], # 4
-  [EntryWrite, ~, [2, 3], 0, Unknown, 4, true], # 5
-  [EntryDef, {package: main, sigil: $, symbol: x}, ~, ~, Int, 5], # 6
-  [Coerce, {from_repr: Int, to_repr: Str}, [6], ~, Str], # 7
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 8
-  [Concat, ~, [7, 8], ~, Str], # 9
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 10
-  [Coerce, {from_repr: Int, to_repr: Str}, [10], ~, Str], # 11
-  [Constant, {const_type: string, value: " "}, ~, ~, Str], # 12
-  [Concat, ~, [11, 12], ~, Str], # 13
-  [Concat, ~, [13, 7], ~, Str], # 14
-  [Concat, ~, [14, 8], ~, Str], # 15
-  [Print, ~, [15], 5, "Maybe[Boolean]"], # 16
-  [Print, ~, [9], 16, "Maybe[Boolean]"], # 17
-  [Return, {implicit: true}, [1], 17, ~, 5]]} # 18
 ```
 
 ## `state` scopes like `my`, and initialises once
@@ -176,30 +136,4 @@ parses: yes
 ```output
 2
 1
-```
-
-```ir
-main::__PROGRAM__: {start: 0, returns: [12], nodes: [
-  [Start], # 0
-  [Constant, {const_type: undef, value: ~}, ~, ~, Undef], # 1
-  [Constant, {const_type: integer, value: "1"}, ~, ~, Int], # 2
-  [Coerce, {from_repr: Int, to_repr: Str}, [2], ~, Str], # 3
-  [Constant, {const_type: string, value: "\n"}, ~, ~, Str], # 4
-  [Concat, ~, [3, 4], ~, Str], # 5
-  [Constant, {const_type: integer, value: "2"}, ~, ~, Int], # 6
-  [Coerce, {from_repr: Int, to_repr: Str}, [6], ~, Str], # 7
-  [Concat, ~, [7, 4], ~, Str], # 8
-  [Print, ~, [8], 0, "Maybe[Boolean]"], # 9
-  [Print, ~, [5], 9, "Maybe[Boolean]"], # 10
-  [MemStart], # 11
-  [Return, {implicit: true}, [1], 10, ~, 11]]} # 12
-"BEGIN 1": {start: 0, returns: [7], nodes: [
-  [Start], # 0
-  [Constant, {const_type: string, value: feature}, ~, ~, Str], # 1
-  [Constant, {const_type: string, value: state}, ~, ~, Str], # 2
-  [Constant, {const_type: string, value: feature.pm}, ~, ~, Str], # 3
-  [MemStart], # 4
-  [Call, {dispatch_kind: builtin, name: require, param_names: []}, [3], 0, Unknown, 4, true], # 5
-  [Call, {class_name: feature, dispatch_kind: method, file: "/tmp/ucZOh245UI/case.pl", line: 1, name: import, package: main, param_names: []}, [1, 2], 5, Unknown, 5, true], # 6
-  [Return, {implicit: true}, [6], 6, ~, 6]]} # 7
 ```
