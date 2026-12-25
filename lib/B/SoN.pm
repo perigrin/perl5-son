@@ -991,7 +991,7 @@ sub _discover_and_translate {
     # between. Clearing it after _walk_package silently discarded every anon
     # sub defined inside a named sub, leaving its Call naming a methods key
     # that was never emitted.
-    %SoN::FromOptree::ANON_BODIES = ();
+    %SoN::FromOptree::ANON_BODIES = %SoN::FromOptree::ANON_NAME = ();
     # Inline sort comparator bodies, cleared on the same schedule and for the
     # same reason: a sort inside a named sub registers during that sub's walk.
     %SoN::FromOptree::SORT_BODIES = ();
@@ -1280,7 +1280,7 @@ sub _refuse_orphan_anon_bodies {
 
         # The name is `<enclosing>::__ANON__:<line>:<targ>`, so the enclosing
         # graph is the part before that marker.
-        my ($encl) = $anon =~ /\A(.*?)::__ANON__:/;
+        my ($encl) = $anon =~ /\A(.*)::__ANON__:/;
         next unless defined $encl && exists $graphs->{$encl};
         delete $graphs->{$encl};
         _warn_skipped( $encl, "GAP: an anonymous sub whose value is"

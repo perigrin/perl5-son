@@ -151,6 +151,7 @@ bool son_kind_only_ref(OP *o);
 bool son_in_straight_line(OP *o);
 HV  *son_mutated_slots(pTHX_ OP *root);               /* mortal */
 IV   son_exec_cycle(pTHX_ OP *op);
+OP  *son_jump_loop(pTHX_ OP *op, OP *own);
 
 /* son_lists.c: SoN::FromOptree's list rules (what perl hands on as an SV is read when its list is used) */
 enum { SON_ARRAYS = 1, SON_REPORT = 2, SON_SNAP = 4, SON_HASH_CELLS = 8 };

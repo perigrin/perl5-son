@@ -590,19 +590,22 @@ class SoN::Deparse 0.01 {
     # A BODY DOES NOT NAME ITS OWN CELLS. CellParam carries an INDEX into the
     # enclosing AnonSub's captures, so the answer lives in the CALLER's graph
     # -- which is why this reads $all_methods rather than $nodes.
-    method _cell_for_param ($p) {
+    #
+    # (one the maker was itself handed is its own maker's: $sub, whose it is)
+    method _cell_for_param ($p, $sub = $current_sub) {
         my $idx = ($p->{fields} // {})->{index} // 0;
-        return undef unless defined $current_sub;
+        return undef unless defined $sub;
 
         for my $m (sort keys $all_methods->%*) {
             for my $n (($all_methods->{$m}{nodes} // [])->@*) {
                 next unless ($n->{op} // '') eq 'AnonSub';
-                next unless (($n->{fields} // {})->{name} // '') eq $current_sub;
+                next unless (($n->{fields} // {})->{name} // '') eq $sub;
                 my @in = ($n->{inputs} // [])->@*;
                 next unless defined $in[$idx];
                 for my $c (($all_methods->{$m}{nodes} // [])->@*) {
-                    return $c if $c->{id} == $in[$idx]
-                              && ($c->{op} // '') eq 'MakeCell';
+                    next unless $c->{id} == $in[$idx];
+                    return $c if ($c->{op} // '') eq 'MakeCell';
+                    return $self->_cell_for_param($c, $m) if ($c->{op} // '') eq 'CellParam' && $m ne $sub;
                 }
             }
         }

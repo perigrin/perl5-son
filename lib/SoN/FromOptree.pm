@@ -3791,10 +3791,15 @@ class SoN::FromOptree 0.01 {
         } @captures;
     }
     # _exec_next($op) -> [ its name, the ops perl may run after it: next, and
-    # other for a LOGOP ], the optree unchanging (_subtree_ops).
+    # other for a LOGOP ], the optree unchanging (_subtree_ops). A `redo` goes
+    # back to its loop's body, a bare block's too.
     my %EXEC_NEXT;
     sub _exec_next ($op) {
-        return $EXEC_NEXT{$$op} //= [ $op->name, grep { ref && $$_ } $op->next, $op->can('other') ? $op->other : () ];
+        return $EXEC_NEXT{$$op} //= [ $op->name, grep { ref && $$_ } $op->next, $op->can('other') ? $op->other : (), $op->name eq 'redo' ? _redo_bodies($op) : () ];
+    }
+    sub _redo_bodies ($op) {
+        my $loop = _jump_loop( $op, undef );
+        return $loop && $loop->first->can('redoop') ? $loop->first->redoop : ();
     }
 
     # _exec_cycle($op) -> which cycle of the exec order $op is on, 0 for none:
@@ -5416,6 +5421,7 @@ class SoN::FromOptree 0.01 {
     # it records them here and B::SoN drains the registry and translates each
     # into the same %graphs hash every other sub lands in.
     our %ANON_BODIES;
+    our %ANON_NAME;     # an anon CV's address => its key there, for one nested in it
 
     # INLINE SORT COMPARATOR BODIES, as name => [ enclosing B::CV, start op ].
     #
@@ -5489,17 +5495,15 @@ class SoN::FromOptree 0.01 {
         my $line  = ref($inner) eq 'B::CV'
             ? ( eval { $inner->START->line } // 0 ) : 0;
 
-        # The enclosing sub names itself through its GV. A CV with no GV (the
-        # program root, or an anon sub containing another) has no such name, so
-        # fall back to its stash -- the scope only has to separate DISTINCT
-        # enclosing CVs, and within one file the pair (line, targ) already
-        # separates sites inside the same one.
+        # The enclosing sub names itself through its GV, an anon sub (whose
+        # GV is `__ANON__`, every one's) by the key it was given here: two on
+        # one line, each with a sub in the same slot, were one body.
         my $gv = eval { $cv->GV };
-        my $enclosing =
+        my $enclosing = $ANON_NAME{$$cv} // (
             ( ref($gv) eq 'B::GV' && eval { $gv->NAME } )
                 ? sprintf('%s::%s', eval { $gv->STASH->NAME } // 'main',
                                     $gv->NAME)
-                : _program_name();
+                : _program_name() );
 
         return sprintf('%s::__ANON__:%d:%d', $enclosing, $line, $op->targ);
     }
@@ -8535,7 +8539,10 @@ class SoN::FromOptree 0.01 {
             && $anon_callee->can('targ');
         if ($anon_callee && $anon_callee->isa('SoN::IR::Node::AnonSub')
             && defined $anon_callee->name) {
-            $call_name = $anon_callee->name;
+            # (ONE OVER NOTHING BUT WHAT THIS CLOSURE WAS HANDED is called as
+            # the value it is: named, nothing here would hold its cells)
+            if ( $anon_callee->inputs->@* && !grep { !$_->isa('SoN::IR::Node::CellParam') } $anon_callee->inputs->@* ) { $cv_node = $anon_callee }
+            else { $call_name = $anon_callee->name }
         }
         # Resolve the callee to its fully-qualified name (STASH::NAME)
         # from the entersub's own callee op, so the Call names the same
@@ -8770,14 +8777,20 @@ class SoN::FromOptree 0.01 {
             # ONE CELL PER VARIABLE PER SCOPE ENTRY. Reusing the node for a
             # second closure over the same variable is what makes them
             # share; allocating a second would give each its own counter.
-            my $cell = $ctx->{cells}{$slot};
+            # (A VARIABLE THIS SUB ITSELF CAPTURED is handed on as the cell it was
+            # given: a cell made here would be a variable of its own)
+            my $cell = $ctx->{cell_params}{$slot} // $ctx->{cells}{$slot};
 
             if (!$cell) {
                 # The cell's initial value is whatever the slot holds NOW.
                 # An undefined binding means the anoncode precedes the
                 # declaration in exec order, which perl allows only for a
                 # slot that is still undef.
+                # (THE FILE'S VARIABLE, captured in a named sub: the cell is its
+                # place, named as an array's is)
                 my $init = $sim->lookup($slot);
+                $init = _make_pad_or_field( $OPS_CV, $slot, $factory )
+                    if $ctx->{file_slots}{$slot} && !$ctx->{is_program};
                 $init //= $factory->make('Constant',
                     value      => undef,
                     const_type => 'undef',
@@ -8797,7 +8810,7 @@ class SoN::FromOptree 0.01 {
                 _place($sim, $cell);
                 $ctx->{cells}{$slot} = $cell;
             }
-            elsif ($cap->{written} && !$cell->captured_written) {
+            elsif ($cap->{written} && $cell isa SoN::IR::Node::MakeCell && !$cell->captured_written) {
                 # A SECOND closure may write a cell the FIRST only read.
                 # The flag must end up true for the variable, not for
                 # whichever closure was seen first -- otherwise a consumer
@@ -13157,6 +13170,7 @@ class SoN::FromOptree 0.01 {
             my $anon_name = _anon_body_name($cv, $op);
             _spell_captures($ctx, @captures);
             $ANON_BODIES{$anon_name} //= $body;
+            $ANON_NAME{$$body} = $anon_name;
             $ANON_CAPTURES{$$body} //= [@captures] if @captures;
 
             # CodeRef, NOT Code. `sub { ... }` in an expression yields a code
@@ -21442,12 +21456,17 @@ class SoN::FromOptree 0.01 {
     # body can neither return nor keep an alias to an argument: it is not
     # :lvalue, takes no reference, has no `goto`, and hands no @_ element on --
     # no `&f;`, and no call argument reading @_ (an aelemfast, a multideref, a
-    # shift or pop, or the `_` glob). Measured on the body as compiled.
+    # shift or pop, or the `_` glob -- its `$_` only where the body names @_,
+    # which `for (@_)` aliases it to). Measured on the body as compiled.
     sub _callee_holds_no_alias ($cv, $call) {
         my $sub = _entersub_callee_cv($cv, $call) or return 0;
         return 0 unless $sub && $$sub && $sub->isa(q{B::CV})
             && ${$sub->ROOT};
         return 0 if $sub->CvFLAGS & B::CVf_LVALUE;
+        my $is_args = sub ($g) { ref($g) && $g->isa('B::GV') && $$g && $g->NAME eq q{_} };
+        # (`$_`: a gvsv, or the gv of an rv2sv)
+        my $is_topic = sub ($o) { $o->name eq q{gvsv} || $o->name eq q{gv} && $o->parent->name eq q{rv2sv} };
+        my $names_args;
         for my $o (_subtree_ops($sub->ROOT)) {
             return 0 if $o->name =~ /\A(?:s?refgen|goto)\z/;
             next unless $o->name eq q{entersub};
@@ -21458,8 +21477,12 @@ class SoN::FromOptree 0.01 {
                 return 0 if $arg->name =~ /\A(?:aelemfast|multideref|shift
                                               |pop|splice)\z/x;
                 next unless $arg->name =~ /\Agvs?v?\z/;
-                my $g = _op_gv($sub, $arg);
-                return 0 if $g && $$g && $g->NAME eq q{_};
+                next unless $is_args->( _op_gv($sub, $arg) );
+                return 0 if !$is_topic->($arg);
+                return 0 if $names_args //= !!grep {
+                    $_->name =~ /\A(?:gv|aelemfast)\z/ ? $is_args->( _op_gv($sub, $_) ) && !$is_topic->($_)
+                        : $_->name eq q{multideref} && grep { $is_args->($_) } $_->aux_list($sub)
+                } _subtree_ops($sub->ROOT);
             }
         }
         return 1;

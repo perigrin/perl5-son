@@ -598,8 +598,13 @@ son_exec_cycle(pTHX_ OP *op)
         if (!npath) break;
         me = path[npath - 1];
         v  = &met[me];
-        if (v->next < 2) {
-            to = v->next++ == 0 ? v->o->op_next : op_class(v->o) == OPclass_LOGOP ? cLOGOPx(v->o)->op_other : NULL;
+        if (v->next < 3) {
+            const int way = v->next++;
+            OP *loop = way == 2 && SON_IS(v->o, OP_REDO) ? son_jump_loop(aTHX_ v->o, NULL) : NULL;
+            to = way == 0 ? v->o->op_next
+                : way == 1 ? (op_class(v->o) == OPclass_LOGOP ? cLOGOPx(v->o)->op_other : NULL)
+                /* a redo goes back to its loop's body, a bare block's too */
+                : loop && op_class(SON_FIRST(loop)) == OPclass_LOOP ? cLOOPx(SON_FIRST(loop))->op_redoop : NULL;
             if (!to) continue;
             if (to == v->o) v->to_itself = TRUE;
             if (son_map_find(on, to, NULL)) continue;         /* (its component is whole) */

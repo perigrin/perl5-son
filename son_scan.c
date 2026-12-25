@@ -6,8 +6,8 @@
 #define IS_BRANCH(o)   IS_ONE(o, OP_AND, OP_OR, OP_DOR, OP_COND_EXPR)
 
 /* the leaveloop of the loop a next, last or redo leaves; NULL for own's, or none */
-static OP *
-jump_loop(pTHX_ OP *op, OP *own)
+OP *
+son_jump_loop(pTHX_ OP *op, OP *own)
 {
     const char *label = op_class(op) == OPclass_PVOP ? cPVOPx(op)->op_pv : NULL;
     OP *p, *k, *prev;
@@ -51,7 +51,7 @@ son_loop_cycle(pTHX_ OP *start, bool all, son_ops *l)
         for (from = 0; from < met.n; from++) {
             OP *op = met.a[from], *succ[3], *inner = NULL;
             int ns = 0;
-            if (IS_ONE(op, OP_NEXT, OP_LAST, OP_REDO) && (inner = jump_loop(aTHX_ op, own))) {
+            if (IS_ONE(op, OP_NEXT, OP_LAST, OP_REDO) && (inner = son_jump_loop(aTHX_ op, own))) {
                 OP *first = SON_FIRST(inner);
                 const bool loop = op_class(first) == OPclass_LOOP;
                 succ[ns++] = SON_IS(op, OP_LAST) || !loop ? inner->op_next
