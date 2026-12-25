@@ -881,6 +881,7 @@ class SoN::FromOptree 0.01 {
     # closure's `?:` arm). One hash each, shared, so a cell made in an arm is
     # the variable's cell after it too.
     our $CELLS;
+    our $CELLS_AT = {};    # (_cells_at of the sub being walked)
     sub _cell_ctx () {
         return $CELLS ? ( cells => $CELLS->{cells}, cell_params => $CELLS->{cell_params},
                           cells_written => $CELLS->{cells_written} ) : ();
@@ -3969,6 +3970,7 @@ class SoN::FromOptree 0.01 {
         local $SHARED_SLOTS = $ctx->{shared_lexicals};
         local $ADDR_TAKEN   = $ctx->{addr_taken};
         local $CELLS        = { map { $_ => $ctx->{$_} } qw(cells cell_params cells_written) };
+        local $CELLS_AT     = _cells_at( $cv, defined $program_root ? _main_root() : eval { $cv->ROOT } );
         local %PAD_SYMBOL   = _pad_aggregate_renames($cv)->%*;
         local %ITER_ELEMENT = (); local %ITER_CELL = (); local %LOOP_PHI_KEY = (); local %ON_SLOT_STORE = ();
         local %ASSIGN_LVALUE = ();
@@ -4080,6 +4082,7 @@ class SoN::FromOptree 0.01 {
             # back to the substitution.
             last if defined $opts{stop} && $$op == $opts{stop};
             last if $visited{$$op}++;
+            _cells_before( $cv, $op, $sim, $factory, $ctx ) if $CELLS_AT->{$$op};
 
             my $name = $op->name;
 
@@ -5498,6 +5501,9 @@ class SoN::FromOptree 0.01 {
     # name-is-identity once such subs exist.
     sub _anon_body_name ($cv, $op) {
         my $inner = _anoncode_cv($cv, $op);
+        # (named already: two lexical subs that name each other reach one body
+        # by ever longer ways, and each way named it anew without end)
+        return $ANON_NAME{$$inner} if ref($inner) eq 'B::CV' && defined $ANON_NAME{$$inner};
         my $line  = ref($inner) eq 'B::CV'
             ? ( eval { $inner->START->line } // 0 ) : 0;
 
@@ -8768,6 +8774,81 @@ class SoN::FromOptree 0.01 {
             $sym = $SHARED_SYMBOL{$i} if defined $i && $sg eq '$' && $ctx->{shared_lexicals}{$i} && defined $SHARED_SYMBOL{$i};
             $cap->{spelled} //= $sg . $sym;
         }
+        return;
+    }
+
+    # _mark_renewed($cv, $op, @captures): fresh_each_pass, on each capture
+    # whose variable is a new one each time perl comes back to $op.
+    sub _mark_renewed ( $cv, $op, @captures ) {
+        my %renewed = map { ( $_ => 1 ) } _captures_renewed_per_pass( $cv, $op, @captures );
+        $_->{fresh_each_pass} = 1 for grep { $renewed{ $_->{name} } } @captures;
+        return;
+    }
+    # _captured_field($cv, $capture) -> true where it is a field of the class
+    sub _captured_field ( $cv, $cap ) {
+        my $pn = eval { $cv->PADLIST->ARRAYelt(0)->ARRAYelt( $cap->{outer_idx} ) };
+        return ref $pn eq 'B::PADNAME' && SoN::FieldInfo::is_field($pn);
+    }
+
+    # A CELL IS MADE BEFORE THE BRANCH its closure is made in. The variable is
+    # one scalar from its `my` on, so the cell may be taken anywhere after it:
+    # made in the arm, a path that skipped the arm read a cell it never made.
+    #
+    # _cells_at($cv, $root) -> { op address => [captures] }: for the variable
+    # of each closure in $root, the outermost branch, loop or eval the closure
+    # is in and the variable's `my` is not (or is in the test of).
+    sub _cells_at ( $cv, $root ) {
+        my @anon = $root && $$root ? _ops_named( $root, 'anoncode' ) : () or return {};
+        my ( %want, %written, %in );
+        for my $op (@anon) {
+            my @up;    # [ op that begins it, the op itself, whether what is under its test is before it ]
+            for ( my ( $c, $p ) = ( $op, $op->parent ); $$p; ( $c, $p ) = ( $p, $p->parent ) ) {
+                my $first = $p->can('first') ? $p->first : undef;
+                next if !$first || $$first == $$c;
+                push @up, [ $p, $p, 1 ] if $p->name =~ /\A(?:cond_expr|(?:and|or|dor)(?:assign)?)\z/;
+                push @up, [ $first, $p, 0 ] if $p->name =~ /\A(?:leaveloop|leavetry|leavetrycatch)\z/;
+            }
+            for my $cap ( grep { !_captured_field( $cv, $_ ) } _anoncode_capture_info( $cv, $op ) ) {
+                my $slot = $cap->{outer_idx};
+                $written{$slot} ||= $cap->{written};
+                $in{$slot} //= [ map { my %a; for ( my $o = $_; $$o; $o = $o->parent ) { $a{$$o} = 1 } \%a } _declares( $root, $slot ) ];
+                my $at;
+                for my $u (@up) {
+                    my ( $begin, $o, $tested ) = @$u;
+                    my @mine = grep { $_->{$$o} } $in{$slot}->@*;
+                    last if @mine && !( $tested && !grep { !$_->{ ${ $o->first } } } @mine );
+                    $at = $begin;
+                    last if @mine;
+                }
+                $want{$$at}{$slot} //= [ $at, $cap ] if $at;
+            }
+        }
+        my %at;
+        for my $o ( keys %want ) {
+            for my $slot ( sort { $a <=> $b } keys $want{$o}->%* ) {
+                my ( $op, $cap ) = $want{$o}{$slot}->@*;
+                $cap->{written} = $written{$slot};
+                _mark_renewed( $cv, $op, $cap );
+                push $at{$o}->@*, $cap;
+            }
+        }
+        return \%at;
+    }
+    # _declares($root, $slot) -> the ops of $root that make pad slot $slot's
+    # variable: a `my`, a foreach's or catch's variable, a parameter
+    sub _declares ( $root, $slot ) {
+        return grep {
+            my $targ = $_->can('targ') ? $_->targ : 0;
+            $_->name eq 'padrange' ? $_->private & 128 && $slot >= $targ && $slot < $targ + ( $_->private & 127 )
+                : $targ == $slot && ( $_->private & 128 || $_->name =~ /\A(?:enteriter|catch|argelem)\z/ );
+        } _subtree_ops($root);
+    }
+    # _cells_before($cv, $op, ...): the cells of the closures made inside what
+    # $op begins, made here (%_cells_at)
+    sub _cells_before ( $cv, $op, $sim, $factory, $ctx ) {
+        my @caps = map { +{%$_} } $CELLS_AT->{$$op}->@*;
+        _spell_captures( $ctx, @caps );
+        _capture_cells( $sim, $factory, $ctx, @caps );
         return;
     }
 
@@ -13149,10 +13230,7 @@ class SoN::FromOptree 0.01 {
             # (MakeCell fresh_each_pass), as the variable is -- a consumer
             # keeping the cell as the variable's own storage keeps one per pass.
             # (Read by name, every closure once read the last pass: 3, not 2.)
-            {
-                my %renewed = map { ( $_ => 1 ) } _captures_renewed_per_pass($cv, $op, @captures);
-                $_->{fresh_each_pass} = 1 for grep { $renewed{ $_->{name} } } @captures;
-            }
+            _mark_renewed( $cv, $op, @captures );
 
             # A CAPTURED FIELD IS NO CELL. It belongs to the instance the
             # method runs on, and the body reads it as a field (FieldAccess),
@@ -13160,15 +13238,6 @@ class SoN::FromOptree 0.01 {
             # where the instance is. As a cell it was a copy of the field's
             # value, and a write through the closure never reached it.
             # chalk's IR::Graph::nodes closes over its `field %cache` so.
-            my %field_slot;
-            {
-                my $outer = eval { $cv->PADLIST->ARRAYelt(0) };
-                for my $c (@captures) {
-                    my $pn = $outer && eval { $outer->ARRAYelt( $c->{outer_idx} ) };
-                    $field_slot{ $c->{outer_idx} } = 1
-                        if ref $pn eq 'B::PADNAME' && SoN::FieldInfo::is_field($pn);
-                }
-            }
 
             # A capture whose enclosing slot could not be resolved closes over
             # something further out than this CV -- refuse rather than bind the
@@ -13209,7 +13278,7 @@ class SoN::FromOptree 0.01 {
             # checked once at the end (see _refuse_orphan_anon_bodies), which
             # is the only place that can see whether anything referenced it.
 
-            @captures = grep { !$field_slot{ $_->{outer_idx} } } @captures;
+            @captures = grep { !_captured_field( $cv, $_ ) } @captures;
 
             my $anon_name = _anon_body_name($cv, $op);
             _spell_captures($ctx, @captures);
@@ -22764,6 +22833,7 @@ class SoN::FromOptree 0.01 {
                 if $CONTINUE_START && $$op == ${$CONTINUE_START};
             # Stop if we've looped back (unstack goes back to condition)
             last if $loop_visited->{$$op}++;
+            _cells_before( $cv, $op, $sim, $factory, $ctx ) if $CELLS_AT->{$$op};
 
             my $name = $op->name;
             $name = _lc_kind($name, $op) if $name =~ /\A(?:next|last|redo|leaveloop)\z/;   # (a bare block's: see _lc_kind)
@@ -27420,6 +27490,7 @@ class SoN::FromOptree 0.01 {
                 && $$op == ${$CONTINUE_START};
             # If we've already visited this op, we've converged
             return $op if $visited->{$$op};
+            _cells_before( $cv, $op, $sim, $factory, $ctx ) if $CELLS_AT->{$$op};
 
             my $name = $op->name;
             $name = _lc_kind($name, $op) if $name =~ /\A(?:next|last|redo|leaveloop)\z/;   # (a bare block's: see _lc_kind)
