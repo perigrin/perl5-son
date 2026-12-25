@@ -7325,8 +7325,9 @@ class SoN::Deparse 0.01 {
                     || ($t == 0
                         && ($nodes->{ $in[$t] }{op} // '') eq 'ArgsSource')
                     # A FIELD AGGREGATE FIRST is the target -- `%h = ...` --
-                    # and the same kind later in the list is a value read.
-                    || ($t == 0
+                    # and the same kind later in the list is a value read,
+                    # past the targets the wire counts (`($a, $b) = ...`).
+                    || ($t < (($n->{fields} // {})->{targets} // 1)
                         && ($nodes->{ $in[$t] }{op} // '') eq 'FieldAccess')
                     || (($nodes->{ $in[$t] }{op} // '') eq 'PostfixDeref'
                         && ($t == 0 || $t < $#in))
@@ -9317,6 +9318,9 @@ class SoN::Deparse 0.01 {
         };
         my $t = $nodes->{ ( $n->{inputs} // [] )->[0] // -1 };
         return 1 if ( defined $f->{field_index} ? $op eq 'Assign' : $op eq 'EntryWrite' ) && $is_it->($t);
+        # (any of a list assign's targets)
+        return 1 if $op eq 'Assign' && ( ( $n->{fields} // {} )->{targets} // 0 ) > 1
+            && grep { $is_it->( $nodes->{ $_ // -1 } ) } $n->{inputs}->@[ 0 .. $n->{fields}{targets} - 1 ];
         # AN AGGREGATE READ WHOLE (a field's, a package array's or hash's) is
         # changed in place too: a store into an element of it, a builtin that
         # writes it (push, splice, delete ...).

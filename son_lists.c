@@ -369,6 +369,46 @@ has_match(OP *o)
     return FALSE;
 }
 
+/* a `local $x` of a package scalar under o */
+static bool
+localizes_scalar(OP *o)
+{
+    OP *k;
+    if (IS_ONE(o, OP_GVSV, OP_RV2SV) && (o->op_private & OPpLVAL_INTRO)) return TRUE;
+    if (!SON_HAS_KIDS(o)) return FALSE;
+    for (k = SON_FIRST(o); k; k = OpSIBLING(k))
+        if (localizes_scalar(k)) return TRUE;
+    return FALSE;
+}
+
+/* _topic_is_a_constant: o is `$_` in the body of a map or a grep over
+ * constants written out: perl dies of a store into one */
+static bool
+topic_is_a_constant(pTHX_ OP *o)
+{
+    OP *c, *p, *g = IS_ONE(o, OP_GVSV, OP_RV2SV) ? son_scalar_gv_op(o) : NULL;
+    SV *key = g ? son_gvsv_key(aTHX_ g) : NULL;
+    if (!key || strNE(SvPV_nolen(key), "$main::_")) return FALSE;
+    for (c = o; (p = op_parent(c)); c = p) {
+        son_ops items = { NULL, 0, 0 };
+        SSize_t i;
+        bool all;
+        if (IS_ONE(p, OP_MAPSTART, OP_GREPSTART) && OpSIBLING(SON_FIRST(p)) == c) {
+            OP *k;
+            for (k = OpSIBLING(c); k; k = OpSIBLING(k)) son_push_op(aTHX_ &items, k);
+        }
+        else if (SON_IS(p, OP_LEAVELOOP) && SON_IS(SON_FIRST(p), OP_ENTERITER)
+                 && (key = son_enteriter_key(aTHX_ SON_FIRST(p))) && strEQ(SvPV_nolen(key), "$main::_"))
+            return FALSE;
+        else continue;
+        all = items.n > 0 && !localizes_scalar(c);
+        for (i = 0; all && i < items.n; i++) all = IS_ONE(son_strip_null(items.a[i]), OP_CONST, OP_PUSHMARK);
+        Safefree(items.a);
+        return all;
+    }
+    return FALSE;
+}
+
 IV
 son_later_may_store_sv(pTHX_ CV *cv, OP *p, const son_ops *later)
 {
@@ -376,7 +416,7 @@ son_later_may_store_sv(pTHX_ CV *cv, OP *p, const son_ops *later)
     bool match = FALSE;
     SSize_t i;
     IV n;
-    if (!later->n) return 0;
+    if (!later->n || topic_is_a_constant(aTHX_ p)) return 0;
     later_effects(aTHX_ cv, later, 0, &e);
     for (i = 0; i < later->n && !match; i++) match = has_match(later->a[i]);
     n = son_sv_may_be_stored(aTHX_ cv, p, &e, match);

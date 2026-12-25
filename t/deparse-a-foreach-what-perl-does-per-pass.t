@@ -264,8 +264,9 @@ refuses(q{our $p = 7; sub f { my @a; push @a, 1, 2; eval { for $p (@a) { $p++; d
     $UNWIND, 'a die past the restore of a package iterator');
 refuses(q{our $p = 7; sub f { eval { for $p (1..2) { $p++; die "x\n" if $p == 2 } }; print "$p|$@" } f();},
     $UNWIND, 'a die past the restore of a package range iterator');
-refuses(q{sub f { my @a = (1, 2); eval { for (@a) { $_ .= "x"; die "x\n" } }; print "@a|$@" } f();},
-    $UNWIND, 'a die past the restore of the implicit $_');
+# (the implicit $_ of a body that calls nothing: never stored, so nothing to put back)
+round_trips(q{sub f { my @a = (1, 2); eval { for (@a) { $_ .= "x"; die "x\n" } }; print "@a|$@" } f();},
+    'a die out of a body that writes the implicit $_');
 
 # SEVERAL ITERATORS take several elements per pass; the single-iterator
 # lowering bound only the first and left the rest undef.

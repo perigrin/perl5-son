@@ -1768,8 +1768,8 @@ sub _floor_element_removals {
 # over chalk's 231 corpus cases, 21 of 233 wire Unknowns were this node kind,
 # and they fed a further chain of Add/Assign/method-return Unknowns above them.
 #
-# ONLY PROPAGATES. A field with no default has no derived type, and its reads
-# stay Unknown -- the honest answer. Nothing is invented here.
+# ONLY PROPAGATES. A scalar field with no default has no derived type, and its
+# reads stay Unknown -- the honest answer. (An array's or a hash's is its sigil.)
 sub _stamp_field_reads {
     my ( $graphs, $classes ) = @_;
 
@@ -1787,9 +1787,11 @@ sub _stamp_field_reads {
             # shift every later index and mistype every read above it.
             my ($rec) = grep { ( $_->{fieldix} // -1 ) == $fix }
                         ( $cls->{fields} // [] )->@*;
-            next unless $rec && defined $rec->{type} && $rec->{type} ne 'Unknown';
+            next unless $rec;
+            my $type = $rec->{type} // { '@' => 'Array', '%' => 'Hash' }->{ substr $rec->{name} // '', 0, 1 } // 'Unknown';
+            next if $type eq 'Unknown';
 
-            _set_type( $graph, $node, $rec->{type} );
+            _set_type( $graph, $node, $type );
         }
     }
     return;

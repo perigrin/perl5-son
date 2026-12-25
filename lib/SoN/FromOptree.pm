@@ -593,6 +593,8 @@ class SoN::FromOptree 0.01 {
     # leaves every other package scalar demoted as before.
     our @ALIAS_BOUND_KEYS;
     our $TOPIC_BY_NAME;   # (in a foreach's body that aliases `$_` and reads it past a call)
+    our $TOPIC_UNSEEN;    # (in the body of a loop over `$_` that nothing else reads it in: _topic_unseen)
+    our %FIELD_SIGIL;     # (_field_sigil)
 
     # A LOOP PHI IS THE SAME CLAIM ONE CONSTRUCT OVER. `_scout_mutated_targs`
     # detects a mutated STASH key as readily as a pad one and Phase 2 binds it
@@ -12015,6 +12017,7 @@ class SoN::FromOptree 0.01 {
                          : $existing ? undef : _make_pad_or_field($cv, $targ, $factory);
                 if ($slot && $slot->isa('SoN::IR::Node::FieldAccess')) {
                     $sim->define($targ, $slot) unless $existing;
+                    $FIELD_SIGIL{ $slot->field_stash . ':' . $slot->field_index } = $op->name eq 'padhv' ? '%' : '@';
                     $sim->push_node($factory->make('FieldAccess',
                         field_index => $slot->field_index,
                         field_stash => $slot->field_stash,
@@ -14909,7 +14912,7 @@ class SoN::FromOptree 0.01 {
                 # this: `sub poke { $g = "changed" }` emitted Start, Constant,
                 # Return -- no store anywhere -- and the caller's two peek()
                 # calls hash-consed into one node.
-                if (defined $sim->memory) {
+                if (defined $sim->memory && !_unseen_topic_store($target)) {
                     my $write = $factory->make('EntryWrite',
                         inputs => [$target, $value], mem => $sim->memory);
                     # PINNED ON CONTROL, like every other effect. A store that
@@ -15639,7 +15642,7 @@ class SoN::FromOptree 0.01 {
             # cannot carry it.
             if ($pkg_target) {
                 $sim->define(_stash_key($pkg_target), $acc);
-                if (defined $sim->memory) {
+                if (defined $sim->memory && !_unseen_topic_store($pkg_target)) {
                     my $write = $factory->make('EntryWrite',
                         inputs => [$pkg_target, $acc], mem => $sim->memory);
                     _place($sim, $write);
@@ -16405,6 +16408,8 @@ class SoN::FromOptree 0.01 {
                 && ( $rhs[0]->isa('SoN::IR::Node::ArgsSource') ? 1 : _is_array_variable($rhs[0]) )
                 && $lhs->@* && !grep { !_is_scalar_rebind_target($_) } $lhs->@*) {
                 my $args = $rhs[0];
+                $args = $factory->make('FieldAccess', field_index => $args->field_index, field_stash => $args->field_stash)   # (its place)
+                    if $args->isa('SoN::IR::Node::FieldAccess');
                 # (AN ARGUMENT OF @_ IS UNTYPED, as a parameter is: stamped as
                 # the record's target would be, so that what is typed from it
                 # is the same whichever form the promotion pass leaves -- P2)
@@ -18475,6 +18480,7 @@ class SoN::FromOptree 0.01 {
           . " lowered\n"
             if $body{calls} && $name{symbol} ne '_';
         return undef unless defined $sim->memory;
+        return undef if $TOPIC_UNSEEN && $name{symbol} eq '_';
         return undef unless $writes->() || $body{nests};
         die "GAP: a foreach over a package variable whose body writes it and"
           . " can die past its restore not yet lowered\n"
@@ -18498,6 +18504,49 @@ class SoN::FromOptree 0.01 {
             }
         }
         return { target => $factory->make('EntryDef', %name), node => $now };
+    }
+
+    # _topic_unseen($cv, $loop) -> true when nothing the body of a foreach, a
+    # map or a grep over `$_` runs can see the global `$_`: it calls nothing,
+    # and names it by no reference and no `local`. The body's own reads and
+    # writes are its element's (@ALIAS_BOUND_KEYS), so its writes are not
+    # stored into the global as well, and nothing is put back after it. Both
+    # are perl's only while `$_` is a variable of its own: where a caller's
+    # loop has it aliased to an element, putting the old value back undid what
+    # this loop stored there (`for (@l) { w(\@l) }`, `sub w { $_ = 9 for
+    # $_[0]->@* }`).
+    sub _topic_unseen ($cv, $loop) {
+        my @ops = _loop_body_ops($loop) or return 0;
+        return !grep {
+            my $n = $_->name;
+            (_op_calls_or_reshapes($_))[0]
+                || $n eq 'sort' && ( $_->flags & B::OPf_STACKED ) && !( $_->flags & B::OPf_SPECIAL )   # (by a sub)
+                || $n =~ /\A(?:refgen|srefgen)\z/ && grep( { _names_iterator($cv, $_, '$main::_') } _subtree_ops($_) )
+                || $n =~ /\A(?:gvsv|rv2sv)\z/ && ( $_->private & B::OPpLVAL_INTRO ) && _names_iterator($cv, $_, '$main::_')
+        } @ops;
+    }
+
+    # _loop_body_ops($loop) -> the ops of a foreach's, a map's or a grep's body.
+    sub _loop_body_ops ($loop) {
+        my @body;
+        if ($loop->name eq 'enteriter') { for (my $k = $loop->sibling; $$k; $k = $k->sibling) { push @body, $k } }
+        else { @body = eval { $loop->first->sibling } // return }   # (a map's or grep's block, before its list)
+        return map { _subtree_ops($_) } @body;
+    }
+
+    # _stores_topic($cv, $loop) -> true where a loop over `$_` stores into the
+    # global `$_`, and so puts it back: its body writes it, where it is seen.
+    # (`for (1..3) { h(grep { g($_) } @a) }` wrote `$_` back for a grep that
+    # only reads it.)
+    sub _stores_topic ($cv, $loop) {
+        return 0 if _topic_unseen($cv, $loop);
+        my @ops = _loop_body_ops($loop) or return 1;
+        return scalar grep { _op_writes_key($_, '$main::_') } @ops;
+    }
+
+    # _unseen_topic_store($target) -> true for a store to `$_` no one sees (above).
+    sub _unseen_topic_store ($target) {
+        return $TOPIC_UNSEEN && $target->sigil eq '$' && $target->symbol eq '_' && $target->package eq 'main';
     }
 
     # _loop_body_facts($cv, $enteriter, $symbol) -> (calls => n, dies => n,
@@ -18565,10 +18614,10 @@ class SoN::FromOptree 0.01 {
             $f{calls}++ if $calls;
             $f{dies}++  if $name eq 'die';
             $f{reshapes}++ if $reshapes;
-            $f{nests}++ if $symbol eq '_' && $name =~ /\A(?:mapstart|grepstart)\z/;
+            $f{nests}++ if $symbol eq '_' && $name =~ /\A(?:mapstart|grepstart)\z/ && _stores_topic($cv, $op);
             next unless $name eq 'enteriter' && !$op->targ;
             if ($op->private & 8) {   # OPpITER_DEF: the implicit $_
-                $f{nests}++ if $symbol eq '_';
+                $f{nests}++ if $symbol eq '_' && _stores_topic($cv, $op);
                 next;
             }
             my $last = $op->first;
@@ -20556,6 +20605,7 @@ class SoN::FromOptree 0.01 {
         # off its ops, checked after the walk)
         my %asked;
         my $writes_iter = sub { $asked{w} //= _body_writes($body_start, $i_targ) };
+        local $TOPIC_UNSEEN = _topic_unseen($cv, $enteriter) if $i_targ eq '$main::_';
         my $iter_save = _save_package_iterator($cv, $factory, $sim, $i_targ,
             $writes_iter, $enteriter);
 
@@ -21785,6 +21835,7 @@ class SoN::FromOptree 0.01 {
         # Phase 1: $x rides on enteriter (its own slot) and gets the element
         # binding, not a carried-value Phi, so it is left out of the header's.
         my $pre_scope = $sim->scope_bindings;
+        local $TOPIC_UNSEEN = _topic_unseen($cv, $enteriter) if $x_targ eq '$main::_';
         my $iter_save = _save_package_iterator($cv, $factory, $sim, $x_targ,
             sub { $writes_iter }, $enteriter);
 
@@ -28506,19 +28557,29 @@ class SoN::FromOptree 0.01 {
         return 'memory';
     }
 
-    # _is_array_variable($node) -> true for a node that NAMES an array: a `my
+    # _is_array_variable($node) -> true for a node that NAMES an array: a field, a `my
     # @a` (its pad entry, or the literal it is bound to), an `our @a`.
     sub _is_array_variable ($node) {
         my $op = $node->operation;
+        return _field_sigil($node) eq '@' ? 1 : 0 if $op eq 'FieldAccess';
         return 0 unless $op eq 'LexicalAccess' || $op eq 'EntryDef'
             || ( $op eq 'ArrayLiteral' && defined $node->symbol );
         return ( $node->sigil // '' ) eq '@' ? 1 : 0;
+    }
+
+    # _field_sigil($node) -> '@' or '%' for a field read whole as an array or a
+    # hash (its node says neither): untold, a list assign took it for one
+    # scalar value, and `my ($x, $y) = @f` gave $x the array.
+    # %FIELD_SIGIL (stash:index => sigil; a field's never changes)
+    sub _field_sigil ($node) {
+        return $node->isa('SoN::IR::Node::FieldAccess') && $FIELD_SIGIL{ $node->field_stash . ':' . $node->field_index } || '';
     }
 
     # _flattens($node) -> true when a list-assignment VALUE may yield other
     # than one element. A variable says so by its sigil; anything else by
     # what it is stamped (_is_aggregate_node).
     sub _flattens ($node) {
+        return 1 if _field_sigil($node);
         my $sigil = $node->can('sigil') ? ( $node->sigil // '' ) : '';
         return 1 if ( $sigil eq '@' || $sigil eq '%' )
             && $node->operation =~ /\A(?:LexicalAccess|EntryDef|PostfixDeref)\z/;
@@ -29139,7 +29200,7 @@ class SoN::FromOptree 0.01 {
     sub _entry_store ($factory, $sim, $target, $value, $binds = 0, $local = 0) {
         return unless $target
             && $target->isa('SoN::IR::Node::EntryDef')
-            && defined $sim->memory;
+            && defined $sim->memory && !_unseen_topic_store($target);
         my $write = $factory->${ \( $EXC_EDGE ? 'make_unique' : 'make' ) }('EntryWrite',
             binds  => $binds, local => $local,
             inputs => [$target, $value], mem => $sim->memory);
@@ -30583,12 +30644,31 @@ class SoN::FromOptree 0.01 {
           . " store it -- not yet lowered\n";
     }
 
+    # _topic_is_a_constant($cv, $op) -> true where $op is `$_` in the body of a
+    # map or a grep over constants written out (`map { ($_ => f()) } 0, 1`):
+    # perl dies of a store into one, whoever makes it.
+    sub _topic_is_a_constant ( $cv, $op ) {
+        return 0 unless $op->name =~ /\A(?:gvsv|rv2sv)\z/ && _names_iterator( $cv, $op, '$main::_' );
+        for ( my ( $c, $p ) = ( $op, eval { $op->parent } ); ref $p && $$p; ( $c, $p ) = ( $p, eval { $p->parent } ) ) {
+            my @items;
+            # (the body: past the pushmark, or the enteriter -- the list is not in it)
+            if ( $p->name =~ /\A(?:mapstart|grepstart)\z/ && ${ $p->first->sibling } == $$c ) {
+                for ( my $k = $c->sibling; $$k; $k = $k->sibling ) { push @items, $k }
+            }
+            elsif ( $p->name eq 'leaveloop' && $p->first->name eq 'enteriter' && ( _enteriter_key( $p->first ) // '' ) eq '$main::_' ) { return 0 }
+            else { next }
+            return 0 if grep { ( $_->private & B::OPpLVAL_INTRO ) && $_->name =~ /\A(?:gvsv|rv2sv)\z/ } _subtree_ops($c);   # (a `local $_`)
+            return @items && !( grep { _strip_null($_)->name !~ /\A(?:const|pushmark)\z/ } @items ) ? 1 : 0;
+        }
+        return 0;
+    }
+
     # _later_may_store_sv($cv, $op, \@later) -> true when an op in @later may
     # store the SV $op pushes: by its variable's name, through a reference, by
     # a call nothing can be said of; any store, where its place is not known.
     # A capture variable (`$1`, `$&`) is set by a later match or a call.
     sub _later_may_store_sv ( $cv, $p, $later ) {
-        return 0 unless @$later;
+        return 0 if !@$later || _topic_is_a_constant( $cv, $p );
         # (a match in a block of its own is undone at the block's end)
         my @ops;
         my $walk; $walk = sub ($o) { return unless $o && $$o; push @ops, $o;
