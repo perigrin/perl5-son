@@ -10977,6 +10977,28 @@ class SoN::FromOptree 0.01 {
                 return ($op->next, 'handled');
             }
         }
+        # A HANDLE A VARIABLE HOLDS, which may be none: perl looks it up here,
+        # before the arguments run, and dies here of undef, of a string under
+        # strict refs, of a reference to no glob. (Not a name, nor a `my $fh`
+        # an open here made.)
+        # shortcut: the ops chalk's T2 takes a handle of; a binmode's or a
+        # fileno's die is not on the wire yet.
+        if ($name eq 'rv2gv' && $sim->stack_depth > 0 && $sim->peek_node->operation ne 'Constant'
+                && _ref_kind_type( $sim->peek_node ) !~ /\A(?:Glob|GlobRef)\z/) {
+            my $for = $op->parent;
+            $for = $for->parent while $$for && $for->name eq 'null';
+            if ($$for && $for->name =~ /\A(?:print|say|prtf|close|eof)\z/) {
+                my $glob = $factory->make_unique('PostfixDeref', sigil => '*', inputs => [ $sim->pop_node ],
+                    file => $SoN::IR::NodeFactory::SITE->[0], line => $SoN::IR::NodeFactory::SITE->[1],
+                    strict => ( $op->private & 2 ? 1 : 0 ),        # OPpHINT_STRICT_REFS
+                    soft   => ( $op->flags & B::OPf_REF() ? 0 : 1 ),
+                    stamp  => SoN::IR::Stamp->new(type => 'Glob'));
+                _pin($sim, $glob);
+                _exc_edge($sim, $glob);
+                $sim->push_node($glob);
+                return ($op->next, 'handled');
+            }
+        }
         if ($name eq 'rv2gv' && $sim->stack_depth > 0) {
             my $top = $sim->peek_node;
             if ($top && $top->isa('SoN::IR::Node::Constant')

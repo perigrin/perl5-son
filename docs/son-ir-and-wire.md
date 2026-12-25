@@ -137,7 +137,7 @@ serializes (§2.4). The rest are internal to the producer.
 | Subscript | Access | **kind**, **stash_has** |
 | Exists, Delete | Access/Value | **kind**; **stash_has** (Exists) |
 | Count | Access | **presence_test** |
-| PostfixDeref | Value | **sigil**, **copy**; **file**, **line**, **eval_id**, **strict**, **package** where it may die |
+| PostfixDeref | Value | **sigil**, **copy**; **file**, **line**, **eval_id**, **strict**, **package** where it may die; **soft** on a `*` |
 | ListAppend (map, grep) | Value | **collector** |
 | ExpressionList, StructRef, StructFieldAccess, BacktickExpr | Value | — |
 | TernaryExpr | Value | **rebind_arm** |
@@ -654,6 +654,7 @@ CLASS, as observed (values spelled as JSON):
 - **EntryDef** `{package, sigil, symbol}`
 - **CompoundAssign** `{op}`
 - **PostfixDeref** `{sigil, copy?, eval_id?, file?, line?, strict?, package?}` (the site: a `$` deref always, a whole `@`/`%` read where perl may die)
+- **PostfixDeref** `{sigil: '*', file, line, strict, soft?}`: perl's rv2gv, the lookup of the handle a print, say, printf, close or eof takes from a variable. It stands on the control chain before the op's arguments run, and is the op's first input. It dies there of undef, of a reference to no glob and, under `strict`, of a string; a `soft` one (a close's, an eof's) dies of undef under `strict` only. In an eval or a try its `Exc` goes to the catch. A handle that cannot be none (a name, a `my $fh` an open here made) has no lookup.
 - **Match** `{flags}`
 - **RegexMatch** `{pattern, flags}`
 - **Print** `{has_filehandle?}`

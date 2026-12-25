@@ -341,6 +341,7 @@ son_content_hash(pTHX_ son_node *n)
         ALWAYS(PostfixDeref_sigil, "sigil=");
         IF_TRUE(PostfixDeref_copy, "copy");
         IF_TRUE(PostfixDeref_place, "place");
+        IF_TRUE(PostfixDeref_soft, "soft");
         if (x[PostfixDeref_line]) {
             part(aTHX_ h, "site");
             ALWAYS(PostfixDeref_eval_id, "");

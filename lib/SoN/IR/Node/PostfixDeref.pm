@@ -26,11 +26,15 @@ class SoN::IR::Node::PostfixDeref :isa(SoN::IR::Value) {
     # A PLACE, as Access's: `$$r` handed to a call is the scalar $r refers
     # to, not a read of it. No mem_in.
     field $place   :param :reader = 0;
+    # A GLOB'S (`*`, a handle a variable holds): perl looks it up before the
+    # op's arguments run, and dies of undef -- a soft one (a close's, an
+    # eof's) under strict refs only.
+    field $soft    :param :reader = 0;
 
     method operation() { 'PostfixDeref' }
 
     method content_hash() {
-        return join('|', 'PostfixDeref', "sigil=$sigil", ($copy ? 'copy' : ()), ($place ? 'place' : ()), ( defined $line ? ( 'site', $eval_id // '', $file, $line, $strict ? 'strict' : '', $package // '' ) : () ), $self->_serialize_inputs());
+        return join('|', 'PostfixDeref', "sigil=$sigil", ($copy ? 'copy' : ()), ($place ? 'place' : ()), ($soft ? 'soft' : ()), ( defined $line ? ( 'site', $eval_id // '', $file, $line, $strict ? 'strict' : '', $package // '' ) : () ), $self->_serialize_inputs());
     }
 }
 

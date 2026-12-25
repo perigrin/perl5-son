@@ -244,6 +244,7 @@ fields_of(pTHX_ son_node *n, HV *places)
         ALWAYS("sigil", PostfixDeref_sigil);
         if (IS_TRUE(x[PostfixDeref_copy])) PUT(h, "copy", newSViv(1));
         if (IS_TRUE(x[PostfixDeref_place])) PUT(h, "place", A_TRUE);
+        if (IS_TRUE(x[PostfixDeref_soft])) PUT(h, "soft", A_TRUE);
         if (x[PostfixDeref_line]) {
             ALWAYS("eval_id", PostfixDeref_eval_id);
             SITE(PostfixDeref);

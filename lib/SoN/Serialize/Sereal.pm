@@ -320,7 +320,7 @@ sub _extract_fields ($node, $id_remap) {
         return { op => $node->op };
     }
     if ($op eq 'PostfixDeref') {
-        return { sigil => $node->sigil, ($node->copy ? (copy => 1) : ()), ($node->place ? (place => !!1) : ()),
+        return { sigil => $node->sigil, ($node->copy ? (copy => 1) : ()), ($node->place ? (place => !!1) : ()), ($node->soft ? (soft => !!1) : ()),
             ( defined $node->line ? ( eval_id => $node->eval_id, file => $node->file, line => $node->line, strict => ( $node->strict ? !!1 : !!0 ), package => $node->package ) : () ) };
     }
     # A MATCH WITH CODE BLOCKS names their bodies, in pattern order; emitted

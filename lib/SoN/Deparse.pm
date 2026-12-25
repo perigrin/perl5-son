@@ -7730,6 +7730,8 @@ class SoN::Deparse 0.01 {
         # as an unpinned one always was here.
         return '' if $op =~ /\A(?:Subscript|Exists|PostfixDeref|Count|Ref)\z/
             && !exists $bound{ $n->{id} } && !$self->_read_as_value_not_control($n->{id});
+        # (a handle's lookup is perl's own, in the op it is spelled in)
+        return '' if $op eq 'PostfixDeref' && ( $n->{fields}{sigil} // '' ) eq '*';
 
         die "GAP: no rule for control node `$op`\n";
     }
@@ -8490,6 +8492,7 @@ class SoN::Deparse 0.01 {
             die "GAP: a PostfixDeref with " . scalar(@in) . " inputs is not"
               . " yet rendered\n" unless @in >= 1;
             my $sigil = ($n->{fields} // {})->{sigil} // '@';
+            return $self->_expr($in[0]) if $sigil eq '*';
             my $agg   = $nodes->{ $in[0] };
             my $af    = ($agg->{fields} // {});
 
