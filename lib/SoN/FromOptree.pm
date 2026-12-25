@@ -790,6 +790,8 @@ class SoN::FromOptree 0.01 {
     # perl reads the magic $1 inside the substitution, after its own match.
     our %SUBST_OWN_CAPTURE;
     our $IN_SUBST_BODY;   # (a s///g's replacement, a graph of its own, is being walked)
+    our @MATCHES;         # this sub's matches as walked (_saw_match, _match_unsure)
+    our %READS_WHOLE;     # a sub's root op => whether it names `$&` (_reads_whole_match)
     # TWO FILE LEXICALS OF ONE NAME, BOTH SHARED WITH SUBS, are two variables
     # -- `{ my $c; sub a {...} } { my $c; sub b {...} }` -- and a LexicalAccess is
     # spelled by its name, so both were `$c` on the wire and in the emission
@@ -3971,6 +3973,7 @@ class SoN::FromOptree 0.01 {
         local %ITER_ELEMENT = (); local %ITER_CELL = (); local %LOOP_PHI_KEY = (); local %ON_SLOT_STORE = ();
         local %ASSIGN_LVALUE = ();
         local %SUBSTR_STORED = ();
+        local @MATCHES = ();
         local %SHARED_SYMBOL = _shared_scalar_renames($cv, $ctx->{is_program})->%*;
         # A SLOT ANOTHER SUB SHARES is written behind this graph's back, so
         # it reads as mutated from the start.
@@ -4856,7 +4859,7 @@ class SoN::FromOptree 0.01 {
                     if ($value_phi) { $rhs_sim->push_node($r_way); $sim->push_node($l_way) }
                     # a match in the arm: its captures merged out of the arm's
                     # block, as _short_circuit_as_branch does
-                    my $captures = _pin_arm_captures($factory, $name, $sim, $rhs_sim, $sim);
+                    my $captures = _pin_arm_captures($cv, $op, $factory, $name, $sim, $rhs_sim, $sim);
                     $sim->merge($rhs_sim, $factory, $if_node);
                     $sim->set_capture_merge($captures) if $captures;
                 }
@@ -12224,7 +12227,22 @@ class SoN::FromOptree 0.01 {
             my $gv_name = $gv && $gv->NAME;
             die "GAP: package scalar read with an unresolvable GV not yet lowered\n"
                 unless defined $gv_name;
-            if ($gv_name =~ /^[1-9][0-9]*$/) {
+            # `$&` IS GROUP 0, perl's own numbering (RX_BUFF_IDX_FULLMATCH).
+            my $group = $gv_name eq '&' ? 0 : $gv_name =~ /^[1-9][0-9]*$/ ? 0 + $gv_name : undef;
+            my $own   = defined $group && !$IN_SUBST_BODY && ${ $op->next } && $op->next->name eq 'subst';
+            # TIED TO NO ONE MATCH, it is perl's variable: after a match only
+            # some paths made; `$&` also where no match, or one the wire
+            # cannot name (a s///, a pass's before), was the last.
+            if ( defined $group && !$own ) {
+                my $m = $sim->last_match;
+                undef $group
+                    if defined $m && _match_unsure( $op, $m )
+                    || !$group && ( !defined $m || ref $m eq 'SoN::FromOptree::SubstMatch'
+
+                        || grep { defined $_->{entry_match} && $_->{entry_match} == $m && $_->{loop_root}
+                              && grep { $_->name =~ /\A(?:match|subst|qr)\z/ } _subtree_ops( $_->{loop_root} ) } @LOOP_STACK );
+            }
+            if (defined $group) {
                 # THE LONE REPLACEMENT OF THE s/// AFTER IT is read there,
                 # after that substitution's own match: a placeholder the
                 # subst handler builds over its match half.
@@ -12235,7 +12253,7 @@ class SoN::FromOptree 0.01 {
                     my $ph = $factory->make_unique('Constant',
                         value => undef, const_type => 'undef',
                         stamp => SoN::IR::Stamp->new(type => 'Str'));
-                    $SUBST_OWN_CAPTURE{ builtin::refaddr($ph) } = 0 + $gv_name;
+                    $SUBST_OWN_CAPTURE{ builtin::refaddr($ph) } = $group;
                     $sim->push_node($ph);
                     return ($op->next, 'handled');
                 }
@@ -12263,7 +12281,7 @@ class SoN::FromOptree 0.01 {
                 # while that match is still the last one.
                 if (defined $sim->last_match && defined $sim->capture_merge
                         && $sim->capture_merge == $sim->last_match
-                        && defined(my $c = $sim->lookup("#capture$gv_name"))) {
+                        && defined(my $c = $sim->lookup("#capture$group"))) {
                     $sim->push_node($c);
                     return ($op->next, 'handled');
                 }
@@ -12286,7 +12304,7 @@ class SoN::FromOptree 0.01 {
                               && grep { $_->name =~ /\A(?:match|subst|qr)\z/ } _subtree_ops( $_->{loop_root} ) } @LOOP_STACK;
                 my $node = $factory->make('RegexCapture',
                     inputs => [$match],
-                    n      => 0 + $gv_name,
+                    n      => $group,
                     stamp  => SoN::IR::Stamp->new(type => 'Str'));
                 $sim->push_node($node);
             }
@@ -12907,6 +12925,7 @@ class SoN::FromOptree 0.01 {
                 }
             }
             $sim->set_last_match($node);
+            _saw_match($op, $node);
             $sim->push_node($node);
             return ($op->next, 'handled');
         }
@@ -27237,7 +27256,7 @@ class SoN::FromOptree 0.01 {
         # arm, and merged with what the skip path had, under a capture key
         # the read takes while the arm's match is still the last one
         # (chalk's EmitHelpers::_emit_hash_ref_expr, `$k->value =~ /.../`).
-        my $captures = _pin_arm_captures($factory, $name, $sim, $run_sim, $skip_sim);
+        my $captures = _pin_arm_captures($cv, $op, $factory, $name, $sim, $run_sim, $skip_sim);
         # merge()'s receiver is Phi arm 0, the arm on Proj 0.
         my ($first, $second) = $run_idx == 0
             ? ($run_sim, $skip_sim) : ($skip_sim, $run_sim);
@@ -27260,20 +27279,67 @@ class SoN::FromOptree 0.01 {
         return $rhs_end;
     }
 
+    # _match_place($op) -> (block, [arm, choice], ...): the block perl undoes a
+    # match of $op at the end of, and the arms of choices in it that $op is in,
+    # innermost first; none where every path makes it.
+    sub _match_place ($op) {
+        my ( $c, @arms ) = ($op);
+        while ( ( my $p = $c->parent )->$* ) {
+            return ( $$p, @arms ) if $p->name =~ /\Aleave/;
+            push @arms, [ $$c, $p ] if $p->name =~ /\A(?:cond_expr|(?:and|or|dor)(?:assign)?|xor)\z/ && ${ $p->first } != $$c;
+            $c = $p;
+        }
+        return ( $$c, @arms );
+    }
+    # _saw_match($op, $node, $within) -> $node, the match of $op, walked (seen
+    # only inside the op at address $within, where given).
+    sub _saw_match ( $op, $node, $within = undef ) {
+        my ( $block, @arms ) = _match_place($op);
+        push @MATCHES, { node => $node, op => $$op, block => $within // $block, arms => $within ? [] : \@arms };
+        return;
+    }
+    # _match_unsure($op, $last) -> true where the match $op reads is not
+    # known to be $last: one in an arm that is over may have run since. ($last
+    # in such an arm itself, or the test of the `or` the arm is of, is checked
+    # when it is read: T2 stops where it had failed.)
+    sub _match_unsure ( $op, $last ) {
+        return 0 unless @MATCHES;
+        my %up;
+        for ( my $o = $op; $$o; $o = $o->parent ) { $up{$$o} = 1 }
+        for my $m ( reverse @MATCHES ) {
+            next unless $up{ $m->{block} };
+            my @not = grep { !$up{ $_->[0] } } $m->{arms}->@*;
+            next if grep { $up{ ${ $_->[1] } } } @not;    # (of another arm of a choice $op is in: never both)
+            return 0 if !@not || $m->{node} == $last;
+            my $test = $not[0][1]->name eq 'or' ? ${ _strip_null( $not[0][1]->first ) } : 0;
+            return 1 unless grep { $_->{op} == $test && $_->{node} == $last } @MATCHES;
+        }
+        return 0;
+    }
+
+    # _reads_whole_match($cv, $op) -> true where the sub $op is in names `$&`.
+    sub _reads_whole_match ($cv, $op) {
+        my $root = $op;
+        while ( ( my $p = $root->parent )->$* ) { $root = $p }
+        return $READS_WHOLE{$$root} //= ( grep { ( eval { _op_gv( $cv, $_ )->NAME } // '' ) eq '&' }
+            grep { defined } map { _scalar_gv_op($_) } _subtree_ops($root) ) ? 1 : 0;
+    }
+
     # _pin_arm_captures -> the arm's match, or undef. A match in an `and`'s
     # arm built as a branch: each group is read inside the arm and defined as
     # #captureN on both paths (the skip path keeping the capture it had), so
     # the merge carries them out of the arm's block.
-    sub _pin_arm_captures ($factory, $name, $sim, $run_sim, $skip_sim) {
+    sub _pin_arm_captures ($cv, $op, $factory, $name, $sim, $run_sim, $skip_sim) {
         my $arm_match = $run_sim->last_match;
         # ONLY A PATTERN THAT CAPTURES: pinning a match with no groups split
         # the `and`'s own value merge (`$c =~ /a/ && $c =~ /b/`).
         my $captures = $name eq 'and' && defined $arm_match
             && (!defined $sim->last_match || $arm_match != $sim->last_match)
             && $arm_match->can('pattern')
-            && _capture_group_count($arm_match->pattern // '');
+            && ( ( my $whole = _reads_whole_match($cv, $op) ) || _capture_group_count($arm_match->pattern // '') );
         if ($captures) {
             my $prev = $sim->last_match;
+            my $unsure = defined $prev && _match_unsure($op, $prev);
             die "GAP: a capture variable read after a s///, whose match sets it, is not yet lowered\n"
                 if ref $prev eq 'SoN::FromOptree::SubstMatch';
             # THE MATCH FIRST: floating, it was spelled at the arm's end,
@@ -27281,13 +27347,15 @@ class SoN::FromOptree 0.01 {
             if (!defined $arm_match->control_in) {
                 _pin($run_sim, $arm_match);
             }
-            for my $n (1 .. _capture_group_count($arm_match->pattern // '')) {
+            for my $n (($whole ? 0 : 1) .. _capture_group_count($arm_match->pattern // '')) {
                 my $in_arm = $factory->make_unique('RegexCapture',
                     inputs => [$arm_match], n => $n,
                     stamp  => SoN::IR::Stamp->new(type => 'Str'));
                 _pin($run_sim, $in_arm);
                 $run_sim->define("#capture$n", $in_arm);
-                $skip_sim->define("#capture$n", defined $prev
+                $skip_sim->define("#capture$n", $unsure
+                    ? $factory->make('EntryDef', package => 'main', sigil => '$', symbol => $n || '&')
+                    : defined $prev
                     ? $factory->make('RegexCapture', inputs => [$prev], n => $n,
                         stamp => SoN::IR::Stamp->new(type => 'Str'))
                     : $factory->make('Constant', value => undef, const_type => 'undef',
@@ -29794,6 +29862,7 @@ class SoN::FromOptree 0.01 {
                 stamp       => SoN::IR::Stamp->new(type => 'Str'),
             );
             $sim->set_last_match($SUBST_MATCH);
+            _saw_match($op, $SUBST_MATCH);
             # PINNED TO ITS STATEMENT -- BUT ONLY FOR A PAD SUBJECT.
             #
             # A destructive s/// mutates, so it needs an ordering, and the
@@ -29915,6 +29984,7 @@ class SoN::FromOptree 0.01 {
                 flags   => ($flags // ''),
                 stamp   => SoN::IR::Stamp->new(type => 'Boolean'));
             $rsim->set_last_match($match_half);
+            _saw_match($op, $match_half, $$op);   # (its replacement's own)
         }
         # A REPLACEMENT THAT DOES SOMETHING RUNS ONLY WHEN THE PATTERN MATCHES,
         # so it is an arm of a branch on the match half. Walked on the bare

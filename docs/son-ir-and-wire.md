@@ -690,7 +690,7 @@ CLASS, as observed (values spelled as JSON):
 - **Transliterate** `{from, to, flags}`
 - **ListAppend** `{collector}`
 - **Slice** `{index_count?, kind?}`
-- **RegexCapture** `{n}`
+- **RegexCapture** `{n}`: group `n` of its match, 0 the whole match (`$&`), as perl numbers them. Read after a match that only some paths made, `$1` or `$&` is of no one match: an EntryDef of perl's variable
 - **EnvRead** `{key}`
 - **VarDecl** `{scope}`
 - **Coerce** `{from_repr, to_repr}`

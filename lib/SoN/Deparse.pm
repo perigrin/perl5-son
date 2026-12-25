@@ -8879,7 +8879,7 @@ class SoN::Deparse 0.01 {
             my $g = ($n->{fields} // {})->{n};
             die "GAP: a RegexCapture with no group number is not yet"
               . " rendered\n" unless defined $g;
-            $text = sprintf('$%d', $g);
+            $text = $g ? sprintf('$%d', $g) : '$&';
         }
         elsif ($op eq 'BacktickExpr') {
             # A SHELL COMMAND, capturing its output. qx{} rather than
