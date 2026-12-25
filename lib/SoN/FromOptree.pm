@@ -835,6 +835,9 @@ class SoN::FromOptree 0.01 {
     # body is walked: SoN::IR::NodeFactory builds the iterator's LexicalAccess as
     # that element (aliases-as-places). Local to each CV's walk.
     our %ITER_ELEMENT;
+    # The cell of a foreach's variable its body's closures capture, by slot,
+    # while that body is walked (_element_cell).
+    our %ITER_CELL;
     # A DEMOTED FOREACH ITERATOR'S COPY (over a list that is not a place),
     # targ => sub ($sim, $value), while its body is walked: _place calls it on a
     # store into its slot, to store its item too. A handler stores a demoted
@@ -3965,7 +3968,7 @@ class SoN::FromOptree 0.01 {
         local $ADDR_TAKEN   = $ctx->{addr_taken};
         local $CELLS        = { map { $_ => $ctx->{$_} } qw(cells cell_params cells_written) };
         local %PAD_SYMBOL   = _pad_aggregate_renames($cv)->%*;
-        local %ITER_ELEMENT = (); local %LOOP_PHI_KEY = (); local %ON_SLOT_STORE = ();
+        local %ITER_ELEMENT = (); local %ITER_CELL = (); local %LOOP_PHI_KEY = (); local %ON_SLOT_STORE = ();
         local %ASSIGN_LVALUE = ();
         local %SUBSTR_STORED = ();
         local %SHARED_SYMBOL = _shared_scalar_renames($cv, $ctx->{is_program})->%*;
@@ -8769,6 +8772,25 @@ class SoN::FromOptree 0.01 {
     # capture (_anoncode_capture_info's records), in order: the one this scope
     # already made for that variable, or a MakeCell made now. An anonymous
     # sub's AnonSub takes them, and so does an eval string's compiled body.
+    # _element_cell(...) -> the cell of a foreach's variable its body's closures
+    # capture, or undef where none does. THE VARIABLE IS THE ELEMENT, so its
+    # cell holds the element's place, the array's own scalar -- taken where the
+    # pass begins, as perl binds it: a callee that shifts the array before the
+    # closure is made would leave the index naming another element.
+    sub _element_cell ($cv, $loop_root, $targ, $sim, $factory, $array, $i) {
+        my @caps = grep { $_->{outer_idx} == $targ } map { _anoncode_capture_info( $cv, $_ ) } _ops_named( $loop_root, 'anoncode' ) or return undef;
+        _spell_captures( { shared_lexicals => $SHARED_SLOTS // {} }, $caps[0] );
+        my $cell = $factory->make('MakeCell',
+            inputs           => [ $factory->make('Subscript', kind => 'array', inputs => [ $array, $i ], place => 1) ],
+            mem              => $sim->memory,
+            cell_name        => $caps[0]{spelled} // $caps[0]{name},
+            captured_written => ( grep { $_->{written} } @caps ) ? 1 : 0,
+            fresh_each_pass  => 1,
+            stamp            => SoN::IR::Stamp->new(type => 'Ref'));
+        _place( $sim, $cell );
+        return $cell;
+    }
+
     sub _capture_cells ($sim, $factory, $ctx, @captures) {
         my @cell_inputs;
         for my $cap (@captures) {
@@ -8779,7 +8801,8 @@ class SoN::FromOptree 0.01 {
             # share; allocating a second would give each its own counter.
             # (A VARIABLE THIS SUB ITSELF CAPTURED is handed on as the cell it was
             # given: a cell made here would be a variable of its own)
-            my $cell = $ctx->{cell_params}{$slot} // $ctx->{cells}{$slot};
+            # (a foreach's variable: the pass's own cell, _element_cell)
+            my $cell = $ITER_CELL{$slot} // $ctx->{cell_params}{$slot} // $ctx->{cells}{$slot};
 
             if (!$cell) {
                 # The cell's initial value is whatever the slot holds NOW.
@@ -8790,7 +8813,9 @@ class SoN::FromOptree 0.01 {
                 # place, named as an array's is)
                 my $init = $sim->lookup($slot);
                 $init = _make_pad_or_field( $OPS_CV, $slot, $factory )
-                    if $ctx->{file_slots}{$slot} && !$ctx->{is_program};
+                    if $ctx->{file_slots}{$slot} && !$ctx->{is_program}
+                    # (a signature's slurpy array or hash is bound to nothing: the variable, as any other's)
+                    || $cap->{name} =~ /\A[\@%]/ && !defined $init;
                 $init //= $factory->make('Constant',
                     value      => undef,
                     const_type => 'undef',
@@ -22223,6 +22248,8 @@ class SoN::FromOptree 0.01 {
             # stores and binds nothing, audit 14)
             local $ON_SLOT_STORE{$x_targ} = $store_item if $hooked;
             local @ITER_ELEMENT{ $iter_is_element ? ($x_targ) : () } = ( [ $array, $i_phi ] );
+            local $ITER_CELL{$x_targ} = $iter_is_element || $aref ? _element_cell(
+                $cv, $loop_root, $x_targ, $sim, $factory, $array, $i_phi ) : undef;
             $MUTATED_LITERALS{ Scalar::Util::refaddr($array) } = $array
                 if $iter_is_element && $array->can('id');
             _walk_loop_body($cv, $body_start, $sim, $factory, $opmap, {}, $visited,

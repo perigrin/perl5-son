@@ -315,6 +315,13 @@ There are no basic blocks. Control is carried by CFG nodes and by a
   Code) it was. chalk lowers the call in T2 as a closure's; its fallback
   refuses it by name.
 
+**A choice's arm runs only if it is chosen.** TernaryExpr, And, Or and
+DefinedOr are values, and stay values where no arm has an effect that must keep
+its order; but an operand after the first may die, read or call only when perl
+would have evaluated it. A target that places nodes must place one used only
+in an arm where that arm runs (turning the choice into branches if its machine
+has none); one that prints perl prints `?:`, `&&`, `||`, `//`.
+
 ### 1.4 Data flow
 
 Data flow is `inputs[]`, an ordered list of node references. Positions are
@@ -394,6 +401,9 @@ inputs `[invocant, method-name value, args...]`.
   `AnonSub.captures`, `MakeCell.cell_name` and `CellParam.name` spell it as
   the making scope does: of two `my $x` there, the second is `$x__2`, as its
   PadAccess is (`my $i = 1; { my $i = 5; sub { $i = 7 } }` writes the inner).
+  A foreach over an array binds its variable to each element, so where a
+  closure captures it the cell IS the element: `MakeCell(Subscript{place})`,
+  made where the pass begins, one a pass. (Every other MakeCell takes a value.)
 - **A write in place to a merged aggregate** -- push, unshift, splice, shift
   or pop on a value Phi of an array's versions (`@p = ()` in an arm or a loop
   body, merged at the join or the loop's head) -- takes the memory it runs at
