@@ -1028,6 +1028,37 @@ class SoN::FromOptree 0.01 {
     # _pin($sim, $node) is the same for a node that is ORDERED but makes no
     # version: a may-die read, a Print, an Unwind, a call whose barrier is
     # decided by _call_memory_barrier.
+    # _pushes_a_scratch_value($cv, $op) -> true where the op pushes its own
+    # scratch scalar (perl's SVs_PADTMP): `\` of one is to a new copy, each
+    # run another. `$x += 1` pushes $x (OPf_STACKED), `$x = $y + 1` too (its
+    # targ the `my`), a comparison perl's read-only yes or no.
+    sub _pushes_a_scratch_value ($cv, $op) {
+        $op = _strip_null($op);
+        return 0 unless _has_a_scratch($op);
+        my $sv = eval { $cv->PADLIST->ARRAYelt(1)->ARRAYelt( $op->targ ) };
+        return $sv && ( $sv->FLAGS & B::SVs_PADTMP() ) ? 1 : 0;
+    }
+    # (the op alone: its targ may be a `my`'s, `$x = $y + 1`)
+    sub _has_a_scratch ($op) {
+        return $op->name ne 'const' && $op->targ && !( $op->flags & B::OPf_STACKED() )
+            && B::SoN::EffectTable::pushes_new_value($op) && !B::SoN::EffectTable::may_push_readonly($op) ? 1 : 0;
+    }
+    # _refs_a_new_scalar($op) -> true for a `\` that may make one (Ref[anon]):
+    # it stands on the chain, so an arm holding it needs control of its own.
+    sub _refs_a_new_scalar ($op) {
+        return 0 unless $op->name =~ /\As?refgen\z/ && ( $op->flags & B::OPf_KIDS() );
+        my $k = $op->first;
+        $k = $k->first while $k->name eq 'null' && ( $k->flags & B::OPf_KIDS() ) && ${ $k->first } && !${ $k->first->sibling };
+        my @k = map { _strip_null($_) } $k->name eq 'null' && ( $k->flags & B::OPf_KIDS() ) ? _operand_kids_of_list($k) : ($k);
+        return ( grep { _has_a_scratch($_) || $_->name eq 'entersub' && ( $op->flags & 3 ) == 2 } @k ) ? 1 : 0;
+    }
+    # _ref_to_a_new_scalar($sim, $factory, $value) -> a reference to a new
+    # scalar holding $value (Ref[anon]), made where it runs.
+    sub _ref_to_a_new_scalar ($sim, $factory, $value) {
+        my $ref = $factory->make_unique('Ref', anon => 1, inputs => [$value], stamp => SoN::IR::Stamp->new(type => 'ScalarRef'));
+        _place($sim, $ref) if defined $sim->control;
+        return $ref;
+    }
     sub _place ($sim, $node) {
         _pin($sim, $node, 1);
         $node->set_mem_out(1);
@@ -10778,6 +10809,14 @@ class SoN::FromOptree 0.01 {
             # In scalar context it is that one last reference, not a list: a
             # List stamp there turned a loop-carried $r into an array.
             my @items = $sim->pop_to_mark->@*;
+            # (a call's one value, in scalar context: the last it returns)
+            if ( @items == 1 && @kids == 1 && $kids[0]->name eq 'entersub' && ( $op->flags & 3 ) == 2
+                    && blessed( $items[0] ) && $items[0]->operation eq 'Call' && !_call_may_return_alias( $cv, $kids[0] ) ) {
+                my $last = _slice_reading( $factory, $op, $factory->make('Slice', index_count => 1, inputs => [
+                    $factory->make('Constant', value => -1, const_type => 'integer', stamp => SoN::IR::Stamp->new(type => 'Int')), $items[0] ]) );
+                $sim->push_node( _ref_to_a_new_scalar( $sim, $factory, $last ) );
+                return ($op->next, 'handled');
+            }
             # (`\(@a = LIST)` in scalar context: a reference to its last
             # element, where LIST's count is known -- audit 8, R18)
             if ( @items == 1 && @kids == 1 && _assigns_one_array( $kids[0] ) && ( $op->flags & 3 ) == 2 ) {
@@ -10826,10 +10865,13 @@ class SoN::FromOptree 0.01 {
             else {
                 # (an element named among them is the one there now, as
                 # `\$a[i]`'s is: read at the memory where it is taken)
-                $sim->push_node($factory->make('Ref', inputs => [$_],
+                my @new = @items == @kids ? map { _pushes_a_scratch_value( $cv, $_ ) } @kids : ();
+                for my $i ( 0 .. $#items ) {
+                    my $it = $items[$i];
+                    $sim->push_node( $new[$i] ? _ref_to_a_new_scalar( $sim, $factory, $it ) : $factory->make('Ref', inputs => [$it],
                         ( _op_takes_an_element($op)
-                          && $_->isa('SoN::IR::Node::Subscript') && !$_->mem_operand ? ( mem => $sim->memory ) : () )))
-                    for @items;
+                          && $it->isa('SoN::IR::Node::Subscript') && !$it->mem_operand ? ( mem => $sim->memory ) : () )));
+                }
             }
             return ($op->next, 'handled');
         }
@@ -10891,6 +10933,12 @@ class SoN::FromOptree 0.01 {
             }
             $REFERENCED_SLOTS->{ $kid->targ } = 1
                 if $$kid && $kid->name =~ /\Apad[ah]v\z/ && $kid->targ;
+
+            # `\"a$x"`: a new scalar of the value just made.
+            if ( $sim->stack_depth > 0 && _pushes_a_scratch_value( $cv, $kid ) ) {
+                $sim->push_node( _ref_to_a_new_scalar( $sim, $factory, $sim->pop_node ) );
+                return ($op->next, 'handled');
+            }
 
             # `\$a[i]` IS THE ELEMENT AT INDEX i NOW (_op_takes_an_element):
             # the aggregate's layout -- which scalar sits at which index -- is
@@ -22110,8 +22158,7 @@ class SoN::FromOptree 0.01 {
         # A NAMED ARRAY'S ELEMENTS ARE NOW REACHED BY REFERENCE, which may
         # outlive the pass: a later list read flattening its literal missed
         # `$$r = 5` (`1 2` for perl's `1 5`).
-        $MUTATED_LITERALS{ Scalar::Util::refaddr($array) } = $array
-            if $aref && $array->can('id') && defined(eval { $array->symbol });
+        _mark_list_mutated($array) if $aref;
 
         # THE TOPIC A CALLEE READS BY NAME. The body's own reads of `$_` are
         # the element by index, but the lowered loop never set the global: a
@@ -22158,7 +22205,7 @@ class SoN::FromOptree 0.01 {
             $topic_alias = $factory->make('LocalAlias', name => '_', inputs => [$ref]);
             _place($sim, $topic_alias);
             # Any callee may now write the element through it.
-            $MUTATED_LITERALS{ Scalar::Util::refaddr($array) } = $array if $array->can('id');
+            _mark_list_mutated($array);
         }
 
         # THE ALIAS IS IN FORCE FOR THE BODY ONLY. An implicit `$_` iterator is
@@ -22366,8 +22413,7 @@ class SoN::FromOptree 0.01 {
             local @ITER_ELEMENT{ $iter_is_element ? ($x_targ) : () } = ( [ $array, $i_phi ] );
             local $ITER_CELL{$x_targ} = $iter_is_element || $aref ? _element_cell(
                 $cv, $loop_root, $x_targ, $sim, $factory, $array, $i_phi ) : undef;
-            $MUTATED_LITERALS{ Scalar::Util::refaddr($array) } = $array
-                if $iter_is_element && $array->can('id');
+            _mark_list_mutated($array) if $iter_is_element;
             _walk_loop_body($cv, $body_start, $sim, $factory, $opmap, {}, $visited,
                 undef, \@break_projs, 1);
         }
@@ -22425,9 +22471,8 @@ class SoN::FromOptree 0.01 {
         # A `$_` OR PACKAGE ITERATOR A CALLEE MAY WRITE is read as the element
         # itself, so the write lands in the array -- and a later list read
         # flattened the literal (`1 2` for perl's `5 5`).
-        $MUTATED_LITERALS{ Scalar::Util::refaddr($array) } = $array
-            if $x_targ !~ /\A\d+\z/ && $array->can('id')
-            && _iterator_may_be_written($cv, $loop_root, $x_targ);
+        _mark_list_mutated($array)
+            if $x_targ !~ /\A\d+\z/ && _iterator_may_be_written($cv, $loop_root, $x_targ);
 
         # THE STORE-BACK, and only when the body actually wrote the iterator.
         # Adding it unconditionally would put a memory effect in every foreach
@@ -25014,7 +25059,7 @@ class SoN::FromOptree 0.01 {
             # die, so it is pinned where it stands (_may_die_through_ref).
             return 1 if _op_pins_a_read($op);
             # AND A REFERENCE TO AN ELEMENT: it stands where it is taken.
-            return 1 if _op_takes_an_element($op);
+            return 1 if _op_takes_an_element($op) || _refs_a_new_scalar($op);
         }
         return 0;
     }
@@ -25076,7 +25121,7 @@ class SoN::FromOptree 0.01 {
         while (my $op = shift @todo) {
             next unless $$op && $$op != $stop && !(defined $join && $$op == $join)
                 && !$seen{$$op}++;
-            return 1 if $ALLOCATION_OP{ $op->name };
+            return 1 if $ALLOCATION_OP{ $op->name } || _refs_a_new_scalar($op);
             push @todo, $op->next;
             push @todo, $op->other if $op->name =~ /\A(?:and|or|dor|cond_expr)\z/;
         }
@@ -31634,12 +31679,14 @@ class SoN::FromOptree 0.01 {
     # ?:'s arms, a list written out -- is marked, so no later read flattens
     # one as first built (eighth final audit, R4: `map { $_ *= 2 } $c ? @a :
     # ()` then `"@a"` read the literal's constants).
-    sub _mark_list_mutated ($n) {
-        return unless blessed($n) && $n->can('id');
+    # (or an alias list's, and through a merge of lists: `w($_) for $c ?
+    # ( grep {...} @y ) : @l`, then `"@l"`)
+    sub _mark_list_mutated ( $n, $seen = {} ) {
+        return if !blessed($n) || !$n->can('id') || $seen->{ Scalar::Util::refaddr($n) }++;
         $MUTATED_LITERALS{ Scalar::Util::refaddr($n) } = $n;
         my $op = $n->can('operation') ? $n->operation : '';
-        if ( $op eq 'TernaryExpr' ) { _mark_list_mutated($_) for $n->v1_inputs->@[ 1, 2 ] }
-        elsif ( $op eq 'ArrayLiteral' && !defined( eval { $n->symbol } ) ) { _mark_list_mutated($_) for grep { blessed($_) && $_->can('operation') && $_->operation =~ /\A(?:Array|Hash)Literal|TernaryExpr\z/ } $n->v1_inputs->@* }
+        if ( $op eq 'TernaryExpr' ) { _mark_list_mutated( $_, $seen ) for $n->v1_inputs->@[ 1, 2 ] }
+        elsif ( $op =~ /\A(?:AliasList|Phi)\z/ || $op eq 'ArrayLiteral' && !defined( eval { $n->symbol } ) ) { _mark_list_mutated( $_, $seen ) for grep { blessed($_) && $_->can('operation') && $_->operation =~ /\A(?:(?:Array|Hash)Literal|TernaryExpr|AliasList|Phi)\z/ } $n->v1_inputs->@* }
         return;
     }
 
