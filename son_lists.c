@@ -265,12 +265,20 @@ son_call_may_return_alias(pTHX_ CV *cv, OP *o)
     HV *lv;
     if (sub) return cBOOL(CvFLAGS(sub) & CVf_LVALUE);
     lv = (HV *)SvRV(son_ask_perl(aTHX_ "SoN::FromOptree::_program_lvalue_subs", NULL, NULL, 0));
-    /* (a threaded perl keeps a method's name in the pad, where the Perl sub does not look: any of them) */
+
     c = SON_FIRST(o);
     if (c && SON_IS(c, OP_NULL) && SON_HAS_KIDS(c)) c = SON_FIRST(c);
     while (c && OpHAS_SIBLING(c)) c = OpSIBLING(c);
     c = son_strip_null(c);
-    if (c && SON_IS(c, OP_METHOD_NAMED)) return HvUSEDKEYS(lv);
+    if (c && SON_IS(c, OP_METHOD_NAMED)) {
+        /* (a threaded perl keeps a method's name in the pad) */
+        SV *name = cMETHOPx(c)->op_u.op_meth_sv;
+        HE *he;
+        if ((!name || SvIMMORTAL_INTERP(name)) && c->op_targ) name = son_pad_sv(aTHX_ cv, c->op_targ);
+        if (!name || !SvPOK(name)) return HvUSEDKEYS(lv);
+        he = hv_fetch_ent(lv, name, 0, 0);
+        return he && SvTRUE(HeVAL(he));
+    }
     if (gv) {
         HE *he = hv_fetch_ent(lv, sv_2mortal(newSVhek(GvNAME_HEK(gv))), 0, 0);
         return he && SvTRUE(HeVAL(he));

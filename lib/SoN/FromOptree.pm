@@ -1922,6 +1922,13 @@ class SoN::FromOptree 0.01 {
     }
 
     # (a method's invocant is $_[0] to it, as an argument is)
+    # _method_name($cv, $method_op) -> the name a method_named op of $cv calls
+    # (a threaded perl keeps it in $cv's pad), or undef.
+    sub _method_name ($cv, $m) {
+        my $sv = eval { $m->meth_sv };
+        $sv = eval { $cv->PADLIST->ARRAYelt(1)->ARRAYelt( $m->targ ) } if ( !$sv || !$$sv || $sv->isa('B::SPECIAL') ) && $m->targ;
+        return eval { $sv->PV };
+    }
     # _feature_class_new($entersub) -> true for `Name->new(...)` where Name is a
     # `class` whose new is perl's own: it copies its arguments into a parameter
     # hash before any field initializer or ADJUST runs -- taken at entry.
@@ -1933,9 +1940,7 @@ class SoN::FromOptree 0.01 {
         }
         my ( $inv, $m ) = ( _strip_null( $k[0] // return 0 ), _strip_null( $k[-1] ) );
         return 0 unless $m->name eq 'method_named' && $inv->name eq 'const';
-        my $msv = eval { $m->meth_sv };
-        $msv = eval { $cv->PADLIST->ARRAYelt(1)->ARRAYelt( $m->targ ) } if ( !$msv || !$$msv || $msv->isa('B::SPECIAL') ) && $m->targ;
-        my $name = eval { $msv->PV } // return 0;
+        my $name = _method_name( $cv, $m ) // return 0;
         my $pkg  = _const_op_pv( $cv, $inv ) // return 0;
         return 0 unless $name eq 'new' && $pkg =~ /\A\w+(?:::\w+)*\z/;
         no strict 'refs';
@@ -6462,7 +6467,7 @@ class SoN::FromOptree 0.01 {
                     next if ( $o->flags & 3 ) == 1 || $listed && ( $o->flags & 3 ) == 2;
                     my @k = _subtree_ops($o);
                     my ($m) = grep { $_->name eq 'method_named' } @k;
-                    my $callee = $m ? ( eval { $m->meth_sv->PV } // eval { ${ $m->meth_sv->object_2svref } } // '' )
+                    my $callee = $m ? _method_name( $owner, $m ) // ''
                         : do { my ($g) = grep { $_->name eq 'gv' } reverse @k; $g ? eval { _op_gv( $owner, $g )->NAME } // '' : '' };
                     # (a call by a name made at run time may be of any sub)
                     $used = 1, last ROOT if !$m && !length $callee || $callee eq $name || grep { $_->name eq 'method' } @k;
@@ -26692,7 +26697,16 @@ class SoN::FromOptree 0.01 {
             # Each arm's value back on its stack, so merge() builds the Phi.
             # WANT 0 IS THE CALLER'S CONTEXT, not void -- `return $c ? 2 : []`
             # -- so, like the die arm's value, it is kept unless WANT is 1.
-            my $alloc_value = $alloc_only && $want != 1;
+            # AN ARM HOLDING A die IS NOT ONE THAT DIED: `if (A) { 1 } elsif
+            # (B) { 2 } else { die }` has two ways on, each with its value.
+            my %died = ( true  => $true_sim->control->operation eq 'Unwind',
+                         false => $false_sim->control->operation eq 'Unwind' );
+            my $two_live = $die_branch && !$ret_branch && !$died{true} && !$died{false};
+            my $stores_field = _arm_has_field_store($cv, $op->other, $op->next, $join_addr, 1)
+                            || _arm_has_field_store($cv, $op->next, $op->other, $join_addr, 1);
+            die "GAP: a consumed ternary whose arms store a class field, one holding a die, is not yet lowered\n"
+                if $two_live && $stores_field && !$is_void;
+            my $alloc_value = $want != 1 && ( $alloc_only || $two_live && !$stores_field );
             # ONE VALUE PER ARM, as the single-value select below demands: the
             # drain above would drop the rest of `wantarray ? (7, 8) : []`.
             # IN LIST CONTEXT each arm's value is its whole list, and a Phi over
@@ -26791,8 +26805,12 @@ class SoN::FromOptree 0.01 {
             # if/else is the last expression, WANT != explicit-void). No
             # TernaryExpr -- there is nothing to select over; the die arm aborts
             # before the merge, so the live value is unconditional at the join.
-            if ($die_branch) {
-                my $live_val = $die_true ? $false_arm_val : $true_arm_val;
+            if ($died{true} || $died{false}) {
+                my $live_val = $died{true} ? $false_arm_val : $true_arm_val;
+                my @rest     = $died{true} ? @false_rest : @true_rest;
+                die "GAP: a ternary whose other arm dies yields a multi-element list in its caller's context\n"
+                    if @rest && $want == 0;
+                $sim->push_node($_) for $want == 3 ? @rest : ();
                 $sim->push_node($live_val)
                     if defined $live_val && $want != 1;
             }
@@ -32239,7 +32257,7 @@ class SoN::FromOptree 0.01 {
         for ( my $k = $list; $k && $$k; $k = $k->sibling ) { $callee = $k }
         $callee = _strip_null($callee) if $callee;
         if ( $callee && $$callee && $callee->name eq 'method_named' ) {
-            my $name = eval { $callee->meth_sv->PV } // eval { ${ $callee->meth_sv->object_2svref } };
+            my $name = _method_name( $cv, $callee );
             return defined $name ? ( $lv->{$name} ? 1 : 0 ) : scalar keys %$lv;
         }
         # (a named sub the walk could not resolve: one of that name)
