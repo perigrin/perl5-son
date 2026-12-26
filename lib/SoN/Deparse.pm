@@ -7473,7 +7473,7 @@ class SoN::Deparse 0.01 {
               . ($nodes->{ $in[0] // -1 }{op} // '?') . "`\n"
                 unless $t;
 
-            my @lhs = map { $self->_location($_) } @in[0 .. $t-1];
+            my @lhs = map { $self->_store_target($_) } @in[0 .. $t-1];
             # THE VALUES ARE SPELLED, NOT THEIR TARGETS' NAMES: a statement
             # rendered twice found its own post-binding, and emitted
             # `($lv, $val) = ($lv, $val)`.
@@ -8102,6 +8102,23 @@ class SoN::Deparse 0.01 {
         return $n && ( $n->{op} // '' ) eq 'LexicalAccess'
             ? $self->_expr_uncached($id)
             : $self->_expr($id);
+    }
+
+    # _store_target($id) -> the location an Assign stores to. AN ELEMENT OF A
+    # LIST OF ALIASES (`values %h`, a slice: a map body vivifying $_) is spelled
+    # as a list slice, which perl will not assign to: the store goes through a
+    # reference to the scalar the list hands on. Any other list, or one of a
+    # hash or array rendered as a copy, would lose the store.
+    method _store_target ($id) {
+        my $n    = $nodes->{$id};
+        my $text = $self->_location($id);
+        my $list = ( $n->{op} // '' ) eq 'Subscript' ? $nodes->{ $n->{inputs}[0] } // {} : {};
+        return $text unless ( $list->{op} // '' ) =~ /\A(?:Call|Slice)\z/;
+        my $spelled = $self->_expr( $list->{id} );
+        return $text if index( $text, "($spelled)[" ) != 0;
+        my $name = $list->{op} eq 'Slice' ? 'slice' : ( $list->{fields} // {} )->{name} // '?';
+        return "\${\\$text}" if $name =~ /\A(?:slice|values)\z/ && $spelled !~ /[\@%](?:eff|stale|phi)\d/;
+        die "GAP: a store into an element of a `$name` list, which does not reach the container as rendered\n";
     }
 
     # _is_list_of_places($node) -> true for a list written out, no variable of
