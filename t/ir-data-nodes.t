@@ -5,10 +5,10 @@ use v5.42.0;
 use Test2::V0;
 
 use SoN::IR::NodeFactory;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
 my $factory = SoN::IR::NodeFactory->new();
-my $int_stamp = SoN::IR::Stamp->new(type => 'Int');
+my $int_stamp = SoN::MOP::Type->named('Int');
 
 # Helper to make constants
 sub const ($val) { $factory->make('Constant', value => $val, stamp => $int_stamp) }

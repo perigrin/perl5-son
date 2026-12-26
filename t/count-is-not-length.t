@@ -41,7 +41,7 @@ subtest 'a string length is a Length' => sub {
     my @len = ops_of($g, 'Length');
     is(scalar @len, 1, 'one Length node') or return;
     # (length(undef) is undef, perl 5.12 on: Maybe[Int] -- audit 3, N12)
-    is($len[0]->stamp->type, 'Maybe[Int]', 'it yields an Int, or undef for undef');
+    is($len[0]->stamp->name, 'Maybe[Int]', 'it yields an Int, or undef for undef');
     is(scalar(ops_of($g, 'Count')), 0, 'and no Count node is built');
 };
 
@@ -49,7 +49,7 @@ subtest 'an element count is a Count' => sub {
     my $g = graph_of('sub { my @a = (1,2,3); scalar(@a) }');
     my @count = ops_of($g, 'Count');
     is(scalar @count, 1, 'one Count node') or return;
-    is($count[0]->stamp->type, 'Int', 'it yields an Int');
+    is($count[0]->stamp->name, 'Int', 'it yields an Int');
     is(scalar(ops_of($g, 'Length')), 0, 'and no Length node is built');
 };
 

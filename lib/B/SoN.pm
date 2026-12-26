@@ -17,7 +17,7 @@ use SoN;
 use SoN::IR::NodeFactory;
 use SoN::IR::Graph;
 use B::SoN::TypeLibrary;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
 # Suppress the peephole optimizer for the duration of the target program's
 # compilation. B::SoN loads via -MO=SoN at BEGIN, before the target body
@@ -1183,7 +1183,7 @@ sub _resolve_glob_slots {
             next unless ( eval { $entry->sigil } // '' ) eq '*';
 
             my $value = $in[1];
-            my $type  = $value && $value->stamp ? $value->stamp->type : 'Unknown';
+            my $type  = $value && $value->stamp ? $value->stamp->name : 'Unknown';
 
             # AN ALL-SLOT ALIAS KEEPS ITS `*`, which IS the expression. A glob
             # RHS reaching here means inference derived it rather than the walk
@@ -1211,8 +1211,8 @@ sub _resolve_glob_slots {
             # (it was strict until 2026-11-25, when an `eq` arm here made
             # `ArrayRef` resolve to itself).
             my @kinds = grep {
-                SoN::IR::Stamp->new( type => $_ )
-                    ->is_subtype_of( SoN::IR::Stamp->new( type => $type ) )
+                SoN::MOP::Type->named($_)
+                    ->is_subtype( SoN::MOP::Type->named($type) )
             } qw(ArrayRef HashRef CodeRef ScalarRef GlobRef);
             next if @kinds != 1;
 
@@ -1322,7 +1322,7 @@ sub _refuse_orphan_anon_bodies {
 my %TYPES_SET;    # graph address => how many
 sub _set_type {
     my ( $graph, $node, $type ) = @_;
-    $node->set_stamp( SoN::IR::Stamp->new( type => $type ) );
+    $node->set_stamp( SoN::MOP::Type->named($type) );
     $TYPES_SET{ Scalar::Util::refaddr($graph) }++;
     return;
 }
@@ -1350,7 +1350,7 @@ sub _untyped {
     my $was   = $UNTYPED{$at};
     my $left  = $was && $was->[0] == $types
         ? $was->[1]
-        : [ grep { my $s = $_->stamp; $s && $s->type eq 'Unknown' } ( $was ? $was->[1] : $graph->nodes )->@* ];
+        : [ grep { my $s = $_->stamp; $s && $s->name eq 'Unknown' } ( $was ? $was->[1] : $graph->nodes )->@* ];
     $UNTYPED{$at} = [ $types, $left ];
     return defined $kind ? grep { $_->isa("SoN::IR::Node::$kind") } @$left : @$left;
 }
@@ -1521,7 +1521,7 @@ sub _floor_subscripts {
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
         for my $node ( $graph->nodes('Subscript')->@* ) {
-            next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
             my @in = ( $node->v1_inputs // [] )->@*;
             # (A COPY OF AN ARGUMENT OF @_ stays untyped, as a parameter of the record
             # the promotion pass may make of it does -- P2)
@@ -1557,9 +1557,9 @@ sub _floor_subscripts {
                  && ( $mem->v1_inputs->[0] // 0 )->isa('SoN::IR::Node::Subscript')
                  && _same_slot( $mem->v1_inputs->[0], $node ) ) {
                 my $st = $mem->stamp;
-                if ( $st && $st->type ne 'Unknown'
-                     && $st->type !~ /\A(?:Array|Hash|List)\z/ ) {
-                    _set_type( $graph, $node, $st->type );
+                if ( $st && $st->name ne 'Unknown'
+                     && $st->name !~ /\A(?:Array|Hash|List)\z/ ) {
+                    _set_type( $graph, $node, $st->name );
                     next;
                 }
             }
@@ -1620,10 +1620,7 @@ sub _same_slot {
 sub _floor_list_assigns {
     my ($graphs) = @_;
 
-    my $lub = SoN::IR::Stamp::join(
-        SoN::IR::Stamp->new( type => 'Int' ),
-        SoN::IR::Stamp->new( type => 'List' ),
-    )->type;
+    my $lub = SoN::MOP::Type->named('Int')->join(SoN::MOP::Type->named('List'))->name;
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
@@ -1638,7 +1635,7 @@ sub _floor_list_assigns {
             # The write-once guard is right for a genuine narrowing (`$a[0] =
             # "foo"` is Assign:Str and must survive) and wrong here, because
             # what it is protecting was never a narrowing.
-            my $st = $node->stamp ? $node->stamp->type : '';
+            my $st = $node->stamp ? $node->stamp->name : '';
             next unless $st eq 'Unknown' || $st eq 'Array' || $st eq 'List'
                      || $st eq 'Hash';
 
@@ -1662,7 +1659,7 @@ sub _floor_list_assigns {
             if ( @in == 2 ) {
                 my $rhs = $in[1] or next;
                 my $rt  = $rhs->can('stamp') && $rhs->stamp
-                        ? $rhs->stamp->type : '';
+                        ? $rhs->stamp->name : '';
                 next unless $rt eq 'Array' || $rt eq 'Hash' || $rt eq 'List';
             }
 
@@ -1701,7 +1698,7 @@ sub _floor_package_globals {
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
         for my $node ( $graph->nodes('EntryDef')->@* ) {
-            next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
 
             my $type = $BY_SIGIL{ $node->sigil // '' } or next;
             _set_type( $graph, $node, $type );
@@ -1748,7 +1745,7 @@ sub _floor_element_removals {
             next unless ( $node->dispatch_kind // '' ) eq 'builtin';
             my $name = $node->name // '';
             next unless $name eq 'shift' || $name eq 'pop';
-            next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
 
             my $type = B::SoN::TypeLibrary::result_for( [ 'Call', $name ] )
                 // next;
@@ -1776,7 +1773,7 @@ sub _stamp_field_reads {
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
         for my $node ( _untyped( $graph, 'FieldAccess' ) ) {
-            next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
 
             my $cls = $classes->{ $node->field_stash // '' } or next;
             my $fix = $node->field_index;
@@ -1929,7 +1926,7 @@ sub _stamp_reader_accessors {
             for my $node ( $graph->nodes('FieldAccess')->@* ) {
                 next unless ( $node->field_index // -1 ) == ( $f->{fieldix} // -2 );
                 next unless ( $node->field_stash // '' ) eq $cname;
-                next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
+                next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
                 _set_type( $graph, $node, $ftype );
                 $changed++;
             }
@@ -2037,7 +2034,7 @@ sub _coercion_sites {
 
         # An operand nothing typed cannot be tested. Leave it: the pass
         # reads types, it does not invent them.
-        my $from = $operand->stamp ? $operand->stamp->type : 'Unknown';
+        my $from = $operand->stamp ? $operand->stamp->name : 'Unknown';
         next if $from eq 'Unknown';
 
         # AND NEVER STACK ONE ON A COERCE. Its result is already the
@@ -2046,11 +2043,8 @@ sub _coercion_sites {
         # depending on that.
         next if $operand->operation eq 'Coerce';
 
-        my $meet = SoN::IR::Stamp::meet(
-            SoN::IR::Stamp->new( type => $from ),
-            SoN::IR::Stamp->new( type => $want ),
-        );
-        next if $meet->type eq $from;
+        my $meet = SoN::MOP::Type->named($from)->meet(SoN::MOP::Type->named($want));
+        next if $meet->name eq $from;
         push @sites, [ $node, $i, $from, $want ];
     }
     return @sites;
@@ -2107,7 +2101,7 @@ sub _insert_type_coercions {
                 from_repr => $from,
                 to_repr   => $want,
                 inputs    => [ $inputs->[$i] ],
-                stamp     => SoN::IR::Stamp->new( type => $want ),
+                stamp     => SoN::MOP::Type->named($want),
             );
             $inserted++;
             $restamp{$gname}{ $node->id } = $node;
@@ -2255,7 +2249,7 @@ sub _stamp_calls_from_callees {
         for my $node ( _untyped( $graph, 'Call' ) ) {
             # Already typed by the walk (a constructor knows it returns its
             # class): a caller that KNOWS still wins, as at the factory default.
-            next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
 
             my $type = _callee_return_type( $node, $classes, $graphs );
             next unless defined $type && $type ne 'Unknown';
@@ -2289,7 +2283,7 @@ sub _stamp_calls_from_callees {
 #    exact type is more precise and it is WRONG here for the same reason as (1),
 #    only harder to see: a later store the walk has not linked would silently
 #    invalidate a per-slot claim, while the join over all elements stays true
-#    for whichever slot is read. Stamp::join is exactly the safe-supertype
+#    for whichever slot is read. join is exactly the safe-supertype
 #    operation, so `(1,"x")` reads Str rather than sampling Int from slot 0.
 #
 # 3. A READ THAT IS NOT THERE YIELDS undef, NOT AN ELEMENT. `(1,2)[5]` is not
@@ -2311,7 +2305,7 @@ sub _stamp_literal_subscripts {
         my $graph = $graphs->{$gname} or next;
         next if _settled( '_stamp_literal_subscripts', $graph );
         for my $node ( _untyped( $graph, 'Subscript' ) ) {
-            next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
 
             my $type = _literal_element_type($node);
             next unless defined $type;
@@ -2386,7 +2380,7 @@ sub _literal_element_type {
     # Unknown is no more countable: a call stamped Unknown (`unpack`) may
     # return many elements.
     for my $e (@elems) {
-        my $et = ( $e && $e->can('stamp') && $e->stamp ) ? $e->stamp->type : '';
+        my $et = ( $e && $e->can('stamp') && $e->stamp ) ? $e->stamp->name : '';
         return undef if $et eq 'List' || $et eq 'Array' || $et eq 'Hash' || $et eq 'Unknown';
     }
 
@@ -2436,9 +2430,9 @@ sub _literal_element_type {
     for my $v (@values) {
         my $st = $v ? $v->stamp : undef;
         return undef unless $st;
-        $joined = defined $joined ? SoN::IR::Stamp::join( $joined, $st ) : $st;
+        $joined = defined $joined ? $joined->join($st) : $st;
     }
-    return $joined ? $joined->type : undef;
+    return $joined ? $joined->name : undef;
 }
 
 
@@ -2464,7 +2458,7 @@ sub _is_merge_node {
 # ONE RULE, FOUR NODE KINDS. A Phi yields whichever arm's edge was taken. `&&`
 # and `||` yield one operand or the other; so does `//`. None of them computes a
 # new value, so in every case the result type is the join of the candidates --
-# the same question, and SoN::IR::Stamp::join is the answer to all of it.
+# the same question, and join is the answer to all of it.
 # Treating them separately would be four spellings of one rule.
 #
 # WHAT WAS WRONG. The join was already being applied at TWO construction sites
@@ -2506,7 +2500,7 @@ sub _stamp_merges {
             next if _settled( '_stamp_merges', $graph );
             for my $node ( _untyped($graph) ) {
                 next unless _is_merge_node($node);
-                next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
+                next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
 
                 my @inputs = ( $node->v1_inputs // [] )->@*;
                 next unless @inputs;
@@ -2518,17 +2512,17 @@ sub _stamp_merges {
                     # Every input must SAY something. An Unknown arm makes the
                     # join Unknown, so there is nothing to record and nothing
                     # gained by writing it back.
-                    unless ( defined $st && $st->type ne 'Unknown' ) {
+                    unless ( defined $st && $st->name ne 'Unknown' ) {
                         $ok = 0;
                         last;
                     }
                     $joined = defined $joined
-                        ? SoN::IR::Stamp::join( $joined, $st )
+                        ? $joined->join($st)
                         : $st;
                 }
-                next unless $ok && $joined && $joined->type ne 'Unknown';
+                next unless $ok && $joined && $joined->name ne 'Unknown';
 
-                _set_type( $graph, $node, $joined->type );
+                _set_type( $graph, $node, $joined->name );
                 $changed++;
             }
         }
@@ -2562,7 +2556,7 @@ sub _stamp_derived {
         next if _settled( '_stamp_derived', $graph );
         for my $node ( _untyped($graph) ) {
             next unless $node->isa('SoN::IR::Value');
-            next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
 
             my $type = _derived_type($node);
             next unless defined $type;
@@ -2589,7 +2583,7 @@ sub _derived_type {
     # \OPERAND: the reference kind follows the operand's kind.
     if ( $op eq 'Ref' ) {
         my $inner = $inputs[0] or return undef;
-        my $it = $inner->stamp ? $inner->stamp->type : '';
+        my $it = $inner->stamp ? $inner->stamp->name : '';
         return 'ArrayRef'  if $it eq 'ArrayRef'  || $it eq 'Array';
         return 'HashRef'   if $it eq 'HashRef'   || $it eq 'Hash';
         return 'CodeRef'   if $it eq 'CodeRef'   || $it eq 'Code';
@@ -2616,8 +2610,8 @@ sub _derived_type {
         return undef unless @inputs == 2;
         my $rhs = $inputs[1] or return undef;
         my $st  = $rhs->stamp or return undef;
-        return undef if $st->type eq 'Unknown';
-        return $st->type;
+        return undef if $st->name eq 'Unknown';
+        return $st->name;
     }
 
     # WHATEVER THE SIGNATURES SAY. TypeLibrary owns the whole rule -- a fixed
@@ -2653,7 +2647,7 @@ sub _derived_type {
 
     return undef if defined B::SoN::TypeLibrary::result_for($key);
 
-    my @types = map { $_ && $_->stamp ? $_->stamp->type : undef } @inputs;
+    my @types = map { $_ && $_->stamp ? $_->stamp->name : undef } @inputs;
     return B::SoN::TypeLibrary::result_for( $key, @types );
 }
 
@@ -2700,7 +2694,7 @@ our %SEES_UNDEF = map { $_ => 1 } qw(
 # THE MEET IS THE OPERATION. A value carries what its declaration gives it (a
 # scalar slot is `Scalar`) and its uses impose a requirement; the type is
 # meet(declared, required). meet(Scalar, Num) = Num. This is the first caller of
-# Stamp::meet in the codebase -- forward passes join, this one meets.
+# meet in the codebase -- forward passes join, this one meets.
 #
 # `Num` AND NOT `Int`, even though the corpus calls `add1(5)`. `add1(0.5)` is
 # legal and nothing in the body excludes it, so Int would be unsound. Narrowing
@@ -2721,7 +2715,7 @@ sub _infer_backward {
         my @open = grep { $_->isa('SoN::IR::Value') && _is_backward_inferable($_) } _untyped($graph) or next;
 
         # Collect, per value node, the requirements its consumers impose.
-        my %required;    # node id => Stamp
+        my %required;    # node id => type
         # ...and which values a consumer takes AS THEY ARE: `defined`, a
         # call's argument, a return, a store, a merge (%SEES_UNDEF) -- no
         # requirement at all. Typed by its other uses, such a read claimed a reading the
@@ -2782,12 +2776,12 @@ sub _infer_backward {
                 $operand = _thread_through_coerce($operand);
                 next unless $operand && $operand->isa('SoN::IR::Value');
 
-                my $w = SoN::IR::Stamp->new( type => $want );
+                my $w = SoN::MOP::Type->named($want);
                 my $have = $required{ $operand->id };
                 # Two uses of one value both constrain it: meet the
                 # requirements, so the value must satisfy both.
                 $required{ $operand->id }
-                    = $have ? SoN::IR::Stamp::meet( $have, $w ) : $w;
+                    = $have ? $have->meet($w) : $w;
             }
         }
 
@@ -2809,7 +2803,7 @@ sub _infer_backward {
         # meet(Str, Num) either way. A pass that re-narrowed on each use
         # would reach the same answer more slowly and lose the guarantee.
         for my $node (@open) {
-            next unless ( $node->stamp ? $node->stamp->type : '' ) eq 'Unknown';   # (a node two graphs hold)
+            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';   # (a node two graphs hold)
             next if $node->operation eq 'LexicalAccess' && $raw_sym{ $node->symbol // '' } && $param{ $node->symbol // '' };
             next if $raw{ $node->id }
                 && ( $node->operation eq 'Parameter'
@@ -2820,26 +2814,26 @@ sub _infer_backward {
             # contradicts it (a hash read as a string) is a coercion at
             # the use, not a fact about the container.
             my $declared = _declared_slot_type($node);
-            if ( $declared && $declared->type =~ /\A(?:Array|Hash)\z/ ) {
-                _set_type( $graph, $node, $declared->type );
+            if ( $declared && $declared->name =~ /\A(?:Array|Hash)\z/ ) {
+                _set_type( $graph, $node, $declared->name );
                 next;
             }
             my $want = $required{ $node->id } or next;
-            next if $want->type eq 'Unknown';
+            next if $want->name eq 'Unknown';
 
             # The declared type of a scalar-slot read is `Scalar`; meeting it
             # with the requirement is what narrows. A node whose declaration
             # says nothing takes the requirement directly.
             my $result   = $declared
-                ? SoN::IR::Stamp::meet( $declared, $want )
+                ? $declared->meet($want)
                 : $want;
 
             # None means the declaration and the use cannot both hold. That
             # is a COERCION SITE, not a type here -- leave it for the pass
             # that materialises coercions rather than stamping a bottom.
-            next if $result->type eq 'None' || $result->type eq 'Unknown';
+            next if $result->name eq 'None' || $result->name eq 'Unknown';
 
-            _set_type( $graph, $node, $result->type );
+            _set_type( $graph, $node, $result->name );
         }
     }
     return;
@@ -2906,10 +2900,9 @@ sub _declared_slot_type {
     my $op = $node->operation;
     if ( $op eq 'LexicalAccess' ) {
         my $sigil = $node->sigil // '$';
-        return SoN::IR::Stamp->new(
-            type => $sigil eq '@' ? 'Array' : $sigil eq '%' ? 'Hash' : 'Scalar' );
+        return SoN::MOP::Type->named( $sigil eq '@' ? 'Array' : $sigil eq '%' ? 'Hash' : 'Scalar' );
     }
-    return SoN::IR::Stamp->new( type => 'Scalar' ) if $op eq 'FieldAccess';
+    return SoN::MOP::Type->named('Scalar') if $op eq 'FieldAccess';
     return undef;
 }
 
@@ -3353,8 +3346,8 @@ sub _referenced_class_names {
         # %graphs holds every CV reachable at CHECK time, which includes
         # B::SoN's own subs and everything they loaded. Scanning those for
         # method calls pulls the producer's OWN classes onto the wire --
-        # measured, `SoN::IR::Stamp` leaked as soon as a stamping pass
-        # constructed one, because `SoN::IR::Stamp->new(...)` inside
+        # measured, `SoN::MOP::Type` leaked as soon as a stamping pass
+        # constructed one, because `SoN::MOP::Type->new(...)` inside
         # B::SoN::_resolve_deferred_stamps is a method Call carrying that
         # class_name.
         #
@@ -3723,11 +3716,11 @@ sub _graph_return_type {
     # know which slot is which.
     my $value = eval { $returns[0]->value };
     return 'Unknown' unless defined $value && ref $value;
-    # The PRODUCER vocabulary is a Stamp (->stamp->type), not the chalk-side
+    # The PRODUCER vocabulary is a type (->stamp->name), not the chalk-side
     #  field. Reading the latter here silently returned undef
     # for every determined type and declared everything Unknown.
     my $stamp = eval { $value->stamp };
-    my $type  = $stamp ? eval { $stamp->type } : undef;
+    my $type  = $stamp ? eval { $stamp->name } : undef;
     return defined $type ? $type : 'Unknown';
 }
 
@@ -4415,7 +4408,7 @@ sub _wire_field_defaults {
             $field_type = $is_list ? 'ArrayRef'     : 'HashRef';
             # STAMPED, or it renders as a list: `field $r = (1, 2)` holds 2.
             $value_node = $factory->make( $agg_op, inputs => \@elems,
-                stamp => SoN::IR::Stamp->new( type => $field_type ) );
+                stamp => SoN::MOP::Type->named($field_type) );
         }
         # AN AGGREGATE FIELD'S LIST -- `field %m = (a => 1)` -- is a list of
         # constants under a null. Unrecognised, it was dropped and the field
@@ -4432,14 +4425,14 @@ sub _wire_field_defaults {
             $field_type = $is_hash ? 'Hash' : 'Array';
             $value_node = $factory->make(
                 ( $is_hash ? 'HashLiteral' : 'ArrayLiteral' ), inputs => \@elems,
-                stamp => SoN::IR::Stamp->new( type => $field_type ) );
+                stamp => SoN::MOP::Type->named($field_type) );
         }
         # `= undef`: the undef Constant.
         elsif ( $dop->name eq 'undef' ) {
             $field_type = 'Undef';
             $value_node = $factory->make('Constant', value => undef,
                 const_type => 'undef',
-                stamp => SoN::IR::Stamp->new( type => 'Undef' ) );
+                stamp => SoN::MOP::Type->named('Undef') );
         }
         # `= {}` / `= []`: one fused emptyavhv, the hash form flagged.
         elsif ( $dop->name eq 'emptyavhv' ) {
@@ -4447,7 +4440,7 @@ sub _wire_field_defaults {
             $field_type = $is_hash ? 'HashRef' : 'ArrayRef';
             $value_node = $factory->make(
                 ( $is_hash ? 'HashLiteral' : 'ArrayLiteral' ), inputs => [],
-                stamp => SoN::IR::Stamp->new( type => $field_type ) );
+                stamp => SoN::MOP::Type->named($field_type) );
         }
         else {
             my ( $value, $stamp, $const_type ) = _const_op_value( $cv, $dop );
@@ -4457,7 +4450,7 @@ sub _wire_field_defaults {
                 $f->{default_unmodeled} = 1;
                 next;
             }
-            $field_type = $stamp->type;
+            $field_type = $stamp->name;
             $value_node = $factory->make('Constant',
                 value => $value, stamp => $stamp, const_type => $const_type );
         }
@@ -4497,10 +4490,7 @@ sub _wire_field_defaults {
         # Num that `/` requires and gets Num, which is how a use site recovers
         # precision the declaration cannot promise.
         if ( $f->{is_param} && defined $field_type ) {
-            $field_type = SoN::IR::Stamp::join(
-                SoN::IR::Stamp->new( type => $field_type ),
-                SoN::IR::Stamp->new( type => 'Scalar' ),
-            )->type;
+            $field_type = SoN::MOP::Type->named($field_type)->join(SoN::MOP::Type->named('Scalar'))->name;
         }
         $f->{type}        = $field_type;
     }
@@ -4615,26 +4605,26 @@ sub _const_op_value {
     # field became required.
     if ( $sv && $sv->isa('B::SPECIAL') ) {
         my $idx = $$sv;
-        return ( undef, SoN::IR::Stamp->new( type => 'Undef' ), 'undef' ) if $idx == 1;
-        return ( 1,  SoN::IR::Stamp->new( type => 'Boolean' ), 'boolean' ) if $idx == 2;
-        return ( '', SoN::IR::Stamp->new( type => 'Boolean' ), 'boolean' ) if $idx == 3;
+        return ( undef, SoN::MOP::Type->named('Undef'), 'undef' ) if $idx == 1;
+        return ( 1,  SoN::MOP::Type->named('Boolean'), 'boolean' ) if $idx == 2;
+        return ( '', SoN::MOP::Type->named('Boolean'), 'boolean' ) if $idx == 3;
     }
     return ( undef, undef, undef ) unless $sv && $$sv && !$sv->isa('B::SPECIAL');
 
     if ( $sv->isa('B::IV') && !$sv->isa('B::PVIV') ) {
-        return ( $sv->int_value, SoN::IR::Stamp->new( type => 'Int' ), 'integer' );
+        return ( $sv->int_value, SoN::MOP::Type->named('Int'), 'integer' );
     }
     if ( $sv->isa('B::NV') && !$sv->isa('B::PVNV') ) {
-        return ( $sv->NV, SoN::IR::Stamp->new( type => 'Num' ), 'number' );
+        return ( $sv->NV, SoN::MOP::Type->named('Num'), 'number' );
     }
     if ( $sv->FLAGS & B::SVf_IOK() ) {
-        return ( $sv->int_value, SoN::IR::Stamp->new( type => 'Int' ), 'integer' );
+        return ( $sv->int_value, SoN::MOP::Type->named('Int'), 'integer' );
     }
     if ( $sv->FLAGS & B::SVf_NOK() ) {
-        return ( $sv->NV, SoN::IR::Stamp->new( type => 'Num' ), 'number' );
+        return ( $sv->NV, SoN::MOP::Type->named('Num'), 'number' );
     }
     if ( $sv->can('PV') ) {
-        return ( $sv->PV, SoN::IR::Stamp->new( type => 'Str' ), 'string' );
+        return ( $sv->PV, SoN::MOP::Type->named('Str'), 'string' );
     }
     return ( undef, undef, undef );
 }

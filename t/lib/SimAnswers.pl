@@ -14,7 +14,7 @@ sub text ($v) {
     return 'undef' unless defined $v;
     return '[' . join( ',', map { text($_) } @$v ) . ']' if ref $v eq 'ARRAY';
     return '{' . join( ',', map { "$_=" . text( $v->{$_} ) } sort keys %$v ) . '}' if ref $v eq 'HASH';
-    return 'stamp ' . $v->type if blessed($v) && $v->isa('SoN::IR::Stamp');
+    return 'stamp ' . $v->name if blessed($v) && $v->isa('SoN::MOP::Type');
     return '<' . $v->id . '>' if blessed($v) && $v->isa('SoN::IR::Node');
     return 'sim' if blessed($v) && $v->isa($SIM);
     return "'$v'";
@@ -24,7 +24,7 @@ sub asked ( $what, $code ) {
     say "$what: ", $@ ? 'dies ' . $@ =~ s/ at \S+ line \d+.*//sr : join ' ', map { text($_) } @r;
     return @r;
 }
-sub stamp ($t) { return SoN::IR::Stamp->new( type => $t ) }
+sub stamp ($t) { return SoN::MOP::Type->named($t) }
 sub tell_node ($n) { return $n->id . ' ' . text( $n->v1_inputs ) . ' ' . text( $n->stamp ) . ( $n->operation eq 'Phi' ? ' ' . join ' ', map { text( $n->$_ ) } qw(region predecessors memory) : '' ) }
 
 # values of every kind a slot holds, and control nodes some of whose arms are a Proj, some not

@@ -16,7 +16,7 @@ our ( $LIB, %parent, %methods, @all, @ops, @VALUES, @MADE );
 sub text ($v) {
     return 'undef' unless defined $v;
     return '[' . join( ',', map { text($_) } @$v ) . ']' if ref $v eq 'ARRAY';
-    return 'stamp ' . $v->type if blessed($v) && $v->isa('SoN::IR::Stamp');
+    return 'stamp ' . $v->name if blessed($v) && $v->isa('SoN::MOP::Type');
     return '<' . $v->id . '>' if blessed($v) && $v->isa('SoN::IR::Node');
     return ref $v if ref $v;
     return "'$v'";
@@ -37,17 +37,6 @@ sub tell_node ($n) {
     say '  can ', join ' ', grep { $n->can($_) } qw(sigil stamp kind set_stamp region set_region set_head targ symbol nothing);
     say '  same ', refaddr($n) == refaddr($n->resolved) ? 1 : 0, $n == $n->inputs->[0] ? 1 : 0;
     return;
-}
-
-# --- stamps: every pair ---
-say "stamps: @all";
-asked( "a stamp of $_", sub { SoN::IR::Stamp->new( type => $_ ) } ) for 'Nope', 'Maybe[None]', 'Maybe[Scalar]', 'Maybe[Nope]', 'Maybe[Maybe[Int]]', '';
-asked( 'a stamp of nothing', sub { SoN::IR::Stamp->new } );
-for my $l (@all) {
-    for my $r (@all) {
-        my ( $x, $y ) = map { SoN::IR::Stamp->new( type => $_ ) } $l, $r;
-        say "$l $r ", join ' ', SoN::IR::Stamp::join( $x, $y )->type, SoN::IR::Stamp::meet( $x, $y )->type, $x->is_subtype_of($y) ? 1 : 0;
-    }
 }
 
 # --- nodes ---
@@ -72,7 +61,7 @@ for my $round ( 1 .. 6 ) {
     local %SoN::FromOptree::PINNED_MAY_DIE;
     push @MADE, $f->make('Start'), $f->make_cfg('Region'), $f->make_cfg( 'Loop', inputs => [] );
     push @MADE, map { $f->make( 'Constant', value => $_, const_type => 'integer' ) } -2, 0, 7, '+4';
-    push @MADE, map { $f->make( 'Constant', value => $_, const_type => 'string', stamp => SoN::IR::Stamp->new( type => 'Str' ) ) } @VALUES;
+    push @MADE, map { $f->make( 'Constant', value => $_, const_type => 'string', stamp => SoN::MOP::Type->named('Str') ) } @VALUES;
     $SoN::FromOptree::ITER_ELEMENT{7} = [ $MADE[3], $MADE[4] ];
 
     for my $i ( 1 .. 900 ) {
@@ -103,7 +92,7 @@ for my $round ( 1 .. 6 ) {
 sub change ($n) {
     my $o = pick(@MADE);
     my %how = (
-        set_stamp           => [ SoN::IR::Stamp->new( type => pick(@all) ) ], set_representation => ['Int'], set_schedule_data => ['sd'],
+        set_stamp           => [ SoN::MOP::Type->named( pick(@all) ) ], set_representation => ['Int'], set_schedule_data => ['sd'],
         set_control_in      => [ pick( $o, $o, $o, undef ) ], set_mem_in => [$o], set_mem_out => [ pick( 0, 1 ) ], set_v2_only => [],
         add_consumer        => [$o], remove_consumer => [$o], set_want => ['list'], set_site => [ 'g.pl', 3, 'P' ], set_eval_id => [4],
         set_rebinds         => [2], set_file => [ pick( 0, 1, undef ) ], set_rethrow => [ pick( 0, 'y' ) ], set_leave => [ 'last', 'L' ],
@@ -147,17 +136,17 @@ sub graphs ($round) {
 }
 
 # --- made by hand, as a test does; and what is no node ---
-asked( 'by hand', sub { my $n = SoN::IR::Node::Constant->new( id => 'x', value => 1, stamp => SoN::IR::Stamp->new( type => 'Int' ) ); tell_node($n); $n } );
+asked( 'by hand', sub { my $n = SoN::IR::Node::Constant->new( id => 'x', value => 1, stamp => SoN::MOP::Type->named('Int') ); tell_node($n); $n } );
 asked( 'no stamp', sub { SoN::IR::Node::Constant->new( id => 'x', value => 1 ) } );
 asked( 'no id', sub { SoN::IR::Node::Start->new } );
 asked( 'odd', sub { SoN::IR::Node::Start->new('id') } );
-asked( "abstract $_", sub { "SoN::IR::Node::$_"->new( id => 'a', stamp => SoN::IR::Stamp->new( type => 'Int' ) )->operation } ) for qw(BinOp UnaryOp Aggregate Access Regex);
+asked( "abstract $_", sub { "SoN::IR::Node::$_"->new( id => 'a', stamp => SoN::MOP::Type->named('Int') )->operation } ) for qw(BinOp UnaryOp Aggregate Access Regex);
 asked( 'unknown op', sub { SoN::IR::NodeFactory->new->$_('Nope') } ) for qw(make make_unique make_cfg);
 
 # Where these run in C, no method of theirs is left behind: a `method` cannot read a C node.
 if ( !$ENV{SON_PP} ) {
     my %DEAD = map { $_ => 1 } qw(SoN::IR::Graph::unmerge SoN::IR::Graph::next_cfg_id SoN::IR::NodeFactory::all_node_ids SoN::IR::NodeFactory::get_node SoN::IR::NodeFactory::node_count);
-    for my $c ( 'Graph', 'NodeFactory', 'Stamp' ) {
+    for my $c ( 'Graph', 'NodeFactory' ) {
         open my $fh, '<', "$LIB/$c.pm" or die;
         while (<$fh>) { push $methods{"SoN::IR::$c"}->@*, $1 if /^\s*method (\w+)/ }
     }

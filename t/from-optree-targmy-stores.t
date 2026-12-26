@@ -43,7 +43,7 @@ subtest 'append .= produces Concat and rebinds' => sub {
     my $g  = canonical_graph(q{sub { my $s = "a"; $s .= "b"; $s }});
     my $rv = return_value($g);
     is($rv->operation, 'Concat', 'read after $s .= "b" is the Concat');
-    is($rv->stamp->type, 'Str', 'concat result is stamped Str');
+    is($rv->stamp->name, 'Str', 'concat result is stamped Str');
 };
 
 subtest 'field write rebinds the field slot' => sub {

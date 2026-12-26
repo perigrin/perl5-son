@@ -29,7 +29,7 @@ sub concat_input_reprs ($graph) {
     for my $n ($graph->nodes->@*) {
         next unless $n->operation eq 'Concat';
         my @in = map {
-            my $t = $_->can('stamp') && $_->stamp ? ($_->stamp->type // '?') : '?';
+            my $t = $_->can('stamp') && $_->stamp ? ($_->stamp->name // '?') : '?';
             { op => $_->operation, type => $t };
         } ($n->inputs // [])->@*;
         push @rows, \@in;

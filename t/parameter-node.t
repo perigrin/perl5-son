@@ -70,11 +70,7 @@ subtest 'a Parameter is pure -- no inputs at all' => sub {
 
 # A slurpy is NOT always an array: %h is a hash. The SIGIL carries that.
 #
-# The node is NOT stamped here: this producer's lattice has no `Array`/`Hash`
-# (it carries ArrayRef/HashRef, which are REFERENCES, plus `List`), and
-# stamping one dies "Unknown stamp type" -- which the translator masks as a
-# silent skip, dropping the whole sub from the wire. Measured. Typing from the
-# sigil is the loader's job, where Array/Hash already exist.
+# The node is NOT stamped here: typing from the sigil is the loader's job.
 subtest 'a slurpy parameter carries its sigil' => sub {
     my @a = params_in(
         nodes_for( 'sub ary(@x) { scalar @x } print ary(1,2), "\n";',

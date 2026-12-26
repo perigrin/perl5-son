@@ -18,7 +18,7 @@ sub graph_of ($code) {
 sub backtick_stamp ($code) {
     my ($n) = grep { $_->operation eq 'BacktickExpr' } graph_of($code)->nodes->@*;
     return undef unless $n;
-    return $n->stamp ? $n->stamp->type : 'Unknown';
+    return $n->stamp ? $n->stamp->name : 'Unknown';
 }
 
 # WHY THIS IS NOT A %RESULT_STAMP ENTRY. Backticks are CONTEXT-SENSITIVE:

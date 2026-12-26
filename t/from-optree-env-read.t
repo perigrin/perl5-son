@@ -29,7 +29,7 @@ subtest '$ENV{KEY} is an EnvRead node carrying the key (H3)' => sub {
     my $env = node_of($g, 'EnvRead');
     ok(defined $env, 'has an EnvRead node') or return;
     is($env->key, 'CHALK_G7_TEST', 'carries the env-var key');
-    is($env->stamp->type, 'Str', 'EnvRead is stamped Str');
+    is($env->stamp->name, 'Str', 'EnvRead is stamped Str');
     ok(!defined node_of($g, 'Subscript'),
         'no generic Subscript emitted for the %ENV read');
 };

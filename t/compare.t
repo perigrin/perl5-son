@@ -7,10 +7,10 @@ use Test2::V0;
 use SoN::Compare;
 use SoN::IR::NodeFactory;
 use SoN::IR::Graph;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
-my $int_stamp = SoN::IR::Stamp->new(type => 'Int');
-my $num_stamp = SoN::IR::Stamp->new(type => 'Num');
+my $int_stamp = SoN::MOP::Type->named('Int');
+my $num_stamp = SoN::MOP::Type->named('Num');
 
 subtest 'Identical graphs compare as empty diff' => sub {
     my $f = SoN::IR::NodeFactory->new();

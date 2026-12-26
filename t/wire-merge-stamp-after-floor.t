@@ -5,7 +5,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use Sereal::Decoder ();
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
 my $PERL = $^X;
 my $RS   = '/home/perigrin/dev/perl5/t/base/rs.t';
@@ -58,10 +58,7 @@ subtest 'no merge is left Unknown once its arms are typed' => sub {
 # THE POISONING RULE IS UNTOUCHED -- an Unknown arm still yields Unknown, and
 # that is the lattice's answer rather than a special case.
 subtest 'an Unknown arm still poisons the join' => sub {
-    is SoN::IR::Stamp::join(
-        SoN::IR::Stamp->new( type => 'Int' ),
-        SoN::IR::Stamp->new( type => 'Unknown' ),
-    )->type, 'Unknown', 'join(Int,Unknown) is Unknown';
+    is SoN::MOP::Type->named('Int')->join(SoN::MOP::Type->named('Unknown'))->name, 'Unknown', 'join(Int,Unknown) is Unknown';
 };
 
 done_testing;

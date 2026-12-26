@@ -37,14 +37,14 @@ subtest 'a plain array is stamped Array, not ArrayRef' => sub {
     my $g = translate('sub { my @a = (1,2,3); $a[0] }');
     my ($agg) = aggregates($g);
     ok($agg, 'the aggregate node exists') or return;
-    is($agg->stamp->type, 'Array', 'a lexical array is an Array');
+    is($agg->stamp->name, 'Array', 'a lexical array is an Array');
 };
 
 subtest 'an anonymous arrayref is still stamped ArrayRef' => sub {
     my $g = translate('sub { my $r = [1,2,3]; $r->[0] }');
     my ($agg) = aggregates($g);
     ok($agg, 'the aggregate node exists') or return;
-    is($agg->stamp->type, 'ArrayRef', 'an anon-ref literal is a reference');
+    is($agg->stamp->name, 'ArrayRef', 'an anon-ref literal is a reference');
 };
 
 # THE POINT, stated as the thing that was impossible before: the two must be
@@ -56,7 +56,7 @@ subtest 'the two are distinguishable' => sub {
     my ($arr) = aggregates($ga);
     my ($ref) = aggregates($gr);
     ok($arr && $ref, 'both aggregates exist') or return;
-    isnt($arr->stamp->type, $ref->stamp->type,
+    isnt($arr->stamp->name, $ref->stamp->name,
         'an array and an arrayref do NOT carry the same stamp');
 };
 
@@ -67,7 +67,7 @@ subtest '@_ remains an Array' => sub {
     my $g = translate('sub { $_[0] }');
     my ($args) = grep { $_->operation eq 'ArgsSource' } $g->nodes->@*;
     ok($args, 'the ArgsSource exists') or return;
-    is($args->stamp->type, 'Array', '@_ is an Array');
+    is($args->stamp->name, 'Array', '@_ is an Array');
 };
 
 # THE EMPTY REF FORM (emptyavhv) is a SEPARATE construction site and still
@@ -76,7 +76,7 @@ subtest 'an empty anon-ref literal is still an ArrayRef' => sub {
     my $gr = translate('sub { my $r = []; $r }');
     my ($ref) = aggregates($gr);
     ok($ref, 'the empty ref node exists') or return;
-    is($ref->stamp->type, 'ArrayRef', 'an empty anon-ref literal is a reference');
+    is($ref->stamp->name, 'ArrayRef', 'an empty anon-ref literal is a reference');
 };
 
 # `my @a` WITH NO INITIALIZER builds NO aggregate node at all -- just a
@@ -94,7 +94,7 @@ subtest 'an uninitialised array has no aggregate node yet' => sub {
     ok($pad, 'the pad slot exists') or return;
 
     todo 'an uninitialised array is a knowable empty Array, not Unknown' => sub {
-        is($pad->stamp->type, 'Array', 'the pad read knows it holds an array');
+        is($pad->stamp->name, 'Array', 'the pad read knows it holds an array');
     };
 };
 

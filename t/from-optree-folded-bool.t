@@ -21,7 +21,7 @@ subtest 'true comparison folds to a Boolean Constant' => sub {
     my $c = const_node(sub { 1 < 2 });
     ok(defined $c, 'has a Constant node');
     ok(defined $c->stamp, 'Constant carries a stamp');
-    is($c->stamp->type, 'Boolean', 'folded (1<2) is stamped Boolean');
+    is($c->stamp->name, 'Boolean', 'folded (1<2) is stamped Boolean');
     ok($c->value, 'true boolean has a truthy value');
 };
 
@@ -29,7 +29,7 @@ subtest 'false comparison folds to a Boolean Constant' => sub {
     my $c = const_node(sub { 2 < 1 });
     ok(defined $c, 'has a Constant node');
     ok(defined $c->stamp, 'Constant carries a stamp');
-    is($c->stamp->type, 'Boolean', 'folded (2<1) is stamped Boolean');
+    is($c->stamp->name, 'Boolean', 'folded (2<1) is stamped Boolean');
     ok(!$c->value, 'false boolean has a falsy value');
 };
 

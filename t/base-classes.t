@@ -9,9 +9,9 @@ use SoN::IR::Node::Constant;
 use SoN::IR::Node::BinOp;
 use SoN::IR::Node::UnaryOp;
 use SoN::IR::Node::Aggregate;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
-my $stamp = SoN::IR::Stamp->new(type => 'Int');
+my $stamp = SoN::MOP::Type->named('Int');
 
 sub const ($val) {
     SoN::IR::Node::Constant->new(id => "const-$val", value => $val, stamp => $stamp)

@@ -66,9 +66,9 @@ subtest 'while loop emits the corpus Loop/Phi shape' => sub {
 
     # Phis carry the joined stamp so the backend can pick a representation.
     ok(defined $n_phi->stamp, '$n Phi is stamped');
-    is($n_phi->stamp->type, 'Int', '$n Phi stamp is Int');
+    is($n_phi->stamp->name, 'Int', '$n Phi stamp is Int');
     ok(defined $s_phi->stamp, '$s Phi is stamped');
-    is($s_phi->stamp->type, 'Int', '$s Phi stamp is Int');
+    is($s_phi->stamp->name, 'Int', '$s Phi stamp is Int');
 
     # Control shape: Proj(test,0) body, Proj(test,1) exit, Region(exit Proj),
     # Return control = that Region, Return value = the $s Phi; the Loop's

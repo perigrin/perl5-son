@@ -29,7 +29,7 @@ sub return_value ($graph) {
 subtest 'pre-increment rebinds; read-after returns the new value' => sub {
     my $rv = return_value(canonical_graph('sub { my $i = 0; ++$i; $i }'));
     is($rv->operation, 'Add', 'read after ++$i is the Add (new value)');
-    is($rv->stamp->type, 'Int', 'increment result is stamped Int');
+    is($rv->stamp->name, 'Int', 'increment result is stamped Int');
 };
 
 subtest 'pre-decrement uses Subtract' => sub {

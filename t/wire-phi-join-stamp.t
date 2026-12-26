@@ -5,7 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
 my $PERL = $^X;
 my $dir  = tempdir(CLEANUP => 1);
@@ -31,7 +31,7 @@ sub merge_phis ($src, $name) {
 }
 
 # THE DEFECT. A Phi's type is the join of the values reaching it, and
-# SoN::IR::Stamp::join is exactly that. The join was already applied at TWO
+# join is exactly that. The join was already applied at TWO
 # construction sites (_patch_loop_phi, and the guarded-loop merge path) but
 # nowhere else, so an ordinary if/else merge reached the wire Unknown -- even
 # with both arms Int constants. 19 of the 233 measured wire Unknowns were Phis
@@ -118,13 +118,10 @@ print "x=$x\n";', 'undef_merge');
 #
 # With the merge re-asked, join(Int,Scalar) = Scalar is the lattice's answer
 # and the right one. The poisoning RULE is unchanged and is asserted directly
-# below, against Stamp itself, so it cannot again be tested by proxy through a
+# below, against the lattice itself, so it cannot again be tested by proxy through a
 # fixture whose arms turn out to be typed.
 subtest 'the poisoning rule: an Unknown arm yields Unknown' => sub {
-    is SoN::IR::Stamp::join(
-        SoN::IR::Stamp->new( type => 'Int' ),
-        SoN::IR::Stamp->new( type => 'Unknown' ),
-    )->type, 'Unknown',
+    is SoN::MOP::Type->named('Int')->join(SoN::MOP::Type->named('Unknown'))->name, 'Unknown',
         'join(Int,Unknown) is Unknown -- claiming Int would assert a type one
          path cannot support';
 
@@ -141,10 +138,10 @@ print g(7), "\n";', 'poisoned');
     # Whatever its arms turn out to be, the Phi must equal their join -- never
     # one arm picked over the other.
     my @arms = map { $by{$_}{stamp} // 'Unknown' } ($p[0]{inputs} // [])->@*;
-    my $lub = SoN::IR::Stamp->new( type => $arms[0] );
-    $lub = SoN::IR::Stamp::join( $lub, SoN::IR::Stamp->new( type => $_ ) )
+    my $lub = SoN::MOP::Type->named( $arms[0] );
+    $lub = $lub->join(SoN::MOP::Type->named($_))
         for @arms[ 1 .. $#arms ];
-    is $p[0]{stamp}, $lub->type,
+    is $p[0]{stamp}, $lub->name,
         "the merge is the join of [@arms], not either arm alone";
 };
 

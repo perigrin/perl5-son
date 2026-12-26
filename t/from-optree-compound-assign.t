@@ -48,7 +48,7 @@ subtest 'numeric += rebinds to the computed value' => sub {
     is($rv->operation, 'Add', 'return value is the Add result (read-modify-write)');
     # The lvalue read resolved to the bound value, so the op carries a stamp.
     ok(defined $rv->stamp, 'compound-assign result carries a stamp (Int+Int)');
-    is($rv->stamp->type, 'Int', 'result stamp is Int');
+    is($rv->stamp->name, 'Int', 'result stamp is Int');
 };
 
 subtest 'compound assign reads the bound value (not a bare LexicalAccess)' => sub {

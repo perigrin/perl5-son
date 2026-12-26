@@ -4,12 +4,12 @@
 use 5.42.0;
 use utf8;
 use Test::More;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
-sub S ($t) { SoN::IR::Stamp->new(type => $t) }
-sub J ($l, $r) { SoN::IR::Stamp::join(S($l), S($r))->type }
-sub M ($l, $r) { SoN::IR::Stamp::meet(S($l), S($r))->type }
-sub below ($l, $r) { S($l)->is_subtype_of(S($r)) }
+sub S ($t) { SoN::MOP::Type->named($t) }
+sub J ($l, $r) { S($l)->join(S($r))->name }
+sub M ($l, $r) { S($l)->meet(S($r))->name }
+sub below ($l, $r) { S($l)->is_subtype(S($r)) }
 
 ok eval { S('Maybe[Boolean]'); 1 }, 'a Maybe[Boolean] stamp is made' or diag $@;
 ok !eval { S('Maybe[Nope]'); 1 },  'not over a type the lattice does not know';

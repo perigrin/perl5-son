@@ -726,7 +726,7 @@ sub _serialize_graph ($graph) {
         );
         $entry{fields} = $fields if defined $fields;
         if (defined $node->stamp) {
-            $entry{stamp} = $node->stamp->type;
+            $entry{stamp} = $node->stamp->name;
         }
         # Produce-time control: emit the control_in edge as its own wire key
         # (mirrors the chalk-side loader's expectation) so the loader can

@@ -47,21 +47,21 @@ class SoN::Compare 0.01 {
                     # Check stamps match
                     my $sa = $a->stamp;
                     my $sb = $b->stamp;
-                    if (defined $sa && defined $sb && $sa->type ne $sb->type) {
+                    if (defined $sa && defined $sb && $sa->name ne $sb->name) {
                         push @diffs, {
                             type    => 'stamp',
                             pos     => $i,
                             op      => $a->operation,
-                            a_stamp => $sa->type,
-                            b_stamp => $sb->type,
+                            a_stamp => $sa->name,
+                            b_stamp => $sb->name,
                         };
                     } elsif (defined $sa != defined $sb) {
                         push @diffs, {
                             type    => 'stamp',
                             pos     => $i,
                             op      => $a->operation,
-                            a_stamp => defined $sa ? $sa->type : 'none',
-                            b_stamp => defined $sb ? $sb->type : 'none',
+                            a_stamp => defined $sa ? $sa->name : 'none',
+                            b_stamp => defined $sb ? $sb->name : 'none',
                         };
                     }
                 }

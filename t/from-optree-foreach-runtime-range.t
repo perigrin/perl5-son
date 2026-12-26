@@ -61,7 +61,7 @@ subtest 'foreach over $lo..$hi (both runtime) lowers with a stamped back-edge' =
     # protecting against, and it would reach the backend as an untyped value.
     my @phis = grep { $_->operation eq 'Phi' } $g->nodes->@*;
     ok(scalar(@phis), 'the loop carries Phis') or return;
-    my @unstamped = grep { !$_->stamp || $_->stamp->type eq 'Unknown' } @phis;
+    my @unstamped = grep { !$_->stamp || $_->stamp->name eq 'Unknown' } @phis;
     is(scalar(@unstamped), 0, 'and none of them is left Unknown')
         or diag(join ', ', map { $_->operation . '#' . $_->id } @unstamped);
 };

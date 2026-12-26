@@ -6,7 +6,7 @@ use utf8;
 
 package B::SoN::TypeLibrary;
 
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
 # A DELIBERATE COPY, AND WHY THERE IS ONE.
 #
@@ -620,7 +620,7 @@ sub core_tpm_path () {
         $type =~ s/\bObject\b/BlessedRef/g;
         $type = "Maybe[$1]" if $type =~ /\A(\w+)\|Undef\z/;
         next if $type =~ /\A(?:Any|None|Unknown)\z/ || $NOT_FROM_CORE{$name};
-        next unless eval { SoN::IR::Stamp->new( type => $type ); 1 };
+        next unless eval { SoN::MOP::Type->named($type); 1 };
         $CORE{$name} = $type;
     }
 }
@@ -647,11 +647,11 @@ sub core_builtins () { return sort keys %CORE }
 my %REF_KIND = ( '@' => 'ArrayRef', '%' => 'HashRef', '$' => 'ScalarRef' );
 sub deref_dies_of ( $sigil, $type, $strict ) {
     my $want = $REF_KIND{$sigil} // return 0;
-    my $t = SoN::IR::Stamp->new( type => $type );
-    return 0 if $t->is_subtype_of( SoN::IR::Stamp->new( type => $want ) );
+    my $t = SoN::MOP::Type->named($type);
+    return 0 if $t->is_subtype( SoN::MOP::Type->named($want) );
     return 0 if $sigil eq '$' && $type eq 'Regex';
-    return 1 if grep { $t->is_subtype_of( SoN::IR::Stamp->new( type => $_ ) ) } qw(ArrayRef HashRef ScalarRef CodeRef GlobRef Regex);  # not Object: `X->new` and `$self` are stamped it whatever they bless
-    return ( $strict && grep { $t->is_subtype_of( SoN::IR::Stamp->new( type => $_ ) ) } qw(Str Boolean) ) ? 1 : 0;
+    return 1 if grep { $t->is_subtype( SoN::MOP::Type->named($_) ) } qw(ArrayRef HashRef ScalarRef CodeRef GlobRef Regex);  # not Object: `X->new` and `$self` are stamped it whatever they bless
+    return ( $strict && grep { $t->is_subtype( SoN::MOP::Type->named($_) ) } qw(Str Boolean) ) ? 1 : 0;
 }
 
 # _facts($ir_op) -> ( what it yields, whether that is its operands' join, whether
@@ -727,24 +727,23 @@ sub result_for ($ir_op, @operands) {
     return undef unless @operands;
     return undef if grep { !defined || $_ eq 'Unknown' } @operands;
 
-    my $joined = SoN::IR::Stamp->new( type => shift @operands );
-    $joined = SoN::IR::Stamp::join( $joined, SoN::IR::Stamp->new( type => $_ ) )
+    my $joined = SoN::MOP::Type->named( shift @operands );
+    $joined = $joined->join(SoN::MOP::Type->named($_))
         for @operands;
-    return undef if !$joined || $joined->type eq 'Unknown';
+    return undef if !$joined || $joined->name eq 'Unknown';
     # (-"7" is the number -7 and -"abc" the string "-abc": only a number's
     # negation is known to be a number)
-    return $joined->type =~ /\A(?:Int|Num)\z/ ? $joined->type : 'Scalar' if !ref $ir_op && $ir_op eq 'Negate';
+    return $joined->name =~ /\A(?:Int|Num)\z/ ? $joined->name : 'Scalar' if !ref $ir_op && $ir_op eq 'Negate';
 
     # A MEET, not a replacement: the join is right about the operands and says
     # nothing about the operator, so it can escape upward. Bring it down to
     # what the operator can actually produce.
-    my $capped = SoN::IR::Stamp::meet(
-        $joined, SoN::IR::Stamp->new( type => $result ) );
+    my $capped = $joined->meet(SoN::MOP::Type->named($result));
 
     # None means the join and the cap share nothing. The cap is the honest
     # answer: what the operator yields is a fact about the OPERATOR, not about
     # what happened to arrive.
-    return ( !$capped || $capped->type eq 'None' ) ? $result : $capped->type;
+    return ( !$capped || $capped->name eq 'None' ) ? $result : $capped->name;
 }
 
 # signature($ir_op) -> a copy of its row, { operands => [...], result => ... },

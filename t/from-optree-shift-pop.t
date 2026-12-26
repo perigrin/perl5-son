@@ -46,10 +46,10 @@ subtest 'shift @arr is a memory statement effect stamped with the element type' 
     ok(defined $shift->control_in,
         'shift is a statement effect (memory mutation, control_in set)');
     ok(defined $shift->stamp, 'shift result is stamped');
-    is($shift->stamp->type, 'Int', 'shift of an Int array yields an Int');
+    is($shift->stamp->name, 'Int', 'shift of an Int array yields an Int');
     # inputs = [array, memory]; control is on control_in.
     my ($arr) = grep {
-        my $r = $_->stamp ? $_->stamp->type : '';
+        my $r = $_->stamp ? $_->stamp->name : '';
         $_->operation eq 'ArrayLiteral'
     } $shift->v1_inputs->@*;
     ok($arr, 'the array is an input to the shift Call');
@@ -60,7 +60,7 @@ subtest 'pop @arr is likewise a stamped memory effect' => sub {
     my ($pop) = grep { ($_->name // '') eq 'pop' } nodes_by_op($g, 'Call');
     ok($pop, 'a pop Call node exists');
     ok(defined $pop->control_in, 'pop is a statement effect (control_in set)');
-    is($pop->stamp->type, 'Int', 'pop of an Int array yields an Int');
+    is($pop->stamp->name, 'Int', 'pop of an Int array yields an Int');
 };
 
 # BARE `shift` IS `shift @_`, AND IT DRAINS @_ EXACTLY LIKE ANY OTHER ARRAY.

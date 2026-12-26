@@ -6,15 +6,15 @@ use Test2::V0;
 
 use SoN::IR::NodeFactory;
 use SoN::IR::Graph;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 use SoN::Render::Text;
 
 my $factory = SoN::IR::NodeFactory->new();
 
 subtest 'Simple graph: 1 + 2' => sub {
     my $start = $factory->make_cfg('Start');
-    my $c1 = $factory->make('Constant', value => 1, stamp => SoN::IR::Stamp->new(type => 'Int'));
-    my $c2 = $factory->make('Constant', value => 2, stamp => SoN::IR::Stamp->new(type => 'Int'));
+    my $c1 = $factory->make('Constant', value => 1, stamp => SoN::MOP::Type->named('Int'));
+    my $c2 = $factory->make('Constant', value => 2, stamp => SoN::MOP::Type->named('Int'));
     my $add = $factory->make('Add', inputs => [$c1, $c2]);
     my $ret = $factory->make_cfg('Return', inputs => [$start, $add]);
 
@@ -37,8 +37,8 @@ subtest 'Text rendering' => sub {
     # Fresh factory to get clean IDs
     my $f = SoN::IR::NodeFactory->new();
     my $start = $f->make_cfg('Start');
-    my $c1 = $f->make('Constant', value => 42, stamp => SoN::IR::Stamp->new(type => 'Int'));
-    my $c2 = $f->make('Constant', value => 10, stamp => SoN::IR::Stamp->new(type => 'Int'));
+    my $c1 = $f->make('Constant', value => 42, stamp => SoN::MOP::Type->named('Int'));
+    my $c2 = $f->make('Constant', value => 10, stamp => SoN::MOP::Type->named('Int'));
     my $add = $f->make('Add', inputs => [$c1, $c2]);
     my $ret = $f->make_cfg('Return', inputs => [$start, $add]);
 
@@ -56,7 +56,7 @@ subtest 'Text rendering' => sub {
 subtest 'Text rendering is deterministic' => sub {
     my $f = SoN::IR::NodeFactory->new();
     my $start = $f->make_cfg('Start');
-    my $c = $f->make('Constant', value => 1, stamp => SoN::IR::Stamp->new(type => 'Int'));
+    my $c = $f->make('Constant', value => 1, stamp => SoN::MOP::Type->named('Int'));
     my $ret = $f->make_cfg('Return', inputs => [$start, $c]);
     my $graph = SoN::IR::Graph->new(start => $start, returns => [$ret]);
 

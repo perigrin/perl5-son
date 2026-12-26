@@ -25,6 +25,6 @@ diag "line $_\nperl: $want[$_]   C: ", $got[$_] // 'nothing' for @wrong[ 0 .. ( 
 require SoN::IR::NodeFactory;
 require SoN::IR::Graph;
 ok( $SoN::XS::PERL{"SoN::IR::$_"}, "$_ runs in C" )
-    for qw(NodeFactory::make Graph::nodes Stamp::join Node::inputs Node::new Node::Call::new Node::Call::name Node::Phi::content_hash);
+    for qw(NodeFactory::make Graph::nodes Node::inputs Node::new Node::Call::new Node::Call::name Node::Phi::content_hash);
 
 done_testing;

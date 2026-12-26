@@ -4,7 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use B::SoN::TypeLibrary;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
 my $r = \&B::SoN::TypeLibrary::result_for;
 
@@ -15,13 +15,10 @@ my $r = \&B::SoN::TypeLibrary::result_for;
 #
 # The honest result is join(Int, Undef). The LATTICE says what that is; we do
 # not decide it here. Undef and Num sit on different branches under Scalar, so
-# their least upper bound is Scalar -- asserted below against Stamp itself so
+# their least upper bound is Scalar -- asserted below against the lattice itself so
 # this row cannot drift from the lattice it was derived from.
 subtest 'open is Scalar: an Int pid or undef' => sub {
-    my $lub = SoN::IR::Stamp::join(
-        SoN::IR::Stamp->new( type => 'Int' ),
-        SoN::IR::Stamp->new( type => 'Undef' ),
-    )->type;
+    my $lub = SoN::MOP::Type->named('Int')->join(SoN::MOP::Type->named('Undef'))->name;
     is $lub, 'Maybe[Int]', 'the lattice puts join(Int,Undef) at Maybe[Int] (Scalar until 2026-11-09)';
     is $r->( [ 'Call', 'open' ] ), $lub, 'and open is typed to exactly that';
 };
@@ -31,10 +28,7 @@ subtest 'open is Scalar: an Int pid or undef' => sub {
 # sound, and vaguer than reading OPf_WANT would be, but never wrong. Scalar <:
 # List, so the join of a scalar line and a list of them is List.
 subtest 'readline is List: it spans both contexts' => sub {
-    my $lub = SoN::IR::Stamp::join(
-        SoN::IR::Stamp->new( type => 'Scalar' ),
-        SoN::IR::Stamp->new( type => 'List' ),
-    )->type;
+    my $lub = SoN::MOP::Type->named('Scalar')->join(SoN::MOP::Type->named('List'))->name;
     is $lub, 'List', 'the lattice puts join(Scalar,List) at List';
     is $r->( [ 'Call', 'readline' ] ), $lub, 'and readline is typed to that';
 };
@@ -55,10 +49,7 @@ subtest 'readline is List: it spans both contexts' => sub {
 # undef-on-failure op. Corrected to the join, alongside its -d/-f/-l siblings
 # which behave identically.
 subtest 'the file tests that can miss are join(Boolean,Undef)' => sub {
-    my $lub = SoN::IR::Stamp::join(
-        SoN::IR::Stamp->new( type => 'Boolean' ),
-        SoN::IR::Stamp->new( type => 'Undef' ),
-    )->type;
+    my $lub = SoN::MOP::Type->named('Boolean')->join(SoN::MOP::Type->named('Undef'))->name;
     for my $ft (qw( ftchr ftdir ftfile ftlink )) {
         is $r->( [ 'Call', $ft ] ), $lub,
             "$ft is $lub -- undef when the path is absent";
@@ -100,10 +91,7 @@ subtest 'unlink is an Int count, not a Boolean' => sub {
 # `binmode` returns undef on failure, so its honest type is the JOIN -- read
 # from the lattice, not decided here, exactly as `open` is.
 subtest 'binmode is join(Boolean, Undef)' => sub {
-    my $lub = SoN::IR::Stamp::join(
-        SoN::IR::Stamp->new( type => 'Boolean' ),
-        SoN::IR::Stamp->new( type => 'Undef' ),
-    )->type;
+    my $lub = SoN::MOP::Type->named('Boolean')->join(SoN::MOP::Type->named('Undef'))->name;
     is $r->( [ 'Call', 'binmode' ] ), $lub,
         "binmode is typed to the lattice's join(Boolean,Undef) = $lub";
 };
@@ -122,12 +110,12 @@ subtest 'binmode is join(Boolean, Undef)' => sub {
 # Scalar. That is the rule the file tests and binmode follow, and the one
 # ftchr had slipped past.
 subtest 'Boolean and Undef are siblings, so their join is Scalar' => sub {
-    my $bool  = SoN::IR::Stamp->new( type => 'Boolean' );
-    my $undef = SoN::IR::Stamp->new( type => 'Undef' );
+    my $bool  = SoN::MOP::Type->named('Boolean');
+    my $undef = SoN::MOP::Type->named('Undef');
 
-    ok !$bool->is_subtype_of( $undef ), 'Boolean is not <: Undef';
-    ok !$undef->is_subtype_of( $bool ), '... and Undef is not <: Boolean';
-    is SoN::IR::Stamp::join( $bool, $undef )->type, 'Maybe[Boolean]',
+    ok !$bool->is_subtype( $undef ), 'Boolean is not <: Undef';
+    ok !$undef->is_subtype( $bool ), '... and Undef is not <: Boolean';
+    is $bool->join($undef)->name, 'Maybe[Boolean]',
         'so an op that can return undef is Maybe[Boolean], never Boolean';
 };
 

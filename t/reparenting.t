@@ -8,10 +8,10 @@ use SoN::IR::NodeFactory;
 use SoN::IR::Node::Constant;
 use SoN::IR::Node::BinOp;
 use SoN::IR::Node::UnaryOp;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
 my $factory = SoN::IR::NodeFactory->new;
-my $stamp = SoN::IR::Stamp->new(type => 'Int');
+my $stamp = SoN::MOP::Type->named('Int');
 
 sub const ($val) {
     $factory->make('Constant', value => $val, stamp => $stamp)

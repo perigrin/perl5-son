@@ -49,7 +49,7 @@ for my $round ( 1 .. 150 ) {
         $args{values} = delete $args{inputs}, $args{region} //= $MADE[1] if $op eq 'Phi';
         delete $args{predecessors};
         $args{predecessors} = [ map { rand() < 0.03 ? undef : pick(@MADE) } 0 .. rand 3 ] if $op eq 'Phi' && rand() < 0.5;
-        $args{stamp} //= SoN::IR::Stamp->new( type => pick(@all) ) if rand() < 0.7;
+        $args{stamp} //= SoN::MOP::Type->named( pick(@all) ) if rand() < 0.7;
         delete @args{qw(nonsense compat_class)};
         my $how = $op =~ /\A(?:If|Proj|Region|Loop|PackageMark|Exc|Leave)\z/ ? 'make_cfg' : pick(qw(make make make_unique));
         my $n = eval { $f->$how( $op, %args ) } // next;
@@ -63,7 +63,7 @@ for my $round ( 1 .. 150 ) {
     }
     # (variables a loop carries: each reads what its last pass made of it)
     for ( 0 .. rand 3 ) {
-        my $phi  = $f->make( 'Phi', region => $MADE[3], values => [ pick( @MADE[ 4 .. 7 ] ) ], stamp => pick( map { SoN::IR::Stamp->new( type => $_ ) } qw(Int Str) ) );
+        my $phi  = $f->make( 'Phi', region => $MADE[3], values => [ pick( @MADE[ 4 .. 7 ] ) ], stamp => pick( map { SoN::MOP::Type->named($_) } qw(Int Str) ) );
         my $next = $f->make( 'Add', left => $phi, right => pick( @MADE[ 4 .. 7 ] ) );
         $phi->set_backedge($next);
         push @MADE, rand() < 0.5 ? ( $phi, $next ) : ( $next, $phi );

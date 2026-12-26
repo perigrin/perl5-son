@@ -40,7 +40,7 @@ subtest 'a v-string constant keeps its bytes' => sub {
 
     is($c->const_type, 'string', 'decodes as a string, not an integer');
     is($c->value, "AB", 'value is the two characters, not 0');
-    is($c->stamp->type, 'Str', 'stamped Str');
+    is($c->stamp->name, 'Str', 'stamped Str');
 };
 
 subtest 'a v-string of unprintable ordinals survives too' => sub {
@@ -60,17 +60,17 @@ subtest 'ordinary constants still decode by their own flags' => sub {
     my $int = const_of('sub { my $x = 42; $x }');
     is($int->const_type, 'integer', '42 is an integer');
     is($int->value, 42, 'value 42');
-    is($int->stamp->type, 'Int', 'stamped Int');
+    is($int->stamp->name, 'Int', 'stamped Int');
 
     my $num = const_of('sub { my $x = 3.5; $x }');
     is($num->const_type, 'number', '3.5 is a number');
     is($num->value, 3.5, 'value 3.5');
-    is($num->stamp->type, 'Num', 'stamped Num');
+    is($num->stamp->name, 'Num', 'stamped Num');
 
     my $str = const_of('sub { my $x = "hello"; $x }');
     is($str->const_type, 'string', '"hello" is a string');
     is($str->value, 'hello', 'value hello');
-    is($str->stamp->type, 'Str', 'stamped Str');
+    is($str->stamp->name, 'Str', 'stamped Str');
 
     # A numeric-looking STRING stays a string -- the quotes are the fact.
     my $numstr = const_of('sub { my $x = "42"; $x }');

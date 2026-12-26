@@ -260,7 +260,7 @@ son_node *son_node_new(pTHX_ son_kind k, son_id *id, const son_args *a);
 void      son_node_renumber(pTHX_ son_node *n);       /* (its class's counter, had it been made again) */
 void      son_node_free(pTHX_ son_node *n);           /* one no one was told of */
 
-/* son_stamp.c: SoN::IR::Stamp, one object a type */
+/* son_stamp.c: SoN::MOP::Type's objects by number */
 void son_stamps_boot(pTHX);
 int  son_stamp_type(pTHX_ SV *stamp);                 /* a number; croaks for none */
 SV  *son_stamp_sv(pTHX_ int type);                    /* its one object (not mortal) */

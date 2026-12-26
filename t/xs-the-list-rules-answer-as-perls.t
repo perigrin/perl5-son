@@ -11,7 +11,7 @@ use B::SoN ();
 use lib 't/lib';
 use InPerl ();
 use SoN::IR::NodeFactory ();
-use SoN::IR::Stamp ();
+use SoN::MOP::Type ();
 
 no warnings qw(void once uninitialized redefine experimental::args_array_with_signatures experimental::class);
 use feature 'class';
@@ -65,10 +65,10 @@ sub answer ( $f, @a ) { my @r = eval { $f->(@a) }; return "dies: $@" if $@; retu
 
 # A simulated stack that holds $h, bound to a literal of the key `held`.
 my $factory = SoN::IR::NodeFactory->new;
-my $string  = sub ($v) { $factory->make( 'Constant', value => $v, const_type => 'string', stamp => SoN::IR::Stamp->new( type => 'Str' ) ) };
+my $string  = sub ($v) { $factory->make( 'Constant', value => $v, const_type => 'string', stamp => SoN::MOP::Type->named('Str') ) };
 sub sim_with ( $name, @in ) {
     my $sim = SoN::FromOptree::StackSim->new( control => $factory->make('Start') );
-    $sim->define( $name, $factory->make( 'HashLiteral', inputs => \@in, stamp => SoN::IR::Stamp->new( type => 'Hash' ) ) );
+    $sim->define( $name, $factory->make( 'HashLiteral', inputs => \@in, stamp => SoN::MOP::Type->named('Hash') ) );
     return $sim;
 }
 

@@ -36,7 +36,7 @@ subtest '$1 after a match is RegexCapture wired to the RegexMatch (H1)' => sub {
     is($cap->n, 1, 'captures group 1');
     is($cap->v1_inputs->[0]->operation, 'RegexMatch',
         'input is the preceding RegexMatch');
-    is($cap->stamp->type, 'Str', 'capture is stamped Str');
+    is($cap->stamp->name, 'Str', 'capture is stamped Str');
 };
 
 subtest 'guarded capture in a ternary arm sees the condition match (H2)' => sub {
@@ -77,7 +77,7 @@ subtest '=~ against a qr value is Match(subject, qr-constant) (R2)' => sub {
     is(scalar($m->v1_inputs->@*), 2, 'two inputs: subject + matcher');
     is($m->v1_inputs->[0]->value, 'foobar', 'subject is the $s binding');
     is($m->v1_inputs->[1]->const_type, 'regex', 'matcher is the qr constant');
-    is($m->stamp->type, 'Boolean', 'match result is stamped Boolean');
+    is($m->stamp->name, 'Boolean', 'match result is stamped Boolean');
 };
 
 subtest 's/// rebinds the pad so a later read sees the substituted value (R3)' => sub {
@@ -90,7 +90,7 @@ subtest 's/// rebinds the pad so a later read sees the substituted value (R3)' =
     is($subst->replacement, 'baz', 'replacement extracted');
     # s/// on a Str always yields a Str (the rewritten subject); the node must
     # carry that repr so the Chalk backend can lower it (corpus R3 :Str).
-    is($subst->stamp && $subst->stamp->type, 'Str', 'RegexSubst is stamped Str');
+    is($subst->stamp && $subst->stamp->name, 'Str', 'RegexSubst is stamped Str');
 
     # THE RETURN READS THE SLOT AT THE SUBST'S MEMORY VERSION, not the subst
     # node itself. A destructive s/// on a lexical DEMOTES its slot -- the

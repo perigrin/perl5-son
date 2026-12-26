@@ -7,6 +7,9 @@ package SoN;
 
 our $VERSION = '0.01';
 
+# (the library hands out these types: they must be there before it)
+use SoN::MOP::Type;
+
 require XSLoader;
 XSLoader::load('SoN', $VERSION);
 

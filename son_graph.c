@@ -156,7 +156,7 @@ static SV *
 stamp_named(pTHX_ SV *type)
 {
     const int t = son_type_named(aTHX_ type);
-    if (t < 0) croak("Unknown stamp type: %" SVf, SVfARG(type));
+    if (t < 0) croak("Unknown type: %" SVf "\n", SVfARG(type));
     return son_stamp_sv(aTHX_ t);
 }
 

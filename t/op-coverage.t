@@ -69,7 +69,7 @@ sub ops_in_corpus () {
 
 # (a) NOT A PRODUCER NODE OP AT ALL. A design fact, not a TODO.
 #
-#   Regex   a STAMP type, not a node kind. `SoN::IR::Stamp->new(type =>
+#   Regex   a STAMP type, not a node kind. `SoN::MOP::Type->named(
 #           'Regex')` is what the walker names, and the fallback scrape above
 #           cannot tell a stamp name from a node name. Measured: zero
 #           occurrences of an op named Regex across both corpora.

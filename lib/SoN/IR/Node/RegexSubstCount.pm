@@ -21,7 +21,7 @@ use SoN::IR::Node::UnaryOp;
 # so zero matches is not 0, and `defined` cannot distinguish "no matches" from
 # "some matches" -- only truth can. Int is wrong about the zero case, and
 # Boolean is not an option: the lattice has Boolean => Scalar, not
-# Boolean => Str (see the two-factor subtyping note in Stamp.pm), so a Boolean
+# Boolean => Str (see the two-factor subtyping note in SoN::MOP::Type), so a Boolean
 # stamp would assert a relationship perl does not have. Int-or-empty-string is
 # Str.
 #

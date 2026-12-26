@@ -30,7 +30,7 @@ subtest '`scalar @a` is a Count over the array (R1)' => sub {
     my $len = node_of($g, 'Count');
     ok(defined $len, 'has a Count node') or return;
     is($len->inputs->[0]->operation, 'ArrayLiteral', 'Count is over the ArrayRef');
-    is($len->stamp->type, 'Int', 'Count is stamped Int');
+    is($len->stamp->name, 'Int', 'Count is stamped Int');
     # The Return must be wired to the Count, not the ArrayRef.
     my ($ret) = $g->returns->@*;
     is($ret->inputs->[-1]->operation, 'Count',

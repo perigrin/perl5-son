@@ -20,7 +20,7 @@ static int
 type_or_none(pTHX_ SV *sv)
 {
     int t = -1;
-    if (SvOK(sv) && (t = son_type_named(aTHX_ sv)) < 0) croak("Unknown stamp type: %" SVf, SVfARG(sv));
+    if (SvOK(sv) && (t = son_type_named(aTHX_ sv)) < 0) croak("Unknown type: %" SVf "\n", SVfARG(sv));
     return t;
 }
 
@@ -464,7 +464,7 @@ XS(xs_set_type)
     dXSARGS;
     int t;
     if (items != 3) croak_xs_usage(cv, "graph, node, type");
-    if ((t = son_type_named(aTHX_ ST(2))) < 0) croak("Unknown stamp type: %" SVf, SVfARG(ST(2)));
+    if ((t = son_type_named(aTHX_ ST(2))) < 0) croak("Unknown type: %" SVf "\n", SVfARG(ST(2)));
     set_type(aTHX_ kept_of(aTHX_ ST(0)), node_arg(aTHX_ ST(1)), t);
     XSRETURN_EMPTY;
 }

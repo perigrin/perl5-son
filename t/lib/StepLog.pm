@@ -14,7 +14,7 @@ sub value ($v) {
 }
 sub node ($n) {
     return 'none' unless blessed $n;
-    return join ',', $n->id, $n->operation, $n->stamp ? $n->stamp->type : '-', ( map { blessed $_ ? '<' . $_->id : '<-' } $n->inputs->@* ),
+    return join ',', $n->id, $n->operation, $n->stamp ? $n->stamp->name : '-', ( map { blessed $_ ? '<' . $_->id : '<-' } $n->inputs->@* ),
         map { $n->can($_) ? "$_=" . value( $n->$_ ) : () } qw(value const_type targ sigil symbol shared);
 }
 

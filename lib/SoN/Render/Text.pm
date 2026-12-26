@@ -71,7 +71,7 @@ class SoN::Render::Text 0.01 {
 
             my $stamp_str = '';
             if (defined $node->stamp) {
-                $stamp_str = ' [' . $node->stamp->type . ']';
+                $stamp_str = ' [' . $node->stamp->name . ']';
             }
 
             push @lines, sprintf('%%%d = %s%s%s', $did, $op, $detail, $stamp_str);

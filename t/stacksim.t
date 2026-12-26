@@ -6,10 +6,10 @@ use Test2::V0;
 
 use SoN::FromOptree::StackSim;
 use SoN::IR::NodeFactory;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
 my $factory = SoN::IR::NodeFactory->new();
-my $int_stamp = SoN::IR::Stamp->new(type => 'Int');
+my $int_stamp = SoN::MOP::Type->named('Int');
 
 subtest 'Stack push/pop' => sub {
     my $start = $factory->make_cfg('Start');
@@ -129,12 +129,12 @@ subtest 'a merge of two typed arms carries their join' => sub {
 
     $sim_a->define(1, $factory->make('Constant', value => 1, stamp => $int_stamp));
     $sim_b->define(1, $factory->make('Constant', value => 'x',
-        stamp => SoN::IR::Stamp->new(type => 'Str')));
+        stamp => SoN::MOP::Type->named('Str')));
     $sim_a->merge($sim_b, $factory);
 
     my $phi = $sim_a->lookup(1);
     isa_ok($phi, 'SoN::IR::Node::Phi');
-    is($phi->stamp->type, 'Str', 'join(Int, Str) is Str');
+    is($phi->stamp->name, 'Str', 'join(Int, Str) is Str');
 };
 
 # AN UNKNOWN ARM STILL POISONS IT -- that is the honest answer, and the loop
@@ -148,11 +148,11 @@ subtest 'a merge with an Unknown arm stays Unknown' => sub {
     # A value no other subtest uses: the factory hash-conses, and an earlier
     # Constant(2) stamped Int would be handed back in place of this one.
     $sim_b->define(1, $factory->make('Constant', value => 'unknown-arm',
-        stamp => SoN::IR::Stamp->new(type => 'Unknown')));
+        stamp => SoN::MOP::Type->named('Unknown')));
     $sim_a->merge($sim_b, $factory);
 
     my $phi = $sim_a->lookup(1);
-    ok(!$phi->stamp || $phi->stamp->type eq 'Unknown', 'still Unknown');
+    ok(!$phi->stamp || $phi->stamp->name eq 'Unknown', 'still Unknown');
 };
 
 done_testing;

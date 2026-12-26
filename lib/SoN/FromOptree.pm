@@ -11,7 +11,7 @@ use B;
 class SoN::FromOptree 0.01 {
     use SoN::IR::NodeFactory;
     use SoN::IR::Graph;
-    use SoN::IR::Stamp;
+    use SoN::MOP::Type;
     use B::SoN::TypeLibrary;
     use B::SoN::EffectTable;
     use SoN::FromOptree::OpMap;
@@ -26,7 +26,7 @@ class SoN::FromOptree 0.01 {
     use constant PMf_NONDESTRUCT => 0x4000000;   # 67108864
     use constant PMf_EVAL        => 0x2000000;   # 33554432 (s///e)
 
-    # _result_stamp($node_type, \@inputs) -> SoN::IR::Stamp or undef.
+    # _result_stamp($node_type, \@inputs) -> SoN::MOP::Type or undef.
     #
     # ONE DECLARATION. The result type of an operator is a fact about the
     # operator, so it is stated once, in B::SoN::TypeLibrary, and asked for
@@ -48,9 +48,9 @@ class SoN::FromOptree 0.01 {
     sub _result_stamp ($node_type, $inputs, $builtin = undef) {
         my $key = defined $builtin ? [$node_type, $builtin] : $node_type;
         my $type = B::SoN::TypeLibrary::result_for($key,
-            map { $_->stamp ? $_->stamp->type : undef } $inputs->@*)
+            map { $_->stamp ? $_->stamp->name : undef } $inputs->@*)
             // return undef;
-        return SoN::IR::Stamp->new(type => $type);
+        return SoN::MOP::Type->named($type);
     }
 
     # _coerce_to_str($factory, $node) -- return a node whose stamp is Str,
@@ -85,12 +85,12 @@ class SoN::FromOptree 0.01 {
     # loader resolves them, failed as `Coerce[Scalar->Str] is not lowered`.
     sub _coerce_to_str ($factory, $node) {
         my $stamp = $node->stamp;
-        return $node if defined $stamp && $stamp->type eq 'Str';
+        return $node if defined $stamp && $stamp->name eq 'Str';
         return $factory->make('Coerce',
-            from_repr => (defined $stamp ? $stamp->type : 'Unknown'),
+            from_repr => (defined $stamp ? $stamp->name : 'Unknown'),
             to_repr   => 'Str',
             inputs    => [$node],
-            stamp     => SoN::IR::Stamp->new(type => 'Str'));
+            stamp     => SoN::MOP::Type->named('Str'));
     }
 
     # _coerce_int_to_num($factory, $node) -- return a node whose stamp is Num,
@@ -105,12 +105,12 @@ class SoN::FromOptree 0.01 {
     # unconditionally Num, so this is the division coercion contract, not a guess.
     sub _coerce_int_to_num ($factory, $node) {
         my $stamp = $node->stamp;
-        return $node unless defined $stamp && $stamp->type eq 'Int';
+        return $node unless defined $stamp && $stamp->name eq 'Int';
         return $factory->make('Coerce',
             from_repr => 'Int',
             to_repr   => 'Num',
             inputs    => [$node],
-            stamp     => SoN::IR::Stamp->new(type => 'Num'));
+            stamp     => SoN::MOP::Type->named('Num'));
     }
 
     # _array_element_stamp($array) -> the element stamp of an ArrayRef node
@@ -124,9 +124,9 @@ class SoN::FromOptree 0.01 {
         return undef if !@stamps || grep { !_is_narrowed($_) } @stamps;
         # A LIST INPUT FLATTENS, so its stamp is no element's: `my @a = sort
         # ...` stamped pop's value List, and it was bound as `my @eff = pop`.
-        return undef if grep { $_->type =~ /\A(?:List|Array|Hash)\z/ } @stamps;
+        return undef if grep { $_->name =~ /\A(?:List|Array|Hash)\z/ } @stamps;
         my $acc = shift @stamps;
-        $acc = SoN::IR::Stamp::join($acc, $_) for @stamps;
+        $acc = $acc->join($_) for @stamps;
         return $acc;
     }
 
@@ -238,7 +238,7 @@ class SoN::FromOptree 0.01 {
     }
 
     sub _make_count ($factory, $agg, $sim, %extra) {
-        $extra{stamp} //= SoN::IR::Stamp->new(type => 'Int');
+        $extra{stamp} //= SoN::MOP::Type->named('Int');
         return $factory->make('Count',
             inputs => [$agg], ( defined $sim ? ( mem => $sim->memory ) : () ),
             %extra);
@@ -269,14 +269,14 @@ class SoN::FromOptree 0.01 {
     }
 
     sub _list_count ($factory, $sim, @values) {
-        my $int = SoN::IR::Stamp->new(type => 'Int');
+        my $int = SoN::MOP::Type->named('Int');
         my $const = sub ($k) {
             $factory->make('Constant', value => $k, const_type => 'integer', stamp => $int);
         };
         my ($scalars, @counts) = (0);
         for my $v (@values) {
             my $op = $v->operation;
-            my $t  = defined $v->stamp ? $v->stamp->type : 'Unknown';
+            my $t  = defined $v->stamp ? $v->stamp->name : 'Unknown';
             my $builtin = $op eq 'Call' && ($v->dispatch_kind // '') eq 'builtin';
             # A MATCH IN LIST CONTEXT RETURNS ITS GROUPS where it matched (a
             # single 1 with none), nothing where it failed: counted as one
@@ -292,7 +292,7 @@ class SoN::FromOptree 0.01 {
                 || (($builtin || $op eq 'RegexMatch') && $t !~ /\A(?:List|Array|Hash)\z/)) {
                 push @counts, _make_count($factory,
                     $factory->make('ArrayLiteral', inputs => [$v],
-                        stamp => SoN::IR::Stamp->new(type => 'Array')),
+                        stamp => SoN::MOP::Type->named('Array')),
                     $sim, stamp => $int);
             }
             elsif ($t eq 'ArrayRef' || $t eq 'HashRef') { $scalars++ }
@@ -483,7 +483,7 @@ class SoN::FromOptree 0.01 {
                 next;
             }
             # (an array, not a reference to one: `$c ? [1] : [2]` is a scalar)
-            return false unless $n->stamp && $n->stamp->type =~ /\A(?:Array|List)\z/
+            return false unless $n->stamp && $n->stamp->name =~ /\A(?:Array|List)\z/
                 || $n->isa('SoN::IR::Node::LexicalAccess') && ($n->sigil // '') eq '@';
             $array = 1;
         }
@@ -497,7 +497,7 @@ class SoN::FromOptree 0.01 {
         return true if $op eq 'ArgsSource';
         my $stamp = $node->stamp;
         return false unless defined $stamp;
-        my $t = $stamp->type;
+        my $t = $stamp->name;
         # Array/Hash COUNT TOO, and leaving them out repeated the ArgsSource
         # miscompile above one lattice member over. `Array` is what a value
         # BOUND to an aggregate carries -- an accumulated map/grep result, or
@@ -1055,7 +1055,7 @@ class SoN::FromOptree 0.01 {
     # _ref_to_a_new_scalar($sim, $factory, $value) -> a reference to a new
     # scalar holding $value (Ref[anon]), made where it runs.
     sub _ref_to_a_new_scalar ($sim, $factory, $value) {
-        my $ref = $factory->make_unique('Ref', anon => 1, inputs => [$value], stamp => SoN::IR::Stamp->new(type => 'ScalarRef'));
+        my $ref = $factory->make_unique('Ref', anon => 1, inputs => [$value], stamp => SoN::MOP::Type->named('ScalarRef'));
         _place($sim, $ref) if defined $sim->control;
         return $ref;
     }
@@ -1332,7 +1332,7 @@ class SoN::FromOptree 0.01 {
     sub _ref_kind_type ($n) {
         $n = $n->inputs->[0] while blessed($n) && $n->operation eq 'Call' && ( eval { $n->name } // '' ) eq 'bless'
             && blessed( $n->inputs->[0] );
-        return blessed($n) && $n->stamp ? $n->stamp->type : 'Unknown';
+        return blessed($n) && $n->stamp ? $n->stamp->name : 'Unknown';
     }
     sub _through_ref_container ($c) {
         return 0 unless blessed($c) && $c->can('operation');
@@ -3917,7 +3917,7 @@ class SoN::FromOptree 0.01 {
         # -- the caller's RegexSubst runs it. See translate_subst_body.
         $sim->set_last_match($factory->make('RegexMatch',
             pattern => $opts{subst_match}[0], flags => $opts{subst_match}[1],
-            stamp   => SoN::IR::Stamp->new(type => 'Boolean')))
+            stamp   => SoN::MOP::Type->named('Boolean')))
             if $opts{subst_match};
 
         my %visited;
@@ -4045,7 +4045,7 @@ class SoN::FromOptree 0.01 {
                 next unless ref($o) && $$o;
                 $sim->define($o->targ, $factory->make('Constant',
                     value => undef, const_type => 'undef',
-                    stamp => SoN::IR::Stamp->new(type => 'Undef')))
+                    stamp => SoN::MOP::Type->named('Undef')))
                     if $o->name eq 'flip' && $o->targ;
                 next unless $o->flags & 4;    # OPf_KIDS
                 for (my $k = $o->first; ref($k) && $$k; $k = $k->sibling) {
@@ -4074,7 +4074,7 @@ class SoN::FromOptree 0.01 {
                     inputs => [],
                     index  => $i,
                     name   => $cap->{spelled} // $cap->{name},
-                    stamp  => SoN::IR::Stamp->new(type => 'Ref'));
+                    stamp  => SoN::MOP::Type->named('Ref'));
                 # The slot holds the CELL, and reads of it go through memory --
                 # the same demotion an address-taken slot gets, for the same
                 # reason: a closure's write must be visible to a later read.
@@ -4155,7 +4155,7 @@ class SoN::FromOptree 0.01 {
                     if grep { /\A\Q$$cv\E:(\d+)\z/ && _padname( $cv, $1 ) =~ /\A\@/ } keys %STATE_SLOT;
                 my $was = _pad_scalar_now( $cv, $op->targ, $sim, $factory, $ctx ) // die "$ONCE_GAP\n";
                 _store_into_slot( $cv, $op->targ, $sim, $factory, $ctx,
-                    $factory->make('Constant', value => 1, const_type => 'integer', stamp => SoN::IR::Stamp->new(type => 'Int')) );
+                    $factory->make('Constant', value => 1, const_type => 'integer', stamp => SoN::MOP::Type->named('Int')) );
                 $sim->push_node($was);
                 $name = 'or';
             }
@@ -4237,7 +4237,7 @@ class SoN::FromOptree 0.01 {
                 my $label_const = sub ($l) {
                     $factory->make('Constant', value => $l,
                         const_type => 'string',
-                        stamp => SoN::IR::Stamp->new(type => 'Str'));
+                        stamp => SoN::MOP::Type->named('Str'));
                 };
                 if (my $ll = $label_loop) {
                     my $now = $sim->scope_bindings;
@@ -4255,7 +4255,7 @@ class SoN::FromOptree 0.01 {
                     }
                     my $ne = $factory->make('StrNe',
                         inputs => [$t, $label_const->($ll->{label})],
-                        stamp  => SoN::IR::Stamp->new(type => 'Boolean'));
+                        stamp  => SoN::MOP::Type->named('Boolean'));
                     my $if = $factory->make_cfg('If',
                         inputs => [$sim->control, $ne]);
                     # (Proj 1, $t naming the label behind: the way round)
@@ -4268,7 +4268,7 @@ class SoN::FromOptree 0.01 {
                 for my $l (_labels_ahead($op->next)) {
                     my $eq = $factory->make('StrEq',
                         inputs => [$t, $label_const->($l)],
-                        stamp  => SoN::IR::Stamp->new(type => 'Boolean'));
+                        stamp  => SoN::MOP::Type->named('Boolean'));
                     my $if = $factory->make_cfg('If',
                         inputs => [$sim->control, $eq]);
                     my $edge = SoN::FromOptree::StackSim->new(
@@ -4283,7 +4283,7 @@ class SoN::FromOptree 0.01 {
                 }
                 my $msg = $factory->make('Concat',
                     inputs => [$label_const->("Can't find label "), $t],
-                    stamp  => SoN::IR::Stamp->new(type => 'Str'));
+                    stamp  => SoN::MOP::Type->named('Str'));
                 my $unwind = $factory->make_cfg('Unwind', inputs => [[$msg]]);
                 $unwind->set_eval_id($EVAL_ID) if defined $EVAL_ID;
                 _set_message_site($unwind, $op);
@@ -4424,7 +4424,7 @@ class SoN::FromOptree 0.01 {
                     $rhs = $factory->make('Constant',
                         value      => undef,
                         const_type => 'undef',
-                        stamp      => SoN::IR::Stamp->new(type => 'Undef'));
+                        stamp      => SoN::MOP::Type->named('Undef'));
                 }
                 # An arm that pinned a read: the value is a Phi at the join (see the
                 # and/or handler).
@@ -4616,8 +4616,8 @@ class SoN::FromOptree 0.01 {
                     if ( $x->stamp && $t != $x->stamp ) {
                         # unique: never hash-consed with another body's, so
                         # dropping an unread one below drops only this one
-                        my $narrow = $factory->make_unique('Coerce', from_repr => $x->stamp->type,
-                            to_repr => $t->type, inputs => [$x], stamp => $t);
+                        my $narrow = $factory->make_unique('Coerce', from_repr => $x->stamp->name,
+                            to_repr => $t->name, inputs => [$x], stamp => $t);
                         my $b = $rhs_sim->scope_bindings;
                         for my $targ (grep { ref $b->{$_} && $b->{$_} == $x } keys %$b) {
                             $rhs_sim->define($targ, $narrow);
@@ -4863,7 +4863,7 @@ class SoN::FromOptree 0.01 {
                     : $factory->make('Constant',
                         value      => undef,
                         const_type => 'undef',
-                        stamp      => SoN::IR::Stamp->new(type => 'Undef'));
+                        stamp      => SoN::MOP::Type->named('Undef'));
                 # An effect arm in VALUE context built real control flow above,
                 # so the two paths must rejoin before the operator's value is
                 # used -- otherwise the Or would be read on the continue path
@@ -4887,13 +4887,13 @@ class SoN::FromOptree 0.01 {
                     # pvm 089 / c089, after e877b01c).
                     my ($r_way, $l_way) = ($rhs, $lhs);
                     # (a call wanting a list is one, though not yet stamped)
-                    my $rst = $rhs->stamp ? $rhs->stamp->type // '' : '';
+                    my $rst = $rhs->stamp ? $rhs->stamp->name // '' : '';
                     if (($op->flags & 3) == 3
                             && ( $rst =~ /\A(?:List|Array)\z/
                                  || $rhs->isa('SoN::IR::Node::Call') && ( $rhs->want // '' ) eq 'list'
                                     && $rst =~ /\A(?:Unknown|)\z/ )) {
                         ($r_way, $l_way) = map { $factory->make_unique('ArrayLiteral', inputs => [$_],
-                            stamp => SoN::IR::Stamp->new(type => 'Array')) } $rhs, $lhs;
+                            stamp => SoN::MOP::Type->named('Array')) } $rhs, $lhs;
                     }
                     if ($value_phi) { $rhs_sim->push_node($r_way); $sim->push_node($l_way) }
                     # a match in the arm: its captures merged out of the arm's
@@ -4928,8 +4928,7 @@ class SoN::FromOptree 0.01 {
                     : $lhs->operation eq 'Not' ? $lhs->v1_inputs->[0] : undef;
                 if ( $guard && !$value_phi && $rhs->stamp
                     && _guarded_stamp($guard, $rhs) != $rhs->stamp ) {
-                    $node->set_stamp( SoN::IR::Stamp::join(
-                        SoN::IR::Stamp->new(type => 'Boolean'), _guarded_stamp($guard, $rhs) ) );
+                    $node->set_stamp( SoN::MOP::Type->named('Boolean')->join(_guarded_stamp($guard, $rhs)) );
                 }
                 $sim->push_node($node);
                 _hold_item( $cv, $op, $sim, $factory );
@@ -5383,7 +5382,7 @@ class SoN::FromOptree 0.01 {
         if ($opts{list} && !$main_terminated) {
             my $items = $sim->pop_to_mark;
             $sim->push_node($factory->make('ArrayLiteral', inputs => [@$items],
-                stamp => SoN::IR::Stamp->new(type => 'List')));
+                stamp => SoN::MOP::Type->named('List')));
         }
         if (!$main_terminated && $sim->stack_depth > 0) {
             push @exits, _exit_record($sim, $factory, 'fallthrough', undef,
@@ -5871,13 +5870,13 @@ class SoN::FromOptree 0.01 {
         my $face = sub ($v, $want) {
             return $v unless blessed($v) && $v->operation eq 'Call' && ( $v->dispatch_kind // '' ) eq 'builtin'
                 && !defined $v->want && B::SoN::TypeLibrary::list_in_list( $v->name )
-                && ( !$v->stamp || $v->stamp->type eq 'Unknown' );   # (one in a stated context is stamped)
+                && ( !$v->stamp || $v->stamp->name eq 'Unknown' );   # (one in a stated context is stamped)
             die "GAP: a list builtin (" . $v->name . ") among a returned list's items, in its caller's context, is not yet lowered\n"
                 unless $FACE{ $v->name } && !defined $v->sort_cmp_body;   # (a comparator's own body runs for the list only)
             return _undef_constant($factory) if $v->name eq 'sort' && $want eq 'scalar';   # (what perl's pp_sort pushes there)
             return $factory->make('Call', inputs => [ $v->inputs->@* ], dispatch_kind => 'builtin', name => $v->name,
                 ( $v->name eq 'sort' ? ( sort_cmp => $v->sort_cmp, sort_order => $v->sort_order ) : () ),
-                want => $want, stamp => SoN::IR::Stamp->new( type => $want eq 'list' ? 'List' : $FACE{ $v->name } ),
+                want => $want, stamp => SoN::MOP::Type->named( $want eq 'list' ? 'List' : $FACE{ $v->name } ),
                 ( $v->mem_operand ? ( mem => $v->mem_in ) : () ));
         };
         my $last_scalar = $values->@* > 1 ? $face->( $values->[-1], 'scalar' ) : $values->[-1];
@@ -5887,7 +5886,7 @@ class SoN::FromOptree 0.01 {
             my $st = $v->stamp;
             # NOT ONE STORED INTO since: its inputs are the aggregate as first
             # built (`my %h=(a=>1); $h{b}=2; return %h` returned a => 1).
-            if ( defined $st && ( $st->type eq 'Array' || $st->type eq 'Hash' )
+            if ( defined $st && ( $st->name eq 'Array' || $st->name eq 'Hash' )
                  && $v->operation =~ /\A(?:Array|Hash)Literal\z/
                  && !$MUTATED_LITERALS{ Scalar::Util::refaddr($v) } ) {
                 push @flat, $v->v1_inputs->@*;
@@ -5899,7 +5898,7 @@ class SoN::FromOptree 0.01 {
 
         my $list = $factory->make('ArrayLiteral',
             inputs => [ @flat ],
-            stamp  => SoN::IR::Stamp->new(type => 'List'));
+            stamp  => SoN::MOP::Type->named('List'));
 
         # The scalar reading. _last_return_operand_is_aggregate reads the
         # OPTREE, where the operand boundary still exists -- the flattened
@@ -5918,7 +5917,7 @@ class SoN::FromOptree 0.01 {
             inputs   => [$scalar_src],
             from_repr => 'List',
             to_repr   => 'Scalar',
-            stamp    => SoN::IR::Stamp->new(type => 'Scalar'));
+            stamp    => SoN::MOP::Type->named('Scalar'));
 
         # BOTH, so the caller can put the scalar reading somewhere a consumer
         # can find it. Emitted free-floating it survived serialization only
@@ -5939,7 +5938,7 @@ class SoN::FromOptree 0.01 {
         my $name = $op->name;
         return ( integer => 1 ) if $name =~ /\A(?:n?bit_(?:and|or|xor)|n?complement|left_shift|right_shift)\z/ && ( $op->private & B::OPpUSEINT() );
         return () unless $name =~ /\Ai_/ && $node_type ne 'Call';
-        return ( integer => 1, $node_type =~ /\A(?:Add|Subtract|Multiply|Divide|Modulo)\z/ ? ( stamp => SoN::IR::Stamp->new( type => 'Int' ) ) : () );
+        return ( integer => 1, $node_type =~ /\A(?:Add|Subtract|Multiply|Divide|Modulo)\z/ ? ( stamp => SoN::MOP::Type->named('Int') ) : () );
     }
 
     # _bitwise_flavor($op_name) -> (flavor => 'numeric'|'string') or ()
@@ -6253,23 +6252,23 @@ class SoN::FromOptree 0.01 {
             sqrt      => 'Num',
         };
         if (my $t = $FIXED_RESULT->{$name}) {
-            return SoN::IR::Stamp->new(type => $t);
+            return SoN::MOP::Type->named($t);
         }
 
         return undef unless $LIST_IN_LIST_CONTEXT->{$name};
         my $want = $op->flags & 3;
-        return SoN::IR::Stamp->new( type => 'List' ) if $want == 3;
+        return SoN::MOP::Type->named('List') if $want == 3;
         # WANT 0 IS THE CALLER'S CONTEXT -- a builtin a sub returns, by
         # `return` or by falling off its end -- and claims neither reading.
         # Taken as scalar, `return values %c` was stamped a count and
         # rendered `scalar(values(%c))`: one element where perl gives every
         # value (chalk's Chalk::MOP::classes).
         return undef if $want == 0;
-        return SoN::IR::Stamp->new( type => 'Int' )
+        return SoN::MOP::Type->named('Int')
             if $SCALAR_IS_A_COUNT->{$name};
-        return SoN::IR::Stamp->new( type => 'Str' )
+        return SoN::MOP::Type->named('Str')
             if $SCALAR_IS_A_STR->{$name};
-        return SoN::IR::Stamp->new( type => 'Scalar' )
+        return SoN::MOP::Type->named('Scalar')
             if $SCALAR_IS_A_SCALAR->{$name};
         return undef;
     }
@@ -6296,10 +6295,10 @@ class SoN::FromOptree 0.01 {
     sub _reverse_return ($factory, $value) {
         return ($value) unless blessed($value) && $value->operation eq 'Call'
             && ( $value->name // '' ) eq 'reverse' && ( $value->dispatch_kind // '' ) eq 'builtin'
-            && ( !$value->stamp || $value->stamp->type eq 'Unknown' );
+            && ( !$value->stamp || $value->stamp->name eq 'Unknown' );
         my @in = $value->inputs->@*;
         return map { $factory->make('Call', inputs => [@in], dispatch_kind => 'builtin', name => 'reverse',
-            stamp => SoN::IR::Stamp->new(type => $_)) } qw(List Str);
+            stamp => SoN::MOP::Type->named($_)) } qw(List Str);
     }
     # _list_builtin_return($factory, $value) -> ($list, $scalar): A LONE
     # localtime or gmtime a sub returns reads its caller's context
@@ -6310,7 +6309,7 @@ class SoN::FromOptree 0.01 {
     sub _list_builtin_return ($factory, $value) {
         return ($value) unless blessed($value) && $value->operation eq 'Call' && ( $value->dispatch_kind // '' ) eq 'builtin'
             && ( $value->name // '' ) =~ /\A(?:caller|localtime|gmtime)\z/ && !defined $value->want
-            && ( !$value->stamp || $value->stamp->type eq 'Unknown' );   # (one in scalar context is stamped)
+            && ( !$value->stamp || $value->stamp->name eq 'Unknown' );   # (one in scalar context is stamped)
         # (one node, made in the caller's context: _caller_context_mark)
         return ($value);
     }
@@ -6323,13 +6322,13 @@ class SoN::FromOptree 0.01 {
         return $args if $args->@* || !defined $sim->memory;
         my ( $file, $line ) = ( $SoN::IR::NodeFactory::SITE // [] )->@[ 0, 1 ];
         my $err = $factory->make('EntryDef', package => 'main', sigil => '$', symbol => '@', mem => $sim->memory);
-        my $str = sub ($v) { $factory->make('Constant', value => $v, const_type => 'string', stamp => SoN::IR::Stamp->new(type => 'Str')) };
-        my $has = $factory->make('NumGt', inputs => [ $factory->make('Length', inputs => [$err], stamp => SoN::IR::Stamp->new(type => 'Maybe[Int]')),
-            $factory->make('Constant', value => 0, const_type => 'integer', stamp => SoN::IR::Stamp->new(type => 'Int')) ],
-            stamp => SoN::IR::Stamp->new(type => 'Boolean'));
+        my $str = sub ($v) { $factory->make('Constant', value => $v, const_type => 'string', stamp => SoN::MOP::Type->named('Str')) };
+        my $has = $factory->make('NumGt', inputs => [ $factory->make('Length', inputs => [$err], stamp => SoN::MOP::Type->named('Maybe[Int]')),
+            $factory->make('Constant', value => 0, const_type => 'integer', stamp => SoN::MOP::Type->named('Int')) ],
+            stamp => SoN::MOP::Type->named('Boolean'));
         my $prop = $factory->make('Concat', inputs => [ $err, $str->( "\t...propagated at " . ( $file // '-' ) . ' line ' . ( $line // 0 ) . ".\n" ) ],
-            stamp => SoN::IR::Stamp->new(type => 'Str'));
-        return [ $factory->make('TernaryExpr', inputs => [ $has, $prop, $str->('Died') ], stamp => SoN::IR::Stamp->new(type => 'Str')) ];
+            stamp => SoN::MOP::Type->named('Str'));
+        return [ $factory->make('TernaryExpr', inputs => [ $has, $prop, $str->('Died') ], stamp => SoN::MOP::Type->named('Str')) ];
     }
     sub _merged_aggregate_return ($factory, $value) {
         return ($value) unless defined $value && blessed($value)
@@ -6337,7 +6336,7 @@ class SoN::FromOptree 0.01 {
         my $is_agg = sub ($v) {
             return false unless defined $v && blessed($v);
             my $st = $v->stamp;
-            return true if $st && ($st->type eq 'Array' || $st->type eq 'Hash');
+            return true if $st && ($st->name eq 'Array' || $st->name eq 'Hash');
             return ($v->can('sigil') && ($v->sigil // '') =~ /\A[\@%]\z/)
                 ? true : false;
         };
@@ -6351,7 +6350,7 @@ class SoN::FromOptree 0.01 {
         my $list = $phi->(map {
             $is_agg->($_)
                 ? $factory->make('ArrayLiteral', inputs => [$_],
-                      stamp => SoN::IR::Stamp->new(type => 'List'))
+                      stamp => SoN::MOP::Type->named('List'))
                 : $_ } @in);
         my $scalar = $phi->(map {
             $is_agg->($_) ? _make_count($factory, $_, undef) : $_ } @in);
@@ -6386,7 +6385,7 @@ class SoN::FromOptree 0.01 {
         my @t = ( $value->v1_inputs->@* )[ 0 .. $value->targets - 1 ];
         my $list = $factory->make('ArrayLiteral',
             inputs => [ map { _entry_live_value($factory, $sim, $_) } @t ],
-            stamp  => SoN::IR::Stamp->new(type => 'List'));
+            stamp  => SoN::MOP::Type->named('List'));
         $_->remove_consumer($value) for grep { blessed($_) } $value->inputs->@*;
         return ($list, $mark->[1]);
     }
@@ -6450,11 +6449,11 @@ class SoN::FromOptree 0.01 {
             my $at = $i + 1;   # (the condition is input 0)
             next unless $arms[$i]->name ne 'stub' && _empty_block( $arms[$i] ) && blessed( $in[$at] )
                 && $in[$at]->operation eq 'Constant' && ( $in[$at]->const_type // '' ) eq 'undef';
-            $in[$at] = $factory->make('ArrayLiteral', inputs => [], stamp => SoN::IR::Stamp->new(type => 'List'));
+            $in[$at] = $factory->make('ArrayLiteral', inputs => [], stamp => SoN::MOP::Type->named('List'));
             $changed = 1;
         }
         return $value unless $changed;
-        return $factory->make( $kind{ $t->name }, inputs => [@in], stamp => SoN::IR::Stamp->new(type => 'Unknown') );
+        return $factory->make( $kind{ $t->name }, inputs => [@in], stamp => SoN::MOP::Type->named('Unknown') );
     }
     # _sub_value_used($cv) -> false only where every call the program makes
     # of $cv, by its name, is in void context: a value no caller reads may be
@@ -6599,8 +6598,8 @@ class SoN::FromOptree 0.01 {
             my $lone_aggregate =
                    $args->@* == 1
                 && $args->[0]->stamp
-                && ( $args->[0]->stamp->type eq 'Array'
-                  || $args->[0]->stamp->type eq 'Hash' );
+                && ( $args->[0]->stamp->name eq 'Array'
+                  || $args->[0]->stamp->name eq 'Hash' );
 
             if ($args->@* > 1 || $lone_aggregate) {
                 ($value, $scalar_value) =
@@ -6611,10 +6610,10 @@ class SoN::FromOptree 0.01 {
             # one element where perl gives none.
             elsif (!$args->@*) {
                 $value = $factory->make('ArrayLiteral', inputs => [],
-                    stamp => SoN::IR::Stamp->new(type => 'List'));
+                    stamp => SoN::MOP::Type->named('List'));
                 $scalar_value = $factory->make('Constant', value => undef,
                     const_type => 'undef',
-                    stamp => SoN::IR::Stamp->new(type => 'Undef'));
+                    stamp => SoN::MOP::Type->named('Undef'));
             }
             else {
                 $value = $args->@* ? $args->[-1] : undef;
@@ -6683,7 +6682,7 @@ class SoN::FromOptree 0.01 {
         $value //= $factory->make('Constant',
             value      => undef,
             const_type => 'undef',
-            stamp      => SoN::IR::Stamp->new(type => 'Undef'));
+            stamp      => SoN::MOP::Type->named('Undef'));
         # AN EMPTY BLOCK AS AN ARM OF THE LAST STATEMENT (`if ($x) { }`) gives
         # the empty list in the caller's context, not undef: that arm is `()`,
         # made in the caller's context where the sub's value is (audit 8, R15).
@@ -6714,7 +6713,7 @@ class SoN::FromOptree 0.01 {
         return if $k eq 'builtin' && !B::SoN::TypeLibrary::list_in_list( $value->name );
         # (a builtin made in a stated context is stamped: `my $p = caller(); $p`
         # is caller's scalar, whatever the sub's caller wants -- trs365)
-        return if $k eq 'builtin' && $value->stamp && $value->stamp->type ne 'Unknown';
+        return if $k eq 'builtin' && $value->stamp && $value->stamp->name ne 'Unknown';
         $value->set_want('caller');
     }
 
@@ -6763,7 +6762,7 @@ class SoN::FromOptree 0.01 {
                 ? { control => $_->{control}, kind => $_->{kind}, memory => $_->{memory},
                     value => $factory->make('Constant', value => undef,
                         const_type => 'undef',
-                        stamp => SoN::IR::Stamp->new(type => 'Undef')) }
+                        stamp => SoN::MOP::Type->named('Undef')) }
                 # AN EXIT THAT YIELDS NOTHING, merged with others, is the
                 # empty list (undef to a scalar caller), as a bare `return`
                 # is: the lone Return's `valueless` mark has no place in a
@@ -6775,10 +6774,10 @@ class SoN::FromOptree 0.01 {
                 # empty list itself. `valueless` stays on the Return.
                 : $_->{valueless} && ( @$exits > 1 || $_->{empty} )
                 ? { %$_, value => $factory->make('ArrayLiteral', inputs => [],
-                        stamp => SoN::IR::Stamp->new(type => 'List')),
+                        stamp => SoN::MOP::Type->named('List')),
                     scalar_value => $factory->make('Constant', value => undef,
                         const_type => 'undef',
-                        stamp => SoN::IR::Stamp->new(type => 'Undef')) }
+                        stamp => SoN::MOP::Type->named('Undef')) }
                 : $_
         } @$exits ];
         # (`()` BESIDE SUCH A CALL needs no scalar face: made in the caller's
@@ -7206,9 +7205,9 @@ class SoN::FromOptree 0.01 {
         # `1 + u` folds against it.
         if (defined $sv && ref($sv) eq 'B::SPECIAL') {
             my $idx = $$sv;
-            return (undef, SoN::IR::Stamp->new(type => 'Undef'), 'undef') if $idx == 1;
-            return (1,  SoN::IR::Stamp->new(type => 'Boolean'), 'boolean') if $idx == 2;
-            return ('', SoN::IR::Stamp->new(type => 'Boolean'), 'boolean') if $idx == 3;
+            return (undef, SoN::MOP::Type->named('Undef'), 'undef') if $idx == 1;
+            return (1,  SoN::MOP::Type->named('Boolean'), 'boolean') if $idx == 2;
+            return ('', SoN::MOP::Type->named('Boolean'), 'boolean') if $idx == 3;
 
             # ANY OTHER SHARED SV IS UNANSWERED, and guessing is how a wrong
             # constant reaches the wire silently. pWARN_ALL/pWARN_NONE (4/5)
@@ -7217,7 +7216,7 @@ class SoN::FromOptree 0.01 {
               . " $idx is not yet lowered\n";
         }
 
-        return (undef, SoN::IR::Stamp->new(type => 'Undef'), 'undef')
+        return (undef, SoN::MOP::Type->named('Undef'), 'undef')
             unless defined $sv && $$sv;
 
         # Dispatch on FLAGS, not on class. B's SV classes nest -- PVMG isa PV,
@@ -7265,11 +7264,11 @@ class SoN::FromOptree 0.01 {
         # whether the referent is an Int or a Str.
         if ($flags & B::SVf_ROK()) {
             my ($referent) = _extract_const($sv->RV);
-            return ($referent, SoN::IR::Stamp->new(type => 'ScalarRef'), 'ref');
+            return ($referent, SoN::MOP::Type->named('ScalarRef'), 'ref');
         }
 
         if ($flags & B::SVf_IOK()) {
-            return ($sv->int_value, SoN::IR::Stamp->new(type => 'Int'), 'integer');
+            return ($sv->int_value, SoN::MOP::Type->named('Int'), 'integer');
         }
         if ($flags & B::SVf_NOK()) {
             my $nv = $sv->NV;
@@ -7299,7 +7298,7 @@ class SoN::FromOptree 0.01 {
             # all read finite; NaN, Inf and -Inf do not.
             my $is_nan = ($nv != $nv);
             my $is_inf = (!$is_nan && $nv != 0 && $nv == $nv / 2);
-            return ("$nv", SoN::IR::Stamp->new(type => 'Str'), 'string')
+            return ("$nv", SoN::MOP::Type->named('Str'), 'string')
                 if $is_nan || $is_inf;
 
             # WRITTEN SO IT READS BACK AS THIS DOUBLE. perl prints 15
@@ -7309,18 +7308,18 @@ class SoN::FromOptree 0.01 {
             # where 15 do not, so 0.5 stays 0.5.
             my $text = "$nv";
             $text = sprintf('%.17g', $nv) if $text + 0 != $nv;
-            return ($text, SoN::IR::Stamp->new(type => 'Num'), 'number');
+            return ($text, SoN::MOP::Type->named('Num'), 'number');
         }
         if ($flags & B::SVf_POK()) {
-            return ($sv->PV, SoN::IR::Stamp->new(type => 'Str'), 'string');
+            return ($sv->PV, SoN::MOP::Type->named('Str'), 'string');
         }
 
         # No value flag set. Fall back on what the SV can actually offer rather
         # than guessing, so an unflagged-but-populated SV still decodes.
-        return ($sv->PV, SoN::IR::Stamp->new(type => 'Str'), 'string')
+        return ($sv->PV, SoN::MOP::Type->named('Str'), 'string')
             if $sv->can('PV') && $sv->isa('B::PV');
 
-        return (undef, SoN::IR::Stamp->new(type => 'Unknown'), 'string');
+        return (undef, SoN::MOP::Type->named('Unknown'), 'string');
     }
 
     # Record the method name for the following entersub. The invocant stays on
@@ -7658,7 +7657,7 @@ class SoN::FromOptree 0.01 {
                     } _subtree_ops($root);
             }
             return $factory->make('Lvalue', kind => 'arylen', site => $$p, place => 1, inputs => [ $c->inputs->[0] ],
-                stamp => SoN::IR::Stamp->new(type => 'Int'));
+                stamp => SoN::MOP::Type->named('Int'));
         }
         my $assigned = $p->name eq 'sassign' && _strip_null( $p->last )->name eq 'substr';
         return undef unless $p->name eq 'substr' || $assigned;
@@ -7684,12 +7683,12 @@ class SoN::FromOptree 0.01 {
             die "GAP: an assignment to substr as a foreach, map or grep item, with an offset or length the walk cannot read"
               . " (not a constant, or a negative offset), is not yet lowered -- perl's alias names the replacement\n"
                 unless $int->($off) && $off->value >= 0 && ( !defined $len || $int->($len) );
-            $len = $factory->make('Length', inputs => [$repl], stamp => SoN::IR::Stamp->new(type => 'Int'))
+            $len = $factory->make('Length', inputs => [$repl], stamp => SoN::MOP::Type->named('Int'))
                 if defined $len && $len->value >= 0;
         }
-        $len //= $factory->make('Constant', value => undef, const_type => 'undef', stamp => SoN::IR::Stamp->new(type => 'Undef'));
+        $len //= $factory->make('Constant', value => undef, const_type => 'undef', stamp => SoN::MOP::Type->named('Undef'));
         return $factory->make('Lvalue', kind => 'substr', site => $$p, place => 1, inputs => [ $var, $off, $len ],
-            stamp => SoN::IR::Stamp->new(type => 'Str'));
+            stamp => SoN::MOP::Type->named('Str'));
     }
     # _place_vivifying_list($sim, $list): AN ALIAS LIST THAT MAKES AN ELEMENT
     # EXIST stores: it is a memory version made where it stands, so a read of
@@ -7711,7 +7710,7 @@ class SoN::FromOptree 0.01 {
     # _alias_list_here($factory, $list, $sim) -> the scalars $list hands on
     # (an AliasList), taken at this memory: before the loop that walks them.
     sub _alias_list_here ( $factory, $list, $sim ) {
-        return $factory->make('AliasList', inputs => [$list], mem => $sim->memory, stamp => SoN::IR::Stamp->new(type => 'List'));
+        return $factory->make('AliasList', inputs => [$list], mem => $sim->memory, stamp => SoN::MOP::Type->named('List'));
     }
     # _alias_list_item_ops($op) -> the ops of a foreach's (enteriter), map's or
     # grep's (mapstart, grepstart) list items, in order.
@@ -8187,10 +8186,10 @@ class SoN::FromOptree 0.01 {
                 # is each item's place)
                 my ( $tp, $fp ) = map {
                     my $a = $_;
-                    $a isa SoN::IR::Node::ArrayLiteral && !defined $a->symbol && $a->stamp && $a->stamp->type eq 'List'
+                    $a isa SoN::IR::Node::ArrayLiteral && !defined $a->symbol && $a->stamp && $a->stamp->name eq 'List'
                         ? do { my $in = _alias_list_items( [ grep { blessed($_) } $a->inputs->@* ], $factory );
                                grep( { refaddr( $in->[$_] ) != refaddr( ( grep { blessed($_) } $a->inputs->@* )[$_] ) } 0 .. $#$in )
-                                   ? $factory->make('ArrayLiteral', inputs => $in, stamp => SoN::IR::Stamp->new(type => 'List')) : $a }
+                                   ? $factory->make('ArrayLiteral', inputs => $in, stamp => SoN::MOP::Type->named('List')) : $a }
                         : _alias_list_items( [$a], $factory )->[0]
                 } $t, $f;
                 # (an arm a place-select made a place already, or a named
@@ -8425,7 +8424,7 @@ class SoN::FromOptree 0.01 {
                     name          => '',
                     want          => _want_of($op),
                     param_names   => [],
-                    stamp => SoN::IR::Stamp->new(type => 'Unknown'));
+                    stamp => SoN::MOP::Type->named('Unknown'));
                 _pin($sim, $node);
                 _call_memory_barrier($sim, $node, $ctx);
                 $sim->push_node($node) unless ($op->flags & 3) == 1;   # OPf_WANT_VOID
@@ -8458,7 +8457,7 @@ class SoN::FromOptree 0.01 {
                 # carries a repr into the backend (which lowers a self LexicalAccess to
                 # the method's %self pointer). Without a repr the receiver LexicalAccess
                 # GAPs before the Call is even reached.
-                $invocant->set_stamp(SoN::IR::Stamp->new(type => 'Object'))
+                $invocant->set_stamp(SoN::MOP::Type->named('Object'))
                     if $invocant->can('set_stamp');
             }
             if ($invocant
@@ -8559,7 +8558,7 @@ class SoN::FromOptree 0.01 {
                 want          => _want_of($op),
                 (defined $class_name ? (class_name => $class_name) : ()),
                 (defined $param_names ? (param_names => $param_names) : ()),
-                ($ctor ? (stamp => SoN::IR::Stamp->new(type => 'Object')) : ()),
+                ($ctor ? (stamp => SoN::MOP::Type->named('Object')) : ()),
             );
             _pin($sim, $node);
             _call_memory_barrier($sim, $node, $ctx);
@@ -8759,7 +8758,7 @@ class SoN::FromOptree 0.01 {
             inputs   => \@cells,
             name     => $ev->{name},
             captures => [ map { $_->{spelled} // $_->{name} } @caps ],
-            stamp    => SoN::IR::Stamp->new(type => 'CodeRef'));
+            stamp    => SoN::MOP::Type->named('CodeRef'));
         local $IN_EVAL_BODY = 1;
         local $EVAL_ID = ++$EVAL_COUNT;
         my $frame = { eval_id => $EVAL_ID, factory => $factory, base => scalar @SAVES_STACK, edges => [] };
@@ -8769,7 +8768,7 @@ class SoN::FromOptree 0.01 {
             $factory->make('EntryDef', package => 'main', sigil => '$', symbol => '@',
                 mem => $sim->memory),
             $factory->make('Constant', value => '', const_type => 'string',
-                stamp => SoN::IR::Stamp->new(type => 'Str')))
+                stamp => SoN::MOP::Type->named('Str')))
             if defined $sim->memory;
         my $void = ( $op->flags & 3 ) == 1;
         my $call = $factory->make('Call',
@@ -8790,7 +8789,7 @@ class SoN::FromOptree 0.01 {
         _eval_join_memory($factory, $sim, $region, $sim->memory, ( $catch ? $catch->memory : () ));
         unless ($void) {
             my $undef = $factory->make('Constant', value => undef, const_type => 'undef',
-                stamp => SoN::IR::Stamp->new(type => 'Undef'));
+                stamp => SoN::MOP::Type->named('Undef'));
             $sim->push_node( $catch ? $factory->make_unique('Phi', inputs => [ $call, $undef ], region => $region) : $call );
         }
         return ($op->next, 'handled');
@@ -8906,7 +8905,7 @@ class SoN::FromOptree 0.01 {
             cell_name        => $caps[0]{spelled} // $caps[0]{name},
             captured_written => ( grep { $_->{written} } @caps ) ? 1 : 0,
             fresh_each_pass  => 1,
-            stamp            => SoN::IR::Stamp->new(type => 'Ref'));
+            stamp            => SoN::MOP::Type->named('Ref'));
         _place( $sim, $cell );
         return $cell;
     }
@@ -8939,14 +8938,14 @@ class SoN::FromOptree 0.01 {
                 $init //= $factory->make('Constant',
                     value      => undef,
                     const_type => 'undef',
-                    stamp      => SoN::IR::Stamp->new(type => 'Undef'));
+                    stamp      => SoN::MOP::Type->named('Undef'));
 
                 $cell = $factory->make('MakeCell',
                     inputs           => [$init], mem => $sim->memory,
                     cell_name        => $cap->{spelled} // $cap->{name},
                     captured_written => $cap->{written},
                     fresh_each_pass  => $cap->{fresh_each_pass} ? 1 : 0,
-                    stamp            => SoN::IR::Stamp->new(type => 'Ref'));
+                    stamp            => SoN::MOP::Type->named('Ref'));
 
                 # The allocation is a memory effect: it must be ordered
                 # against the stores that follow, or a later CellWrite
@@ -9068,7 +9067,7 @@ class SoN::FromOptree 0.01 {
     # " at FILE line N.\n") -- an Unwind, as `die "$msg"` makes.
     sub _die_here ($sim, $factory, $op, $msg) {
         my $unwind = $factory->make_cfg('Unwind', inputs => [ [ $factory->make('Constant', value => $msg,
-            const_type => 'string', stamp => SoN::IR::Stamp->new(type => 'Str')) ] ]);
+            const_type => 'string', stamp => SoN::MOP::Type->named('Str')) ] ]);
         $unwind->set_eval_id($EVAL_ID) if defined $EVAL_ID;
         _set_message_site($unwind, $op);
         _pin_die($sim, $factory, $unwind);
@@ -9102,7 +9101,7 @@ class SoN::FromOptree 0.01 {
         $c->set_memory($mem_phi);
         my $err = @e == 1 ? $e[0]{exc}
             : $factory->make_unique('Phi', inputs => [ map { $_->{exc} } @e ], region => $catch,
-                stamp => SoN::IR::Stamp->new(type => 'Scalar'));
+                stamp => SoN::MOP::Type->named('Scalar'));
         _entry_store($factory, $c,
             $factory->make('EntryDef', package => 'main', sigil => '$', symbol => '@', mem => $c->memory), $err);
         return $c;
@@ -9114,7 +9113,7 @@ class SoN::FromOptree 0.01 {
         return unless defined $sim->memory;
         _entry_store($factory, $sim,
             $factory->make('EntryDef', package => 'main', sigil => '$', symbol => '@', mem => $sim->memory),
-            $factory->make('Constant', value => '', const_type => 'string', stamp => SoN::IR::Stamp->new(type => 'Str')));
+            $factory->make('Constant', value => '', const_type => 'string', stamp => SoN::MOP::Type->named('Str')));
         return;
     }
 
@@ -9132,7 +9131,7 @@ class SoN::FromOptree 0.01 {
             inputs    => [$slice],
             from_repr => 'List',
             to_repr   => 'Scalar',
-            stamp     => SoN::IR::Stamp->new(type => 'Scalar'));
+            stamp     => SoN::MOP::Type->named('Scalar'));
     }
 
     # Shared op-handler core for all three walkers.
@@ -9326,9 +9325,9 @@ class SoN::FromOptree 0.01 {
             unless do { my $t = $sim->peek_node; $t && ( !$top || $t != $top ) && $t->isa(q{SoN::IR::Node::Call}) && $t->name eq $op->name };
         my $pos  = $sim->pop_node;
         my $none = $factory->make( 'Constant', value => -1, const_type => 'integer',
-            stamp => SoN::IR::Stamp->new( type => 'Int' ) );
+            stamp => SoN::MOP::Type->named('Int') );
         $sim->push_node( $factory->make( $neg ? 'NumEq' : 'NumNe', inputs => [ $pos, $none ],
-            stamp => SoN::IR::Stamp->new( type => 'Boolean' ) ) );
+            stamp => SoN::MOP::Type->named('Boolean') ) );
         return;
     }
     # _what_it_stores($op) -> what a storing op writes, or undef: a /g match
@@ -9605,11 +9604,11 @@ class SoN::FromOptree 0.01 {
                 # backend knows (its reach), not this walk.
                 if (@$unless) {
                     $sim->push_node($factory->make('SubDefined', name => $gv->STASH->NAME . '::' . $gv->NAME,
-                        answer => $known, unless => $unless, stamp => SoN::IR::Stamp->new(type => 'Boolean')));
+                        answer => $known, unless => $unless, stamp => SoN::MOP::Type->named('Boolean')));
                     return ($op->next, 'handled');
                 }
                 my $k = $factory->make_unique('Constant', value => $known, const_type => 'boolean',
-                    stamp => SoN::IR::Stamp->new(type => 'Boolean'));
+                    stamp => SoN::MOP::Type->named('Boolean'));
                 $FOLDED_TRUTH{ Scalar::Util::refaddr($k) } = $known ? 1 : 0;
                 $sim->push_node($k);
                 return ($op->next, 'handled');
@@ -9623,9 +9622,9 @@ class SoN::FromOptree 0.01 {
         if ($name eq 'defined' && ($op->flags & 4) && $op->first->name eq 'rv2cv' && $sim->stack_depth) {
             my $v = $sim->pop_node;
             my $pkg = $factory->make('Constant', value => $CURRENT_PACKAGE // 'main', const_type => 'string',
-                stamp => SoN::IR::Stamp->new(type => 'Str'));
+                stamp => SoN::MOP::Type->named('Str'));
             my $q = $factory->make_unique('Call', dispatch_kind => 'builtin', name => 'sub_defined',
-                inputs => [ $v, $pkg ], mem => $sim->memory, stamp => SoN::IR::Stamp->new(type => 'Boolean'));
+                inputs => [ $v, $pkg ], mem => $sim->memory, stamp => SoN::MOP::Type->named('Boolean'));
             # (a read of the stash: where it stands -- but not in an arm with
             # no Proj of its own, `$ok && defined &{$n}`: two successors)
             _pin($sim, $q) if defined $sim->control && ( ( $ctx->{mode} // '' ) ne 'branch' || $ARM_PINS );
@@ -9651,10 +9650,10 @@ class SoN::FromOptree 0.01 {
             if ($KIND_DIES && $sigil ne '$') {
                 my $n = $sim->pop_node;
                 $factory->make('PostfixDeref', inputs => [$n], mem => $sim->memory, sigil => $sigil,
-                    stamp => SoN::IR::Stamp->new(type => $sigil eq '@' ? 'Array' : 'Hash'));
+                    stamp => SoN::MOP::Type->named($sigil eq '@' ? 'Array' : 'Hash'));
                 local $SoN::IR::NodeFactory::ON_VALUE = undef;
                 my $fresh = $factory->make_unique($sigil eq '@' ? 'ArrayLiteral' : 'HashLiteral', inputs => [],
-                    stamp => SoN::IR::Stamp->new(type => $sigil eq '@' ? 'ArrayRef' : 'HashRef'));
+                    stamp => SoN::MOP::Type->named($sigil eq '@' ? 'ArrayRef' : 'HashRef'));
                 _pin($sim, $fresh) if defined $sim->control;   # (made where it runs, as `{}` is)
                 $sim->push_node($fresh);
                 $KIND_DIES = $KIND_DIES_OP{$$op} = 0;   # (what takes the fresh one cannot die)
@@ -9676,11 +9675,11 @@ class SoN::FromOptree 0.01 {
                         && ( $t eq 'Undef' || ( $ctx->{addr_taken} // {} )->{ $k->targ } && _in_eval_body($op) ) ) {
                     my $cur = $sim->pop_node;
                     my $ref = $factory->make_unique('Ref', anon => 1,
-                        inputs => [ $factory->make('Constant', value => undef, const_type => 'undef', stamp => SoN::IR::Stamp->new(type => 'Undef')) ],
-                        stamp => SoN::IR::Stamp->new(type => 'ScalarRef'));
+                        inputs => [ $factory->make('Constant', value => undef, const_type => 'undef', stamp => SoN::MOP::Type->named('Undef')) ],
+                        stamp => SoN::MOP::Type->named('ScalarRef'));
                     _place($sim, $ref) if defined $sim->control;   # (made where it runs: each run another scalar)
                     my $new = $t eq 'Undef' ? $ref
-                        : $factory->make_unique('DefinedOr', inputs => [ $cur, $ref ], stamp => SoN::IR::Stamp->new(type => 'Scalar'));
+                        : $factory->make_unique('DefinedOr', inputs => [ $cur, $ref ], stamp => SoN::MOP::Type->named('Scalar'));
                     _store_into_slot($cv, $k->targ, $sim, $factory, $ctx, $new);
                     $sim->push_node($new);
                     # (of a value of no known kind -- a `my` an eval's body
@@ -9704,7 +9703,7 @@ class SoN::FromOptree 0.01 {
                 $factory->make('EntryDef', package => 'main', sigil => '$', symbol => '@',
                     mem => $sim->memory),
                 $factory->make('Constant', value => '', const_type => 'string',
-                    stamp => SoN::IR::Stamp->new(type => 'Str')))
+                    stamp => SoN::MOP::Type->named('Str')))
                 if defined $sim->memory;
             $sim->push_node($folded) unless ($op->flags & 3) == 1;   # OPf_WANT_VOID
             return ($op->next, 'handled');
@@ -9770,13 +9769,13 @@ class SoN::FromOptree 0.01 {
                     for my $v (@values) {
                         $value = defined $value
                             ? $factory->make('Add', inputs => [$value, $v],
-                                stamp => SoN::IR::Stamp->new(type => 'Int'))
+                                stamp => SoN::MOP::Type->named('Int'))
                             : $v;
                     }
                 }
                 $sim->push_node($value // $factory->make('Constant',
                     value => 0, const_type => 'integer',
-                    stamp => SoN::IR::Stamp->new(type => 'Int')));
+                    stamp => SoN::MOP::Type->named('Int')));
                 return ($op->next, 'handled');
             }
 
@@ -9936,7 +9935,7 @@ class SoN::FromOptree 0.01 {
                 from   => $from,
                 to     => $to,
                 flags  => $flags,
-                stamp  => SoN::IR::Stamp->new(type => 'Str'),
+                stamp  => SoN::MOP::Type->named('Str'),
             );
 
             # A DESTRUCTIVE tr/// IS PINNED TO ITS STATEMENT. It mutates the
@@ -10047,7 +10046,7 @@ class SoN::FromOptree 0.01 {
             $sim->push_node(!$void && $name ne 'transr'
                 ? $factory->make('TransliterateCount',
                     inputs => [$node],
-                    stamp  => SoN::IR::Stamp->new(type => 'Int'))
+                    stamp  => SoN::MOP::Type->named('Int'))
                 : $node);
             return ($op->next, 'handled');
         }
@@ -10201,7 +10200,7 @@ class SoN::FromOptree 0.01 {
                 my $pad  = _make_pad_or_field($cv, $targ, $factory);
                 my $idx  = $factory->make('Constant',
                     value => $i, const_type => 'integer',
-                    stamp => SoN::IR::Stamp->new(type => 'Int'));
+                    stamp => SoN::MOP::Type->named('Int'));
                 my $elem = $factory->make('Subscript', kind => 'array',
                     inputs => [$args, $idx], mem => $sim->memory);
                 # Each list-assign target is a `my` declaration; emit a VarDecl
@@ -10280,7 +10279,7 @@ class SoN::FromOptree 0.01 {
             $agg = _deref_read($factory, $sim, $agg, '@')
                 if $kid->name eq 'rv2av' && _deref_operand($kid)->name ne 'gv' && !_is_aggregate_node($agg);
             $sim->push_node($factory->make('Call', inputs => [$agg], dispatch_kind => 'builtin',
-                name => 'arylen', stamp => SoN::IR::Stamp->new(type => 'Int')));
+                name => 'arylen', stamp => SoN::MOP::Type->named('Int')));
             return ($op->next, 'handled');
         }
         my $arylen_kid = $name eq 'av2arylen' && $op->can('first') ? $op->first : undef;
@@ -10303,10 +10302,10 @@ class SoN::FromOptree 0.01 {
             my $len = _make_count($factory, $agg, $sim);
             my $one = $factory->make('Constant',
                 value => 1, const_type => 'integer',
-                stamp => SoN::IR::Stamp->new(type => 'Int'));
+                stamp => SoN::MOP::Type->named('Int'));
             $sim->push_node($factory->make('Subtract',
                 inputs => [$len, $one],
-                stamp  => SoN::IR::Stamp->new(type => 'Int')));
+                stamp  => SoN::MOP::Type->named('Int')));
             return ($op->next, 'handled');
         }
 
@@ -10528,7 +10527,7 @@ class SoN::FromOptree 0.01 {
                 # contents after the scope: "5 5" for perl's "5 1".
                 else {
                     my %ent = (package => $gv->STASH->NAME, sigil => $agg_sigil, symbol => $gv_name,
-                               stamp => SoN::IR::Stamp->new(type => $agg_sigil eq '%' ? 'Hash' : 'Array'));
+                               stamp => SoN::MOP::Type->named($agg_sigil eq '%' ? 'Hash' : 'Array'));
                     my $prior = $factory->make('EntryDef', %ent,
                         mem => $sim->memory);
                     push $ctx->{local_saves}->@*,
@@ -10541,7 +10540,7 @@ class SoN::FromOptree 0.01 {
                     # which the assign after it fills in place. A reference
                     # taken to the old one keeps its contents.
                     my $fresh = $factory->make($agg_sigil eq '%' ? 'HashLiteral' : 'ArrayLiteral',
-                        stamp => SoN::IR::Stamp->new(type => $agg_sigil eq '%' ? 'HashRef' : 'ArrayRef'));
+                        stamp => SoN::MOP::Type->named($agg_sigil eq '%' ? 'HashRef' : 'ArrayRef'));
                     _entry_store($factory, $sim, $factory->make('EntryDef', %ent), $fresh, 1);
                 }
             }
@@ -10581,7 +10580,7 @@ class SoN::FromOptree 0.01 {
                     && (($op->flags & 3) == 3 || ($op->flags & 3) == 0)   # list, or the caller's
                     && defined $sim->memory) {
                 my %ent = (package => $gv->STASH->NAME, sigil => $agg_sigil, symbol => $gv_name,
-                           stamp => SoN::IR::Stamp->new(type => $agg_sigil eq '%' ? 'Hash' : 'Array'));
+                           stamp => SoN::MOP::Type->named($agg_sigil eq '%' ? 'Hash' : 'Array'));
                 $sim->define($key, $factory->make('EntryDef', %ent)) unless defined $existing;
                 $sim->push_node($factory->make('EntryDef', %ent, mem => $sim->memory));
                 return ($op->next, 'handled');
@@ -10606,8 +10605,7 @@ class SoN::FromOptree 0.01 {
                     package => $gv->STASH->NAME,
                     sigil      => $agg_sigil,
                     symbol => $gv_name,
-                    stamp      => SoN::IR::Stamp->new(
-                        type => $agg_sigil eq '%' ? 'Hash' : 'Array' ));
+                    stamp      => SoN::MOP::Type->named($agg_sigil eq '%' ? 'Hash' : 'Array' ));
                 $sim->define(_stash_key($node), $node) unless defined $existing;
                 $sim->push_node($counts_it
                     ? _make_count($factory, $node, $sim) : $node);
@@ -10698,10 +10696,10 @@ class SoN::FromOptree 0.01 {
                     if ( blessed($var) && $var->operation =~ /\A(?:LexicalAccess|EntryDef|CellRead|MakeCell|Subscript)\z/ && ( eval { $var->sigil } // '$' ) eq '$'
                          && ( $sub == 1 ? @in == 2 || @in == 3 : @in == 4 ) ) {
                         my $now = defined $sim->memory ? _at_memory( $factory, $var, $sim->memory ) // $var : $var;
-                        $len = $factory->make('Length', inputs => [$repl], stamp => SoN::IR::Stamp->new(type => 'Int')) if $sub == 2;
-                        $len //= $factory->make('Constant', value => undef, const_type => 'undef', stamp => SoN::IR::Stamp->new(type => 'Undef'));
+                        $len = $factory->make('Length', inputs => [$repl], stamp => SoN::MOP::Type->named('Int')) if $sub == 2;
+                        $len //= $factory->make('Constant', value => undef, const_type => 'undef', stamp => SoN::MOP::Type->named('Undef'));
                         my $sc = $factory->make('Call', inputs => [ $now, $off, $len ], dispatch_kind => 'builtin', name => 'substr',
-                            stamp => SoN::IR::Stamp->new(type => 'Str'));
+                            stamp => SoN::MOP::Type->named('Str'));
                         if ( $name eq 'refgen' && $sim->has_mark ) { $sim->pop_to_mark } else { $sim->pop_node }
                         # (A `my` MADE ANEW EACH PASS: this pass's, as `\$x`'s -- fresh_each_pass)
                         my $so = _strip_null( $sub == 1 ? $o : $o->last );
@@ -10715,7 +10713,7 @@ class SoN::FromOptree 0.01 {
                         my $fresh = $str && $str->name eq 'padsv' && $str->targ
                             && _renewed_per_pass( $cv, $op, 0, { name => _padname( $cv, $str->targ ), outer_idx => $str->targ } ) ? 1 : 0;
                         $sim->push_node( $factory->make('Ref', inputs => [$sc], lvalue => 'substr', ( $fresh ? ( fresh_each_pass => 1 ) : () ),
-                            stamp => SoN::IR::Stamp->new(type => 'ScalarRef')) );
+                            stamp => SoN::MOP::Type->named('ScalarRef')) );
                         return ( $op->next, 'handled' );
                     }
                 }
@@ -10813,7 +10811,7 @@ class SoN::FromOptree 0.01 {
             if ( @items == 1 && @kids == 1 && $kids[0]->name eq 'entersub' && ( $op->flags & 3 ) == 2
                     && blessed( $items[0] ) && $items[0]->operation eq 'Call' && !_call_may_return_alias( $cv, $kids[0] ) ) {
                 my $last = _slice_reading( $factory, $op, $factory->make('Slice', index_count => 1, inputs => [
-                    $factory->make('Constant', value => -1, const_type => 'integer', stamp => SoN::IR::Stamp->new(type => 'Int')), $items[0] ]) );
+                    $factory->make('Constant', value => -1, const_type => 'integer', stamp => SoN::MOP::Type->named('Int')), $items[0] ]) );
                 $sim->push_node( _ref_to_a_new_scalar( $sim, $factory, $last ) );
                 return ($op->next, 'handled');
             }
@@ -10825,7 +10823,7 @@ class SoN::FromOptree 0.01 {
                   . " is not yet lowered -- perl's is a reference to its last element\n"
                     if !@r || grep { $_->name !~ /\A(?:const|padsv|gvsv)\z/ } @r;
                 my $last = $factory->make('Subscript', kind => 'array', inputs => [ $items[0],
-                    $factory->make('Constant', value => $#r, const_type => 'integer', stamp => SoN::IR::Stamp->new(type => 'Int')) ]);
+                    $factory->make('Constant', value => $#r, const_type => 'integer', stamp => SoN::MOP::Type->named('Int')) ]);
                 my $ref = $factory->make('Ref', inputs => [$last], mem => $sim->memory);
                 _place($sim, $ref) unless defined $ref->control_in;
                 $sim->push_node($ref);
@@ -10859,7 +10857,7 @@ class SoN::FromOptree 0.01 {
                 # the memory version where it is taken -- _op_takes_an_element)
                 $sim->push_node($factory->make('Ref', inputs => [$items[0]],
                         ( _op_takes_an_element($op) ? ( mem => $sim->memory ) : () ),
-                    each => 1, stamp => SoN::IR::Stamp->new(type =>
+                    each => 1, stamp => SoN::MOP::Type->named(
                         ($op->flags & B::OPf_WANT) == B::OPf_WANT_LIST ? 'List' : 'Ref')));
             }
             else {
@@ -10892,7 +10890,7 @@ class SoN::FromOptree 0.01 {
             $sim->push_node($factory->make('Call',
                 inputs => [$v], mem => $sim->memory,
                 dispatch_kind => 'builtin',
-                name => 'reftype_of_ref', stamp => SoN::IR::Stamp->new(type => 'Str')));
+                name => 'reftype_of_ref', stamp => SoN::MOP::Type->named('Str')));
             return ($op->next, 'handled');
         }
         if ($name eq 'ref' && $op->can('first') && do { my $k = $op->first; $k = $k->first while $$k && $k->name eq 'null' && $k->can('first') && ${$k->first}; $$k && _kind_only_ref($k) }) {
@@ -11057,7 +11055,7 @@ class SoN::FromOptree 0.01 {
                 if ( $top && $top->isa('SoN::IR::Node::Constant') && ( $top->const_type // '' ) =~ /\A(?:undef|integer)\z/ ) {
                     $sim->pop_node;
                     $sim->push_node($factory->make('Constant', value => 'main::' . ( $top->value // '' ), const_type => 'code',
-                        stamp => SoN::IR::Stamp->new(type => 'Code')));
+                        stamp => SoN::MOP::Type->named('Code')));
                     return ($op->next, 'handled');
                 }
                 die "GAP: `\\&\$x` of a value not known to be a code reference is not yet lowered\n"
@@ -11065,13 +11063,13 @@ class SoN::FromOptree 0.01 {
                 _die_here($sim, $factory, $op, _symref_dies_message($top, $t, 1, 'a subroutine', 'subroutine'));
                 $sim->pop_node;
                 $sim->push_node($factory->make('Constant', value => undef, const_type => 'undef',
-                    stamp => SoN::IR::Stamp->new(type => 'Undef')));   # (never read: perl does not get past the die)
+                    stamp => SoN::MOP::Type->named('Undef')));   # (never read: perl does not get past the die)
                 return ($op->next, 'handled');
             }
             if ($under_srefgen && $top
                 && $top->isa('SoN::IR::Node::Constant')
                 && ($top->const_type // '') eq 'string'
-                && $top->stamp && $top->stamp->type eq 'Str') {
+                && $top->stamp && $top->stamp->name eq 'Str') {
                 $sim->pop_node;
                 # THE SUB'S PACKAGE GOES WITH IT. The gv pushed its short
                 # NAME, so `\&Q::c` arrived as `c` and the emission took
@@ -11083,7 +11081,7 @@ class SoN::FromOptree 0.01 {
                     value      => (defined $stash && length $stash
                                    ? "${stash}::" . $gv->NAME : $top->value),
                     const_type => 'code',
-                    stamp      => SoN::IR::Stamp->new(type => 'Code')));
+                    stamp      => SoN::MOP::Type->named('Code')));
                 return ($op->next, 'handled');
             }
         }
@@ -11173,7 +11171,7 @@ class SoN::FromOptree 0.01 {
                 _die_here($sim, $factory, $op, $msg);
                 $sim->pop_node;
                 $sim->push_node($factory->make('Constant', value => 'main::STDERR', const_type => 'glob',
-                    stamp => SoN::IR::Stamp->new(type => 'Glob')));   # (never read: perl does not get past the die)
+                    stamp => SoN::MOP::Type->named('Glob')));   # (never read: perl does not get past the die)
                 return ($op->next, 'handled');
             }
         }
@@ -11192,7 +11190,7 @@ class SoN::FromOptree 0.01 {
                     file => $SoN::IR::NodeFactory::SITE->[0], line => $SoN::IR::NodeFactory::SITE->[1],
                     strict => ( $op->private & 2 ? 1 : 0 ),        # OPpHINT_STRICT_REFS
                     soft   => ( $op->flags & B::OPf_REF() ? 0 : 1 ),
-                    stamp  => SoN::IR::Stamp->new(type => 'Glob'));
+                    stamp  => SoN::MOP::Type->named('Glob'));
                 _pin($sim, $glob);
                 _exc_edge($sim, $glob);
                 $sim->push_node($glob);
@@ -11203,7 +11201,7 @@ class SoN::FromOptree 0.01 {
             my $top = $sim->peek_node;
             if ($top && $top->isa('SoN::IR::Node::Constant')
                 && ($top->const_type // '') eq 'string'
-                && $top->stamp && $top->stamp->type eq 'Str') {
+                && $top->stamp && $top->stamp->name eq 'Str') {
                 $sim->pop_node;
                 # A GLOB OUTSIDE main IS NAMED WITH ITS PACKAGE: the gv pushed
                 # its short name, and `*rr = \&A::rr` in package B bound
@@ -11218,7 +11216,7 @@ class SoN::FromOptree 0.01 {
                 $sim->push_node($factory->make('Constant',
                     value      => $value,
                     const_type => 'glob',
-                    stamp      => SoN::IR::Stamp->new(type => 'Glob')));
+                    stamp      => SoN::MOP::Type->named('Glob')));
                 return ($op->next, 'handled');
             }
         }
@@ -11262,7 +11260,7 @@ class SoN::FromOptree 0.01 {
             my $node = $factory->make('RefType',
                 inputs => [$self],
                 ( defined $sim->memory && B::SoN::EffectTable::reads_at_version('ref') ? ( mem => $sim->memory ) : () ),
-                stamp  => SoN::IR::Stamp->new(type => 'Str'));
+                stamp  => SoN::MOP::Type->named('Str'));
             $sim->push_node($node);
             return ($op->next, 'handled');
         }
@@ -11302,7 +11300,7 @@ class SoN::FromOptree 0.01 {
                 # for a case the stamp called a plain array.)
                 my $arr = $factory->make('ArrayLiteral',
                     inputs => \@elems,
-                    stamp  => SoN::IR::Stamp->new(type => 'Array'));
+                    stamp  => SoN::MOP::Type->named('Array'));
                 $sim->push_node($arr);
                 return ($op->next, 'handled');
             }
@@ -11390,7 +11388,7 @@ class SoN::FromOptree 0.01 {
             # ONLY WHEN THERE IS SOMETHING TO CONVERT. `eval "1 + 2"` is
             # already a Str, and inserting an identity Coerce there would be
             # noise -- Str is what the compile step wants.
-            my $src_type = defined $src->stamp ? $src->stamp->type : 'Str';
+            my $src_type = defined $src->stamp ? $src->stamp->name : 'Str';
             if ( $src_type ne 'Str' ) {
                 # make_unique for the same reason the compile step below uses
                 # it: this rides the eval's effect, and an eval must happen
@@ -11399,20 +11397,20 @@ class SoN::FromOptree 0.01 {
                     from_repr => $src_type,
                     to_repr   => 'Str',
                     inputs    => [$src],
-                    stamp     => SoN::IR::Stamp->new(type => 'Str'));
+                    stamp     => SoN::MOP::Type->named('Str'));
                 $src_type = 'Str';
             }
             my $code = $factory->make_unique('Coerce',
                 from_repr => $src_type,
                 to_repr   => 'Code',
                 inputs    => [$src],
-                stamp     => SoN::IR::Stamp->new(type => 'Code'));
+                stamp     => SoN::MOP::Type->named('Code'));
             # The trap: the eval either yielded its value or caught and returned
             # undef. Two arms merging is the same shape block eval builds.
             my $undef = $factory->make('Constant',
                 value      => undef,
                 const_type => 'undef',
-                stamp      => SoN::IR::Stamp->new(type => 'Undef'));
+                stamp      => SoN::MOP::Type->named('Undef'));
             # THE COERCE IS AN EFFECT, NOT A PURE VALUE, so it is pinned to
             # the control chain. A void `eval q{1};` discards the result, and
             # an unpinned value node with no consumer is dead: the whole eval
@@ -11464,7 +11462,7 @@ class SoN::FromOptree 0.01 {
         return if ($op->flags & 3) == 1;   # OPf_WANT_VOID
         $sim->push_node($factory->make('Constant', value => '',
             const_type => 'boolean',
-            stamp => SoN::IR::Stamp->new(type => 'Boolean')));
+            stamp => SoN::MOP::Type->named('Boolean')));
         return;
     }
 
@@ -11696,7 +11694,7 @@ class SoN::FromOptree 0.01 {
                 if (blessed($cur) && $cur->operation eq 'Constant' && ( $cur->const_type // '' ) eq 'undef') {
                     my $is_hash = $is_deref == 32;
                     my $node = $factory->make($is_hash ? 'HashLiteral' : 'ArrayLiteral',
-                        inputs => [], stamp => SoN::IR::Stamp->new(type => $is_hash ? 'HashRef' : 'ArrayRef'));
+                        inputs => [], stamp => SoN::MOP::Type->named($is_hash ? 'HashRef' : 'ArrayRef'));
                     if (defined $sim->control) {
                         _pin($sim, $node);
                     }
@@ -11715,7 +11713,7 @@ class SoN::FromOptree 0.01 {
                         && (( $ctx->{mode} // q{} ) ne q{branch} || $ARM_PINS ) ) {   # (pinned: not in an arm with no Proj of its own)
                     my $is_hash = $is_deref == 32;
                     my $lit = $factory->make_unique($is_hash ? 'HashLiteral' : 'ArrayLiteral',
-                        inputs => [], stamp => SoN::IR::Stamp->new(type => $is_hash ? 'HashRef' : 'ArrayRef'));
+                        inputs => [], stamp => SoN::MOP::Type->named($is_hash ? 'HashRef' : 'ArrayRef'));
                     _pin($sim, $lit) if defined $sim->control;
                     my $node = $factory->make('DefinedOr', inputs => [ $cur, $lit ]);
                     $sim->define($targ, $node);
@@ -11761,7 +11759,7 @@ class SoN::FromOptree 0.01 {
                 my $undef = $factory->make('Constant',
                     value      => undef,
                     const_type => 'undef',
-                    stamp      => SoN::IR::Stamp->new(type => 'Undef'));
+                    stamp      => SoN::MOP::Type->named('Undef'));
                 # A DEMOTED SLOT IS STORED, not bound -- sassign's rule. Bound,
                 # a later s/// took the Undef as its subject while the store
                 # between went to memory: `my $s; $s = "a"; $s =~ s/a/X/`
@@ -11817,7 +11815,7 @@ class SoN::FromOptree 0.01 {
                 }
                 my $read = $factory->make('CellRead',
                     inputs => [$param], mem => $sim->memory,
-                    stamp  => SoN::IR::Stamp->new(type => 'Unknown'));
+                    stamp  => SoN::MOP::Type->named('Unknown'));
                 $sim->push_node($read);
                 return ($op->next, 'handled');
             }
@@ -12072,7 +12070,7 @@ class SoN::FromOptree 0.01 {
                 $sim->push_node($factory->make('PostfixDeref',
                     inputs => [$existing], mem => $sim->memory,
                     sigil  => '@',
-                    stamp  => SoN::IR::Stamp->new(type => 'Array')));
+                    stamp  => SoN::MOP::Type->named('Array')));
                 return ($op->next, 'handled');
             }
             # AN ASSIGNMENT TARGET IS THE SLOT, NOT ITS CURRENT VALUE.
@@ -12131,8 +12129,7 @@ class SoN::FromOptree 0.01 {
                     my $empty = $factory->make(
                         ($sigil eq '@' ? 'ArrayLiteral' : 'HashLiteral'),
                         inputs => [],
-                        stamp  => SoN::IR::Stamp->new(
-                            type => ($sigil eq '@' ? 'Array' : 'Hash')));
+                        stamp  => SoN::MOP::Type->named($sigil eq '@' ? 'Array' : 'Hash'));
                     my $loc = $factory->make('LexicalAccess',
                         targ => $targ, sigil => $sigil, symbol => $slot->symbol,
                         shared => 1, mem => $sim->memory);
@@ -12154,8 +12151,7 @@ class SoN::FromOptree 0.01 {
                         inputs => [],
                         sigil  => $sigil,
                         symbol => $slot->symbol,
-                        stamp  => SoN::IR::Stamp->new(
-                            type => ($sigil eq '@' ? 'Array' : 'Hash')));
+                        stamp  => SoN::MOP::Type->named($sigil eq '@' ? 'Array' : 'Hash'));
                     _pin($sim, $node);
                     $sim->define($targ, $node);
                     $sim->push_node($node);
@@ -12273,13 +12269,13 @@ class SoN::FromOptree 0.01 {
             # (perlop: `(1,2) x 2` is "22"); the list was taken whole -- audit 3, N12.
             if ( ( $op->flags & 3 ) == 2 && @$elems && !grep { _is_aggregate_node($_) } @$elems ) {
                 $sim->push_node($factory->make('Repeat', inputs => [ $elems->[-1], $count ],
-                    stamp => SoN::IR::Stamp->new(type => 'Str')));
+                    stamp => SoN::MOP::Type->named('Str')));
                 return ($op->next, 'handled');
             }
             my $list  = $factory->make('ArrayLiteral', inputs => [@$elems],
-                stamp => SoN::IR::Stamp->new(type => 'List'));
+                stamp => SoN::MOP::Type->named('List'));
             $sim->push_node($factory->make('Repeat', inputs => [$list, $count],
-                stamp => SoN::IR::Stamp->new(type => 'List')));
+                stamp => SoN::MOP::Type->named('List')));
             return ($op->next, 'handled');
         }
 
@@ -12343,7 +12339,7 @@ class SoN::FromOptree 0.01 {
             my $node = $factory->make('Constant',
                 value      => $value,
                 const_type => 'string',
-                stamp      => SoN::IR::Stamp->new(type => 'Str'));
+                stamp      => SoN::MOP::Type->named('Str'));
             $sim->push_node($node);
             return ($op->next, 'handled');
         }
@@ -12386,7 +12382,7 @@ class SoN::FromOptree 0.01 {
                         && !(ref($nx->pmreplroot) && ${ $nx->pmreplroot })) {
                     my $ph = $factory->make_unique('Constant',
                         value => undef, const_type => 'undef',
-                        stamp => SoN::IR::Stamp->new(type => 'Str'));
+                        stamp => SoN::MOP::Type->named('Str'));
                     $SUBST_OWN_CAPTURE{ builtin::refaddr($ph) } = $group;
                     $sim->push_node($ph);
                     return ($op->next, 'handled');
@@ -12439,7 +12435,7 @@ class SoN::FromOptree 0.01 {
                 my $node = $factory->make('RegexCapture',
                     inputs => [$match],
                     n      => $group,
-                    stamp  => SoN::IR::Stamp->new(type => 'Str'));
+                    stamp  => SoN::MOP::Type->named('Str'));
                 $sim->push_node($node);
             }
             else {
@@ -12581,7 +12577,7 @@ class SoN::FromOptree 0.01 {
                         # restore's is another, so no two stores share one)
                         _entry_store($factory, $sim, $factory->make('EntryDef', package => $gv->STASH->NAME, sigil => '$',
                                 symbol => $gv->NAME, mem => $sim->memory),
-                            $factory->make('Constant', value => undef, const_type => 'undef', stamp => SoN::IR::Stamp->new(type => 'Undef')),
+                            $factory->make('Constant', value => undef, const_type => 'undef', stamp => SoN::MOP::Type->named('Undef')),
                             0, 1);
                     }
                     else {
@@ -12597,7 +12593,7 @@ class SoN::FromOptree 0.01 {
                     # assignment's is, so a sub it calls reads it too.
                     unless ( _local_is_assigned($op) ) {
                         my $undef = $factory->make('Constant', value => undef, const_type => 'undef',
-                            stamp => SoN::IR::Stamp->new(type => 'Undef'));
+                            stamp => SoN::MOP::Type->named('Undef'));
                         $sim->define($key, $undef);
                         # (its target the variable at this version, as the
                         # eval's store of $@ names it: the save's EntryDef is
@@ -12697,7 +12693,7 @@ class SoN::FromOptree 0.01 {
                         my $read = $factory->make_unique('Subscript', kind => $existing->kind, inputs => [ $c, $i ], mem => $sim->memory);
                         _pin($sim, $read);
                         my $lit = $factory->make($hash ? 'HashLiteral' : 'ArrayLiteral',
-                            inputs => [], stamp => SoN::IR::Stamp->new(type => $hash ? 'HashRef' : 'ArrayRef'));
+                            inputs => [], stamp => SoN::MOP::Type->named($hash ? 'HashRef' : 'ArrayRef'));
                         _pin($sim, $lit);
                         my $viv = $factory->make('DefinedOr', inputs => [ $read, $lit ]);
                         _place($sim, $factory->make('Assign', inputs => [ $factory->make('Subscript', kind => $existing->kind, inputs => [ $c, $i ]), $viv ]));
@@ -12750,7 +12746,7 @@ class SoN::FromOptree 0.01 {
                     # through memory, and both are CLEAN again with the stamp
                     # carried across. The stamp is the binding's, not a guess:
                     # an unbound name still yields the class default.
-                    my $read_stamp = $by_name ? SoN::IR::Stamp->new(type => 'Scalar') : $existing && $existing->can('stamp')
+                    my $read_stamp = $by_name ? SoN::MOP::Type->named('Scalar') : $existing && $existing->can('stamp')
                         ? $existing->stamp : undef;
 
                     # `$@` IS WRITTEN BY EVERY eval, with no store in the graph
@@ -12840,7 +12836,7 @@ class SoN::FromOptree 0.01 {
             my $node = $factory->make('PostfixDeref',
                 inputs => [$ref], ($is_read ? (mem => $sim->memory) : ()),
                 sigil  => '$',
-                stamp  => SoN::IR::Stamp->new(type => 'Scalar'));
+                stamp  => SoN::MOP::Type->named('Scalar'));
             $sim->push_node($node);
             return ($op->next, 'handled');
         }
@@ -12913,7 +12909,7 @@ class SoN::FromOptree 0.01 {
                     $matcher = $factory->make('Concat',
                         inputs => [ _coerce_to_str($factory, $matcher),
                                     _coerce_to_str($factory, $part) ],
-                        stamp  => SoN::IR::Stamp->new(type => 'Str'));
+                        stamp  => SoN::MOP::Type->named('Str'));
                 }
             }
 
@@ -13033,7 +13029,7 @@ class SoN::FromOptree 0.01 {
                     pattern => $pattern,
                     flags   => $flags,
                     (@code ? (code_bodies => \@code) : ()),
-                    ($pin ? (stamp => SoN::IR::Stamp->new(type =>
+                    ($pin ? (stamp => SoN::MOP::Type->named(
                         $list_g ? 'List' : 'Boolean')) : ()),
                 );
                 # A /g MATCH WRITES pos(), so it is a new memory version
@@ -13052,7 +13048,7 @@ class SoN::FromOptree 0.01 {
                     inputs => [$target, $matcher],
                     flags  => $flags,
                     ($code ? (code_bodies => [@$code]) : ()),
-                    stamp  => SoN::IR::Stamp->new(type => $list_g ? 'List' : 'Boolean'),
+                    stamp  => SoN::MOP::Type->named($list_g ? 'List' : 'Boolean'),
                 );
                 if ($pin) {
                     $has_code && defined $sim->memory ? _place($sim, $node) : _pin($sim, $node);
@@ -13079,7 +13075,7 @@ class SoN::FromOptree 0.01 {
                     value      => $pattern,
                     const_type => 'regex',
                     (length $qflags ? (flags => $qflags) : ()),
-                    stamp      => SoN::IR::Stamp->new(type => 'Regex'));
+                    stamp      => SoN::MOP::Type->named('Regex'));
                 # ITS CODE BLOCKS are bodies the match applying it calls.
                 if (( $pattern =~ /\(\?\??\{/ ) && (my @code = _regex_code_bodies($cv, $op))) {
                     $QR_CODE_BODIES{ refaddr($re) } = \@code;
@@ -13165,7 +13161,7 @@ class SoN::FromOptree 0.01 {
                 $built = $factory->make('Concat',
                     inputs => [ _coerce_to_str($factory, $built),
                                 _coerce_to_str($factory, $part) ],
-                    stamp  => SoN::IR::Stamp->new(type => 'Str'));
+                    stamp  => SoN::MOP::Type->named('Str'));
             }
 
             # Coerce(Str -> Regex) says COMPILE THIS STRING AS A PATTERN, which
@@ -13175,7 +13171,7 @@ class SoN::FromOptree 0.01 {
                 from_repr => 'Str',
                 to_repr   => 'Regex',
                 inputs    => [$built],
-                stamp     => SoN::IR::Stamp->new(type => 'Regex')));
+                stamp     => SoN::MOP::Type->named('Regex')));
             return ($op->next, 'handled');
         }
 
@@ -13367,7 +13363,7 @@ class SoN::FromOptree 0.01 {
                 inputs   => \@cell_inputs,
                 name     => $anon_name,
                 captures => [map { $_->{spelled} // $_->{name} } @captures],
-                stamp    => SoN::IR::Stamp->new(type => 'CodeRef'));
+                stamp    => SoN::MOP::Type->named('CodeRef'));
             $sim->push_node($node);
             # `\&f` OF A LEXICAL SUB is srefgen(rv2cv(padcv)): the AnonSub is
             # already the code reference, so both are passed over -- taken
@@ -13543,20 +13539,20 @@ class SoN::FromOptree 0.01 {
                 ? $factory->make('Constant',
                     value      => $pattern,
                     const_type => 'string',
-                    stamp      => SoN::IR::Stamp->new(type => 'Str'))
+                    stamp      => SoN::MOP::Type->named('Str'))
                 : $factory->make('Constant',
                     value      => $pattern,
                     const_type => 'regex',
                     # ITS FLAGS, as a qr//'s: `split /x/i` without its i is a
                     # different separator.
                     do { my $sf = _pmflags_to_str($op->pmflags); length $sf ? (flags => $sf) : () },
-                    stamp      => SoN::IR::Stamp->new(type => 'Regex'));
+                    stamp      => SoN::MOP::Type->named('Regex'));
 
             my $node = $factory->make('Call',
                 inputs        => [$pat_node, @operands],
                 dispatch_kind => 'builtin',
                 name          => 'split',
-                stamp         => SoN::IR::Stamp->new(type => 'List'));
+                stamp         => SoN::MOP::Type->named('List'));
 
             # A List OF UNKNOWN ARITY. Measured: split(/,/,"a,b,c") is 3
             # fields, split(/,/,"") is 0, split(//,"ab") is 2 -- the count
@@ -13588,7 +13584,7 @@ class SoN::FromOptree 0.01 {
                     unless $pv =~ /\A\@(\w+)\z/;
                 my $lit = $factory->make('ArrayLiteral', inputs => [$node],
                     sigil => '@', symbol => $1,
-                    stamp => SoN::IR::Stamp->new(type => 'Array'));
+                    stamp => SoN::MOP::Type->named('Array'));
                 _pin($sim, $lit);
                 $sim->define($targ, $lit);
                 $sim->push_node($lit);
@@ -13649,9 +13645,9 @@ class SoN::FromOptree 0.01 {
             my $input = $snap && $items->@* == 1 && !_is_aggregate_node($items->[0]) ? _alias_list_here( $factory, $items->[0], $sim )
                 : ($items->@* == 1 && _is_aggregate_node($items->[0])
                     && !( $items->[0] isa SoN::IR::Node::TernaryExpr && grep { !_is_aggregate_node($_) } $items->[0]->v1_inputs->@[ 1, 2 ] ))
-                ? ( $snap ? $factory->make('AliasList', inputs => [ $items->[0] ], stamp => SoN::IR::Stamp->new(type => 'List')) : $items->[0] )
+                ? ( $snap ? $factory->make('AliasList', inputs => [ $items->[0] ], stamp => SoN::MOP::Type->named('List')) : $items->[0] )
                 : do { $factory->make('ArrayLiteral', inputs => _alias_list_items($items, $factory, [ _alias_list_item_ops($op) ], $cv, $ctx),
-                    stamp => SoN::IR::Stamp->new(type => 'List')) };
+                    stamp => SoN::MOP::Type->named('List')) };
 
             my $while_op = $op->next;
             die "GAP: $word without a ${word}while op\n"
@@ -13764,8 +13760,7 @@ class SoN::FromOptree 0.01 {
                     my $empty = $factory->make(
                         ( $kname eq 'padav' ? 'ArrayLiteral' : 'HashLiteral' ),
                         inputs => [],
-                        stamp  => SoN::IR::Stamp->new(
-                            type => $kname eq 'padav' ? 'Array' : 'Hash' ));
+                        stamp  => SoN::MOP::Type->named($kname eq 'padav' ? 'Array' : 'Hash' ));
                     $sim->define($targ, $empty);
                     $sim->push_node($empty);
                     return ($op->next, 'handled');
@@ -13793,8 +13788,7 @@ class SoN::FromOptree 0.01 {
                     my $empty = $factory->make(
                         ( $kname eq 'rv2av' ? 'ArrayLiteral' : 'HashLiteral' ),
                         inputs => [],
-                        stamp  => SoN::IR::Stamp->new(
-                            type => $kname eq 'rv2av' ? 'Array' : 'Hash' ));
+                        stamp  => SoN::MOP::Type->named($kname eq 'rv2av' ? 'Array' : 'Hash' ));
                     if ($cur && $cur->can('package') && $cur->can('sigil')) {
                         $sim->define(_stash_key($cur), $empty);
                     }
@@ -14010,8 +14004,8 @@ class SoN::FromOptree 0.01 {
             #
             # This block previously declined to stamp, on the grounds that the
             # lattice "has neither" Array nor Hash and that stamping one died
-            # "Unknown stamp type". Both halves are now false: Stamp.pm carries
-            # `Array => [List]` and `Hash => [List]`, and constructing either
+            # "Unknown stamp type". Both halves are now false: SoN::MOP::Type has
+            # `Array` and `Hash` under `List`, and constructing either
             # succeeds. The comment outlived the condition it described.
             #
             # It stayed invisible because the failure it described was silent:
@@ -14268,7 +14262,7 @@ class SoN::FromOptree 0.01 {
                 elsif (($op->flags & 3) != 1) {   # not OPf_WANT_VOID
                     $sim->push_node($factory->make('ArrayLiteral',
                         inputs => \@removed,
-                        stamp  => SoN::IR::Stamp->new(type => 'List')));
+                        stamp  => SoN::MOP::Type->named('List')));
                 }
                 return ($op->next, 'handled');
             }
@@ -14346,7 +14340,7 @@ class SoN::FromOptree 0.01 {
                     symbol => $gv->NAME);
                 my $node = $factory->make('Exists',
                     inputs => [$entry], mem => $sim->memory,
-                    stamp  => SoN::IR::Stamp->new(type => 'Boolean'));
+                    stamp  => SoN::MOP::Type->named('Boolean'));
                 $sim->push_node($node);
                 return ($op->next, 'handled');
             }
@@ -14356,7 +14350,7 @@ class SoN::FromOptree 0.01 {
             my $node = $factory->make('Exists',
                 kind   => _element_kind($op),
                 inputs => [$container, $key], mem => $sim->memory,
-                stamp  => SoN::IR::Stamp->new(type => 'Boolean'));
+                stamp  => SoN::MOP::Type->named('Boolean'));
             $sim->push_node($node);
             return ($op->next, 'handled');
         }
@@ -14434,7 +14428,7 @@ class SoN::FromOptree 0.01 {
                 my $node = $factory->make('EnvRead',
                     key   => $index->value,
                     ( defined $sim->memory ? ( mem => $sim->memory ) : () ),
-                    stamp => SoN::IR::Stamp->new(type => 'Str'));
+                    stamp => SoN::MOP::Type->named('Str'));
                 $sim->push_node($node);
                 return ($op->next, 'handled');
             }
@@ -14497,7 +14491,7 @@ class SoN::FromOptree 0.01 {
                     inputs => [ $container, $index], mem => $sim->memory);
                 _pin($sim, $read);
                 my $lit = $factory->make($deref == 32 ? 'HashLiteral' : 'ArrayLiteral',
-                    inputs => [], stamp => SoN::IR::Stamp->new(type => $deref == 32 ? 'HashRef' : 'ArrayRef'));
+                    inputs => [], stamp => SoN::MOP::Type->named($deref == 32 ? 'HashRef' : 'ArrayRef'));
                 _pin($sim, $lit);
                 my $viv = $factory->make('DefinedOr', inputs => [ $read, $lit ]);
                 my $store = $factory->make('Assign', inputs => [ $sub, $viv ]);
@@ -14576,7 +14570,7 @@ class SoN::FromOptree 0.01 {
                 $cell_lvalue = $old;
                 $old = $factory->make('CellRead',
                     inputs => [$cell_lvalue], mem => $sim->memory,
-                    stamp  => SoN::IR::Stamp->new(type => 'Unknown'));
+                    stamp  => SoN::MOP::Type->named('Unknown'));
                 $targ = undef;   # the storage is the cell, not this pad
             }
 
@@ -14621,7 +14615,7 @@ class SoN::FromOptree 0.01 {
                 $old = $factory->make_unique('PostfixDeref',
                     inputs => [$lvalue->v1_inputs->[0]], mem => $sim->memory,
                     sigil  => '$',
-                    stamp  => SoN::IR::Stamp->new(type => 'Scalar'));
+                    stamp  => SoN::MOP::Type->named('Scalar'));
                 _pin($sim, $old);
             }
 
@@ -14717,7 +14711,7 @@ class SoN::FromOptree 0.01 {
 
             my $one = $factory->make('Constant',
                 value => 1, const_type => 'integer',
-                stamp => SoN::IR::Stamp->new(type => 'Int'));
+                stamp => SoN::MOP::Type->named('Int'));
             my $node_type = ($dir eq 'inc') ? 'Add' : 'Subtract';
             my $stamp = _result_stamp($node_type, [$old, $one]);
             my %extra = defined $stamp ? (stamp => $stamp) : ();
@@ -14733,10 +14727,10 @@ class SoN::FromOptree 0.01 {
             # `$x++` must yield 0 -- seventh final audit, V9: `f(local($x), $x++)`)
             my $old_type = ($old->can('stamp') && $old->stamp)
                 && !( defined $entry_lvalue && $old isa SoN::IR::Node::EntryDef && _last_write_is_local( $sim->memory, $old ) )
-                ? $old->stamp->type : 'Unknown';
+                ? $old->stamp->name : 'Unknown';
             my $new = ($dir eq 'inc' && $old_type !~ /\A(?:Int|Num|Boolean)\z/)
                 ? $factory->make('Increment', inputs => [$old],
-                    stamp => SoN::IR::Stamp->new(type => 'Scalar'))
+                    stamp => SoN::MOP::Type->named('Scalar'))
                 : $factory->make($node_type, inputs => [$old, $one], %extra);
 
             if (defined $entry_lvalue) {
@@ -14790,9 +14784,9 @@ class SoN::FromOptree 0.01 {
             # A ?: OF TWO `my` SCALARS: each arm's variable incremented where
             # the ?: chose it (design 3).
             elsif (!defined $targ && _store_through_ternary( $sim, $factory, $op->first, $old, sub ($o) {
-                    my $t = ( $o->can('stamp') && $o->stamp ) ? $o->stamp->type : 'Unknown';
+                    my $t = ( $o->can('stamp') && $o->stamp ) ? $o->stamp->name : 'Unknown';
                     ( $dir eq 'inc' && $t !~ /\A(?:Int|Num|Boolean)\z/ )
-                        ? $factory->make('Increment', inputs => [$o], stamp => SoN::IR::Stamp->new(type => 'Scalar'))
+                        ? $factory->make('Increment', inputs => [$o], stamp => SoN::MOP::Type->named('Scalar'))
                         : $factory->make($node_type, inputs => [ $o, $one ], map { defined $_ ? ( stamp => $_ ) : () } _result_stamp($node_type, [ $o, $one ]));
                 } )) {
                 # (each arm stored; the value pushed below is the ?:'s)
@@ -14819,8 +14813,8 @@ class SoN::FromOptree 0.01 {
             $post = $factory->make('DefinedOr',
                     inputs => [$old, $factory->make('Constant', value => 0,
                         const_type => 'integer',
-                        stamp => SoN::IR::Stamp->new(type => 'Int'))],
-                    stamp => SoN::IR::Stamp->new(type => 'Scalar'))
+                        stamp => SoN::MOP::Type->named('Int'))],
+                    stamp => SoN::MOP::Type->named('Scalar'))
                 if $is_post && $dir eq 'inc'
                 && $old_type !~ /\A(?:Int|Num|Boolean)\z/;
             # (eighth final audit, R19: a consumer that aliases its list -- a
@@ -15014,7 +15008,7 @@ class SoN::FromOptree 0.01 {
                     inputs        => [ $target->v1_inputs->[0], $value ],
                     dispatch_kind => 'builtin',
                     name          => 'set_arylen',
-                    stamp         => SoN::IR::Stamp->new(type => 'Int'));
+                    stamp         => SoN::MOP::Type->named('Int'));
                 _place($sim, $write);
                 $sim->push_node($value);
             }
@@ -15031,7 +15025,7 @@ class SoN::FromOptree 0.01 {
                 # WITHOUT A LENGTH it runs to the end: length($s), which perl
                 # clamps to the end from any offset.
                 push @args, $factory->make('Length', inputs => [ $args[0] ],
-                    stamp => SoN::IR::Stamp->new(type => 'Int')) if @args == 2;
+                    stamp => SoN::MOP::Type->named('Int')) if @args == 2;
                 die "GAP: an lvalue substr without a length is not yet lowered\n"
                     unless @args == 3;
                 # (AN ELEMENT READ AT NO VERSION -- `substr($_[0], 0, 1) = "z"`,
@@ -15049,7 +15043,7 @@ class SoN::FromOptree 0.01 {
                     inputs        => [@args, $value],
                     dispatch_kind => 'builtin',
                     name          => 'substr',
-                    stamp         => SoN::IR::Stamp->new(type => 'Str'));
+                    stamp         => SoN::MOP::Type->named('Str'));
                 _place($sim, $write);
                 $sim->push_node($value);
             }
@@ -15367,7 +15361,7 @@ class SoN::FromOptree 0.01 {
                     $bounds->[0] = $factory->make('PostfixDeref',
                         inputs => [$bounds->[0]], mem => $sim->memory,
                         sigil  => '@',
-                        stamp  => SoN::IR::Stamp->new(type => 'Array'));
+                        stamp  => SoN::MOP::Type->named('Array'));
                 }
             }
 
@@ -15440,7 +15434,7 @@ class SoN::FromOptree 0.01 {
                 }
                 my $arr = $factory->make('ArrayLiteral',
                     inputs => _alias_list_items($bounds, $factory, [ _alias_list_item_ops($op) ], $cv, $ctx),
-                    stamp  => SoN::IR::Stamp->new(type => 'Array'));
+                    stamp  => SoN::MOP::Type->named('Array'));
                 # (A CALL THAT MAY KEEP OR HAND BACK A REFERENCE TO THE ITERATOR:
                 # the loop walks the items' own scalars, not a copy of each)
                 $arr = _alias_list_here( $factory, $arr, $sim )
@@ -15618,12 +15612,12 @@ class SoN::FromOptree 0.01 {
             my $mkstr = sub ($s) {
                 $factory->make('Constant',
                     value => $s, const_type => 'string',
-                    stamp => SoN::IR::Stamp->new(type => 'Str'));
+                    stamp => SoN::MOP::Type->named('Str'));
             };
             my $concat = sub ($l, $r) {
                 $factory->make('Concat',
                     inputs => [$l, $r],
-                    stamp  => SoN::IR::Stamp->new(type => 'Str'));
+                    stamp  => SoN::MOP::Type->named('Str'));
             };
 
             # Seed the accumulator with seg[0]: APPEND ($s .= ...) folds onto the
@@ -15710,7 +15704,7 @@ class SoN::FromOptree 0.01 {
                     ? $factory->make('PostfixDeref',
                         inputs => [ $din[0] ], mem => $sim->memory,
                         sigil  => '$',
-                        stamp  => SoN::IR::Stamp->new(type => 'Scalar'))
+                        stamp  => SoN::MOP::Type->named('Scalar'))
                     : $factory->make('Subscript',
                         inputs => [ @din[0, 1] ], mem => $sim->memory,
                         kind   => $dest->kind);
@@ -15759,7 +15753,7 @@ class SoN::FromOptree 0.01 {
                 $acc = $param
                     ? $factory->make('CellRead',
                         inputs => [$param], mem => $sim->memory,
-                        stamp  => SoN::IR::Stamp->new(type => 'Unknown'))
+                        stamp  => SoN::MOP::Type->named('Unknown'))
                     : $factory->make('LexicalAccess',
                         targ => $targ,
                         do { my ($sg, $sy) = _padparts($cv, $targ);
@@ -15880,7 +15874,7 @@ class SoN::FromOptree 0.01 {
                 # `print(($s .= "x"))` appended twice (perl's ax, emitted axx).
                 $sim->push_node($factory->make('CellRead',
                     inputs => [$param], mem => $sim->memory,
-                    stamp  => SoN::IR::Stamp->new(type => 'Unknown')));
+                    stamp  => SoN::MOP::Type->named('Unknown')));
                 return ($op->next, 'handled');
             }
             if ($ctx->{addr_taken}{$targ}) {
@@ -15934,8 +15928,7 @@ class SoN::FromOptree 0.01 {
             # site, turning a loud missing-stamp death into a bad type.
             my $node = $factory->make($is_hash ? 'HashLiteral' : 'ArrayLiteral',
                 inputs => [],
-                stamp  => SoN::IR::Stamp->new(
-                    type => $is_hash ? 'HashRef' : 'ArrayRef'));
+                stamp  => SoN::MOP::Type->named($is_hash ? 'HashRef' : 'ArrayRef'));
             # AN ALLOCATION, pinned where it runs -- see anonlist/anonhash.
             if (defined $sim->control) {
                 _pin($sim, $node);
@@ -16294,7 +16287,7 @@ class SoN::FromOptree 0.01 {
                             && ( ( $is_pad && $MUTATED_SLOTS->{ $target->targ } )
                                  || _reads_memory_cone($only) );
                         my $is_aggregate_value =
-                            defined $stamp && $stamp->type eq $want
+                            defined $stamp && $stamp->name eq $want
                             && !$needs_container;
                         # ...UNLESS IT WAS CALLED IN SCALAR CONTEXT. `my $r =
                         # reverse(...); my @d = ($r)` inlines the call, and a
@@ -16303,7 +16296,7 @@ class SoN::FromOptree 0.01 {
                         # _context_builtin_stamp says which reading it is: List
                         # for the list one, something narrower for the scalar.
                         my $scalar_reading = defined $stamp
-                            && $stamp->type !~ /\A(?:List|Array|Hash|Unknown)\z/;
+                            && $stamp->name !~ /\A(?:List|Array|Hash|Unknown)\z/;
                         # ...AND THE TARGET IS NOT MUTATED. A pop or push needs
                         # a container to name: bound as the call itself, `my
                         # @a = sort 3,1,2; pop @a` emitted `pop(sort ...)`,
@@ -16433,7 +16426,7 @@ class SoN::FromOptree 0.01 {
                         my $container = $sim->lookup($key) // _make_pad_or_field($cv, $target->targ, $factory);
                         my $list = $factory->make(($sigil eq '@' ? 'ArrayLiteral' : 'HashLiteral'),
                             inputs => [$rhs->@*],
-                            stamp  => SoN::IR::Stamp->new(type => ($sigil eq '@' ? 'Array' : 'Hash')));
+                            stamp  => SoN::MOP::Type->named($sigil eq '@' ? 'Array' : 'Hash'));
                         my $store = $factory->make('Assign', inputs => [$container, $list]);
                         _place($sim, $store);
                         $sim->push_node($hash_count // $container) unless ($op->flags & 3) == 1;   # void
@@ -16445,8 +16438,7 @@ class SoN::FromOptree 0.01 {
                         inputs  => [$rhs->@*],
                         sigil   => $sigil,
                         symbol  => $symbol,
-                        stamp   => SoN::IR::Stamp->new(
-                            type => ($sigil eq '@' ? 'Array' : 'Hash')));
+                        stamp   => SoN::MOP::Type->named($sigil eq '@' ? 'Array' : 'Hash'));
                     $sim->define($key, $node);
                     # A `my` AGGREGATE IN A LOOP BODY IS A FRESH ONE EACH
                     # ITERATION. The literal is the aggregate, and with no
@@ -16512,7 +16504,7 @@ class SoN::FromOptree 0.01 {
                     my $value = !$is_pad && $sigil eq '@' && ($op->flags & 3) != 1   # (not void)
                         ? $factory->make('EntryDef', package => $target->package, sigil => '@',
                             symbol => $target->symbol, mem => $sim->memory,
-                            stamp => SoN::IR::Stamp->new(type => 'Array'))
+                            stamp => SoN::MOP::Type->named('Array'))
                         : $node;
                     # IN SCALAR CONTEXT THE ASSIGNMENT IS A COUNT, as for
                     # the bound value above: `print scalar(my @t = (1, 2, $c))`
@@ -16593,13 +16585,13 @@ class SoN::FromOptree 0.01 {
                 # (AN ARGUMENT OF @_ IS UNTYPED, as a parameter is: stamped as
                 # the record's target would be, so that what is typed from it
                 # is the same whichever form the promotion pass leaves -- P2)
-                my @untyped = $rhs[0]->isa(q{SoN::IR::Node::ArgsSource}) ? ( stamp => SoN::IR::Stamp->new(type => q{Unknown}) ) : ();
+                my @untyped = $rhs[0]->isa(q{SoN::IR::Node::ArgsSource}) ? ( stamp => SoN::MOP::Type->named(q{Unknown}) ) : ();
                 @args_elems = map {
                     $factory->make('Subscript', kind => 'array',
                         inputs => [$args,
                             $factory->make('Constant', value => $_,
                                 const_type => 'integer',
-                                stamp => SoN::IR::Stamp->new(type => 'Int'))], mem => $sim->memory, @untyped);
+                                stamp => SoN::MOP::Type->named('Int'))], mem => $sim->memory, @untyped);
                 } 0 .. $lhs->$#*;
                 $ARGS_COPY{ refaddr $_ } = $_ for @untyped ? @args_elems : ();
             }
@@ -16719,7 +16711,7 @@ class SoN::FromOptree 0.01 {
                 return ( ( $v->can('want') && $v->want ) // '' ) ne 'scalar'
                     if $v->isa('SoN::IR::Node::Call');
                 return 1 if $v->operation eq 'RegexMatch';
-                return 1 if $v->can('stamp') && $v->stamp && ( $v->stamp->type // '' ) eq 'List';
+                return 1 if $v->can('stamp') && $v->stamp && ( $v->stamp->name // '' ) eq 'List';
                 return 0 unless $v->operation =~ /\A(?:And|Or|DefinedOr|Phi)\z/;
                 return scalar grep { $unsized_v->($_) } ( $v->v1_inputs // [] )->@*;
             };
@@ -16793,7 +16785,7 @@ class SoN::FromOptree 0.01 {
                     my $v = $vals[$i] // $factory->make('Constant',
                         value      => undef,
                         const_type => 'undef',
-                        stamp      => SoN::IR::Stamp->new(type => 'Undef'));
+                        stamp      => SoN::MOP::Type->named('Undef'));
                     if ($t->isa('SoN::IR::Node::EntryDef')) {
                         $sim->define(_stash_key($t), $v);
                         _entry_store($factory, $sim, $t, $v);
@@ -16856,7 +16848,7 @@ class SoN::FromOptree 0.01 {
             # (a match is as many values as it returns, whatever its stamp:
             # Boolean, it was counted 1 -- sixth final audit, U8)
             my $one = sub ($v) {
-                my $t = $v->can('stamp') && $v->stamp ? $v->stamp->type : 'Unknown';
+                my $t = $v->can('stamp') && $v->stamp ? $v->stamp->name : 'Unknown';
                 !( $v->isa('SoN::IR::Node::Call') || $v->isa('SoN::IR::Node::RegexMatch') || $v->isa(q{SoN::IR::Node::Match}) || _is_aggregate_node($v)
                     || $t =~ /\A(?:List|Array|Hash|Unknown)\z/ && !$v->isa('SoN::IR::Node::Constant') );
             };
@@ -16864,7 +16856,7 @@ class SoN::FromOptree 0.01 {
             # (the count is the right side's, whatever the targets are)
             if ($sized && $want_ctx == 2) {
                 $sim->push_node($factory->make('Constant', value => scalar(@rhs), const_type => 'integer',
-                    stamp => SoN::IR::Stamp->new(type => 'Int')));
+                    stamp => SoN::MOP::Type->named('Int')));
                 return ($op->next, 'handled');
             }
             # (sub calls: each as many values as it returns -- _list_count)
@@ -16974,7 +16966,7 @@ class SoN::FromOptree 0.01 {
             push @inputs, $factory->make('Constant',
                 value      => "\n",
                 const_type => 'string',
-                stamp      => SoN::IR::Stamp->new(type => 'Str'))
+                stamp      => SoN::MOP::Type->named('Str'))
                 if $name eq 'say';
 
             # Print's signature is Print(Str...). A non-Str argument is COERCED
@@ -17022,7 +17014,7 @@ class SoN::FromOptree 0.01 {
             # does not admit undef.
             my $node = $factory->make('Print', inputs => \@inputs,
                 has_filehandle => $has_fh,
-                stamp => SoN::IR::Stamp->new(type => 'Maybe[Boolean]'));
+                stamp => SoN::MOP::Type->named('Maybe[Boolean]'));
             if ($is_effect) {
                 _pin($sim, $node);
             }
@@ -17122,11 +17114,11 @@ class SoN::FromOptree 0.01 {
                     && $inputs[0]->isa('SoN::IR::Node::Constant')
                     && ($inputs[0]->const_type // '') eq 'string'
                     && $inputs[0]->stamp
-                    && $inputs[0]->stamp->type eq 'Str') {
+                    && $inputs[0]->stamp->name eq 'Str') {
                     $inputs[0] = $factory->make('Constant',
                         value      => $inputs[0]->value,
                         const_type => 'glob',
-                        stamp      => SoN::IR::Stamp->new(type => 'Glob'));
+                        stamp      => SoN::MOP::Type->named('Glob'));
                 }
 
                 # A LEXICAL HANDLE IS DEFINED BY THE OPEN ITSELF. `open(my $T,
@@ -17156,9 +17148,9 @@ class SoN::FromOptree 0.01 {
                     && @inputs
                     && $inputs[0]->isa('SoN::IR::Node::LexicalAccess')
                     && (!$inputs[0]->stamp
-                        || $inputs[0]->stamp->type eq 'Unknown')) {
+                        || $inputs[0]->stamp->name eq 'Unknown')) {
                     $inputs[0]->set_stamp(
-                        SoN::IR::Stamp->new(type => 'GlobRef'))
+                        SoN::MOP::Type->named('GlobRef'))
                         if $inputs[0]->can('set_stamp');
                 }
 
@@ -17269,7 +17261,7 @@ class SoN::FromOptree 0.01 {
                     # not a count), so stamping it Int would be a wrong answer
                     # rather than a missing one.
                     my $ret_stamp = ($name eq 'push' || $name eq 'unshift')
-                        ? SoN::IR::Stamp->new(type => 'Int') : undef;
+                        ? SoN::MOP::Type->named('Int') : undef;
                     _note_aggregate_mutation($op, $ctx);
                     my $call = $factory->make('Call',
                         inputs        => [@inputs], mem => $sim->memory,
@@ -17457,7 +17449,7 @@ class SoN::FromOptree 0.01 {
                         $cell_compound = $handle;
                         $inputs[0] = $factory->make('CellRead',
                             inputs => [$handle], mem => $sim->memory,
-                            stamp  => SoN::IR::Stamp->new(type => 'Unknown'));
+                            stamp  => SoN::MOP::Type->named('Unknown'));
                     }
                     else {
                         my $bound = $sim->lookup($lvalue_targ);
@@ -17602,7 +17594,7 @@ class SoN::FromOptree 0.01 {
                     $inputs[0] = $factory->make('PostfixDeref',
                         inputs => [$elem_lvalue->v1_inputs->[0]], mem => $sim->memory,
                         sigil  => '$',
-                        stamp  => SoN::IR::Stamp->new(type => 'Scalar'));
+                        stamp  => SoN::MOP::Type->named('Scalar'));
                 }
 
                 $ASSIGN_LVALUE{ $$op } = $elem_lvalue
@@ -17730,8 +17722,7 @@ class SoN::FromOptree 0.01 {
                 # default_stamp_type would be right here and silently WRONG
                 # there, which is why ArrayRef/HashRef declare none.
                 if ($name eq 'anonlist' || $name eq 'anonhash') {
-                    $stamp = SoN::IR::Stamp->new(
-                        type => $name eq 'anonlist' ? 'ArrayRef' : 'HashRef');
+                    $stamp = SoN::MOP::Type->named($name eq 'anonlist' ? 'ArrayRef' : 'HashRef');
                 }
 
                 # BACKTICKS ARE CONTEXT-SENSITIVE, so they cannot be a
@@ -17743,8 +17734,7 @@ class SoN::FromOptree 0.01 {
                 # list form, so read the context here where the op is in hand.
                 if ($node_type eq 'BacktickExpr') {
                     my $want = $op->flags & 3;   # OPf_WANT
-                    $stamp = SoN::IR::Stamp->new(
-                        type => $want == 3 ? 'List' : 'Str');   # 3 = LIST
+                    $stamp = SoN::MOP::Type->named($want == 3 ? 'List' : 'Str');   # 3 = LIST
                 }
 
                 $extra{stamp} = $stamp if defined $stamp;
@@ -17911,7 +17901,7 @@ class SoN::FromOptree 0.01 {
                                         || $node_type eq 'Multiply')) {
                     my $mixed = grep {
                         my $s = $_->can('stamp') ? $_->stamp : undef;
-                        defined $s && $s->type eq 'Num';
+                        defined $s && $s->name eq 'Num';
                     } @inputs;
                     @inputs = map { _coerce_int_to_num($factory, $_) } @inputs
                         if $mixed;
@@ -18008,7 +17998,7 @@ class SoN::FromOptree 0.01 {
                     && grep {
                         my $in = $_;
                         $in = $in->v1_inputs->[0] while $in->isa('SoN::IR::Node::Coerce') && $in->v1_inputs->[0];
-                        ( $in->stamp ? $in->stamp->type : 'Unknown' ) !~ /\A(?:Int|Num|Boolean)\z/
+                        ( $in->stamp ? $in->stamp->name : 'Unknown' ) !~ /\A(?:Int|Num|Boolean)\z/
                     } @inputs;
                 # ONE VARIABLE PER OPERAND, ASSIGNED ONCE: numifying is the
                 # variable's, and a node a copy, a second `my` of the same
@@ -18019,7 +18009,7 @@ class SoN::FromOptree 0.01 {
                     $in = $in->v1_inputs->[0] while $in->isa('SoN::IR::Node::Coerce') && $in->v1_inputs->[0];
                     my $b = $sim->scope_bindings;
                     my @vars = grep { /\A\d+\z/ && blessed($b->{$_}) && $b->{$_} == $in } keys %$b;
-                    ( $in->stamp ? $in->stamp->type : 'Unknown' ) !~ /\A(?:Int|Num|Boolean)\z/
+                    ( $in->stamp ? $in->stamp->name : 'Unknown' ) !~ /\A(?:Int|Num|Boolean)\z/
                         && ( @vars > 1 || ( @vars == 1 && _stores_of_slot($cv, $vars[0]) > 1 ) );
                 } @inputs;
                 $pin_on_control = 1 if $pin_bit;
@@ -18039,7 +18029,7 @@ class SoN::FromOptree 0.01 {
                 my $maybe_object = grep {
                     my $in = $_;
                     $in = $in->v1_inputs->[0] while $in->isa('SoN::IR::Node::Coerce') && $in->v1_inputs->[0];
-                    ( $in->stamp ? $in->stamp->type : 'Unknown' ) =~ /\A(?:Object|BlessedRef|Unknown|Scalar)\z/
+                    ( $in->stamp ? $in->stamp->name : 'Unknown' ) =~ /\A(?:Object|BlessedRef|Unknown|Scalar)\z/
                 } grep { blessed($_) } @inputs;
                 my $ov = _overload_key_of($name =~ s/\Ai_//r);
                 $ov = undef unless defined $ov && @inputs == 2 && $maybe_object;
@@ -18052,9 +18042,9 @@ class SoN::FromOptree 0.01 {
                     if $name =~ /\A(?:seq|sne|slt|sgt|sle|sge|scmp|repeat)\z/ && $maybe_object && _overload_no_fallback();
                 if ( defined $ov ) {
                     @inputs = map { my $in = $_; $in = $in->v1_inputs->[0] while $in->isa('SoN::IR::Node::Coerce') && $in->v1_inputs->[0]; $in } @inputs;
-                    unshift @inputs, $factory->make('Constant', value => $ov, const_type => 'string', stamp => SoN::IR::Stamp->new(type => 'Str'));
+                    unshift @inputs, $factory->make('Constant', value => $ov, const_type => 'string', stamp => SoN::MOP::Type->named('Str'));
                     ( $node_type, %extra ) = ( 'Call', dispatch_kind => 'builtin', name => 'overload_binop',
-                        ( defined $sim->memory ? ( mem => $sim->memory ) : () ), stamp => SoN::IR::Stamp->new(type => 'Scalar') );
+                        ( defined $sim->memory ? ( mem => $sim->memory ) : () ), stamp => SoN::MOP::Type->named('Scalar') );
                     $pin_on_control = 1 if defined $sim->control;
                 }
                 my $make = $pin_bit || defined $ov ? 'make_unique' : 'make';
@@ -18150,7 +18140,7 @@ class SoN::FromOptree 0.01 {
                     my ($sg, $sy) = _padparts($cv, $t);
                     my $arr_node = $factory->make('ArrayLiteral',
                         inputs => [$node], sigil => $sg, symbol => $sy,
-                        stamp  => SoN::IR::Stamp->new(type => 'Array'));
+                        stamp  => SoN::MOP::Type->named('Array'));
                     $sim->define($t, $arr_node);
                     # Straight-line code leaves it floating, where each
                     # version of the array gets its own name.
@@ -18226,7 +18216,7 @@ class SoN::FromOptree 0.01 {
                     $node = $factory->make('PostfixDeref',
                         inputs => [$elem_lvalue->v1_inputs->[0]], mem => $store,
                         sigil  => '$',
-                        stamp  => SoN::IR::Stamp->new(type => 'Scalar'))
+                        stamp  => SoN::MOP::Type->named('Scalar'))
                         if $elem_lvalue->isa('SoN::IR::Node::PostfixDeref');
                 }
                 elsif (defined $stacked_dest) {
@@ -18408,7 +18398,7 @@ class SoN::FromOptree 0.01 {
         my %e = ( kind => $kind, container => $container, index => $index, key => "saved:$$op",
             saved   => $factory->make( 'Subscript', kind => $kind, inputs => [ $container, $index ], mem => $sim->memory ),
             existed => $factory->make( 'Exists', kind => $kind, inputs => [ $container, $index ], mem => $sim->memory,
-                stamp => SoN::IR::Stamp->new(type => 'Boolean') ) );
+                stamp => SoN::MOP::Type->named('Boolean') ) );
         $sim->define( "$e{key}:ran", _ran_flag( $factory, 1 ) );
         # (whose block's end: a loop's body, which the walks of what follows
         # its guards share; or the walk's own, a condition's arm being one more)
@@ -18433,7 +18423,7 @@ class SoN::FromOptree 0.01 {
         return 0;
     }
     sub _ran_flag ( $factory, $ran ) {
-        return $factory->make( 'Constant', value => $ran, const_type => 'integer', stamp => SoN::IR::Stamp->new(type => 'Int') );
+        return $factory->make( 'Constant', value => $ran, const_type => 'integer', stamp => SoN::MOP::Type->named('Int') );
     }
     # _restore_local_elem(...): the restore, on the paths it stands on.
     sub _restore_local_elem ( $sim, $factory, $e, $at_return ) {
@@ -19022,7 +19012,7 @@ class SoN::FromOptree 0.01 {
         return 1 if $op eq 'PostfixDeref';
         return 1 if $op eq 'ArrayLiteral'
             && (defined(eval { $array->symbol })
-                || ($array->stamp && $array->stamp->type eq 'ArrayRef'));
+                || ($array->stamp && $array->stamp->name eq 'ArrayRef'));
         return 0;
     }
 
@@ -19548,7 +19538,7 @@ class SoN::FromOptree 0.01 {
                     return 1 if $r->name =~ /\A(?:anonlist|anonhash|refgen|srefgen)\z/;
                     my $t = $key->($r) // return 0;
                     my $b = $pre_scope->{$t} // return 1;
-                    return ( $b->stamp ? $b->stamp->type : '' ) =~ /\A(?:ArrayRef|HashRef)\z/;
+                    return ( $b->stamp ? $b->stamp->name : '' ) =~ /\A(?:ArrayRef|HashRef)\z/;
                 };
                 my $simple = @lhs == @rhs && !( grep { $_ eq '' } @lhs )
                     && !( grep { $refish->($_) } @rhs )
@@ -19590,7 +19580,7 @@ class SoN::FromOptree 0.01 {
         my $agg = sub ($t) {
             my $b = $pre_scope->{$t} // return 0;
             return ( $b->can('sigil') && ( $b->sigil // '' ) =~ /\A[\@%]\z/ )
-                || ( $b->stamp ? $b->stamp->type : '' ) =~ /\A(?:Array|Hash)\z/;
+                || ( $b->stamp ? $b->stamp->name : '' ) =~ /\A(?:Array|Hash)\z/;
         };
         for my $t ( keys %$w ) { push $writes{$t}->@*, [ undef, undef ] unless $writes{$t} || $flip{$t} || $agg->($t) }
         $writes{$_} = [] for keys %flip;
@@ -19936,7 +19926,7 @@ class SoN::FromOptree 0.01 {
     sub _list_of_temporaries ($array) {
         return $array->can('operation') && $array->operation eq 'ArrayLiteral'
             && !defined( eval { $array->symbol } )
-            && ( $array->stamp ? $array->stamp->type : '' ) ne 'ArrayRef'    # (a [...] is a container)
+            && ( $array->stamp ? $array->stamp->name : '' ) ne 'ArrayRef'    # (a [...] is a container)
             # (a class field's place is a copy's item all the same: its write-back
             # stores the field through its alias -- audit 14; as its element, a
             # substr or an s/// in an arm was refused)
@@ -20153,7 +20143,7 @@ class SoN::FromOptree 0.01 {
     # below it unreachable through this path, and let a Phi keep a stamp it had
     # not earned. See t/from-optree-phi-identity.t.
     my %_ARITH_OP = map { $_ => 1 } qw(Add Subtract Multiply Divide Modulo);
-    # _deferred_backedge_floor($post) -> Stamp | undef
+    # _deferred_backedge_floor($post) -> type | undef
     #
     # The stamp an unstamped back-edge will settle at, when that answer is
     # already fixed even though the pass which assigns it runs later.
@@ -20177,8 +20167,8 @@ class SoN::FromOptree 0.01 {
             return undef unless $in->operation eq 'EntryDef';
             my $t = $_SIGIL_FLOOR{ $in->can('sigil') ? ($in->sigil // '') : '' }
                 or return undef;
-            my $st = SoN::IR::Stamp->new(type => $t);
-            $floor = $saw++ ? SoN::IR::Stamp::join($floor, $st) : $st;
+            my $st = SoN::MOP::Type->named($t);
+            $floor = $saw++ ? $floor->join($st) : $st;
         }
         return $saw ? $floor : undef;
     }
@@ -20222,7 +20212,7 @@ class SoN::FromOptree 0.01 {
     # refinement lands, a stamp will be able to be informative while its type
     # is still Unknown, and the check widens here rather than at every caller.
     sub _is_narrowed ($stamp) {
-        return defined $stamp && $stamp->type ne 'Unknown';
+        return defined $stamp && $stamp->name ne 'Unknown';
     }
 
     # _recomputed_stamp($node) -- what this node YIELDS given the stamps its
@@ -20249,7 +20239,7 @@ class SoN::FromOptree 0.01 {
             for my $a (@arms) {
                 my $st = $a->stamp or return undef;
                 return undef unless _is_narrowed($st);
-                $j = defined $j ? SoN::IR::Stamp::join($j, $st) : $st;
+                $j = defined $j ? $j->join($st) : $st;
             }
             return $j;
         }
@@ -20312,11 +20302,11 @@ class SoN::FromOptree 0.01 {
                 # own type does not depend on them is fine.
                 next;
             }
-            next if $new->type eq $cur->type;
+            next if $new->name eq $cur->name;
 
             # Narrower than it was is not a widening -- leave it alone rather
             # than tightening a claim the body already made.
-            next unless SoN::IR::Stamp::join($cur, $new)->type eq $new->type;
+            next unless $cur->join($new)->name eq $new->name;
 
             $bumped{$node->id}++;
             $node->set_stamp($new);
@@ -20337,8 +20327,8 @@ class SoN::FromOptree 0.01 {
         # that needs a fixpoint re-walk. It is not one: it is the deferred
         # case the elsif branch already handles.
         if (_is_narrowed($init->stamp) && _is_narrowed($post->stamp)) {
-            my $join = SoN::IR::Stamp::join($init->stamp, $post->stamp);
-            if (defined $phi->stamp && $join->type ne $phi->stamp->type) {
+            my $join = $init->stamp->join($post->stamp);
+            if (defined $phi->stamp && $join->name ne $phi->stamp->name) {
                 # THE BODY WAS WALKED UNDER THE OPTIMISTIC INIT STAMP, so a
                 # widening back-edge can leave a consumer holding a stamp that
                 # is now too narrow -- a type-level miscompile, and the reason
@@ -20420,7 +20410,7 @@ class SoN::FromOptree 0.01 {
             # recurrence escape hatch, and _restamp_cone reports any consumer
             # left asserting the narrower type.
             if ( my $floor = _deferred_backedge_floor($post) ) {
-                my $widened = SoN::IR::Stamp::join($phi->stamp, $floor);
+                my $widened = $phi->stamp->join($floor);
                 $phi->set_stamp($widened);
                 my @stale = _restamp_cone($phi);
                 die "GAP: loop-carried type widening not yet lowered"
@@ -20453,7 +20443,7 @@ class SoN::FromOptree 0.01 {
     sub _is_comparison ($node) {
         return 1 if $COMPARISON_OP{ $node->operation };
         my $stamp = $node->stamp;
-        return 1 if defined $stamp && $stamp->type eq 'Boolean';
+        return 1 if defined $stamp && $stamp->name eq 'Boolean';
         return 0;
     }
 
@@ -20466,19 +20456,19 @@ class SoN::FromOptree 0.01 {
     # not stamped numeric is tested as perl tests it, `!!$value` -- a Not is
     # already a Boolean the header accepts.
     sub _truthiness_test ($value, $factory) {
-        my $type = $value->can('stamp') && $value->stamp ? $value->stamp->type : '';
+        my $type = $value->can('stamp') && $value->stamp ? $value->stamp->name : '';
         unless ($type eq 'Int' || $type eq 'Num') {
-            my $bool = SoN::IR::Stamp->new(type => 'Boolean');
+            my $bool = SoN::MOP::Type->named('Boolean');
             my $not = $factory->make('Not', inputs => [$value], stamp => $bool);
             return $factory->make('Not', inputs => [$not], stamp => $bool);
         }
         my $zero = $factory->make('Constant',
             value      => 0,
             const_type => 'integer',
-            stamp      => SoN::IR::Stamp->new(type => 'Int'));
+            stamp      => SoN::MOP::Type->named('Int'));
         return $factory->make('NumNe',
             inputs => [$value, $zero],
-            stamp  => SoN::IR::Stamp->new(type => 'Boolean'));
+            stamp  => SoN::MOP::Type->named('Boolean'));
     }
 
     # The logical negation of each comparison op: NumGe negates to NumLt (over the
@@ -20505,7 +20495,7 @@ class SoN::FromOptree 0.01 {
             or return undef;
         return $factory->make($neg,
             inputs => [ $node->v1_inputs->@* ],
-            stamp  => SoN::IR::Stamp->new(type => 'Boolean'));
+            stamp  => SoN::MOP::Type->named('Boolean'));
     }
 
     # Perl evaluates a while CONDITION N+1 times: the final, FAILING evaluation
@@ -20834,7 +20824,7 @@ class SoN::FromOptree 0.01 {
         # refused it as a lost stamp -- which is what the coarser
         # "runtime LOW bound" GAP used to hide.
         my $i_phi = _make_loop_phi($factory, $loop_node, $low);
-        $i_phi->set_stamp(SoN::IR::Stamp->new(type => 'Int'))
+        $i_phi->set_stamp(SoN::MOP::Type->named('Int'))
             unless _is_narrowed($i_phi->stamp);
         $sim->define($i_targ, $i_phi);
         my %phis = _braun_phis($cv, $factory, $sim, $loop_node, $body_start, $pre_scope,
@@ -20856,21 +20846,21 @@ class SoN::FromOptree 0.01 {
             $bound = $factory->make('Constant',
                 value      => $high->value + 1,
                 const_type => 'integer',
-                stamp      => SoN::IR::Stamp->new(type => 'Int'));
+                stamp      => SoN::MOP::Type->named('Int'));
         }
         else {
             # Runtime high bound: NumGt(Add(high, 1), i_phi). The +1 preserves the
             # inclusive-range contract (loop while i <= high).
             my $one = $factory->make('Constant',
                 value => 1, const_type => 'integer',
-                stamp => SoN::IR::Stamp->new(type => 'Int'));
+                stamp => SoN::MOP::Type->named('Int'));
             $bound = $factory->make('Add',
                 inputs => [$high, $one],
-                stamp  => SoN::IR::Stamp->new(type => 'Int'));
+                stamp  => SoN::MOP::Type->named('Int'));
         }
         my $range_cond = $factory->make('NumGt',
             inputs => [$bound, $i_phi],
-            stamp  => SoN::IR::Stamp->new(type => 'Boolean'));
+            stamp  => SoN::MOP::Type->named('Boolean'));
         # (its If is made where the body begins: _loop_test_if, below)
 
         # A body element store advances memory; seed a header memory-Phi from the
@@ -20995,7 +20985,7 @@ class SoN::FromOptree 0.01 {
         # carried slots patch exactly like the while loop.
         my $one = $factory->make('Constant',
             value => 1, const_type => 'integer',
-            stamp => SoN::IR::Stamp->new(type => 'Int'));
+            stamp => SoN::MOP::Type->named('Int'));
         my $i_next = $factory->make('Add',
             inputs => [$i_phi, $one],
             stamp  => _result_stamp('Add', [$i_phi, $one]));
@@ -21370,7 +21360,7 @@ class SoN::FromOptree 0.01 {
         # (each a single value: a constant, a [...] or {...} -- nothing that
         # flattens, so the count is the literal's; a hash's keys constants)
         return 0 if grep { !$_->isa('SoN::IR::Node::Constant')
-            && !( $_->can('stamp') && $_->stamp && ( $_->stamp->type // '' ) =~ /\A(?:ArrayRef|HashRef)\z/ ) } @in;
+            && !( $_->can('stamp') && $_->stamp && ( $_->stamp->name // '' ) =~ /\A(?:ArrayRef|HashRef)\z/ ) } @in;
         return 0 if $hash && grep { !$in[ 2 * $_ ]->isa('SoN::IR::Node::Constant') } 0 .. int( @in / 2 ) - 1;
         if ($hash) {
             my %keys = map { ( $in[ 2 * $_ ]->value // '' ) => 1 } 0 .. int( @in / 2 ) - 1;
@@ -21829,7 +21819,7 @@ class SoN::FromOptree 0.01 {
             # so is a list of values a call made.)
             return 0 if $array->can('operation') && $array->operation eq 'ArrayLiteral'
                 && !defined(eval { $array->symbol })
-                && !($array->stamp && $array->stamp->type eq 'ArrayRef')
+                && !($array->stamp && $array->stamp->name eq 'ArrayRef')
                 && !grep { !$_->isa('SoN::IR::Node::Constant') } $array->v1_inputs->@*;
             # A NESTED LOOP aliases its own list, and an inner write to an
             # element of this one is seen through the reference; under a
@@ -21912,7 +21902,7 @@ class SoN::FromOptree 0.01 {
             $temp_list = ($array->can('operation') && $array->operation eq 'PostfixDeref')
                 || ($array->can('operation') && $array->operation eq 'ArrayLiteral'
                 && !defined(eval { $array->symbol })
-                && !($array->stamp && $array->stamp->type eq 'ArrayRef')
+                && !($array->stamp && $array->stamp->name eq 'ArrayRef')
                 && grep { !$_->isa('SoN::IR::Node::Constant') } $array->v1_inputs->@*);
             # OR A NAMED ARRAY, whose literal is then marked changed (below),
             # or a merge spelled as its own `@phiN`: a later read names the
@@ -22037,11 +22027,11 @@ class SoN::FromOptree 0.01 {
         # element, as perl calls it), and not once before the loop.
         my $tied = %TIED_AGG && _names_tied($array);
         # (A HASH is its keys and values: twice its count -- `map { ... } %h`)
-        my $is_hash = blessed($array) && $array->can('stamp') && $array->stamp && $array->stamp->type eq 'Hash';
+        my $is_hash = blessed($array) && $array->can('stamp') && $array->stamp && $array->stamp->name eq 'Hash';
         my $len = $tied ? undef : $is_hash ? _list_count($factory, $sim, $array) : _make_count($factory, $array, $sim);
         my $zero = $factory->make('Constant',
             value => 0, const_type => 'integer',
-            stamp => SoN::IR::Stamp->new(type => 'Int'));
+            stamp => SoN::MOP::Type->named('Int'));
         my $elem_stamp = _array_element_stamp($array);
 
         # Phase 1: $x rides on enteriter (its own slot) and gets the element
@@ -22072,7 +22062,7 @@ class SoN::FromOptree 0.01 {
         if ($collect) {
             my $empty = $factory->make('ArrayLiteral',
                 inputs => [],
-                stamp  => SoN::IR::Stamp->new(type => 'Array'));
+                stamp  => SoN::MOP::Type->named('Array'));
             $acc_phi = _make_loop_phi($factory, $loop_node, $empty);
         }
 
@@ -22096,7 +22086,7 @@ class SoN::FromOptree 0.01 {
         }
         my $range_cond = $factory->make('NumGt',
             inputs => [$len, $i_phi],
-            stamp  => SoN::IR::Stamp->new(type => 'Boolean'));
+            stamp  => SoN::MOP::Type->named('Boolean'));
 
         # Phase 3: body under the test's Proj 0; exit on its Proj 1. Bind $x to
         # the element read Subscript(arr, i_phi, memory) BEFORE walking the
@@ -22134,22 +22124,22 @@ class SoN::FromOptree 0.01 {
             # can ask about: its reference needs no guard.
             my $no_holes = $array isa SoN::IR::Node::AliasList || $array->can('operation') && $array->operation eq 'ArrayLiteral'
                 && !defined(eval { $array->symbol })
-                && !($array->stamp && $array->stamp->type eq 'ArrayRef');
+                && !($array->stamp && $array->stamp->name eq 'ArrayRef');
             my $exists;
             unless ($no_holes) {
                 $exists = $factory->make_unique('Exists', kind => 'array',
                     inputs => [$array, $i_phi], mem => $sim->memory,
-                    stamp => SoN::IR::Stamp->new(type => 'Boolean'));
+                    stamp => SoN::MOP::Type->named('Boolean'));
                 _pin($sim, $exists);
             }
             my $lv = $factory->make('Subscript', kind => 'array',
                 inputs => [$array, $i_phi]);
             my $ref = $factory->make('Ref', inputs => [$lv],
-                stamp => SoN::IR::Stamp->new(type => 'ScalarRef'));
+                stamp => SoN::MOP::Type->named('ScalarRef'));
             $aref = $exists
                 ? _make_ternary($factory, $exists, $ref,
                     $factory->make('Constant', value => undef, const_type => 'undef',
-                        stamp => SoN::IR::Stamp->new(type => 'Undef')))
+                        stamp => SoN::MOP::Type->named('Undef')))
                 : $ref;
             _pin($sim, $aref);
             $aref = { ref => $aref, exists => $exists, array => $array, index => $i_phi };
@@ -22179,7 +22169,7 @@ class SoN::FromOptree 0.01 {
                 inputs => [$array, $i_phi], mem => $sim->memory);
             $topic_alias = $factory->make('LocalAlias', name => '_', inputs => [
                 $factory->make('Ref', inputs => [$elem_read],
-                    stamp => SoN::IR::Stamp->new(type => 'ScalarRef'))]);
+                    stamp => SoN::MOP::Type->named('ScalarRef'))]);
             _place($sim, $topic_alias);
         }
         elsif ($topic_ok) {
@@ -22192,15 +22182,15 @@ class SoN::FromOptree 0.01 {
             unless ($no_holes) {
                 $exists = $factory->make_unique('Exists', kind => 'array',
                     inputs => [$array, $i_phi], mem => $sim->memory,
-                    stamp => SoN::IR::Stamp->new(type => 'Boolean'));
+                    stamp => SoN::MOP::Type->named('Boolean'));
                 _pin($sim, $exists);
             }
             my $ref = $factory->make('Ref', inputs => [
                 $factory->make('Subscript', kind => 'array', inputs => [$array, $i_phi])],
-                stamp => SoN::IR::Stamp->new(type => 'ScalarRef'));
+                stamp => SoN::MOP::Type->named('ScalarRef'));
             $ref = _make_ternary($factory, $exists, $ref,
                 $factory->make('Constant', value => undef, const_type => 'undef',
-                    stamp => SoN::IR::Stamp->new(type => 'Undef')))
+                    stamp => SoN::MOP::Type->named('Undef')))
                 if $exists;
             $topic_alias = $factory->make('LocalAlias', name => '_', inputs => [$ref]);
             _place($sim, $topic_alias);
@@ -22584,7 +22574,7 @@ class SoN::FromOptree 0.01 {
                 $acc_next = $factory->make('ListAppend',
                     inputs    => [$acc_phi, $kept, $produced[0]],
                     collector => 'grep',
-                    stamp     => SoN::IR::Stamp->new(type => 'Array'));
+                    stamp     => SoN::MOP::Type->named('Array'));
             }
             else {
                 # THE CONTRIBUTION IS DECIDED, NOT INHERITED. The body runs in
@@ -22731,7 +22721,7 @@ class SoN::FromOptree 0.01 {
                 $acc_next = $factory->make('ListAppend',
                     inputs    => [$acc_phi, @produced],
                     collector => 'map',
-                    stamp     => SoN::IR::Stamp->new(type => 'Array'));
+                    stamp     => SoN::MOP::Type->named('Array'));
             }
         }
 
@@ -22750,7 +22740,7 @@ class SoN::FromOptree 0.01 {
                                    && $pre_scope->{$_} == $array } $mutated->@*;
         my $one = $factory->make('Constant',
             value => 1, const_type => 'integer',
-            stamp => SoN::IR::Stamp->new(type => 'Int'));
+            stamp => SoN::MOP::Type->named('Int'));
         my $i_next = $factory->make('Add',
             inputs => [$i_phi, $one],
             stamp  => _result_stamp('Add', [$i_phi, $one]));
@@ -23298,11 +23288,11 @@ class SoN::FromOptree 0.01 {
                 my $spin = $factory->make_cfg('Loop',
                     inputs => [$sim->control]);
                 my $test = $factory->make_unique('Coerce',
-                    from_repr => ($cond->stamp ? $cond->stamp->type
+                    from_repr => ($cond->stamp ? $cond->stamp->name
                                                : 'Unknown'),
                     to_repr   => 'Boolean',
                     inputs    => [$cond],
-                    stamp     => SoN::IR::Stamp->new(type => 'Boolean'));
+                    stamp     => SoN::MOP::Type->named('Boolean'));
                 $sim->set_control($spin);
                 # (the test's Proj 0 is the whole pass: the way round)
                 my ($round, $out) = _loop_test_if($factory, $sim, $test, 0);
@@ -23537,7 +23527,7 @@ class SoN::FromOptree 0.01 {
                             && $pre->{$targ} && $m != $pre->{$targ}
                             && $m->operation eq 'Phi' && !_is_narrowed($m->stamp);
                         my ($a, $b) = $m->v1_inputs->@*;
-                        $m->set_stamp(SoN::IR::Stamp::join($a->stamp, $b->stamp))
+                        $m->set_stamp($a->stamp->join($b->stamp))
                             if defined $a && defined $b
                             && _is_narrowed($a->stamp) && _is_narrowed($b->stamp);
                     }
@@ -23682,9 +23672,9 @@ class SoN::FromOptree 0.01 {
                 $sim->push_node($factory->make(
                     { and => 'And', or => 'Or', dor => 'DefinedOr' }->{$name},
                     inputs => [$lhs, $rhs],
-                    ((defined $ls && defined $rs && $ls->type ne 'Unknown'
-                      && $rs->type ne 'Unknown')
-                        ? (stamp => SoN::IR::Stamp::join($ls, $rs)) : ())));
+                    ((defined $ls && defined $rs && $ls->name ne 'Unknown'
+                      && $rs->name ne 'Unknown')
+                        ? (stamp => $ls->join($rs)) : ())));
                 _hold_item( $cv, $op, $sim, $factory );
                 $op = $rhs_end;
                 next;
@@ -23888,7 +23878,7 @@ class SoN::FromOptree 0.01 {
                         && $pre->{$targ} && $m != $pre->{$targ}
                         && $m->operation eq 'Phi' && !_is_narrowed($m->stamp);
                     my ($a, $b) = $m->v1_inputs->@*;
-                    $m->set_stamp(SoN::IR::Stamp::join($a->stamp, $b->stamp))
+                    $m->set_stamp($a->stamp->join($b->stamp))
                         if defined $a && defined $b
                         && _is_narrowed($a->stamp) && _is_narrowed($b->stamp);
                 }
@@ -24343,7 +24333,7 @@ class SoN::FromOptree 0.01 {
     # read through here: its value is always one of them.
     # ponytail: DefinedOr only; widen when a corpus operand needs another join.
     sub _goto_operand_type ($n) {
-        my $ty = $n->stamp ? $n->stamp->type : 'Unknown';
+        my $ty = $n->stamp ? $n->stamp->name : 'Unknown';
         return $ty unless $ty eq 'Unknown' && $n->operation eq 'DefinedOr';
         return (grep { _goto_operand_type($_) ne 'Str' } $n->v1_inputs->@*)
             ? 'Unknown' : 'Str';
@@ -25202,7 +25192,7 @@ class SoN::FromOptree 0.01 {
         return $factory->make('Constant',
             value      => undef,
             const_type => 'undef',
-            stamp      => SoN::IR::Stamp->new(type => 'Undef'));
+            stamp      => SoN::MOP::Type->named('Undef'));
     }
 
     # _empty_arm_choice($factory, $op, $lhs): `E // ()`, `E || ()`, `E && ()`
@@ -25218,9 +25208,9 @@ class SoN::FromOptree 0.01 {
         my $kind = $op->name;
         my $cond = $kind eq 'dor' ? $factory->make('Defined', inputs => [$lhs]) : $lhs;
         my ($e, $none) = $want == 3
-            ? ( $factory->make('ArrayLiteral', inputs => [$lhs], stamp => SoN::IR::Stamp->new(type => 'Array')),
-                $factory->make('ArrayLiteral', inputs => [],     stamp => SoN::IR::Stamp->new(type => 'Array')) )
-            : ( $lhs, $factory->make('ArrayLiteral', inputs => [], stamp => SoN::IR::Stamp->new(type => 'List')) );
+            ? ( $factory->make('ArrayLiteral', inputs => [$lhs], stamp => SoN::MOP::Type->named('Array')),
+                $factory->make('ArrayLiteral', inputs => [],     stamp => SoN::MOP::Type->named('Array')) )
+            : ( $lhs, $factory->make('ArrayLiteral', inputs => [], stamp => SoN::MOP::Type->named('List')) );
         return $kind eq 'and' ? _make_ternary($factory, $cond, $none, $e)
                               : _make_ternary($factory, $cond, $e, $none);
     }
@@ -25237,8 +25227,7 @@ class SoN::FromOptree 0.01 {
     sub _make_rebind ($factory, $sim, $cond, $true_val, $false_val, $arm) {
         my %args = (inputs => [$cond, $true_val, $false_val], rebind_arm => $arm);
         if (_is_narrowed($true_val->stamp) && _is_narrowed($false_val->stamp)) {
-            $args{stamp} = SoN::IR::Stamp::join(
-                $true_val->stamp, $false_val->stamp);
+            $args{stamp} = $true_val->stamp->join($false_val->stamp);
         }
         # TWO ARMS OF ONE ARRAY OR HASH, as _make_ternary joins them: a
         # `my @e;` is a pad LexicalAccess whose stamp comes later, and the
@@ -25246,7 +25235,7 @@ class SoN::FromOptree 0.01 {
         else {
             my %j = SoN::FromOptree::StackSim::_joined_stamp($true_val, $false_val);
             $args{stamp} = $j{stamp}
-                if $j{stamp} && $j{stamp}->type =~ /\A(?:Array|Hash)\z/;
+                if $j{stamp} && $j{stamp}->name =~ /\A(?:Array|Hash)\z/;
         }
         my $node = $factory->make_unique('TernaryExpr', %args);
         _pin($sim, $node);
@@ -25357,7 +25346,7 @@ class SoN::FromOptree 0.01 {
         return _undef_constant($factory) if $sg eq '$';
         return $factory->make( $sg eq '@' ? 'ArrayLiteral' : 'HashLiteral',
             inputs => [], sigil => $sg, symbol => $PAD_SYMBOL{$targ} // substr( $pv, 1 ),
-            stamp  => SoN::IR::Stamp->new( type => $sg eq '@' ? 'Array' : 'Hash' ) );
+            stamp  => SoN::MOP::Type->named( $sg eq '@' ? 'Array' : 'Hash' ) );
     }
 
     # _conditional_intros($root, $targ, $main) -> of the `my`s of $targ under a
@@ -25427,7 +25416,7 @@ class SoN::FromOptree 0.01 {
             next unless defined $base && defined $armv && $base != $armv;
             $ran //= $name eq 'dor'
                 ? $factory->make('Defined', inputs => [$lhs],
-                      stamp => SoN::IR::Stamp->new(type => 'Boolean'))
+                      stamp => SoN::MOP::Type->named('Boolean'))
                 : $lhs;
             my @arms = $name eq 'and' ? ($armv, $base) : ($base, $armv);
             $sim->define($targ, _make_ternary($factory, $ran, @arms));
@@ -25440,15 +25429,14 @@ class SoN::FromOptree 0.01 {
     sub _guarded_stamp ($cond, $val) {
         my $st = $val->stamp;
         return $st unless $st && $cond->operation eq 'Defined'
-            && $cond->v1_inputs->[0] == $val && $st->type =~ /\AMaybe\[(.+)\]\z/;
-        return SoN::IR::Stamp->new(type => $1);
+            && $cond->v1_inputs->[0] == $val && $st->name =~ /\AMaybe\[(.+)\]\z/;
+        return SoN::MOP::Type->named($1);
     }
 
     sub _make_ternary ($factory, $cond, $true_val, $false_val) {
         my %args = (inputs => [$cond, $true_val, $false_val]);
         if (_is_narrowed($true_val->stamp) && _is_narrowed($false_val->stamp)) {
-            $args{stamp} = SoN::IR::Stamp::join(
-                _guarded_stamp($cond, $true_val), $false_val->stamp);
+            $args{stamp} = _guarded_stamp($cond, $true_val)->join($false_val->stamp);
         }
         # TWO ARMS OF ONE ARRAY OR HASH select an aggregate, as a merge
         # Phi of them does (StackSim::_joined_stamp): unstamped, the slot's
@@ -25456,7 +25444,7 @@ class SoN::FromOptree 0.01 {
         else {
             my %j = SoN::FromOptree::StackSim::_joined_stamp($true_val, $false_val);
             $args{stamp} = $j{stamp}
-                if $j{stamp} && $j{stamp}->type =~ /\A(?:Array|Hash)\z/;
+                if $j{stamp} && $j{stamp}->name =~ /\A(?:Array|Hash)\z/;
         }
         return $factory->make('TernaryExpr', %args);
     }
@@ -25558,8 +25546,7 @@ class SoN::FromOptree 0.01 {
         return $factory->make('PostfixDeref',
             inputs => [$ref], mem => $sim->memory,
             sigil  => $sigil,
-            stamp  => SoN::IR::Stamp->new(
-                type => $sigil eq '%' ? 'Hash' : 'Array'));
+            stamp  => SoN::MOP::Type->named($sigil eq '%' ? 'Hash' : 'Array'));
     }
 
     sub _handle_entertry ($cv, $op, $sim, $factory, $opmap, $visited) {
@@ -25591,7 +25578,7 @@ class SoN::FromOptree 0.01 {
             $factory->make('EntryDef', package => 'main', sigil => '$', symbol => '@',
                 mem => $body_sim->memory),
             $factory->make('Constant', value => '', const_type => 'string',
-                stamp => SoN::IR::Stamp->new(type => 'Str')))
+                stamp => SoN::MOP::Type->named('Str')))
             if defined $body_sim->memory;
         # A `return` IN THE BODY LEAVES THE EVAL, with its value (perlfunc:
         # eval): an exit of the eval, recorded here -- in a loop in the body
@@ -25645,7 +25632,7 @@ class SoN::FromOptree 0.01 {
         my $undef = $factory->make('Constant',
             value      => undef,
             const_type => 'undef',
-            stamp      => SoN::IR::Stamp->new(type => 'Undef'));
+            stamp      => SoN::MOP::Type->named('Undef'));
         # THE CATCH: the ways out of what died, merged, and $@ stored there.
         my $catch = _catch_way($factory, $sim, $frame);
         # A BODY THAT ENDS IN A DIE does not reach the join by its end: only
@@ -25735,7 +25722,7 @@ class SoN::FromOptree 0.01 {
             my $stamp;
             if ( !grep { !_is_narrowed($_->stamp) } @vals, $undef ) {
                 $stamp = $undef->stamp;
-                $stamp = SoN::IR::Stamp::join($stamp, $_->stamp) for @vals;
+                $stamp = $stamp->join($_->stamp) for @vals;
             }
 
             # (a Phi even of one way in: the eval's value is where its join
@@ -25825,9 +25812,9 @@ class SoN::FromOptree 0.01 {
                 if defined $end && ref $end && $$end && $$end != $$poptry;
         }
         my $one = $factory->make('Constant', value => 1,
-            const_type => 'integer', stamp => SoN::IR::Stamp->new(type => 'Int'));
+            const_type => 'integer', stamp => SoN::MOP::Type->named('Int'));
         my $undef = $factory->make('Constant', value => undef,
-            const_type => 'undef', stamp => SoN::IR::Stamp->new(type => 'Undef'));
+            const_type => 'undef', stamp => SoN::MOP::Type->named('Undef'));
         # THE CATCH (_catch_way), and the body's end where it does not die.
         my $caught = _catch_way($factory, $sim, $frame);
         my $body_died = $caught && $body_sim->control->operation eq 'Unwind';
@@ -26088,7 +26075,7 @@ class SoN::FromOptree 0.01 {
             my $undef = sub () {
                 $factory->make('Constant', value => undef,
                     const_type => 'undef',
-                    stamp => SoN::IR::Stamp->new(type => 'Undef'));
+                    stamp => SoN::MOP::Type->named('Undef'));
             };
             my $current = $read->($sim);
             if ($name ne 'dorassign') {
@@ -26171,9 +26158,9 @@ class SoN::FromOptree 0.01 {
             { orassign => 'Or', andassign => 'And',
               dorassign => 'DefinedOr' }->{$name},
             inputs => [$current, $rhs],
-            ((defined $ls && defined $rs && $ls->type ne 'Unknown'
-              && $rs->type ne 'Unknown')
-                ? (stamp => SoN::IR::Stamp::join($ls, $rs)) : ()));
+            ((defined $ls && defined $rs && $ls->name ne 'Unknown'
+              && $rs->name ne 'Unknown')
+                ? (stamp => $ls->join($rs)) : ()));
         $sim->define($targ, $node);
         $sim->push_node($node);
         return $op->next;
@@ -26520,7 +26507,7 @@ class SoN::FromOptree 0.01 {
             my $val = $delta > 0             ? $arm_sim->pop_node
                     : ($op->flags & 3) == 2  ? _undef_constant($factory)  # OPf_WANT_SCALAR
                     : $factory->make('ArrayLiteral', inputs => [],
-                          stamp => SoN::IR::Stamp->new(type => 'List'));
+                          stamp => SoN::MOP::Type->named('List'));
             return ($val, $end, $arm_sim, $delta, $sig);
         };
 
@@ -26776,10 +26763,10 @@ class SoN::FromOptree 0.01 {
                         grep { defined } $true_arm_val, $false_arm_val);
                 $true_arm_val  = $factory->make('ArrayLiteral',
                     inputs => [ @true_rest, $true_delta ? ($true_arm_val) : () ],
-                    stamp => SoN::IR::Stamp->new(type => 'List'));
+                    stamp => SoN::MOP::Type->named('List'));
                 $false_arm_val = $factory->make('ArrayLiteral',
                     inputs => [ @false_rest, $false_delta ? ($false_arm_val) : () ],
-                    stamp => SoN::IR::Stamp->new(type => 'List'));
+                    stamp => SoN::MOP::Type->named('List'));
             }
             # AN ELEMENT-STORE ARM'S VALUE is its node: what it reads, it reads at
             # the memory version it names, whatever the arm stores after it.
@@ -26808,7 +26795,7 @@ class SoN::FromOptree 0.01 {
                 my %arm_sim = ( true => $true_sim, false => $false_sim );
                 # (its scalars as they are at the arm's memory: a version, read there)
                 ${ $arm{$_} } = $factory->make('AliasList', inputs => [ ${ $arm{$_} } ], mem => $arm_sim{$_}->memory,
-                    stamp => SoN::IR::Stamp->new(type => 'List'))
+                    stamp => SoN::MOP::Type->named('List'))
                     for grep { _strip_null( $arm_op{$_} )->name ne 'grepwhile' } keys %arm;
             }
             if ( $alloc_value && !$place_select ) {
@@ -26824,13 +26811,13 @@ class SoN::FromOptree 0.01 {
                     : $true_sim->pop_node;
                 # THE PHI OVER TWO LISTS IS A LIST: a count of it (`() = ...`)
                 # counts its elements, where an unstamped Phi counts as one.
-                $merged->set_stamp(SoN::IR::Stamp->new(type => 'List'))
+                $merged->set_stamp(SoN::MOP::Type->named('List'))
                     if $list_arms || $place_select;   # (a place-select is read as a list: a scalar arm one item)
                 # (a call's argument: the arms' scalars, whatever an arm stored before the call)
                 if ( $place_select && ( my $up = $op->parent )->$* ) {
                     $up = $up->parent while $up->name eq 'null';
                     my $places = $up->name eq 'entersub' ? _held_scalar( $merged, $factory, $true_sim->memory, {}, 'deferred' ) : undef;
-                    my $list = SoN::IR::Stamp->new(type => 'List');
+                    my $list = SoN::MOP::Type->named('List');
                     $merged = $factory->make( 'AliasList', inputs => [ $factory->make( 'ArrayLiteral', inputs => [$places], stamp => $list ) ], mem => $true_sim->memory, stamp => $list )
                         if $places;
                 }
@@ -26960,7 +26947,7 @@ class SoN::FromOptree 0.01 {
                 @vals = ($vals[-1])
                     if @vals > 1 && ($op->flags & 3) == 2;   # OPf_WANT_SCALAR
                 $factory->make('ArrayLiteral', inputs => \@vals,
-                    stamp => SoN::IR::Stamp->new(type => 'Array'));
+                    stamp => SoN::MOP::Type->named('Array'));
             };
             $true_val  = $as_list->($true_val,  $true_delta,  $true_sim);
             $false_val = $as_list->($false_val, $false_delta, $false_sim);
@@ -27056,7 +27043,7 @@ class SoN::FromOptree 0.01 {
 
         $sim->push_node($factory->make('Range',
             inputs => [$lo, $hi],
-            stamp  => SoN::IR::Stamp->new(type => 'List')));
+            stamp  => SoN::MOP::Type->named('List')));
 
         # RESUME AFTER THE WRAPPERS. The low-bound arm ends at flip, which
         # chains to flop; both are consumed here.
@@ -27123,22 +27110,22 @@ class SoN::FromOptree 0.01 {
 
         my $int = sub ($v) {
             $factory->make('Constant', value => $v, const_type => 'integer',
-                stamp => SoN::IR::Stamp->new(type => 'Int'));
+                stamp => SoN::MOP::Type->named('Int'));
         };
         my $str = sub ($v) {
             $factory->make('Constant', value => $v, const_type => 'string',
-                stamp => SoN::IR::Stamp->new(type => 'Str'));
+                stamp => SoN::MOP::Type->named('Str'));
         };
         my $state = $sim->lookup($slot) // $factory->make('Constant',
             value => undef, const_type => 'undef',
-            stamp => SoN::IR::Stamp->new(type => 'Undef'));
+            stamp => SoN::MOP::Type->named('Undef'));
 
         # ON: count n+1, and R closes it with the "E0" mark.
         my $next  = $factory->make('Add', inputs => [$state, $int->(1)],
-            stamp => SoN::IR::Stamp->new(type => 'Int'));
+            stamp => SoN::MOP::Type->named('Int'));
         my $closed = $factory->make('Concat',
             inputs => [_coerce_to_str($factory, $next), $str->('E0')],
-            stamp  => SoN::IR::Stamp->new(type => 'Str'));
+            stamp  => SoN::MOP::Type->named('Str'));
         my $on_value = _make_ternary($factory, $right, $closed, $next);
         my $on_state = _make_ternary($factory, $right, $int->(0), $next);
 
@@ -27306,7 +27293,7 @@ class SoN::FromOptree 0.01 {
             name  => $pname,
             sigil => '$');
         my $when = _default_when($op);
-        my $bool = SoN::IR::Stamp->new(type => 'Boolean');
+        my $bool = SoN::MOP::Type->named('Boolean');
         my $test = $when eq 'undef'
             ? $factory->make('Defined', inputs => [$raw], stamp => $bool)
             : $when eq 'false'
@@ -27316,7 +27303,7 @@ class SoN::FromOptree 0.01 {
                       presence_test => 1),
                   $factory->make('Constant', value => 0 + $index,
                       const_type => 'integer',
-                      stamp => SoN::IR::Stamp->new(type => 'Int'))]);
+                      stamp => SoN::MOP::Type->named('Int'))]);
         my $if_node = $factory->make_cfg('If',
             inputs => [$sim->control, $test]);
         my $base     = $sim->stack_depth;
@@ -27338,7 +27325,7 @@ class SoN::FromOptree 0.01 {
         $keep_sim->merge($arm_sim, $factory, $if_node);
         my $value = $died ? $raw : $keep_sim->pop_node;
         my @arm = grep { defined } $value->can('inputs') ? $value->v1_inputs->@* : ();
-        $value->set_stamp(SoN::IR::Stamp::join(map { $_->stamp } @arm))
+        $value->set_stamp($arm[0]->stamp->join($arm[1]->stamp))
             if $value->operation eq 'Phi' && @arm == 2
             && !grep { !$_->can('stamp') || !_is_narrowed($_->stamp) } @arm;
         $sim->set_control($keep_sim->control);
@@ -27365,7 +27352,7 @@ class SoN::FromOptree 0.01 {
         my $stop = ${ $op->next };
         my $test = $name eq 'dor'
             ? $factory->make('Defined', inputs => [$lhs],
-                stamp => SoN::IR::Stamp->new(type => 'Boolean'))
+                stamp => SoN::MOP::Type->named('Boolean'))
             : $lhs;
         my $if_node = $factory->make_cfg('If',
             inputs => [$sim->control, $test]);
@@ -27419,7 +27406,7 @@ class SoN::FromOptree 0.01 {
         $first->merge($second, $factory, $if_node);
         my $value = $first->pop_node;
         my @arm = grep { defined } $value->can('inputs') ? $value->v1_inputs->@* : ();
-        $value->set_stamp(SoN::IR::Stamp::join(map { $_->stamp } @arm))
+        $value->set_stamp($arm[0]->stamp->join($arm[1]->stamp))
             if $value->operation eq 'Phi' && @arm == 2
             && !grep { !$_->can('stamp') || !_is_narrowed($_->stamp) } @arm;
         $sim->set_control($first->control);
@@ -27506,16 +27493,16 @@ class SoN::FromOptree 0.01 {
             for my $n (($whole ? 0 : 1) .. _capture_group_count($arm_match->pattern // '')) {
                 my $in_arm = $factory->make_unique('RegexCapture',
                     inputs => [$arm_match], n => $n,
-                    stamp  => SoN::IR::Stamp->new(type => 'Str'));
+                    stamp  => SoN::MOP::Type->named('Str'));
                 _pin($run_sim, $in_arm);
                 $run_sim->define("#capture$n", $in_arm);
                 $skip_sim->define("#capture$n", $unsure
                     ? $factory->make('EntryDef', package => 'main', sigil => '$', symbol => $n || '&')
                     : defined $prev
                     ? $factory->make('RegexCapture', inputs => [$prev], n => $n,
-                        stamp => SoN::IR::Stamp->new(type => 'Str'))
+                        stamp => SoN::MOP::Type->named('Str'))
                     : $factory->make('Constant', value => undef, const_type => 'undef',
-                        stamp => SoN::IR::Stamp->new(type => 'Undef')));
+                        stamp => SoN::MOP::Type->named('Undef')));
             }
         }
         return $captures ? $arm_match : undef;
@@ -28901,7 +28888,7 @@ class SoN::FromOptree 0.01 {
     # Array[Scalar] wall, and it remains a GAP.
     sub _args_source ($factory) {
         return $factory->make('ArgsSource',
-            stamp => SoN::IR::Stamp->new(type => 'Array'));
+            stamp => SoN::MOP::Type->named('Array'));
     }
 
     # Create LexicalAccess or FieldAccess depending on whether it's a class field
@@ -28939,11 +28926,11 @@ class SoN::FromOptree 0.01 {
         # leaves the floor standing rather than loosening it.
         if ($pad_node && $pad_node->can('set_stamp')
             && $value && $value->can('stamp') && $value->stamp
-            && $value->stamp->type ne 'Unknown') {
+            && $value->stamp->name ne 'Unknown') {
             my $cur = $pad_node->stamp;
-            if (!$cur || $cur->type eq 'Unknown'
-                || ($value->stamp->type ne $cur->type    # strict: is_subtype_of is reflexive
-                    && $value->stamp->is_subtype_of($cur))) {
+            if (!$cur || $cur->name eq 'Unknown'
+                || ($value->stamp->name ne $cur->name    # strict: is_subtype_of is reflexive
+                    && $value->stamp->is_subtype($cur))) {
                 $pad_node->set_stamp($value->stamp);
             }
         }
@@ -28987,10 +28974,10 @@ class SoN::FromOptree 0.01 {
         my $al = $ITER_ALIAS_REF{$targ};
         my $through = $factory->make_unique('PostfixDeref', sigil => '$',
             inputs => [$al->{ref}], mem => $sim->memory,
-            stamp  => SoN::IR::Stamp->new(type => 'Scalar'));
+            stamp  => SoN::MOP::Type->named('Scalar'));
         my $by_index = $factory->make_unique('Subscript', kind => 'array',
             inputs => [$al->{array}, $al->{index}], mem => $sim->memory,
-            stamp  => SoN::IR::Stamp->new(type => 'Scalar'));
+            stamp  => SoN::MOP::Type->named('Scalar'));
         my $read = $al->{exists} ? _make_ternary($factory, $al->{exists}, $through, $by_index) : $through;
         _pin($sim, $read) if !_is_call_argument($op) && !_under_a_branch($op);
         return $read;
@@ -29193,7 +29180,7 @@ class SoN::FromOptree 0.01 {
             return $factory->make('Chomp',
                 inputs => [$in],
                 kind   => $kind,
-                stamp  => SoN::IR::Stamp->new(type => 'Str'));
+                stamp  => SoN::MOP::Type->named('Str'));
         };
 
         # A CLASS FIELD is trimmed as read now and stored into the field
@@ -29284,7 +29271,7 @@ class SoN::FromOptree 0.01 {
         return $factory->make('ChompValue',
             inputs => [$chomp->v1_inputs->[0]],
             kind   => $kind,
-            stamp  => SoN::IR::Stamp->new(type => $kind eq 'chop' ? 'Str' : 'Int'));
+            stamp  => SoN::MOP::Type->named($kind eq 'chop' ? 'Str' : 'Int'));
     }
 
     sub _tr_decode ($op) {
@@ -29377,7 +29364,7 @@ class SoN::FromOptree 0.01 {
         my ($pkg, $sym) = $name =~ /\A(.*)::([^:]+)\z/
             ? ($1, $2) : ('main', $name);
 
-        my $type = $value->stamp ? $value->stamp->type : undef;
+        my $type = $value->stamp ? $value->stamp->name : undef;
 
         # AN ALL-SLOT ALIAS IS EXPRESSIBLE, AND THE EXPRESSION IS `*`. This
         # refused with "which no single typed binding expresses" -- true, and
@@ -29571,7 +29558,7 @@ class SoN::FromOptree 0.01 {
             $pat = $factory->make('Concat',
                 inputs => [ _coerce_to_str($factory, $pat),
                             _coerce_to_str($factory, $part) ],
-                stamp  => SoN::IR::Stamp->new(type => 'Str'));
+                stamp  => SoN::MOP::Type->named('Str'));
         }
         return ('', $pat);
     }
@@ -29795,10 +29782,10 @@ class SoN::FromOptree 0.01 {
             inputs  => [$target],
             pattern => $pattern,
             flags   => $flags,
-            stamp   => SoN::IR::Stamp->new(type => 'Boolean'));
+            stamp   => SoN::MOP::Type->named('Boolean'));
         return ('', $factory->make('RegexCapture',
             inputs => [$match_half], n => $n,
-            stamp  => SoN::IR::Stamp->new(type => 'Str')));
+            stamp  => SoN::MOP::Type->named('Str')));
     }
 
     # _translate_subst(...) -- an s/// at $op: its RegexSubst, the rebind of
@@ -29947,7 +29934,7 @@ class SoN::FromOptree 0.01 {
             # separate the two cases and only truth does. Int is wrong
             # about the zero case. Boolean is not available either: the
             # lattice has Boolean => Scalar rather than Boolean => Str, on
-            # the two-factor subtyping test recorded in Stamp.pm, so
+            # the two-factor subtyping test recorded in SoN::MOP::Type, so
             # stamping the count Boolean would claim something perl
             # contradicts. Int-or-empty-string is exactly Str.
             my $count_context = !$nondestruct && ($op->flags & 3) != 1;
@@ -30016,7 +30003,7 @@ class SoN::FromOptree 0.01 {
                 (defined $repl_body ? (replacement_body => $repl_body) : ()),
                 flags       => $flags,
                 # s/// yields the rewritten subject, always a Str.
-                stamp       => SoN::IR::Stamp->new(type => 'Str'),
+                stamp       => SoN::MOP::Type->named('Str'),
             );
             $sim->set_last_match($SUBST_MATCH);
             _saw_match($op, $SUBST_MATCH);
@@ -30071,7 +30058,7 @@ class SoN::FromOptree 0.01 {
                     inputs        => [ $substr_subj->v1_inputs->@*, $node ],
                     dispatch_kind => 'builtin',
                     name          => 'substr',
-                    stamp         => SoN::IR::Stamp->new(type => 'Str'));
+                    stamp         => SoN::MOP::Type->named('Str'));
                 _place($sim, $write);
             }
             elsif (!$nondestruct && _field_store($sim, $factory, $store_target, $node)) { }   # (a field: _field_slot)
@@ -30089,7 +30076,7 @@ class SoN::FromOptree 0.01 {
             $sim->push_node($count_context
                 ? $factory->make('RegexSubstCount',
                     inputs => [$node],
-                    stamp  => SoN::IR::Stamp->new(type => 'Str'))
+                    stamp  => SoN::MOP::Type->named('Str'))
                 : $node);
         return;
     }
@@ -30139,7 +30126,7 @@ class SoN::FromOptree 0.01 {
                 inputs  => [$target],
                 pattern => ($pattern // ''),
                 flags   => ($flags // ''),
-                stamp   => SoN::IR::Stamp->new(type => 'Boolean'));
+                stamp   => SoN::MOP::Type->named('Boolean'));
             $rsim->set_last_match($match_half);
             _saw_match($op, $match_half, $$op);   # (its replacement's own)
         }
@@ -30181,7 +30168,7 @@ class SoN::FromOptree 0.01 {
                 inputs => [$if], index => 1));
             $miss->push_node($factory->make('Constant',
                 value => undef, const_type => 'undef',
-                stamp => SoN::IR::Stamp->new(type => 'Undef')));
+                stamp => SoN::MOP::Type->named('Undef')));
             $rsim->merge($miss, $factory, $if);
             $sim->set_control($rsim->control);
             $sim->set_memory($rsim->memory);
@@ -30360,7 +30347,7 @@ class SoN::FromOptree 0.01 {
         if ( $factory && $top isa SoN::IR::Node::Subscript && _operand_consumer($op) !~ /\A(?:prtf|sprintf)\z/
             && grep { my $s = $_; grep { $_->name =~ /\Aentersub\z/ } _subtree_ops($s) } _later_siblings($op) ) {
             my $ex = $factory->make('Exists', kind => $top->kind, inputs => [ $top->v1_inputs->@[ 0, 1 ] ],
-                mem => $sim->memory, stamp => SoN::IR::Stamp->new(type => 'Boolean'));
+                mem => $sim->memory, stamp => SoN::MOP::Type->named('Boolean'));
             { local $PIN_OP = $op; _pin_tied_read( $sim, $ex ) }
             $ALIAS_OPERAND{$$op}{existed} = $ex;
         }
@@ -30401,19 +30388,19 @@ class SoN::FromOptree 0.01 {
         # the element read now, as the padsv handler reads it)
         if ( my $el = $ITER_ELEMENT{$targ} ) {
             return defined $mem ? $factory->make('Subscript', kind => 'array', inputs => [ $el->@[ 0, 1 ] ], mem => $mem,
-                stamp => SoN::IR::Stamp->new(type => 'Scalar')) : undef;
+                stamp => SoN::MOP::Type->named('Scalar')) : undef;
         }
         if ( my $al = $ITER_ALIAS_REF{$targ} ) {
             return undef unless defined $mem;
             local $SoN::IR::NodeFactory::ON_VALUE = undef;   # (made where its consumer is: not pinned)
             my $through = $factory->make_unique('PostfixDeref', sigil => '$', inputs => [ $al->{ref} ], mem => $mem,
-                stamp => SoN::IR::Stamp->new(type => 'Scalar'));
+                stamp => SoN::MOP::Type->named('Scalar'));
             my $by_index = $factory->make_unique('Subscript', kind => 'array', inputs => [ $al->{array}, $al->{index} ], mem => $mem,
-                stamp => SoN::IR::Stamp->new(type => 'Scalar'));
+                stamp => SoN::MOP::Type->named('Scalar'));
             return $al->{exists} ? _make_ternary( $factory, $al->{exists}, $through, $by_index ) : $through;
         }
         if ( my $cell = $ctx->{cell_params}{$targ} // $ctx->{cells}{$targ} ) {
-            return defined $mem ? $factory->make('CellRead', inputs => [$cell], mem => $mem, stamp => SoN::IR::Stamp->new(type => 'Unknown')) : undef;
+            return defined $mem ? $factory->make('CellRead', inputs => [$cell], mem => $mem, stamp => SoN::MOP::Type->named('Unknown')) : undef;
         }
         if ( $ctx->{addr_taken}{$targ} ) {
             return undef unless defined $mem;
@@ -30564,10 +30551,10 @@ class SoN::FromOptree 0.01 {
                             my $at_v = $factory->make('Subscript', kind => $kind, inputs => [ $src, $_ ], mem => $old->mem_in);
                             my $now  = $factory->make('Subscript', kind => $kind, inputs => [ $src, $_ ], mem => $sim->memory);
                             my $ex   = $factory->make('Exists', kind => $kind, inputs => [ $src, $_ ], mem => $old->mem_in,
-                                stamp => SoN::IR::Stamp->new(type => 'Boolean'));
+                                stamp => SoN::MOP::Type->named('Boolean'));
                             _make_ternary( $factory, $ex, $now, $at_v );
                         } @in;
-                        $sim->replace_at( $d->{depth}, $factory->make('ArrayLiteral', inputs => \@el, stamp => SoN::IR::Stamp->new(type => 'List')) );
+                        $sim->replace_at( $d->{depth}, $factory->make('ArrayLiteral', inputs => \@el, stamp => SoN::MOP::Type->named('List')) );
                         next;
                     }
                 }
@@ -30594,24 +30581,24 @@ class SoN::FromOptree 0.01 {
                         && refaddr( $sim->node_at( $d->{depth} ) ) == refaddr($old) && defined $sim->memory ) {
                     local $SoN::IR::NodeFactory::ON_VALUE = undef;
                     my $mem = $sim->memory;
-                    my $list = sub (@in) { $factory->make('Slice', inputs => [@in], mem => $mem, stamp => SoN::IR::Stamp->new(type => 'List'),
-                        kind => $in[-1]->stamp && $in[-1]->stamp->type eq 'Hash' || ( eval { $in[-1]->sigil } // '' ) eq '%' ? 'hash' : 'array') };
+                    my $list = sub (@in) { $factory->make('Slice', inputs => [@in], mem => $mem, stamp => SoN::MOP::Type->named('List'),
+                        kind => $in[-1]->stamp && $in[-1]->stamp->name eq 'Hash' || ( eval { $in[-1]->sigil } // '' ) eq '%' ? 'hash' : 'array') };
                     my $now;
                     if ( $old->operation eq 'Call' ) {   # values %h
                         my ($h) = $old->inputs->@*;
                         my $then = $old->mem_in;
                         my $keys = $factory->make('Call', inputs => [$h], dispatch_kind => 'builtin', name => 'keys', want => 'list',
-                            stamp => SoN::IR::Stamp->new(type => 'List'), ( defined $then ? ( mem => $then ) : () ));
+                            stamp => SoN::MOP::Type->named('List'), ( defined $then ? ( mem => $then ) : () ));
                         my $hn = blessed($h) ? _at_memory( $factory, $h, $mem ) : undef;
                         $now = $hn ? $list->( $keys, $hn ) : undef;
                     }
-                    elsif ( ( eval { $old->sigil } // '' ) eq '@' || $old->stamp && $old->stamp->type eq 'Array' ) {
+                    elsif ( ( eval { $old->sigil } // '' ) eq '@' || $old->stamp && $old->stamp->name eq 'Array' ) {
                         my $n = $factory->make('Count', inputs => [$old], ( defined $old->mem_in ? ( mem => $old->mem_in ) : () ),
-                            stamp => SoN::IR::Stamp->new(type => 'Int'));
-                        my $one  = $factory->make('Constant', value => 1, const_type => 'integer', stamp => SoN::IR::Stamp->new(type => 'Int'));
-                        my $zero = $factory->make('Constant', value => 0, const_type => 'integer', stamp => SoN::IR::Stamp->new(type => 'Int'));
-                        my $hi = $factory->make('Subtract', inputs => [ $n, $one ], stamp => SoN::IR::Stamp->new(type => 'Int'));
-                        my $range = $factory->make('Range', inputs => [ $zero, $hi ], stamp => SoN::IR::Stamp->new(type => 'List'));
+                            stamp => SoN::MOP::Type->named('Int'));
+                        my $one  = $factory->make('Constant', value => 1, const_type => 'integer', stamp => SoN::MOP::Type->named('Int'));
+                        my $zero = $factory->make('Constant', value => 0, const_type => 'integer', stamp => SoN::MOP::Type->named('Int'));
+                        my $hi = $factory->make('Subtract', inputs => [ $n, $one ], stamp => SoN::MOP::Type->named('Int'));
+                        my $range = $factory->make('Range', inputs => [ $zero, $hi ], stamp => SoN::MOP::Type->named('List'));
                         my $an = _at_memory( $factory, $old, $mem );
                         $now = $an ? $list->( $range, $an ) : undef;
                     }
@@ -30620,13 +30607,13 @@ class SoN::FromOptree 0.01 {
                     # where it was pushed, each with its value now -- a key/value
                     # slice (kind kvhash): the new key is no element the list
                     # holds (audit 8, R9, tra158).
-                    elsif ( ( eval { $old->sigil } // '' ) eq '%' || $old->stamp && $old->stamp->type eq 'Hash' ) {
+                    elsif ( ( eval { $old->sigil } // '' ) eq '%' || $old->stamp && $old->stamp->name eq 'Hash' ) {
                         my $then = $old->mem_in // $d->{mem};
                         my $keys = $factory->make('Call', inputs => [$old], dispatch_kind => 'builtin', name => 'keys', want => 'list',
-                            stamp => SoN::IR::Stamp->new(type => 'List'), ( defined $then ? ( mem => $then ) : () ));
+                            stamp => SoN::MOP::Type->named('List'), ( defined $then ? ( mem => $then ) : () ));
                         my $hn = _at_memory( $factory, $old, $mem ) // ( $old->operation eq 'LexicalAccess' && $old->shared ? $old : undef );
                         $now = $hn ? $factory->make('Slice', inputs => [ $keys, $hn ], mem => $mem, kind => 'kvhash',
-                            stamp => SoN::IR::Stamp->new(type => 'List')) : undef;
+                            stamp => SoN::MOP::Type->named('List')) : undef;
                     }
                     if ($now) { $sim->replace_at( $d->{depth}, $now ); next }
                 }
@@ -30718,7 +30705,7 @@ class SoN::FromOptree 0.01 {
                     # exists for the index the walk reads it at: no guard)
                     my $c0 = $old->v1_inputs->[0];
                     my $temp = blessed($c0) && ( $c0->operation =~ /\A(?:Call|Range)\z/
-                        || $c0->operation eq 'ArrayLiteral' && !defined( eval { $c0->symbol } ) && ( $c0->stamp ? $c0->stamp->type : '' ) eq 'List' );
+                        || $c0->operation eq 'ArrayLiteral' && !defined( eval { $c0->symbol } ) && ( $c0->stamp ? $c0->stamp->name : '' ) eq 'List' );
                     # (printf's element is deferred, OPpLVAL_DEFER: read as it is
                     # when printf runs, made by a later operand or not -- R6)
                     if ( $new && $d->{how} eq 'element' && !$temp && $op->name !~ /\A(?:prtf|sprintf)\z/ ) {
@@ -30726,11 +30713,11 @@ class SoN::FromOptree 0.01 {
                         # (made at the old version, not where this op stands: never pinned here)
                         my $ex = $d->{existed} // do { local $SoN::IR::NodeFactory::ON_VALUE = undef;
                             $factory->make('Exists', kind => $old->kind, inputs => [ $old->v1_inputs->@[ 0, 1 ] ],
-                            mem => $old->mem_in, stamp => SoN::IR::Stamp->new(type => 'Boolean')) };
+                            mem => $old->mem_in, stamp => SoN::MOP::Type->named('Boolean')) };
                         { local $PIN_OP = $p; _pin_tied_read( $sim, $new ) }
                         # (not there, perl pushed undef: no read of it carried past the store)
                         $new = _make_ternary( $factory, $ex, $new, $factory->make('Constant', value => undef, const_type => 'undef',
-                            stamp => SoN::IR::Stamp->new(type => 'Undef')) );
+                            stamp => SoN::MOP::Type->named('Undef')) );
                     }
                 }
                 next unless blessed($new) && refaddr($new) != refaddr($old);
@@ -30845,7 +30832,7 @@ class SoN::FromOptree 0.01 {
                         && ( !$x || $l->v1_inputs->@* == 1 && refaddr( $l->v1_inputs->[0] ) == refaddr( $x->{node} ) );
                 };
                 if ( $holds->( $arm[$li], $d ) && $holds->( $arm[$ri], $rd ) ) {
-                    my $list = sub ($v) { $factory->make( 'ArrayLiteral', inputs => [$v], stamp => SoN::IR::Stamp->new( type => 'Array' ) ) };
+                    my $list = sub ($v) { $factory->make( 'ArrayLiteral', inputs => [$v], stamp => SoN::MOP::Type->named('Array') ) };
                     my $lnow = $ls ? $now->($d) : 1;
                     my $rnow = $rs ? $now->($rd) : 1;
                     if ( blessed($lnow) || !$ls and blessed($rnow) || !$rs ) {
@@ -31494,7 +31481,7 @@ class SoN::FromOptree 0.01 {
         return _array_copy_here( $factory, $n ) unless $alias;
         return undef unless blessed($n) && ( $n isa SoN::IR::Node::EntryDef || $n isa SoN::IR::Node::LexicalAccess || $n isa SoN::IR::Node::PostfixDeref )
             && ( $n->sigil // '' ) eq '@' && defined $n->mem_in;
-        return $factory->make( 'AliasList', inputs => [$n], mem => $n->mem_in, stamp => SoN::IR::Stamp->new(type => 'List') );
+        return $factory->make( 'AliasList', inputs => [$n], mem => $n->mem_in, stamp => SoN::MOP::Type->named('List') );
     }
 
     # AN ITEM OF A LIST -- a call's arguments, `[...]`, `{...}`, a join's, a
@@ -31598,10 +31585,10 @@ class SoN::FromOptree 0.01 {
         my %scalar = map { ( $_->field_stash . ':' . $_->field_index => 1 ) } grep { defined } map { _field_slot( $cv, $_->targ, $factory ) }
             grep { $_->name eq 'padsv' && $_->targ } _handed_on_leaves($op);
         my $missing = $in->[0]->name eq 'entersub' ? 'deferred' : $in->[0]->name =~ /start\z/ ? 'made' : 'undef';
-        my $list    = SoN::IR::Stamp->new(type => 'List');
+        my $list    = SoN::MOP::Type->named('List');
         my $holds   = sub ( $n, $mem ) {
             my $held = _held_scalar( $n, $factory, $mem, \%scalar, $missing ) or return;
-            $held = $factory->make( 'ArrayLiteral', inputs => [$held], stamp => $list ) unless $held->stamp && $held->stamp->type eq 'List';
+            $held = $factory->make( 'ArrayLiteral', inputs => [$held], stamp => $list ) unless $held->stamp && $held->stamp->name eq 'List';
             return $factory->make( 'AliasList', inputs => [$held], mem => $mem, stamp => $list );
         };
         my ( $n, $mem ) = ( $sim->node_at( $sim->stack_depth - 1 ), $sim->memory );
@@ -31642,7 +31629,7 @@ class SoN::FromOptree 0.01 {
             return $r;
         }
         # (a list written out: an arm's is stamped Array till its ?: is made)
-        if ( $kind eq 'ArrayLiteral' && !defined $n->symbol && $n->stamp && $n->stamp->type =~ m{\A(?:List|Array)\z} ) {
+        if ( $kind eq 'ArrayLiteral' && !defined $n->symbol && $n->stamp && $n->stamp->name =~ m{\A(?:List|Array)\z} ) {
             my @in = map { $sub->($_) } $n->v1_inputs->@*;
             return undef if grep { !defined } @in;
             return $factory->make( 'ArrayLiteral', inputs => \@in, stamp => $n->stamp );
@@ -31654,7 +31641,7 @@ class SoN::FromOptree 0.01 {
         if ( $kind eq 'Subscript' ) {
             my $pl = _alias_place( $n, $factory, vivify => $missing eq 'made' );
             return $pl unless $missing eq 'undef';
-            my $there = $factory->make( 'Exists', kind => $n->kind, inputs => [ $n->v1_inputs->@[ 0, 1 ] ], mem => $mem, stamp => SoN::IR::Stamp->new(type => 'Boolean') );
+            my $there = $factory->make( 'Exists', kind => $n->kind, inputs => [ $n->v1_inputs->@[ 0, 1 ] ], mem => $mem, stamp => SoN::MOP::Type->named('Boolean') );
             return _make_ternary( $factory, $there, $pl, _undef_constant($factory) );
         }
         if ( $kind eq 'FieldAccess' ) {
@@ -31667,7 +31654,7 @@ class SoN::FromOptree 0.01 {
         if ( $n isa SoN::IR::Node::PostfixDeref && $n->sigil eq '$' ) {
             my $place = $factory->make( 'PostfixDeref', sigil => '$', inputs => [ $n->v1_inputs->[0] ], place => 1,
                 map { ( $_ => $n->$_ ) } qw(eval_id file line strict package) );
-            $place->set_stamp( SoN::IR::Stamp->new( type => 'Scalar' ) );
+            $place->set_stamp( SoN::MOP::Type->named('Scalar') );
             return $place;
         }
         return undef if $n isa SoN::IR::Node::Access || $n isa SoN::IR::Node::PostfixDeref || $kind =~ /\A(?:Phi|And)\z/;
@@ -31848,14 +31835,14 @@ class SoN::FromOptree 0.01 {
             $val{$c} = $v;
         }
         my $str = sub ($s) { $factory->make('Constant', value => $s, const_type => 'string',
-                                 stamp => SoN::IR::Stamp->new(type => 'Str')) };
+                                 stamp => SoN::MOP::Type->named('Str')) };
         my @c = sort keys %val;
         my $node = $str->( $val{ $c[-1] } );
         for my $c ( reverse @c[ 0 .. $#c - 1 ] ) {
             my $eq = $factory->make('StrEq', inputs => [ _coerce_to_str($factory, $src), $str->($c) ],
-                stamp => SoN::IR::Stamp->new(type => 'Boolean'));
+                stamp => SoN::MOP::Type->named('Boolean'));
             $node = $factory->make('TernaryExpr', inputs => [ $eq, $str->( $val{$c} ), $node ],
-                stamp => SoN::IR::Stamp->new(type => 'Str'));
+                stamp => SoN::MOP::Type->named('Str'));
         }
         return $node;
     }
@@ -32458,7 +32445,7 @@ class SoN::FromOptree 0.01 {
             name  => $name,
             sigil => $sigil,
             ($stamp_type
-                ? (stamp => SoN::IR::Stamp->new(type => $stamp_type))
+                ? (stamp => SoN::MOP::Type->named($stamp_type))
                 : ()),
         );
     }

@@ -7,20 +7,20 @@ use Test2::V0;
 use SoN::IR::NodeFactory;
 use SoN::IR::Node::Start;
 use SoN::IR::Node::Region;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
 subtest 'Identical data nodes return same instance' => sub {
     my $factory = SoN::IR::NodeFactory->new();
-    my $a = $factory->make('Constant', value => 42, stamp => SoN::IR::Stamp->new(type => 'Int'));
-    my $b = $factory->make('Constant', value => 42, stamp => SoN::IR::Stamp->new(type => 'Int'));
+    my $a = $factory->make('Constant', value => 42, stamp => SoN::MOP::Type->named('Int'));
+    my $b = $factory->make('Constant', value => 42, stamp => SoN::MOP::Type->named('Int'));
     is($a, $b, 'same constant returns same object');
     is($a->id, $b->id, 'same id');
 };
 
 subtest 'Different data nodes return different instances' => sub {
     my $factory = SoN::IR::NodeFactory->new();
-    my $a = $factory->make('Constant', value => 42, stamp => SoN::IR::Stamp->new(type => 'Int'));
-    my $b = $factory->make('Constant', value => 99, stamp => SoN::IR::Stamp->new(type => 'Int'));
+    my $a = $factory->make('Constant', value => 42, stamp => SoN::MOP::Type->named('Int'));
+    my $b = $factory->make('Constant', value => 99, stamp => SoN::MOP::Type->named('Int'));
     isnt($a, $b, 'different constants return different objects');
 };
 
@@ -34,8 +34,8 @@ subtest 'CFG nodes always create new instances' => sub {
 
 subtest 'Use-def chains maintained through factory' => sub {
     my $factory = SoN::IR::NodeFactory->new();
-    my $c1 = $factory->make('Constant', value => 1, stamp => SoN::IR::Stamp->new(type => 'Int'));
-    my $c2 = $factory->make('Constant', value => 2, stamp => SoN::IR::Stamp->new(type => 'Int'));
+    my $c1 = $factory->make('Constant', value => 1, stamp => SoN::MOP::Type->named('Int'));
+    my $c2 = $factory->make('Constant', value => 2, stamp => SoN::MOP::Type->named('Int'));
     my $add = $factory->make('Add', inputs => [$c1, $c2]);
 
     is(scalar $c1->consumers->@*, 1, 'c1 has 1 consumer');
@@ -49,8 +49,8 @@ subtest 'Content hash is deterministic' => sub {
     my $f1 = SoN::IR::NodeFactory->new();
     my $f2 = SoN::IR::NodeFactory->new();
 
-    my $a1 = $f1->make('Constant', value => 42, stamp => SoN::IR::Stamp->new(type => 'Int'));
-    my $a2 = $f2->make('Constant', value => 42, stamp => SoN::IR::Stamp->new(type => 'Int'));
+    my $a1 = $f1->make('Constant', value => 42, stamp => SoN::MOP::Type->named('Int'));
+    my $a2 = $f2->make('Constant', value => 42, stamp => SoN::MOP::Type->named('Int'));
 
     # Different factory instances but same content hash
     is($a1->content_hash, $a2->content_hash, 'same content produces same hash');
@@ -62,7 +62,7 @@ subtest 'Constant content_hash includes const_type' => sub {
     my $int_const = $factory->make('Constant',
         value      => 42,
         const_type => 'integer',
-        stamp      => SoN::IR::Stamp->new(type => 'Int'),
+        stamp      => SoN::MOP::Type->named('Int'),
     );
     is($int_const->const_type, 'integer', 'const_type reader returns value');
     is($int_const->content_hash,
@@ -72,7 +72,7 @@ subtest 'Constant content_hash includes const_type' => sub {
     my $str_const = $factory->make('Constant',
         value      => 'hello',
         const_type => 'string',
-        stamp      => SoN::IR::Stamp->new(type => 'Str'),
+        stamp      => SoN::MOP::Type->named('Str'),
     );
     is($str_const->content_hash,
         'Constant|const_type=string|value=hello',
@@ -81,7 +81,7 @@ subtest 'Constant content_hash includes const_type' => sub {
     my $undef_const = $factory->make('Constant',
         value      => undef,
         const_type => 'undef',
-        stamp      => SoN::IR::Stamp->new(type => 'Undef'),
+        stamp      => SoN::MOP::Type->named('Undef'),
     );
     is($undef_const->content_hash,
         'Constant|const_type=undef|value=undef',
@@ -92,7 +92,7 @@ subtest 'Constant const_type defaults to string' => sub {
     my $factory = SoN::IR::NodeFactory->new();
     my $c = $factory->make('Constant',
         value => 'plain',
-        stamp => SoN::IR::Stamp->new(type => 'Str'),
+        stamp => SoN::MOP::Type->named('Str'),
     );
     is($c->const_type, 'string', 'const_type defaults to string when omitted');
     is($c->content_hash,

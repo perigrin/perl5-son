@@ -3,7 +3,7 @@
 
 use v5.42.0;
 use feature 'class';
-use SoN::IR::Stamp;
+use SoN ();
 no warnings 'experimental::class';
 
 class SoN::FromOptree::StackSim 0.01 {
@@ -260,7 +260,7 @@ class SoN::FromOptree::StackSim 0.01 {
             return '' if !defined $n || $seen{ builtin::refaddr($n) }++;
             return $n->sigil if $n->isa('SoN::IR::Node::LexicalAccess')
                 && ($n->sigil // '') =~ /\A[\@%]\z/;
-            my $t = $n->can('stamp') && $n->stamp ? $n->stamp->type : '';
+            my $t = $n->can('stamp') && $n->stamp ? $n->stamp->name : '';
             return $t eq 'Array' ? '@' : $t eq 'Hash' ? '%' : ''
                 if $t ne '' && $t ne 'Unknown';
             my @in = $n->isa('SoN::IR::Node::Phi') ? ($n->v1_inputs // [])->@*
@@ -274,13 +274,13 @@ class SoN::FromOptree::StackSim 0.01 {
         };
         my $agg = sub ($n) { %seen = (); $walk->($n) };
         my $ax = $agg->($x);
-        return (stamp => SoN::IR::Stamp->new(type => $ax eq '@' ? 'Array' : 'Hash'))
+        return (stamp => SoN::MOP::Type->named($ax eq '@' ? 'Array' : 'Hash'))
             if $ax && $ax eq $agg->($y);
         return () unless $x->can('stamp') && $y->can('stamp');
         my ($sx, $sy) = ($x->stamp, $y->stamp);
         return () unless defined $sx && defined $sy
-            && $sx->type ne 'Unknown' && $sy->type ne 'Unknown';
-        return (stamp => SoN::IR::Stamp::join($sx, $sy));
+            && $sx->name ne 'Unknown' && $sy->name ne 'Unknown';
+        return (stamp => $sx->join($sy));
     }
 
     sub _r ($n) { blessed($n) && $n->can('resolved') ? $n->resolved : $n }

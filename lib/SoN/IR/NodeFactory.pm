@@ -7,7 +7,7 @@ use SoN ();
 no warnings 'experimental::class';
 
 use Scalar::Util qw(blessed);
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 use B::SoN::TypeLibrary;
 use SoN::IR::Node::Constant;
 use SoN::IR::Node::Phi;
@@ -227,7 +227,7 @@ sub SoN::IR::NodeFactory::_may_die ($op, $in, $integer = 0) {
         my $e = $in->[0];
         return 0 unless blessed($e) && $e->isa('SoN::IR::Node::Subscript');
         my $c = $e->inputs->[0];
-        my $t = blessed($c) && $c->can('stamp') && $c->stamp ? $c->stamp->type : '';
+        my $t = blessed($c) && $c->can('stamp') && $c->stamp ? $c->stamp->name : '';
         return $t !~ /\AHash/;
     }
     return 0;
@@ -310,8 +310,8 @@ class SoN::IR::NodeFactory {
     # real lattice member with defined join/meet, so downstream inference can
     # compute with it. A caller that KNOWS the type still passes it and wins —
     # this only fills the gap where nothing was said.
-    # A stamp is a SoN::IR::Stamp OBJECT, not a type name -- the serializer
-    # reads $node->stamp->type and Stamp::join operates on the objects. A
+    # A stamp is a SoN::MOP::Type OBJECT, not a type name -- the serializer
+    # reads $node->stamp->name and join operates on the objects. A
     # plain string here would satisfy `defined` and then die at serialization.
     method _default_stamp($op_name, %args) {
         return %args if defined $args{stamp};
@@ -337,7 +337,7 @@ class SoN::IR::NodeFactory {
         # A REFERENCE IS TYPED BY THE PLACE IT IS TO, whatever that holds.
         if ( $op_name eq 'Ref' && !$args{each}
                 && ( my $type = SoN::IR::NodeFactory::_reference_type( $args{inputs} ) ) ) {
-            $args{stamp} = SoN::IR::Stamp->new( type => $type );
+            $args{stamp} = SoN::MOP::Type->named($type);
             return %args;
         }
 
@@ -345,8 +345,7 @@ class SoN::IR::NodeFactory {
         # member with defined join/meet, so downstream inference can compute
         # with it, and it is what a Subscript or a Call honestly is at
         # construction time.
-        $args{stamp} = SoN::IR::Stamp->new(
-            type => B::SoN::TypeLibrary::result_for($op_name) // 'Unknown'
+        $args{stamp} = SoN::MOP::Type->named( B::SoN::TypeLibrary::result_for($op_name) // 'Unknown'
         );
         return %args;
     }

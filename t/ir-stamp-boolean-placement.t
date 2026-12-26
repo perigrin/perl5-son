@@ -4,7 +4,7 @@
 use v5.42.0;
 use utf8;
 use Test2::V0;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
 # THE TEST (perl-type-system-formal.md, "Subtyping Relationship"):
 #
@@ -45,18 +45,18 @@ use SoN::IR::Stamp;
 # Boolean as a direct child of Scalar, sibling to Str.
 
 subtest 'Boolean is not a subtype of Str' => sub {
-    my $bool = SoN::IR::Stamp->new( type => 'Boolean' );
-    ok !$bool->is_subtype_of( SoN::IR::Stamp->new( type => 'Str' ) ),
+    my $bool = SoN::MOP::Type->named('Boolean');
+    ok !$bool->is_subtype( SoN::MOP::Type->named('Str') ),
         'Boolean is NOT <: Str -- `false` fails syntactic preservation';
-    ok !$bool->is_subtype_of( SoN::IR::Stamp->new( type => 'Num' ) ),
+    ok !$bool->is_subtype( SoN::MOP::Type->named('Num') ),
         '... nor <: Num, which Str would have implied transitively';
 };
 
 subtest 'Boolean is a subtype of Scalar, as the formal hierarchy places it' => sub {
-    my $bool = SoN::IR::Stamp->new( type => 'Boolean' );
-    ok $bool->is_subtype_of( SoN::IR::Stamp->new( type => 'Scalar' ) ),
+    my $bool = SoN::MOP::Type->named('Boolean');
+    ok $bool->is_subtype( SoN::MOP::Type->named('Scalar') ),
         'Boolean <: Scalar';
-    ok !$bool->is_subtype_of( SoN::IR::Stamp->new( type => 'Undef' ) ),
+    ok !$bool->is_subtype( SoN::MOP::Type->named('Undef') ),
         'and not <: Undef -- they are siblings, which is why an op that can
          return undef cannot be typed Boolean';
 };
@@ -67,31 +67,31 @@ subtest 'Boolean is a subtype of Scalar, as the formal hierarchy places it' => s
 # an integer have no common type below Scalar, and calling it Str invited a
 # consumer to treat `-c $f` and `length $x` as the same kind of thing.
 subtest 'joins reflect the corrected placement' => sub {
-    my $bool = SoN::IR::Stamp->new( type => 'Boolean' );
+    my $bool = SoN::MOP::Type->named('Boolean');
 
     # ALL THREE of the Str branch move, not two. I first reported Str and
     # Int and omitted Num, which chalk caught by enumerating rather than
     # inferring the set from the two I had named. Num sits between them, so
     # it could not have stayed put.
     for my $t (qw( Str Num Int )) {
-        is SoN::IR::Stamp::join( $bool, SoN::IR::Stamp->new( type => $t ) )->type,
+        is $bool->join(SoN::MOP::Type->named($t))->name,
             'Scalar', "join(Boolean,$t) is Scalar, not Str";
     }
-    is SoN::IR::Stamp::join( $bool, SoN::IR::Stamp->new( type => 'Undef' ) )->type,
+    is $bool->join(SoN::MOP::Type->named('Undef'))->name,
         'Maybe[Boolean]', 'join(Boolean,Undef) is Maybe[Boolean], as the file tests need (Scalar until 2026-11-09)';
-    is SoN::IR::Stamp::join( $bool, $bool )->type,
+    is $bool->join($bool)->name,
         'Boolean', 'and a Boolean joined with itself is still Boolean';
 };
 
 # THE REST OF THE CHAIN IS UNTOUCHED. Moving one edge must not disturb
 # Int <: Num <: Str <: Scalar, which the formal document derives separately.
 subtest 'the numeric-string chain is unaffected' => sub {
-    my %s = map { $_ => SoN::IR::Stamp->new( type => $_ ) }
+    my %s = map { $_ => SoN::MOP::Type->named($_) }
         qw( Int Num Str Scalar );
-    ok $s{Int}->is_subtype_of( $s{Num} ),    'Int <: Num';
-    ok $s{Num}->is_subtype_of( $s{Str} ),    'Num <: Str';
-    ok $s{Str}->is_subtype_of( $s{Scalar} ), 'Str <: Scalar';
-    is SoN::IR::Stamp::join( $s{Int}, $s{Str} )->type, 'Str',
+    ok $s{Int}->is_subtype( $s{Num} ),    'Int <: Num';
+    ok $s{Num}->is_subtype( $s{Str} ),    'Num <: Str';
+    ok $s{Str}->is_subtype( $s{Scalar} ), 'Str <: Scalar';
+    is $s{Int}->join($s{Str})->name, 'Str',
         'join(Int,Str) is still Str';
 };
 

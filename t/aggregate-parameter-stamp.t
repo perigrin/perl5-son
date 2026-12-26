@@ -16,7 +16,7 @@ my $dir  = tempdir( CLEANUP => 1 );
 #
 # This did not used to be stamped. The handler carried a comment saying the
 # lattice "has neither" Array nor Hash and that stamping one died "Unknown
-# stamp type" -- both false by the time it was read: SoN::IR::Stamp carries
+# stamp type" -- both false by the time it was read: SoN::MOP::Type carries
 # `Array => [List]` and `Hash => [List]` and constructs either happily. The
 # comment outlived its condition.
 #

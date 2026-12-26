@@ -6,7 +6,7 @@ use Test2::V0;
 
 use SoN::IR::NodeFactory;
 use SoN::IR::Graph;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 use Sereal::Decoder ();
 use SoN::Serialize::Sereal qw(to_sereal);
 

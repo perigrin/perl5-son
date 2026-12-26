@@ -5,7 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
 my $PERL = $^X;
 my $dir  = tempdir( CLEANUP => 1 );
@@ -37,10 +37,7 @@ sub assigns_for ( $src, $name ) {
 # strictly more precise. A blanket row would overwrite that; a floor only ever
 # fills an Unknown.
 subtest 'a list assignment is floored to the join of its two contexts' => sub {
-    my $lub = SoN::IR::Stamp::join(
-        SoN::IR::Stamp->new( type => 'Int' ),     # scalar ctx: the count
-        SoN::IR::Stamp->new( type => 'List' ),    # list ctx:   the LHS
-    )->type;
+    my $lub = SoN::MOP::Type->named('Int')->join( SoN::MOP::Type->named('List') )->name;
 
     my $assigns = assigns_for( q{sub f { my ($a,$b,$c) = @_; $a } f(1,2,3);},
                                'list-assign' );

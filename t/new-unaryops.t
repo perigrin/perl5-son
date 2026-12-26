@@ -5,10 +5,10 @@ use v5.42.0;
 use Test2::V0;
 
 use SoN::IR::NodeFactory;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
 my $factory = SoN::IR::NodeFactory->new;
-my $stamp = SoN::IR::Stamp->new(type => 'Int');
+my $stamp = SoN::MOP::Type->named('Int');
 
 # Nodes are built through the factory, not by direct ->new: SoN::IR::Node
 # requires an explicit content-hash id that only the factory assigns

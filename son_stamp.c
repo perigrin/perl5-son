@@ -1,5 +1,5 @@
-/* ABOUTME: SoN::IR::Stamp in C: the type lattice by number, one object a type. The Perl class
- * ABOUTME: says why each type is where it is. */
+/* ABOUTME: The type lattice by number, for the passes in C: each number stands for one object of
+ * ABOUTME: SoN::MOP::Type, which says why each type is where it is. */
 #include "son.h"
 
 /* T(type, parent): a tree, each parent's number its place here (-1: a top) */
@@ -120,61 +120,58 @@ son_type_name(pTHX_ int t)
     return type_names[t];
 }
 
+/* The types themselves are SoN::MOP::Type's objects, one a name (SoN.pm loads
+ * it before this library). */
+static void
+stamps_load(pTHX)
+{
+    int t;
+    for (t = 0; t < 2 * MAYBE; t++) {
+        dSP;
+        const int plain = t & ~MAYBE;
+        if (plain >= NTYPES || ((t & MAYBE) && (plain == T_None || plain == T_Unknown || below(T_Undef, plain)))) continue;
+        ENTER;
+        SAVETMPS;
+        PUSHMARK(SP);
+        EXTEND(SP, 2);
+        PUSHs(newSVpvs_flags("SoN::MOP::Type", SVs_TEMP));
+        PUSHs(son_type_name(aTHX_ t));
+        PUTBACK;
+        call_method("named", G_SCALAR);
+        SPAGAIN;
+        stamps[t] = newSVsv(POPs);
+        PUTBACK;
+        FREETMPS;
+        LEAVE;
+    }
+}
+
 SV *
 son_stamp_sv(pTHX_ int t)
 {
-    if (!stamps[t]) {
-        SV *body = newSViv(t);
-        SvUPGRADE(body, SVt_PVMG);
-        SvREADONLY_on(body);
-        SvOBJECT_on(body);
-        SvSTASH_set(body, (HV *)SvREFCNT_inc(gv_stashpvs("SoN::IR::Stamp", GV_ADD)));
-        stamps[t] = newRV_noinc(body);
-    }
+    if (!stamps[T_Unknown]) stamps_load(aTHX);
     return stamps[t];
 }
 
 int
 son_stamp_type(pTHX_ SV *sv)
 {
-    IV t;
-    if (sv && SvROK(sv) && SvTYPE(SvRV(sv)) == SVt_PVMG && SvIOK(SvRV(sv)) && (t = SvIVX(SvRV(sv))) >= 0 && t < 2 * MAYBE
-        && stamps[t] && SvRV(stamps[t]) == SvRV(sv))
-        return (int)t;
-    croak("not a stamp");
+    int t;
+    if (!stamps[T_Unknown]) stamps_load(aTHX);
+    if (sv && SvROK(sv))
+        for (t = 0; t < MAYBE + NTYPES; t++)
+            if (stamps[t] && SvRV(stamps[t]) == SvRV(sv)) return t;
+    croak("not a type");
 }
 
-XS(xs_stamp_new)
-{
-    dXSARGS;
-    SV *type = NULL;
-    int i, t;
-    for (i = 1; i + 1 < items; i += 2) {
-        if (strNE(SvPV_nolen(ST(i)), "type"))
-            croak("Unrecognized parameters for \"SoN::IR::Stamp\" constructor: %" SVf, SVfARG(ST(i)));
-        type = ST(i + 1);
-    }
-    if (!type) croak("Required parameter 'type' is missing for \"SoN::IR::Stamp\" constructor");
-    if ((t = son_type_named(aTHX_ type)) < 0) croak("Unknown stamp type: %" SVf, SVfARG(type));
-    ST(0) = sv_mortalcopy(son_stamp_sv(aTHX_ t));
-    XSRETURN(1);
-}
-
-XS(xs_stamp_type)
-{
-    dXSARGS;
-    if (items != 1) croak("type: a stamp is asked");
-    ST(0) = sv_mortalcopy(son_type_name(aTHX_ son_stamp_type(aTHX_ ST(0))));
-    XSRETURN(1);
-}
-
-/* is_subtype_of, join, meet */
-XS(xs_stamp_two)
+/* is_subtype, join, meet: what the C passes ask, for the test that sets it
+ * beside SoN::MOP::Type's own answers */
+XS(xs_type_two)
 {
     dXSARGS;
     dXSI32;
     int l, r;
-    if (items != 2) croak("two stamps are asked");
+    if (items != 2) croak("two types are asked");
     l = son_stamp_type(aTHX_ ST(0));
     r = son_stamp_type(aTHX_ ST(1));
     ST(0) = ix == 0 ? boolSV(son_type_below(l, r)) : sv_mortalcopy(son_stamp_sv(aTHX_ ix == 1 ? son_stamp_join(l, r) : son_stamp_meet(l, r)));
@@ -185,12 +182,10 @@ void
 son_stamps_boot(pTHX)
 {
     CV *cv;
-    newXS("SoN::XS::SoN::IR::Stamp::new", xs_stamp_new, __FILE__);
-    newXS("SoN::XS::SoN::IR::Stamp::type", xs_stamp_type, __FILE__);
-    cv = newXS("SoN::XS::SoN::IR::Stamp::is_subtype_of", xs_stamp_two, __FILE__);
+    cv = newXS("SoN::XS::type_is_subtype", xs_type_two, __FILE__);
     XSANY.any_i32 = 0;
-    cv = newXS("SoN::XS::SoN::IR::Stamp::join", xs_stamp_two, __FILE__);
+    cv = newXS("SoN::XS::type_join", xs_type_two, __FILE__);
     XSANY.any_i32 = 1;
-    cv = newXS("SoN::XS::SoN::IR::Stamp::meet", xs_stamp_two, __FILE__);
+    cv = newXS("SoN::XS::type_meet", xs_type_two, __FILE__);
     XSANY.any_i32 = 2;
 }

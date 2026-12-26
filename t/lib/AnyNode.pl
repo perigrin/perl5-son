@@ -24,8 +24,8 @@ my %IN_BASE = map { $_ => 1 } qw(SoN::IR::Node);
 sub chain ($c) { my @c; while ($c) { unshift @c, $c; $c = $parent{$c} } return @c }
 sub fields_of ($c) { return map { ( $fields{$_} // [] )->@* } grep { !$IN_BASE{$_} } chain($c) }
 
-my @types = ( sort keys SoN::IR::Stamp::lattice_parents()->%* );
-our @all = map { my $t = $_; ( $t, eval { SoN::IR::Stamp->new( type => "Maybe[$t]" ); 1 } ? "Maybe[$t]" : () ) } @types;
+open my $types, '<', __FILE__ =~ s{lib/AnyNode\.pl\z}{data/type-lattice.tsv}r or die $!;
+our @all = do { my %seen; grep { !$seen{$_}++ } map { ( split /\t/ )[0] } <$types> };
 our @ops = map { s/.*:://r } grep { /::Node::/ } sort keys %parent;
 my @VALUES = ( undef, 0, 1, '', 'abc', "\x{e9}t\x{e9}", "\x{263a}", -3, 2.5, '007', 'a|b' );
 my %ARRAY = map { $_ => 1 } qw(code_bodies unless param_names captures predecessors);
@@ -46,7 +46,7 @@ sub args_for ( $f, $op ) {
             : $p eq 'targ'      ? int rand 9
             :                     pick( $fd->{required} ? @VALUES[ 1 .. $#VALUES ] : @VALUES );
     }
-    $a{stamp}        = SoN::IR::Stamp->new( type => pick(@all) ) if rand() < 0.4;
+    $a{stamp}        = SoN::MOP::Type->named( pick(@all) ) if rand() < 0.4;
     $a{mem}          = pick(@MADE) if rand() < 0.15 && @MADE;
     $a{compat_class} = 'Old' if rand() < 0.03;
     $a{nonsense}     = 1     if rand() < 0.01;

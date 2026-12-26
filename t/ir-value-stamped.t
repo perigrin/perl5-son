@@ -43,7 +43,7 @@ subtest 'the field is required -- undef is unrepresentable' => sub {
 
     ok(lives {
         SoN::IR::Node::Constant->new(id => 'x', value => 1,
-            stamp => SoN::IR::Stamp->new(type => 'Int'));
+            stamp => SoN::MOP::Type->named('Int'));
     }, 'constructing a Value WITH a stamp succeeds');
 
     # Control nodes keep an optional stamp -- they define no value, so there
@@ -57,17 +57,17 @@ subtest 'the factory defaults to Unknown, never undef' => sub {
 
     my $n = $factory->make('Subscript', inputs => []);
     # `defined` is NOT a sufficient assertion here. A stamp is a
-    # SoN::IR::Stamp OBJECT -- the serializer reads $node->stamp->type and
-    # Stamp::join operates on the objects -- so a plain type NAME would pass
+    # SoN::MOP::Type OBJECT -- the serializer reads $node->stamp->name and
+    # join operates on the objects -- so a plain type NAME would pass
     # a defined-check and then die at serialization. Assert what consumers
     # actually do with it.
-    isa_ok($n->stamp, ['SoN::IR::Stamp'], 'default stamp is a Stamp object');
-    is($n->stamp->type, 'Unknown',
+    isa_ok($n->stamp, ['SoN::MOP::Type'], 'default stamp is a type object');
+    is($n->stamp->name, 'Unknown',
         'a Value node built with no stamp gets Unknown, not undef');
 
     my $c = $factory->make('Constant',
-        value => 7, stamp => SoN::IR::Stamp->new(type => 'Int'));
-    is($c->stamp->type, 'Int', 'an explicit stamp is not overwritten');
+        value => 7, stamp => SoN::MOP::Type->named('Int'));
+    is($c->stamp->name, 'Int', 'an explicit stamp is not overwritten');
 };
 
 subtest 'self-typing node kinds carry their real type' => sub {
@@ -88,8 +88,8 @@ subtest 'self-typing node kinds carry their real type' => sub {
         for my $op (sort keys %want) {
             my ($node) = grep { $_->operation eq $op } $g->nodes->@*;
             ok($node, "$op node built for: $src") or next;
-            isa_ok($node->stamp, ['SoN::IR::Stamp'], "$op stamp is a Stamp");
-            is($node->stamp->type, $want{$op},
+            isa_ok($node->stamp, ['SoN::MOP::Type'], "$op stamp is a type");
+            is($node->stamp->name, $want{$op},
                 "$op is stamped $want{$op}");
         }
     }
@@ -130,7 +130,7 @@ subtest 'no Value node anywhere in a real graph is untyped' => sub {
             $checked++;
             # Assert the stamp is USABLE, not merely present -- see the
             # object-vs-name note above.
-            my $ok = $n->stamp isa SoN::IR::Stamp && defined $n->stamp->type;
+            my $ok = $n->stamp isa SoN::MOP::Type && defined $n->stamp->name;
             ok($ok, sprintf('%s is stamped (%s)', $n->operation, $src))
                 or diag("UNTYPED: " . $n->operation . " in: $src");
         }

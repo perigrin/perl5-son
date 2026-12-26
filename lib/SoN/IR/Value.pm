@@ -6,7 +6,7 @@ use experimental 'class';
 no warnings 'experimental::class';
 
 use SoN::IR::Node;
-use SoN::IR::Stamp;
+use SoN ();
 
 # A node either defines a value or it does not, and that is a STRUCTURAL fact
 # about the node kind, not a property to be filled in.
@@ -73,13 +73,9 @@ use SoN::IR::Stamp;
 # guard's implication back into the value, joining to empty to show a branch
 # is dead.
 #
-# Today SoN::IR::Stamp holds only `type`, because no pass here produces the
-# other components yet -- stamps come from the optree walk reading SV flags
-# and are joined at Phis. So the object currently IS a type object, and
-# `SoN::IR::Type` would be the accurate name for what exists. It is called
-# Stamp anyway: that machinery is intended, and renaming twice (to Type now,
-# back to Stamp when refinement lands) costs more than naming it for what it
-# is meant to become. Do not "correct" this to Type.
+# Today a stamp is a SoN::MOP::Type and nothing more, because no pass here
+# produces the other components yet -- stamps come from the optree walk reading
+# SV flags and are joined at Phis.
 #
 # The practical consequence is that a predicate over a stamp should be named
 # for the QUESTION, not for typedness -- see _is_narrowed in FromOptree. Once
@@ -118,7 +114,7 @@ class SoN::IR::Value :isa(SoN::IR::Node) {
 
     ADJUST {
         $self->set_stamp(
-            SoN::IR::Stamp->new( type => $self->default_stamp_type ) )
+            SoN::MOP::Type->named( $self->default_stamp_type ) )
             if !defined $self->stamp && defined $self->default_stamp_type;
 
         die ref($self) . ": a Value node must carry a stamp"

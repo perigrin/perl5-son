@@ -4,15 +4,12 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use B::SoN::TypeLibrary;
-use SoN::IR::Stamp;
+use SoN::MOP::Type;
 
 my $r = \&B::SoN::TypeLibrary::result_for;
 
 sub lub ( $a, $b ) {
-    return SoN::IR::Stamp::join(
-        SoN::IR::Stamp->new( type => $a ),
-        SoN::IR::Stamp->new( type => $b ),
-    )->type;
+    return SoN::MOP::Type->named($a)->join(SoN::MOP::Type->named($b))->name;
 }
 
 # THE DEFECT. `$@ || "Zombie Error"` in perl's t/base/rs.t reached the wire as

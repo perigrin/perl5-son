@@ -163,10 +163,10 @@ subtest 'eof and prototype, measured' => sub {
 # THE BOOLEAN QUESTION, SETTLED. Several refusals above rest on it, so it is
 # asserted rather than asserted-about.
 subtest 'Boolean does not admit undef in this lattice' => sub {
-    require SoN::IR::Stamp;
-    my $bool  = SoN::IR::Stamp->new( type => 'Boolean' );
-    my $undef = SoN::IR::Stamp->new( type => 'Undef' );
-    ok !$undef->is_subtype_of($bool),
+    require SoN::MOP::Type;
+    my $bool  = SoN::MOP::Type->named('Boolean');
+    my $undef = SoN::MOP::Type->named('Undef');
+    ok !$undef->is_subtype($bool),
         'Undef is not a Boolean -- so a builtin returning undef on failure '
       . 'cannot be typed Boolean';
 };

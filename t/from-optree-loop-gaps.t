@@ -189,7 +189,7 @@ subtest 'a postfix modifier in a FOREACH body lowers to a guarded merge' => sub 
         # The accumulator's merge Phi: one arm is the Add, the other is the
         # value that skipped it. Without this Phi the add is unconditional --
         # the 106 shape.
-        my ($add) = grep { $_->operation eq 'Add' && $_->stamp && $_->stamp->type eq 'Int'
+        my ($add) = grep { $_->operation eq 'Add' && $_->stamp && $_->stamp->name eq 'Int'
                            && grep { $_->operation eq 'Phi' } $_->inputs->@* } $g->nodes->@*;
         ok($add, 'the guarded add exists') or next;
         my $merged = grep {
@@ -312,8 +312,8 @@ subtest 'an unstamped back-edge leaves its Phi unstamped from the start' => sub 
                        && grep { $_->operation eq 'Phi' } $_->inputs->@* }
                 $graph->nodes->@*;
     my ($phi) = grep { $_->operation eq 'Phi' } $add->inputs->@*;
-    is($phi->stamp->type, 'Unknown', 'the carried Phi claims nothing');
-    isnt($add->stamp->type, 'Int', 'its consumer is not stamped Int');
+    is($phi->stamp->name, 'Unknown', 'the carried Phi claims nothing');
+    isnt($add->stamp->name, 'Int', 'its consumer is not stamped Int');
 };
 
 subtest 'foreach range bound at IV_MAX refuses loudly' => sub {

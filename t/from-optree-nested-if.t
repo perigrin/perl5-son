@@ -53,9 +53,9 @@ subtest 'nested if/else merges recursively (corpus D7 shape)' => sub {
     # The arms determine the merge's type (the condition does not) -- the
     # backend requires an explicit repr on a ternary consumed as an arm.
     ok(defined $true->stamp, 'inner merge carries a stamp');
-    is($true->stamp->type, 'Int', 'inner merge stamp is the arm join (Int)');
+    is($true->stamp->name, 'Int', 'inner merge stamp is the arm join (Int)');
     ok(defined $rv->stamp, 'outer merge carries a stamp');
-    is($rv->stamp->type, 'Int', 'outer merge stamp is the arm join (Int)');
+    is($rv->stamp->name, 'Int', 'outer merge stamp is the arm join (Int)');
 };
 
 subtest 'statements after an if/else are not consumed by the arm walk' => sub {
