@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 our $TODO;
 
 my $PERL = $^X;
@@ -16,7 +17,7 @@ sub coerces_of ($src, $name) {
     print {$fh} "use 5.42.0;\nno warnings;\n$src\n";
     close $fh;
     my $out = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>/dev/null};
-    my $w = ($out =~ /\A=\xF3rl/) ? eval { Sereal::Decoder->new->decode($out) } : undef;
+    my $w = ($out =~ /\A=\xF3rl/) ? eval { SoN::Wire::by_name(Sereal::Decoder->new->decode($out)) } : undef;
     return [] unless $w;
     my @out;
     for my $g ( values $w->{methods}->%* ) {

@@ -4,6 +4,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 # THE BLIND SPOT THIS CLOSES. Every other test in this suite asserts graph
 # SHAPE -- which nodes exist, what their inputs are. A WRONG STAMP on a
@@ -34,7 +35,7 @@ plan skip_all => "corpus not present" unless -r $CORPUS;
 
 # --- 1. what perl actually produced ---------------------------------------
 my $observed_bytes = qx{$^X $CORPUS 2>/dev/null};
-my $observed = eval { Sereal::Decoder->new->decode($observed_bytes) };
+my $observed = eval { SoN::Wire::by_name(Sereal::Decoder->new->decode($observed_bytes)) };
 ok $observed && @$observed, 'the corpus ran and reported observations'
     or do { done_testing; exit };
 
@@ -139,7 +140,7 @@ subtest 'the producer stamp admits the value perl produced' => sub {
         close $fh;
 
         my $out = qx{$^X -Ilib -MO=SoN,sereal,package=main $file 2>/dev/null};
-        my $w = ($out =~ /\A=\xF3rl/) ? eval { Sereal::Decoder->new->decode($out) } : undef;
+        my $w = ($out =~ /\A=\xF3rl/) ? eval { SoN::Wire::by_name(Sereal::Decoder->new->decode($out)) } : undef;
         ok $w, "$name lowers" or next;
 
         # (ids are per graph: the Print's own graph, not every graph's nodes

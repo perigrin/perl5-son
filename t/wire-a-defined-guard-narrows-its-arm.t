@@ -6,6 +6,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 my $dir = tempdir( CLEANUP => 1 );
 
@@ -14,7 +15,7 @@ sub stamps_of ( $src, $op ) {
     open my $fh, '>', $file or die $!;
     print {$fh} $src;
     close $fh;
-    my $w = Sereal::Decoder->new->decode( scalar qx{$^X -Ilib -MO=-q,SoN,sereal $file 2>/dev/null} );
+    my $w = SoN::Wire::by_name(Sereal::Decoder->new->decode( scalar qx{$^X -Ilib -MO=-q,SoN,sereal $file 2>/dev/null} ));
     return map { $_->{stamp} // 'none' }
         grep { ( $_->{op} // '' ) eq $op } $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
 }
@@ -40,7 +41,7 @@ sub coerce_froms ($src) {
     open my $fh, '>', $file or die $!;
     print {$fh} $src;
     close $fh;
-    my $w = Sereal::Decoder->new->decode( scalar qx{$^X -Ilib -MO=-q,SoN,sereal $file 2>/dev/null} );
+    my $w = SoN::Wire::by_name(Sereal::Decoder->new->decode( scalar qx{$^X -Ilib -MO=-q,SoN,sereal $file 2>/dev/null} ));
     return sort map { "$_->{fields}{from_repr}->$_->{fields}{to_repr}" }
         grep { ( $_->{op} // '' ) eq 'Coerce' } $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
 }

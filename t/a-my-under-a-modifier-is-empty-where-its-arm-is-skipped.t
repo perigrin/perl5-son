@@ -5,6 +5,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # THE DEFECT (sixth final audit, U3, 29 probes: u/uo01, uo11, uo12, un01,
 # un13-un27, uo02-uo24, um50): the arm's `my` was bound only inside the arm's

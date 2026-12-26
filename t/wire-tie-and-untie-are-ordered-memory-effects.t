@@ -4,6 +4,7 @@ use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
 print $fh q{package TA; sub TIEARRAY { bless {}, shift } sub FETCHSIZE { 3 } sub STORE { 1 }

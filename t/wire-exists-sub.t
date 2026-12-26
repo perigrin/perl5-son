@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 my $PERL = $^X;
 my $dir  = tempdir(CLEANUP => 1);

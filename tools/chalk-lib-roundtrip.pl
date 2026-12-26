@@ -5,6 +5,7 @@ use v5.42.0;
 use FindBin;
 use lib "$FindBin::Bin/../lib";
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use File::Temp qw(tempdir);
 use File::Path qw(make_path);
 use File::Basename qw(dirname);

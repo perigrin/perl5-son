@@ -4,6 +4,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # THE DEFECT (third final audit, N9, 22 probes): the wire starts the main
 # line from a followed module's package data as it stood at CHECK. That is

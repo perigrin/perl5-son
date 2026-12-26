@@ -5,6 +5,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # Eighth final audit, R15 (trs296 trs303 trs305 trd1168-trd1211): the walk
 # took what an earlier statement left on its stack (the `shift`) as the value

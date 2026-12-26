@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # (fourth final audit, X6: the binding a destructive tr/// left on its demoted
 # slot was taken as the /r form's subject -- B::SoN means the string after it,

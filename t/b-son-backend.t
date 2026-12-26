@@ -5,6 +5,7 @@ use v5.42.0;
 use utf8;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 my $perl = $^X;
 

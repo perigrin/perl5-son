@@ -681,7 +681,7 @@ sub _graph_v2 ( $name, $g, $res ) {
             return 'through-ref' if $c->{op} eq 'LexicalAccess' && ( _fields($c)->{sigil} // '$' ) eq '$';
             return __SUB__->($c);
         }
-        return ( $n->{stamp} // '' ) =~ /^(?:Array|List|Hash)$/ ? undef : 'through-ref';
+        return $n->{stamp} && $n->{stamp}->is(qw(Array List Hash)) ? undef : 'through-ref';
     };
     # (a place -- fields.place, aliases-as-places -- is storage, not a read:
     # L10 and V12 hold it)

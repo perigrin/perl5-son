@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 use SoN::Deparse;
 
 my $dir = tempdir(CLEANUP => 1);
@@ -19,7 +20,7 @@ sub produce ($src) {
     my $file = src_file($src);
     my $json = qx{$^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $file 2>$dir/err};
     open my $e, '<', "$dir/err" or die; local $/;
-    return ( scalar( eval { Sereal::Decoder->new->decode($json) } ), <$e> =~ s{^\S+ syntax OK\n}{}mr );
+    return ( scalar( eval { SoN::Wire::by_name(Sereal::Decoder->new->decode($json)) } ), <$e> =~ s{^\S+ syntax OK\n}{}mr );
 }
 sub run_perl ($src) { my $file = src_file($src); return scalar qx{$^X $file 2>/dev/null} =~ s{ at \S+ line \d+\.}{}gr }
 

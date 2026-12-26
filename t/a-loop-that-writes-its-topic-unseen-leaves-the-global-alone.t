@@ -4,6 +4,7 @@ use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use SoN::Deparse;
 
 my @src = (

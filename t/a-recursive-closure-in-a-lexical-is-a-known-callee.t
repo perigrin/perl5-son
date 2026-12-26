@@ -6,6 +6,7 @@ use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Deparse;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 my $dir = tempdir( CLEANUP => 1 );
 my $n   = 0;

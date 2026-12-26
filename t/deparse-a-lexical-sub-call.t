@@ -4,6 +4,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 # ABOUTME: A whole-aggregate assignment in a branch arm, in a loop or straight-line, round
 # ABOUTME: trips: each assigned version is its own variable and an array merge stays an array.
 

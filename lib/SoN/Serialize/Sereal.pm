@@ -726,7 +726,7 @@ sub _serialize_graph ($graph) {
         );
         $entry{fields} = $fields if defined $fields;
         if (defined $node->stamp) {
-            $entry{stamp} = $node->stamp->name;
+            $entry{stamp} = $node->stamp;
         }
         # Produce-time control: emit the control_in edge as its own wire key
         # (mirrors the chalk-side loader's expectation) so the loader can
@@ -779,10 +779,11 @@ sub _serialize_graph ($graph) {
 #
 # THE SUBSET CHALK'S DECODER READS (Chalk::Sereal::Decoder): protocol v5,
 # uncompressed; canonical (keys sorted: the same wire is the same bytes); no
-# shared hash keys and no deduped strings, so no COPY, REFP or ALIAS.
+# shared hash keys and no deduped strings, so no COPY or ALIAS. A type is a
+# frozen object (its class and its name), and one met again a REFP to it.
 sub to_sereal (@args) {
     state $encoder = Sereal::Encoder->new( { protocol_version => 5, canonical => 1, no_shared_hashkeys => 1,
-        dedupe_strings => 0, aliased_dedupe_strings => 0, compress => 0 } );
+        dedupe_strings => 0, aliased_dedupe_strings => 0, compress => 0, freeze_callbacks => 1 } );
     return $encoder->encode( wire_data(@args) );
 }
 

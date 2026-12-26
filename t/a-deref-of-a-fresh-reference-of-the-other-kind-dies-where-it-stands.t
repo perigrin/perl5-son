@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use File::Temp qw(tempdir);
 
 # THE DEFECT (sixth final audit, U18: uc70, uh39-uh60). A read through a fresh

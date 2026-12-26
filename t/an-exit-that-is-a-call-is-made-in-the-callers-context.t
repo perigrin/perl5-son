@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp ();
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 my $dir = File::Temp->newdir;
 my sub graph_of ($name, $text) {

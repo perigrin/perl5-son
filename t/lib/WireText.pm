@@ -6,13 +6,14 @@ no warnings 'experimental::builtin';
 use builtin ();
 use Exporter 'import';
 use Sereal::Decoder ();
+use SoN::Wire ();
 our @EXPORT = qw(wire_text);
 
 # wire_text($bytes) -- as above; bytes with no Sereal document in them are returned as they are.
 sub wire_text ($bytes) {
     my $at = index $bytes // return, "=\xF3rl";
     return $bytes if $at < 0;
-    return substr( $bytes, 0, $at ) . _text( Sereal::Decoder->new->decode( substr $bytes, $at ) );
+    return substr( $bytes, 0, $at ) . _text( SoN::Wire::by_name( Sereal::Decoder->new->decode( substr $bytes, $at ) ) );
 }
 
 sub _text ($d) {

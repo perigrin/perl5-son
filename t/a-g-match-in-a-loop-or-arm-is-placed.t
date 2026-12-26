@@ -6,6 +6,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # THE DEFECT (sixth final audit, U9 (a), 7 probes: u/uo44-uo47, uo50, uo51,
 # un61): `for (1..2) { $s =~ /a/g; } print pos($s)` printed an empty line

@@ -4,6 +4,7 @@ use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 sub match_rhs ($src, $sub) {
     my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );

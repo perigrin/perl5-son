@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use File::Temp qw(tempdir);
 
 # `our $g=1; sub f { $_[1]=9; "@_" } print f($g, $g++), " $g"` is `2 9 2`

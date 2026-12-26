@@ -6,6 +6,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # THE DEFECT (sixth final audit, U7, 12 probes: u/ue128, ui29, ui30, ui35,
 # ui36, ui39, ui43, ui44, ui49, ui50, ui53, ui56): perl's foreach iterator is

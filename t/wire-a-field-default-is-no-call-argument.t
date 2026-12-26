@@ -4,6 +4,7 @@ use 5.42.0;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 my $dir = tempdir( CLEANUP => 1 );
 open my $fh, '>', "$dir/c.pl" or die "open: $!";
@@ -16,7 +17,7 @@ PL
 close $fh;
 my $wire = qx{$^X -Ilib -MO=-q,SoN,sereal $dir/c.pl 2>$dir/err};
 ok length $wire, 'the class compiles' or diag do { local ( @ARGV, $/ ) = "$dir/err"; <> };
-my $nodes = Sereal::Decoder->new->decode($wire)->{methods}{'C::__INITFIELDS'}{nodes};
+my $nodes = SoN::Wire::by_name(Sereal::Decoder->new->decode($wire))->{methods}{'C::__INITFIELDS'}{nodes};
 my %node  = map { $_->{id} => $_ } $nodes->@*;
 my ($set) = grep { $_->{op} eq 'FieldInit' } $nodes->@*;
 ok $set, 'the setup sets the field';

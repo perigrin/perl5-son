@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 my $PERL = $^X;
 my $dir  = tempdir( CLEANUP => 1 );
@@ -17,7 +18,7 @@ sub run_and_translate ( $src, $name ) {
     my $out  = qx{$PERL $file 2>/dev/null};
     my $json = qx{$PERL -Ilib -MO=SoN,sereal $file 2>$dir/$name.err};
     my $err  = do { open my $e, '<', "$dir/$name.err"; local $/; <$e> } // '';
-    return ( $out, ( length $json ? Sereal::Decoder->new->decode($json) : undef ), $err );
+    return ( $out, ( length $json ? SoN::Wire::by_name(Sereal::Decoder->new->decode($json)) : undef ), $err );
 }
 
 sub nodes ( $w ) {

@@ -4,6 +4,7 @@ use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 sub graph ($src, $sub = 'main::__PROGRAM__') {
     my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);

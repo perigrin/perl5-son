@@ -6,6 +6,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # THE DEFECT (sixth final audit, U5, 14 probes: u/un28, un30-un33, un39-un42,
 # un45-un49, um45): audit 5 marked a Return `valueless` where a sub falls off

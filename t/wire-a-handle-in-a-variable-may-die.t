@@ -4,6 +4,7 @@ use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 # nodes($sub, $src) -> the file, and the nodes of that sub's graph in the wire of $src.
 sub nodes ($sub, $src) {
@@ -12,7 +13,7 @@ sub nodes ($sub, $src) {
     close $fh;
     my $wire = qx($^X -Ilib -MO=-q,SoN,sereal $pl 2>/dev/null);
     return $pl unless length $wire;
-    return ( $pl, Sereal::Decoder->new->decode($wire)->{methods}{$sub}{nodes}->@* );
+    return ( $pl, SoN::Wire::by_name(Sereal::Decoder->new->decode($wire))->{methods}{$sub}{nodes}->@* );
 }
 sub glob_deref ($n) { $n->{op} eq 'PostfixDeref' && $n->{fields}{sigil} eq '*' }
 
@@ -82,7 +83,7 @@ for my $src ( 'print STDERR "x"; print "y";', 'open my $h, "<", "x" or return; p
     require SoN::Deparse;
     my ( $fh, $f ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
     print $fh $src; close $fh;
-    my $out = eval { SoN::Deparse->new->render( Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) ) ) };
+    my $out = eval { SoN::Deparse->new->render( SoN::Wire::by_name(Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) )) ) };
     ok defined $out, 'deparses' or diag $@;
     open my $o, '>', "$f.out" or die; print $o $out // ''; close $o;
     is( ( qx($^X $f.out) =~ s/ at .*//r ), ( qx($^X $f) =~ s/ at .*//r ), '...to a program that prints the same' );

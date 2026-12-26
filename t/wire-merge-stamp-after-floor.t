@@ -5,6 +5,7 @@ use 5.42.0;
 use utf8;
 use Test::More;
 use Sereal::Decoder ();
+use SoN::Wire ();
 use SoN::MOP::Type;
 
 my $PERL = $^X;
@@ -27,7 +28,7 @@ plan skip_all => "perl source tree not present at $RS" unless -r $RS;
 # join(Num,Str) = Str, because Num descends from Str.
 
 my $json = qx{$PERL -Ilib -MO=SoN,sereal $RS 2>/dev/null};
-my $w = length($json) ? Sereal::Decoder->new->decode($json) : undef;
+my $w = length($json) ? SoN::Wire::by_name(Sereal::Decoder->new->decode($json)) : undef;
 
 subtest 'no merge is left Unknown once its arms are typed' => sub {
     ok $w, 'rs.t translates' or return;

@@ -5,6 +5,7 @@ use Test::More;
 use File::Temp qw(tempfile);
 use lib 't/lib';
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 sub writes_of ($src) {
     my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );

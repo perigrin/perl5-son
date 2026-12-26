@@ -4,6 +4,7 @@ use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
 print $fh qq{package C; sub m { 1 }\npackage main;\nmy \$o = \$ENV{X};\n\$o->m;\n};

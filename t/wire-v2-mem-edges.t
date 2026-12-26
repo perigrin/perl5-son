@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use File::Temp qw(tempdir);
 
 # docs/plans/2026-11-20-wire-v2.md, 3.2 to 3.4. Asserted as facts about the

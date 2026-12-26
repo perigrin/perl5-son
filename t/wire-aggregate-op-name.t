@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 my $PERL = $^X;
 my $dir  = tempdir( CLEANUP => 1 );
@@ -16,7 +17,7 @@ sub wire ( $src, $name ) {
     close $fh;
     my $json = qx{$PERL -Ilib -MO=SoN,sereal $file 2>$dir/$name.err};
     die "no JSON for $name" unless length $json;
-    return Sereal::Decoder->new->decode($json);
+    return SoN::Wire::by_name(Sereal::Decoder->new->decode($json));
 }
 
 sub nodes ( $w ) {

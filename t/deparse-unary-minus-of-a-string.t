@@ -4,6 +4,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::Wire ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -20,7 +21,7 @@ sub graph_of ($src) {
     my $f = "$dir/g." . int(rand 1e9) . ".pl";
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
     my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
-    unlink $f; return eval { Sereal::Decoder->new->decode($j) };
+    unlink $f; return eval { SoN::Wire::by_name(Sereal::Decoder->new->decode($j)) };
 }
 
 sub producer_stderr () {

@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 use B::SoN::TypeLibrary;
 
@@ -18,7 +19,7 @@ sub wire_for ( $src, $name ) {
     close $fh;
     my $json = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
-    return Sereal::Decoder->new->decode($json);
+    return SoN::Wire::by_name(Sereal::Decoder->new->decode($json));
 }
 
 # The stamp on the first builtin Call of the given name, anywhere in the wire.

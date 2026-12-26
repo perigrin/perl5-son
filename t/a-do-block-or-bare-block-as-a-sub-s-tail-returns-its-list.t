@@ -5,6 +5,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # Eighth final audit, R9 (trs128-trs146, tra058-tra407): the elided-return
 # path recognised a trailing list only directly in the body; inside `do {}`

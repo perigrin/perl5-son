@@ -5,6 +5,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # THE DEFECT (seventh final audit, V4, 18 probes: t/tc36, tn85-tn87, tn98,
 # tn105, tn108-tn112, to35, to47-to49, to51-to53). Audit 6's U5 fix knew a

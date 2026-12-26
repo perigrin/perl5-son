@@ -4,6 +4,7 @@ use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
 print $fh q{use feature "class"; no warnings "experimental::class"; class Q { field @items; method add ($x) { push @items, $x; return scalar @items } } my $q = Q->new; $q->add("a"); print $q->add("b"), "\n";};

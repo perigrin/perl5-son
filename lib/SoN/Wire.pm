@@ -2,10 +2,18 @@
 # ABOUTME: v1 shape (memory as a trailing input), for readers that have not moved to v2.
 package SoN::Wire;
 use v5.42.0;
-use Storable ();
+use SoN::MOP::Type ();
 use B::SoN::EffectTable ();
 
-# as_v1($wire) -> a new decoded wire in v1's shape; $wire is not touched.
+# by_name($wire) -> a copy of a decoded wire with each type given by its name.
+sub by_name ($wire) {
+    return [ map { by_name($_) } @$wire ] if ref $wire eq 'ARRAY';
+    return { map { ( $_ => by_name( $wire->{$_} ) ) } keys %$wire } if ref $wire eq 'HASH';
+    return $wire isa SoN::MOP::Type ? $wire->name : $wire;
+}
+
+# as_v1($wire) -> a new decoded wire in v1's shape, its types by name; $wire is
+# not touched.
 #
 # The stage-3 downgrade (SoN::Serialize::Sereal's v1 writer), applied to a
 # decoded v2 wire (docs/plans/2026-11-20-wire-v2.md, stage 4):
@@ -67,7 +75,7 @@ sub _operand ( $n, $marked = 0 ) {
 }
 
 sub as_v1 ($wire) {
-    my $w = Storable::dclone($wire);
+    my $w = by_name($wire);
     return $w unless ( $w->{version} // 1 ) == 2;
     $w->{version} = 1;
     my $marked = ( delete $w->{marks} // {} )->{mem_operand};

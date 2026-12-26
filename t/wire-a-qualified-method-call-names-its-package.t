@@ -4,6 +4,7 @@ use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 my ($fh, $pl) = tempfile(SUFFIX => '.pl', UNLINK => 1);
 print $fh q{package A; sub new { bless {}, shift } sub hi { 1 } package main; my $o = A->new; $o->A::hi; $o->A::SUPER::hi;};

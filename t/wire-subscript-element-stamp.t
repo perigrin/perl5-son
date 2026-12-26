@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 my $PERL = $^X;
 my $dir  = tempdir(CLEANUP => 1);
@@ -16,7 +17,7 @@ sub wire_for ($src, $name) {
     close $fh;
     my $json = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
-    return Sereal::Decoder->new->decode($json);
+    return SoN::Wire::by_name(Sereal::Decoder->new->decode($json));
 }
 
 sub subscript_stamp ($src, $name) {
@@ -267,7 +268,7 @@ SRC
     close $fh;
     my $json = qx{$PERL -Ilib -MO=SoN,sereal,package=main,package=Bag $file 2>$dir/bagfield.err};
     ok length $json, 'the class emitted wire JSON' or return;
-    my $wire = Sereal::Decoder->new->decode($json);
+    my $wire = SoN::Wire::by_name(Sereal::Decoder->new->decode($json));
 
     # The producer does NOT narrow this: the elements live in a separate
     # default graph (Bag::__DEFAULT_0) that _literal_element_type does not

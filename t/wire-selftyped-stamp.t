@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 my $PERL = $^X;
 my $dir  = tempdir(CLEANUP => 1);
@@ -16,7 +17,7 @@ sub wire_for ($src, $name) {
     close $fh;
     my $json = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
-    return Sereal::Decoder->new->decode($json);
+    return SoN::Wire::by_name(Sereal::Decoder->new->decode($json));
 }
 
 sub stamp_of ($src, $name, $op) {
@@ -78,7 +79,7 @@ my $b = Box->new; say($b->double);';
     my $file = "$dir/arith.pl";
     open my $fh, '>', $file or die; print {$fh} "use 5.42.0;\n$src\n"; close $fh;
     my $json = qx{$PERL -Ilib -MO=SoN,sereal $file 2>$dir/arith.err};
-    my $wire = Sereal::Decoder->new->decode($json);
+    my $wire = SoN::Wire::by_name(Sereal::Decoder->new->decode($json));
     my ($m) = grep { $_->{op} eq 'Multiply' }
               ($wire->{methods}{'Box::double'}{nodes} // [])->@*;
     ok defined $m, 'the Multiply node exists' or return;
@@ -96,7 +97,7 @@ my $b = Box->new(val => 3); say($b->double);';
     my $file = "$dir/arith_param.pl";
     open my $fh, '>', $file or die; print {$fh} "use 5.42.0;\n$src\n"; close $fh;
     my $json = qx{$PERL -Ilib -MO=SoN,sereal $file 2>$dir/arith_param.err};
-    my $wire = Sereal::Decoder->new->decode($json);
+    my $wire = SoN::Wire::by_name(Sereal::Decoder->new->decode($json));
     is $wire->{classes}{Box}{fields}[0]{type}, 'Scalar',
         'the :param field is Scalar';
     my ($m) = grep { $_->{op} eq 'Multiply' }

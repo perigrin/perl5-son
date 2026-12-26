@@ -14,6 +14,7 @@ our ( @all, @ops, @VALUES, @MADE );
 
 # a value as one line of text: a number, a string and a boolean are three things
 sub spell ($d) {
+    return "type " . $d->name if $d isa SoN::MOP::Type;
     return '[' . join( ',', map { spell($_) } @$d ) . ']' if ref $d eq 'ARRAY';
     return '{' . join( ',', map { spell($_) . ':' . spell( $d->{$_} ) } sort keys %$d ) . '}' if ref $d eq 'HASH';
     return !defined $d ? 'undef' : builtin::is_bool($d) ? ( $d ? 'true' : 'false' ) : builtin::created_as_number($d) ? $d

@@ -557,7 +557,7 @@ son_wire_graph(pTHX_ SV *graph)
             if (n->kind == K_LexicalAccess && IS_TRUE(n->x[LexicalAccess_fresh_each_pass])) PUT(fields, "fresh_each_pass", A_TRUE);
         }
         if (fields) PUT(entry, "fields", newRV_noinc((SV *)fields));
-        if (n->x[Node_stamp]) PUT(entry, "stamp", newSVsv(son_type_name(aTHX_ son_stamp_type(aTHX_ n->x[Node_stamp]))));
+        if (n->x[Node_stamp]) PUT(entry, "stamp", newSVsv(n->x[Node_stamp]));
         control = son_control_in(n);
         if (control && n->kind != K_Loop && (p = place_of(aTHX_ control, NULL))) PUT(entry, "control_in", newSVsv(p));
         if (n->mem_in) {

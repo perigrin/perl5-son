@@ -4,6 +4,7 @@ use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile tempdir);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 my $dir = tempdir( CLEANUP => 1 );
 { open my $o, '>', "$dir/PurePerl.pm" or die $!; print $o "package PurePerl;\nsub wrap { return \"<\$_[0]>\" }\n1;\n"; close $o }

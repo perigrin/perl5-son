@@ -4,6 +4,7 @@ use 5.42.0;
 use utf8;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use File::Temp ();
 
 # Chalk::IR::Serialize::WireAliases::check is `for my $c (sort {...} grep {...}

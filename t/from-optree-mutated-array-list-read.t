@@ -4,6 +4,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 sub run_and_graph ($src) {
     my $file = __FILE__ . ".tmp.$$.pl";

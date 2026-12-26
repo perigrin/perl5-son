@@ -6,6 +6,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 # THE DEFECT (sixth final audit, U4: u/un02, un03, uo21): the rebind a void
 # `if` builds (_make_rebind) stamped only arms whose stamps were set, and a
@@ -21,7 +22,7 @@ sub nodes ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    my $w = Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) );
+    my $w = SoN::Wire::by_name(Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>/dev/null) ));
     return $w->{methods}{'main::__PROGRAM__'}{nodes}->@*;
 }
 

@@ -1,10 +1,11 @@
 # ABOUTME: The wire is a Sereal v5 document chalk's own decoder can read: uncompressed, canonical,
-# ABOUTME: and no value shared -- no COPY, REFP or ALIAS tag, so each is written where it stands.
+# ABOUTME: and no value shared but a type, which is one object wherever it is met: no COPY or ALIAS tag.
 use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use Sereal::Encoder ();
 
 my $dir = tempdir( CLEANUP => 1 );
@@ -19,9 +20,9 @@ sub wire ( $src, $name ) {
     return $out;
 }
 
-# every array and hash of $d met twice, by its address
+# every array and hash of $d met twice, by its address (a type is one object: left out)
 sub met_twice ( $d, $seen = {} ) {
-    return () unless ref $d;
+    return () if !ref $d || $d isa SoN::MOP::Type;
     return $d if $seen->{ builtin::refaddr($d) }++;
     return map { met_twice( $_, $seen ) } ref $d eq 'ARRAY' ? @$d : values %$d;
 }

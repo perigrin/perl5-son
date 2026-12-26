@@ -6,6 +6,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # THE DEFECT (sixth final audit, U6, 13 probes: u/uj01, uj02, uj04, uj23,
 # uj30, uf05, uf15, uo55, uo57, uo60, uo62, uo64): _file_lexicals_shared

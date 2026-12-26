@@ -5,6 +5,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # The `package=` filter is INCLUSION: it emits only the packages it is told
 # about. That is correct for a harness that knows its input's shape (a corpus

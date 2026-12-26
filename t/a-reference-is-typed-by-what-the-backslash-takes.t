@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::Wire ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir( CLEANUP => 1 );
@@ -35,7 +36,7 @@ for my $c (
         SRC
     close $fh;
     my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $dir/p.pl 2>$dir/err);
-    my $g = Sereal::Decoder->new->decode( $j || '{}' )->{methods}{'main::__PROGRAM__'} or do { fail "$name: built"; next };
+    my $g = SoN::Wire::by_name(Sereal::Decoder->new->decode( $j || '{}' ))->{methods}{'main::__PROGRAM__'} or do { fail "$name: built"; next };
     my %by = map { ( $_->{id} => $_ ) } $g->{nodes}->@*;
     my ($call) = grep { $_->{op} eq 'Call' && ( $_->{fields}{name} // '' ) eq 'main::keep' } values %by;
     my $arg = $call && $by{ ( $call->{inputs} // [] )->[0] // -1 };

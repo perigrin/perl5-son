@@ -4,6 +4,7 @@ use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile tempdir);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 my $dir = tempdir( CLEANUP => 1 );
 {

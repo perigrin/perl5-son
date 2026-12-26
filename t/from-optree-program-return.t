@@ -4,6 +4,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # Translate SOURCE as a whole program (the main_root walk translate_root does)
 # and return { graph_name => { id => node } } plus the Return node per graph.

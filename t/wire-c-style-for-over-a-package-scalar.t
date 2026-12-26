@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::Wire ();
 use File::Temp qw(tempdir);
 
 use SoN::Deparse;
@@ -27,7 +28,7 @@ sub graph_of ($src) {
     my $j = qx($^X -Ilib -MO=SoN,sereal,package=main $f 2>$dir/err);
     my $e = do { open my $h, '<', "$dir/err"; local $/; <$h> } // '';
     unlink $f;
-    return ( scalar( eval { Sereal::Decoder->new->decode($j) } ), $e );
+    return ( scalar( eval { SoN::Wire::by_name(Sereal::Decoder->new->decode($j)) } ), $e );
 }
 
 sub round_trips ($src, $name) {

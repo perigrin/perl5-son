@@ -9,6 +9,7 @@ use SoN;
 use SoN::FromOptree;
 use SoN::Deparse;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use File::Temp qw(tempdir);
 
 # `if ($c) { $a[0] = 7 } else { $a[0] = 8 } $a[0]` -- BOTH arms store to the

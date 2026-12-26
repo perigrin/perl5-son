@@ -5,6 +5,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # WHY. chalk's LR0DFA::_build_dfa_states and Earley::_run_parse were refused
 # under the first Braun header: `my %kernels` declared in a while's body got

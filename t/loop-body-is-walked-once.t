@@ -78,6 +78,7 @@ refused_when_missed( 'a stamp the scan kept and the back edge lost', '_loop_stam
 # the deparser, print what perl prints (as it did when it was walked twice).
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use SoN::Deparse;
 my $tmp = tempdir( CLEANUP => 1 );
 my $n = 0;

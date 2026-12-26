@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::Wire ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 
@@ -23,7 +24,7 @@ sub run_perl ($src) { my $f = file($src); scalar qx(/usr/bin/timeout 10 $^X $f 2
 sub wire ($src) {
     my $f = file($src);
     my $j = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
-    Sereal::Decoder->new->decode($j);
+    SoN::Wire::by_name(Sereal::Decoder->new->decode($j));
 }
 
 sub round_trips ($src) {

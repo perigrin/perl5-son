@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use File::Temp qw(tempdir);
 
 # THE DEFECT (sixth final audit, U11: ud417-ud425, uk373-uk411). Each site that

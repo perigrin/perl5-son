@@ -7,6 +7,7 @@ use FindBin;
 # wire, and chalk's wire-verify.t names it so -- the gates share the wires)
 use lib( ( $FindBin::Bin =~ s{/tools\z}{}r ) . '/lib', "$FindBin::Bin/lib" );
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use File::Temp qw(tempdir);
 use File::Path qw(make_path);
 use File::Basename qw(basename);

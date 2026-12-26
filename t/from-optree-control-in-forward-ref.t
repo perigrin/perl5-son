@@ -11,6 +11,7 @@ use SoN;
 use SoN::FromOptree;
 use SoN::Serialize::Sereal ();
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 class Counter {
     field $n :param = 0;

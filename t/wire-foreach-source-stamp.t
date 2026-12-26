@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 my $PERL = $^X;
 my $dir  = tempdir(CLEANUP => 1);
@@ -16,7 +17,7 @@ sub stamps_of ($src, $name) {
     close $fh;
     my $out = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     my $w = (length $out && $out =~ /\A=\xF3rl/)
-          ? eval { Sereal::Decoder->new->decode($out) } : undef;
+          ? eval { SoN::Wire::by_name(Sereal::Decoder->new->decode($out)) } : undef;
     return [] unless $w;
     return [ map  { $_->{stamp} // 'NONE' }
              grep { $_->{op} eq 'ArrayLiteral' }

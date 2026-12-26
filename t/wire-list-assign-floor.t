@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 use SoN::MOP::Type;
 
 my $PERL = $^X;
@@ -17,7 +18,7 @@ sub assigns_for ( $src, $name ) {
     close $fh;
     my $json = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
-    my $wire = Sereal::Decoder->new->decode($json);
+    my $wire = SoN::Wire::by_name(Sereal::Decoder->new->decode($json));
     return [ grep { ( $_->{op} // '' ) eq 'Assign' }
              map  { ( $wire->{methods}{$_}{nodes} // [] )->@* }
              sort keys( ( $wire->{methods} // {} )->%* ) ];

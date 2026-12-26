@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp ();
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 my $dir = File::Temp->newdir;
 sub put ( $name, $text ) { open my $h, '>', "$dir/$name" or die $!; print $h $text; close $h }

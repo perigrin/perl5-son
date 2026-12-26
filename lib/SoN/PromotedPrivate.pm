@@ -101,10 +101,10 @@ sub private_checker ($wire) {
             # an Int literal >= 0, written as perl writes it -- `-2`, `0.5`,
             # `"0"` and `!1` may be element 0 -- a hash key only as a Str)
             my $v = $ix && $ix->{op} eq 'Constant' ? _fields($ix)->{value} : undef;
-            my $st = $ix ? $ix->{stamp} // '' : '';
+            my $st = $ix && $ix->{stamp};
             my $named = !defined $v ? 0
-                : $c =~ /\A(?:my)?%/ ? $st eq 'Str'
-                : $st eq 'Int' && $v =~ /\A(?:0|[1-9][0-9]*)\z/;
+                : $c =~ /\A(?:my)?%/ ? $st && $st->is('Str')
+                : $st && $st->is('Int') && $v =~ /\A(?:0|[1-9][0-9]*)\z/;
             return "$c#" . ( $named ? $v : '*' );
         }
         return undef unless defined $sym && $sig =~ /\A[\$\@%]\z/;

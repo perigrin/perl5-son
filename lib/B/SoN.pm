@@ -3548,8 +3548,9 @@ sub _stash_is_other_file {
         my $cv = eval { $b->CV };
         next unless $cv && $$cv && !$cv->isa('B::SPECIAL');
         my $file = eval { $cv->FILE };
+        # (a file perl loaded, though a chdir since has made its path stale)
         return 1 if defined $file && length $file && $file ne _compilation_file()
-                 && -f $file;
+                 && ( -f $file || grep { defined && $_ eq $file } values %INC );
     }
     ( my $pm = "$name.pm" ) =~ s{::}{/}g;
     return exists $INC{$pm} ? 1 : 0;

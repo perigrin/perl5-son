@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use File::Temp qw(tempdir);
 
 # Probe lo2: `our $g = 1; sub t { local $g = 2; die "x\n" } eval { t() };

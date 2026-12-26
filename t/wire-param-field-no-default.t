@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::Wire ();
 use File::Temp ();
 
 my $SCRATCH = File::Temp::tempdir(CLEANUP => 1);
@@ -14,7 +15,7 @@ sub wire ($src) {
     close $fh;
     my $json = qx{perl -Ilib -Iblib/lib -MO=SoN,sereal,package=main -- '$file' 2>/dev/null};
     unlink $file;
-    return Sereal::Decoder->new->decode($json);
+    return SoN::Wire::by_name(Sereal::Decoder->new->decode($json));
 }
 
 sub field_type ($d, $class, $fname) {

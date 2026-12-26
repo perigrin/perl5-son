@@ -4,6 +4,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::Wire ();
 use File::Temp qw(tempdir);
 
 my $dir = tempdir(CLEANUP => 1);
@@ -13,7 +14,7 @@ sub nodes_of ($src) {
     open my $fh, '>', $f or die $!; print $fh $src; close $fh;
     my $out = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>/dev/null);
     unlink $f;
-    return Sereal::Decoder->new->decode($out)->{methods}{'main::__PROGRAM__'}{nodes};
+    return SoN::Wire::by_name(Sereal::Decoder->new->decode($out))->{methods}{'main::__PROGRAM__'}{nodes};
 }
 
 my @n = nodes_of(q{use builtin qw(blessed); my $b = bless [], "P"; print blessed($b), "\n";})->@*;

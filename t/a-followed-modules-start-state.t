@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use File::Temp qw(tempdir);
 
 # THE DEFECT (second final audit, class K9): `use ZUp; print "$ZUp::n"` --

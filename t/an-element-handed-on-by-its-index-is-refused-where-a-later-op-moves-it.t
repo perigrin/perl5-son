@@ -6,6 +6,7 @@ use FindBin ();
 use lib "$FindBin::Bin/lib";
 use WireText;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use File::Temp qw(tempdir);
 use SoN::Deparse;
 

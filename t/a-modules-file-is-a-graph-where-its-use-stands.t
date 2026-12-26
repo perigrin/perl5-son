@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use File::Temp ();
 
 # THE DEFECT: perl freed the file's ops, so its state was read back as values

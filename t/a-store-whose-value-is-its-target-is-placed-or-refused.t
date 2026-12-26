@@ -5,6 +5,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use SoN::Verify;
 
 # THE DEFECT (third final audit, N6, 13 probes): perl's `($x = $y) = 7`

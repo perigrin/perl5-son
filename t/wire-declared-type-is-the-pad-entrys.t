@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::Wire ();
 use File::Temp qw(tempdir);
 
 # THE DEFECT (docs/plans/2026-11-19-sigil-stamp-investigation.md, section 1).
@@ -26,7 +27,7 @@ sub nodes ($src) {
     close $o;
     my $json = qx($^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $f 2>$dir/err);
     return [] unless length $json;
-    return Sereal::Decoder->new->decode($json)->{methods}{'main::__PROGRAM__'}{nodes};
+    return SoN::Wire::by_name(Sereal::Decoder->new->decode($json))->{methods}{'main::__PROGRAM__'}{nodes};
 }
 
 sub pad ( $ns, $sigil, $symbol ) {

@@ -151,7 +151,7 @@ sub promote ($data) {
             # (the target stands for the read now: typed as its uses typed it)
             for my $i ( 0 .. $#r ) {
                 my $t = $p->node( $h, $t[$i] ) or next;
-                $t->{stamp} = $r[$i]{stamp} if defined $r[$i]{stamp} && ( $t->{stamp} // 'Unknown' ) eq 'Unknown';
+                $t->{stamp} = $r[$i]{stamp} if defined $r[$i]{stamp} && ( !$t->{stamp} || $t->{stamp}->is('Unknown') );
             }
             $as->{inputs} = [ @t, $args ];
             $as->{fields}{promoted} = !!1;

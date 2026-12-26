@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 my $PERL = $^X;
 my $dir  = tempdir(CLEANUP => 1);
@@ -19,7 +20,7 @@ sub run_and_wire ($src, $name) {
     open my $eh, '<', "$dir/$name.err" or die;
     my $err = do { local $/; <$eh> } // '';
     my $w = (length $out && $out =~ /\A=\xF3rl/)
-          ? eval { Sereal::Decoder->new->decode($out) } : undef;
+          ? eval { SoN::Wire::by_name(Sereal::Decoder->new->decode($out)) } : undef;
     my @n = $w ? ($w->{methods}{'main::__PROGRAM__'}{nodes} // [])->@* : ();
     return ($said, \@n, $err);
 }

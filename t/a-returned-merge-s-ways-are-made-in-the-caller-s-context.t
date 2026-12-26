@@ -5,6 +5,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # Eighth final audit, R11 (trs184-trs200, trd0346-trd0364), R16 (trs338,
 # trj068-trj079), R23: the merge of the exits is a Phi of one value per way;

@@ -50,6 +50,7 @@ for my $src (
 {
     my $json = qx($^X -Ilib -MO=-q,SoN,sereal -e 'our \$g=1; print \$g, local \$g = 5;' 2>/dev/null);
     require Sereal::Decoder;
+    require SoN::MOP::Type;
     my @n = Sereal::Decoder->new->decode($json)->{methods}{'main::__PROGRAM__'}{nodes}->@*;
     my %by = map { ( $_->{id} => $_ ) } @n;
     my ($print) = grep { $_->{op} eq 'Print' } @n;

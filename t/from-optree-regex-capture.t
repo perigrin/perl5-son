@@ -7,6 +7,7 @@ use Test2::V0;
 use SoN;
 use SoN::FromOptree;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use SoN::Serialize::Sereal;
 
 # Per corpus/mdtest/host.md H1/H2 and regex.md R2:

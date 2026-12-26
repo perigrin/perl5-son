@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::Wire ();
 use File::Temp ();
 
 # WHAT THIS REPLACES, AND WHY IT IS NOT A WEAKER TEST. This was
@@ -26,7 +27,7 @@ sub wire ($src, $pkg) {
     print {$fh} $src;
     close $fh;
     my $json = qx{$^X -Ilib -Iblib/lib -MO=SoN,sereal,package=$pkg $tmp 2>/dev/null};
-    return Sereal::Decoder->new->decode($json);
+    return SoN::Wire::by_name(Sereal::Decoder->new->decode($json));
 }
 
 my $SRC = <<'PERL';

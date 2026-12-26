@@ -5,6 +5,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # A plain sub's wire record is a hashref carrying return_type (B/SoN.pm:669,
 # `_record_sub`). A METHOD's is a bare graph-name string (:888), because

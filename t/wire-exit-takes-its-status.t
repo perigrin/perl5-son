@@ -4,6 +4,7 @@ use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 for my $case ( [ 'exit;', 0 ], [ 'exit 3;', 1 ], [ 'our $F = 2; exit($F > 254 ? 254 : $F);', 1 ], [ 'my $n = $ENV{N}; exit($n // 4);', 1 ] ) {
     my ( $src, $want ) = @$case;

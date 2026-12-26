@@ -3,6 +3,9 @@
 # ABOUTME: file by file and graph by graph; prints what differs, exits 1 when anything does.
 use v5.42.0;
 use Sereal::Decoder ();
+use FindBin;
+use lib "$FindBin::Bin/../lib";
+use SoN::Wire ();
 use Sereal::Encoder ();
 use Getopt::Long;
 
@@ -35,7 +38,7 @@ sub load ($f) {
     return undef unless -s $f;
     open my $fh, '<', $f or die "$f: $!";
     local $/;
-    my $w = eval { $decoder->decode(<$fh>) } // return { undecodable => 1 };
+    my $w = eval { SoN::Wire::by_name( $decoder->decode(<$fh>) ) } // return { undecodable => 1 };
     return same_place($w);
 }
 

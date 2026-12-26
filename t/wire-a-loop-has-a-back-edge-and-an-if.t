@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 use File::Temp qw(tempdir);
 
 # docs/plans/2026-11-20-wire-v2.md, section 3.6, as facts about the nodes:

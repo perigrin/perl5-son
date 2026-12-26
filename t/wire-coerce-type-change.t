@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::Wire ();
 use File::Temp ();
 
 sub wire ($src) {
@@ -10,7 +11,7 @@ sub wire ($src) {
     print {$fh} $src;
     close $fh;
     my $json = qx{$^X -Ilib -Iblib/lib -MO=SoN,sereal,package=main -- $tmp 2>/dev/null};
-    return Sereal::Decoder->new->decode($json);
+    return SoN::Wire::by_name(Sereal::Decoder->new->decode($json));
 }
 
 sub nodes_of ($d, $g) { return ( $d->{methods}{$g}{nodes} // [] )->@* }

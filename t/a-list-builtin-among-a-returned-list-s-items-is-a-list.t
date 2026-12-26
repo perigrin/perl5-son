@@ -5,6 +5,7 @@ use Test2::V0;
 use File::Temp qw(tempdir);
 use lib 'lib';
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # Eighth final audit, R10 (trs166-trs182, tra260 tra660 trc474): an item of
 # `return (0, reverse @x)` (or the sub's last list) is in its caller's

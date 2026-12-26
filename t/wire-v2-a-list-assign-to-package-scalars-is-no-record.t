@@ -3,6 +3,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::Wire ();
 use File::Temp qw(tempdir);
 use lib 'lib';
 use SoN::Verify;
@@ -24,7 +25,7 @@ sub wire ($src) {
     open my $o, '>', $f or die $!;
     print $o $src;
     close $o;
-    return Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,wire=2,not_package=SoN $f 2>/dev/null) );
+    return SoN::Wire::by_name(Sereal::Decoder->new->decode( scalar qx($^X -Ilib -MO=-q,SoN,sereal,wire=2,not_package=SoN $f 2>/dev/null) ));
 }
 sub v7 ($w) { [ map { "$_->{graph}#$_->{node}" } grep { $_->{rule} eq 'record' } SoN::Verify::verify($w)->{violations}->@* ] }
 

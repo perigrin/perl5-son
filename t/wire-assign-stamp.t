@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 my $PERL = $^X;
 my $dir  = tempdir(CLEANUP => 1);
@@ -17,7 +18,7 @@ sub wire_for ($src, $name, %opt) {
     my $filter = $opt{no_filter} ? '' : ',package=main';
     my $json = qx{$PERL -Ilib -MO=SoN,sereal$filter $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
-    return Sereal::Decoder->new->decode($json);
+    return SoN::Wire::by_name(Sereal::Decoder->new->decode($json));
 }
 
 sub assigns ($wire, $graph) {

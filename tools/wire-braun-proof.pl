@@ -3,8 +3,9 @@
 # ABOUTME: producer writes equals the stage 9a producer's wire once trivial Phis are taken out.
 use v5.42.0;
 use FindBin;
-use lib "$FindBin::Bin/lib";
+use lib "$FindBin::Bin/lib", "$FindBin::Bin/../lib";
 use Sereal::Decoder ();
+use SoN::Wire ();
 use Sereal::Encoder ();
 use Digest::SHA qw(sha1_hex);
 use File::Path qw(make_path);
@@ -226,7 +227,7 @@ for my $w (@work) {
     my %wire;
     for my $which (qw(base head)) {
         my $f = cache_of( $which, $w );
-        $wire{$which} = -s $f ? eval { $decoder->decode( do { local ( @ARGV, $/ ) = $f; <> } ) } : undef;
+        $wire{$which} = -s $f ? eval { SoN::Wire::by_name( $decoder->decode( do { local ( @ARGV, $/ ) = $f; <> } ) ) } : undef;
         eval_ids( $wire{$which} );
     }
     my ( $a, $b ) = @wire{qw(base head)};

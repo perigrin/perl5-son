@@ -4,6 +4,7 @@ use v5.42.0;
 use Test2::V0;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 # THE DEFECT (seventh final audit, class V9): `f(local($x), $x++)` with
 # `our $x = 1` is `1,0` in perl and the wire passed the read itself, typed Int

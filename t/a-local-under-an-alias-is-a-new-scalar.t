@@ -25,6 +25,7 @@ sub compile ($src) {
     return scalar qx($^X -Ilib -MO=-q,SoN,sereal $f 2>&1);
 }
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 sub wire_of ($src) {
     my $f = "$dir/w" . ++$n . '.pl';
     open my $o, '>', $f or die $!; print $o $src; close $o;

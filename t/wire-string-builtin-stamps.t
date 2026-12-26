@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 my $PERL = $^X;
 my $dir  = tempdir(CLEANUP => 1);
@@ -17,7 +18,7 @@ sub printed_stamp ($src, $name) {
     print {$fh} "use 5.42.0;\nno warnings;\n$src\n";
     close $fh;
     my $out = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>/dev/null};
-    my $w = ($out =~ /\A=\xF3rl/) ? eval { Sereal::Decoder->new->decode($out) } : undef;
+    my $w = ($out =~ /\A=\xF3rl/) ? eval { SoN::Wire::by_name(Sereal::Decoder->new->decode($out)) } : undef;
     return 'NO GRAPH' unless $w;
     my @n = map { $_->{nodes}->@* } values $w->{methods}->%*;
     my %by = map { $_->{id} => $_ } @n;

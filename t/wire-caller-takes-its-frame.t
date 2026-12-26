@@ -4,6 +4,7 @@ use 5.42.0;
 use Test::More;
 use File::Temp qw(tempfile);
 use Sereal::Decoder ();
+use SoN::MOP::Type ();
 
 my ( $fh, $pl ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
 print $fh "sub f { my \@a = caller; my \@b = caller(1); my \$n = 2; my \@c = caller(\$n); print \"\@a\@b\@c\\n\" }\nf();\n";

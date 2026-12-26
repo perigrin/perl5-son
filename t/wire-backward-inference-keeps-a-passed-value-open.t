@@ -5,6 +5,7 @@ use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 my $dir = tempdir(CLEANUP => 1);
 
@@ -12,7 +13,7 @@ sub nodes_of ($src, $graph) {
     my $file = "$dir/g" . int(rand 1e9) . ".pl";
     open my $fh, '>', $file or die $!; print {$fh} $src; close $fh;
     my $json = qx{$^X -Ilib -MO=-q,SoN,sereal,not_package=SoN $file 2>/dev/null};
-    my $w = eval { Sereal::Decoder->new->decode($json) } or return [];
+    my $w = eval { SoN::Wire::by_name(Sereal::Decoder->new->decode($json)) } or return [];
     return $w->{methods}{$graph}{nodes} // [];
 }
 

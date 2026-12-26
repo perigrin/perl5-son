@@ -4,6 +4,7 @@
 use v5.42.0;
 use Test2::V0;
 use Sereal::Decoder ();
+use SoN::Wire ();
 
 sub translate ($src) {
     my $file = __FILE__ . ".tmp.$$.pl";
@@ -13,7 +14,7 @@ sub translate ($src) {
     my $err = qx($^X -Ilib -MO=SoN,sereal,package=main $file 2>&1 >/dev/null);
     my $out = qx($^X -Ilib -MO=SoN,sereal,package=main $file 2>/dev/null);
     unlink $file;
-    my $data = eval { Sereal::Decoder->new->decode($out) };
+    my $data = eval { SoN::Wire::by_name(Sereal::Decoder->new->decode($out)) };
     return ($data ? $data->{methods}{'main::__PROGRAM__'} : undef, $err);
 }
 
