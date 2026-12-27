@@ -8593,7 +8593,7 @@ class SoN::FromOptree 0.01 {
             my $ctor = defined $class_name && $pending_method eq 'new';
             # What a `class`'s own constructor makes is its object; a package's
             # `new` is a sub, whose type its graph says.
-            my $made = $ctor && $is_class && _is_perls_new($class_name) ? _object_type($class_name) : undef;
+            my $made = $ctor && $is_class && _is_perls_new($class_name) && !SoN::FromOptree::ModSets::may_be_made('new') ? _object_type($class_name) : undef;
             # `$self->m` IN A CLOSED CLASS (nothing subclasses it, nothing can
             # make a class later) reaches one sub: a direct call of it, whose
             # graph says its count (Chalk::CodeGen::Pipeline::_run's exits).

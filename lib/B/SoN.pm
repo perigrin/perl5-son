@@ -2316,7 +2316,7 @@ sub _perls_own_type {
     my ($call) = @_;
     my $type = B::SoN::TypeLibrary::perls_method( $call->name ) // return undef;
     return $type unless SoN::FromOptree::ModSets::_user_subs()->{ $call->name } || SoN::FromOptree::ModSets::_user_subs()->{AUTOLOAD}
-        || SoN::FromOptree::ModSets::_subs_elsewhere()->{ $call->name } || _may_be_made( $call->name );
+        || SoN::FromOptree::ModSets::_subs_elsewhere()->{ $call->name } || SoN::FromOptree::ModSets::may_be_made( $call->name );
     return undef;
 }
 
@@ -2336,8 +2336,8 @@ sub _return_type_in {
     while ( my $way = shift @ways ) {
         my ( $value, $at ) = @$way;
         next if SoN::FromOptree::_ends_dead($at);
-        # (one merge, of the paths and of what each gives)
-        if ( $value isa SoN::IR::Node::Phi && $at isa SoN::IR::Node::Region && $value->region && $value->region == $at
+        # (one merge, of the paths and of what each gives; to a list, an eval that dies gives none)
+        if ( !( $want eq 'list' && _may_be_many($value) ) && $value isa SoN::IR::Node::Phi && $at isa SoN::IR::Node::Region && $value->region && $value->region == $at
             && $value->v1_inputs->@* == $at->v1_inputs->@* && !$been{ Scalar::Util::refaddr($value) }++ )
         {
             push @ways, map { [ $value->v1_inputs->[$_], $at->v1_inputs->[$_] ] } keys $at->v1_inputs->@*;
@@ -2360,6 +2360,7 @@ sub _value_type_in {
         if $value isa SoN::IR::Node::Call && ( $value->want // '' ) eq 'caller' && $value->dispatch_kind ne 'builtin';
     # (a list's scalar face: its last value, or a count)
     $value = $value->v1_inputs->[0] if $want eq 'scalar' && $value isa SoN::IR::Node::Coerce && ( $value->from_repr // '' ) eq 'List';
+    return undef if $want eq 'list' && _may_be_many($value);
     my $empty = $value isa SoN::IR::Node::ArrayLiteral && !$value->v1_inputs->@*;
     my $type  = $value->stamp // return undef;
     return undef if $type->name eq 'Unknown';
@@ -2368,6 +2369,18 @@ sub _value_type_in {
     return $empty ? SoN::MOP::Type->named('Undef') : undef;
 }
 
+# _may_be_many($value) -> true for a value of a scalar's type that is none or
+# several to a list: a match's captures, a builtin's list, what an eval that
+# dies leaves; or a choice one of whose arms is.
+sub _may_be_many {
+    my ( $value, $seen ) = @_;
+    return 0 if !( $value isa SoN::IR::Node ) || $seen->{ Scalar::Util::refaddr($value) }++;
+    return 1 if $value isa SoN::IR::Node::RegexMatch;
+    return ( $value->want // '' ) ne 'scalar' && B::SoN::TypeLibrary::list_in_list( $value->name ) if $value isa SoN::IR::Node::Call && $value->dispatch_kind eq 'builtin';
+    return 1 if $value isa SoN::IR::Node::Phi && $value->region && $value->region isa SoN::IR::Node::Region && defined $value->region->eval_entry;
+    return 0 unless _is_merge_node($value) || $value isa SoN::IR::Node::TernaryExpr;
+    return scalar grep { _may_be_many( $_, $seen ) } $value->v1_inputs->@*;
+}
 
 # _reachable_subs($call, \%graphs) -> [ the names of the graphs a method call
 # can run, sorted ], or undef when they cannot all be known. A receiver whose
@@ -2378,7 +2391,7 @@ sub _reachable_subs {
     my $name  = $call->name;
     my $later = SoN::FromOptree::ModSets::made_later();
     my ( $in, $super, $bare ) = $name =~ /\A(.+?)::(SUPER::)?(\w+)\z/ ? ( $1, $2, $3 ) : ( undef, undef, $name );
-    return undef if _may_be_made($bare);
+    return undef if SoN::FromOptree::ModSets::may_be_made($bare);
     my %found;
     # (a class's method, by perl's own search; false when what it finds has no graph)
     my $find = sub ( @from ) {
@@ -2389,8 +2402,9 @@ sub _reachable_subs {
             my ($key) = grep { defined && $graphs->{$_} } "${class}::$bare", $home;
             return defined $key ? $found{$key} = 1 : 0;
         }
+        # (none: the call dies, if the class's parents stay as they are)
         no strict 'refs';
-        return !grep { exists &{"${_}::AUTOLOAD"} } @from, 'UNIVERSAL';   # (none: the call dies)
+        return @from && SoN::ClassAux::is_class( \%{"$from[0]::"} ) && !exists &UNIVERSAL::AUTOLOAD && !grep { exists &{"${_}::AUTOLOAD"} } @from;
     };
     my $classes = _receiver_types($call);
     if ( defined $in || $classes ) {
@@ -2406,9 +2420,11 @@ sub _reachable_subs {
     }
     return undef if SoN::FromOptree::ModSets::_subs_elsewhere()->{$bare} || B::SoN::TypeLibrary::is_handle_method($bare)
         || B::SoN::TypeLibrary::perls_method($bare);
+    # (perl's own B, which only a program that names it has objects of)
+    return undef if $later->{uses_b} && do { no strict 'refs'; grep { /::\z/ && exists &{"B::$_$bare"} } keys %B:: };
     my $subs = SoN::FromOptree::ModSets::_user_subs();
-    return undef if $subs->{AUTOLOAD};
-    for my $cv ( ( $subs->{$bare} // [] )->@* ) {
+    return undef if $subs->{AUTOLOAD} || !$subs->{$bare};
+    for my $cv ( $subs->{$bare}->@* ) {
         my $gv  = $cv->GV;
         my $key = $gv->STASH->NAME . '::' . $gv->NAME;
         return undef unless $graphs->{$key};
@@ -2417,13 +2433,6 @@ sub _reachable_subs {
     return [ sort keys %found ];
 }
 
-# _may_be_made($name) -> true when the program may make a sub of that name as it runs.
-sub _may_be_made {
-    my ($name) = @_;
-    my $later = SoN::FromOptree::ModSets::made_later();
-    return 1 if $later->{any_sub} || $later->{subs}{$name};
-    return grep { !defined || /\b(?:sub|method|class|package|use|require|do|import)\b|\*/ } $later->{codes}->@*;
-}
 
 # _receiver_types($call) -> [ the classes a method call's receiver can be of ],
 # or undef when nothing says.
@@ -2488,7 +2497,7 @@ sub _classes_with {
     my ($name) = @_;
     return $WITH{$name} if exists $WITH{$name};
     my $subs = SoN::FromOptree::ModSets::_user_subs();
-    return $WITH{$name} = undef if $name =~ /::/ || !$subs->{$name} || $subs->{AUTOLOAD} || _may_be_made($name)
+    return $WITH{$name} = undef if $name =~ /::/ || !$subs->{$name} || $subs->{AUTOLOAD} || SoN::FromOptree::ModSets::may_be_made($name)
         || SoN::FromOptree::ModSets::_subs_elsewhere()->{$name} || B::SoN::TypeLibrary::is_handle_method($name)
         || grep { !( $_->CvFLAGS & B::CVf_IsMETHOD() ) } $subs->{$name}->@*;
     return $WITH{$name} = { map { ( $_ => 1 ) } map { ( $_, mro::get_isarev($_)->@* ) } map { $_->STASH->NAME } $subs->{$name}->@* };
@@ -2665,7 +2674,7 @@ sub _literal_element_type {
         return undef unless $st;
         $joined = defined $joined ? $joined->join($st) : $st;
     }
-    return $joined ? $joined->name : undef;
+    return $joined;
 }
 
 

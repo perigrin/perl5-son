@@ -16,7 +16,7 @@ sub call_type ( $program, $name ) {
         local $ENV{SON_PP} = $pp;
         my $wire = eval { Sereal::Decoder->new->decode( scalar qx($^X -Mblib -MO=-q,SoN,sereal $f 2>/dev/null) ) } or return "no wire: $program";
         my @c = grep { $_->{op} eq 'Call' && $_->{fields}{dispatch_kind} ne 'builtin' && ( $_->{fields}{name} // '' ) eq $name }
-            map { $_->{nodes}->@* } $wire->{methods}->@{qw(main::__PROGRAM__ main::f)};
+            map { $_->{nodes}->@* } grep { defined } $wire->{methods}->@{qw(main::__PROGRAM__ main::f)};
         push @got, join ' ', map { $_->{stamp} ? $_->{stamp}->name : 'none' } @c;
     }
     is( $got[1], $got[0], '(and without C)' );
@@ -40,6 +40,10 @@ for my $row (
     [ 'return $_[0]',             'return 1',              $LIST,   'Scalar',                '... to a list: one of them' ],
     [ 'my ($s, $y) = @_; return $y', 'return 1', $SCALAR, 'Scalar', 'a value with no type' ],
     [ 'my ($s, $y) = @_; return $y', 'return 1', $LIST, 'List', '... to a list' ],
+    [ 'my $s = "abc"; return $s =~ /(b)(c)/', 'return 1',   $LIST,   'List',                "a match's captures, to a list" ],
+    [ 'my $s = "abc"; return $self && $s =~ /(b)(c)/', 'return 1', $LIST, 'List',          '... behind an &&' ],
+    [ 'return eval { die "x" }',  'return 1',              $LIST,   'List',                'an eval that may give none, to a list' ],
+    [ 'return caller',            'return 1',              $LIST,   'List',                "a builtin's, to a list" ],
     [ 'return 1',                 'return 2',              $VOID,   'Void',                'a call for its effect' ],
     [ 'die "no"',                 'die "nor"',             $VOID,   'None',                '... that always dies' ],
     [ 'die "no"',                 'die "nor"',             $SCALAR, 'None',                'both always die' ],
@@ -49,6 +53,12 @@ for my $row (
     my ( $C, $DD ) = map { /\@_|\$_\[/ ? "sub m { $_ }" : /\$x/ ? "method m (\$x = 0) { $_ }" : "method m { $_ }" } $c, $d;
     is( call_type( "class C { method k { 7 } $C } class D { $DD } sub f (\$x) { $call } print f(\$_) for C->new, D->new;", 'm' ), $want, $why );
 }
+my $new = q{class A { method m { 1 } } class C { method m { "cc" } }};
+is( call_type( "$new { no warnings; *A::new = sub { return C->new } } my \$x = A->new; print \$x->m;", 'm' ), 'Str', "an object from a class's new made anew: every m's" );
+is( call_type( "$new my \$x = A->new; print \$x->m;", 'm' ), 'Int', "... and from its own" );
+is( call_type( 'class A { method m { 1 } } my %h = (a => A->new); print $h{a}->m;', 'm' ), 'Int', 'an object in a hash' );
+is( call_type( 'class A { method m { 1 } } my @l = (A->new, A->new); print $l[1]->m;', 'm' ), 'Int', '... in an array' );
+is( call_type( 'class A { method m { 1 } } my $l = [ A->new, 2 ]; print $l->[0]->m;', 'm' ), 'Int', '... beside an integer' );
 my $can = q{sub f ($x) { my $r = $x->can("m"); return $r } print f(C->new);};
 is( call_type( "class C { method m { 1 } } $can", 'can' ), 'Maybe[CodeRef]', "perl's can" );
 is( call_type( "class C { method can (\$n) { \$n } } $can", 'can' ), 'Scalar', "... where a class has its own" );
