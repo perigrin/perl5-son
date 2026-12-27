@@ -22,7 +22,9 @@ $ENV{PERL_PERTURB_KEYS} = 0;
 # on purpose lowers the row with its reason.
 #
 # A DROPPED WIRE FAILS, in every source: a compile that failed or ran out of
-# time used to take its violations out of every row in silence.
+# time used to take its violations out of every row in silence. A program the
+# producer refuses by name has no wire either and is no drop (#refused): a new
+# refusal shows as `#wires` below the baseline's.
 #
 # ONE HASH ORDER: every wire is compiled under PERL_HASH_SEED=0.
 #
@@ -99,6 +101,8 @@ for my $source ( sort keys %got ) {
     subtest $source => sub {
         my $g = $got{$source};
         is $g->{'#dropped'} // 0, 0, 'no wire dropped (a failed or timed-out compile)';
+        # (a refusal in chalk's lib has no #wires row to show in)
+        is $g->{'#refused'} // 0, 0, 'no module refused' if $source eq 'chalk';
         return if $source eq 'chalk';    # (its lib changes with every chalk stage)
         ok exists $want{$source}, 'the baseline has this source' or return;
         cmp_ok $g->{'#wires'},  '>=', $want{$source}{'#wires'},  'no fewer wires than the baseline';

@@ -25,12 +25,16 @@ use SoN::WireBatch;
 #   --tsv         only `source<TAB>rule<TAB>count` lines -- the format of
 #                 t/data/wire-verify-baseline.tsv, which t/wire-verify-ratchet.t
 #                 holds `#wires` and `#graphs` to. Rules are sorted; `#wires`
-#                 and `#graphs` are the denominators, `#dropped` the cases with
-#                 no wire, `allowed:*` the floating Assigns that are records or
+#                 and `#graphs` are the denominators, `#refused` the cases the
+#                 producer refused by name, `#dropped` the others with no
+#                 wire, `allowed:*` the floating Assigns that are records or
 #                 parameter binds. Then one line per violation,
 #                 `source<TAB>!<TAB>CASE:GRAPH#NODE<TAB>OP<TAB>RULE<TAB>DETAIL`.
-#   A DROPPED WIRE (the compile timed out, was killed, or wrote no wire) is named
-#   on stderr, counted as #dropped, and not cached: the next run compiles it.
+#   A REFUSED PROGRAM (`B::SoN: no wire: N refused`, each GAP named) has no wire
+#   and is no fault: named on stderr with its first GAP, counted as #refused.
+#   A DROPPED WIRE (the compile timed out, was killed, met an INTERNAL ERROR, or
+#   wrote no wire with no refusal) is named and counted as #dropped. Neither is cached: the next run
+#   compiles it.
 #   --wires DIR   keep each wire as DIR/SOURCE/NAME.srl and reuse one that is
 #                 there. A STALE CACHE LIES: empty the directory after any
 #                 change to the producer.
@@ -54,12 +58,14 @@ my $decoder = Sereal::Decoder->new;
 
 sub cache_of ( $source, $name ) { return "$wires/$source/" . ( $name =~ s{[/:]}{__}gr ) . '.srl' }
 
+my %refused;    # cache_of a case the producer refused by name => its first reason
+
 # compile_ahead($source, @cases): put a wire in the cache for each case not
 # there yet, $jobs compiles at a time, through the fork server (SoN::WireBatch:
 # B::SoN loaded once, each wire -MO's). A chalk module is compiled in its
 # checkout with -Ilib.
 sub compile_ahead ( $source, @cases ) {
-    my @todo = grep { !-e cache_of( $source, $_->[0] ) } @cases or return;
+    my @todo = grep { my $c = cache_of( $source, $_->[0] ); !-e $c && !$refused{$c} } @cases or return;
     make_path("$wires/$source");
     # 900 s and 4 GB: a producer that spins or balloons is a missing wire
     # (counted below), not a hung census. (300 s was too few for chalk's
@@ -73,10 +79,19 @@ sub compile_ahead ( $source, @cases ) {
         if ( !( $rc & 127 ) && -s $tmp && eval { $decoder->decode( do { local ( @ARGV, $/ ) = $tmp; <> } ); 1 } ) {
             rename $tmp, $tmp =~ s/\.tmp\z//r or die "$tmp: $!";
         }
-        else { unlink $tmp }
+        else {
+            # (a killed compile is a drop, whatever it had printed; so is an
+            # INTERNAL ERROR, the producer's crash, which ends as a refusal does)
+            my $err = do { local ( @ARGV, $/ ) = "$tmp.err"; <> } // '';
+            my ($why) = $err =~ /^B::SoN: (?!no wire)(.*GAP: .*)/m;
+            $refused{ $tmp =~ s/\.tmp\z//r } = $why
+                if defined $why && !( $rc & 127 ) && $err !~ /^B::SoN: INTERNAL ERROR /m && $err =~ /^B::SoN: no wire: \d+ refused$/m;
+            unlink $tmp;
+        }
+        unlink "$tmp.err";
     };
     SoN::WireBatch->new( opts => 'sereal,not_package=SoN,partial', jobs => $jobs,
-        timeout => $ENV{SON_WIRE_TIMEOUT} // 900, share => $ENV{SON_WIRE_SHARE}, done => $keep )->compile(
+        timeout => $ENV{SON_WIRE_TIMEOUT} // 900, share => $ENV{SON_WIRE_SHARE}, stderr => 1, done => $keep )->compile(
         map { my ( $name, $file, $cwd ) = @$_; [ $file, cache_of( $source, $name ) . '.tmp', ( defined $cwd ? ( $cwd, 'lib' ) : () ) ] } @todo );
 }
 
@@ -91,14 +106,19 @@ my ( %count, @violations, @sources );
 
 sub run ( $source, @cases ) {    # each case: [name, file, cwd]
     push @sources, $source;
-    $count{$source}{$_} = 0 for '#cases', '#wires', '#graphs', '#dropped';
+    $count{$source}{$_} = 0 for '#cases', '#wires', '#graphs', '#refused', '#dropped';
     compile_ahead( $source, @cases );
     for my $c (@cases) {
         $count{$source}{'#cases'}++;
         my $w = wire( $source, @$c );
+        if ( my $why = $refused{ cache_of( $source, $c->[0] ) } ) {
+            $count{$source}{'#refused'}++;
+            warn "refused: $source $c->[0] ($why)\n";
+            next;
+        }
         if ( !$w ) {
             $count{$source}{'#dropped'}++;
-            warn "dropped: $source $c->[0] (no wire: the compile timed out, was killed or wrote no JSON)\n";
+            warn "dropped: $source $c->[0] (no wire: the compile timed out, was killed, crashed or wrote none)\n";
             next;
         }
         $count{$source}{'#wires'}++;
