@@ -1811,7 +1811,10 @@ class SoN::Deparse 0.01 {
                 # NOT THE LOOP'S OWN INPUT: that is the control it is entered
                 # from, which runs once, before it -- a package iterator's
                 # restore after one loop was taken for a read under the next.
-                push @queue, ( $c->{inputs} // [] )->@*
+                # NOR THE MEMORY A NODE READS AT: what a store before the loop
+                # read, it read once (`($x, $y) = ($y, $x); for ($x, $y) {...}`).
+                my $mem = $self->_mem_input($c);
+                push @queue, grep { !defined $mem || $_ != $mem } ( $c->{inputs} // [] )->@*
                     unless $id == $n->{id};
                 for my $d ( $self->_nodes_in_order ) {
                     push @queue, $d->{id}
@@ -8099,7 +8102,9 @@ class SoN::Deparse 0.01 {
         my $list = $n && ( $n->{op} // '' ) eq 'Subscript' && !exists $bound{$id} ? $nodes->{ $n->{inputs}[0] } // {} : {};
         return sprintf( '${ (map { \\$_ } %s)[%s] }', join( ', ', map { $self->_location($_) } $list->{inputs}->@* ), $self->_expr( $n->{inputs}[1] ) )
             if $self->_is_list_of_places($list);
-        return $n && ( $n->{op} // '' ) eq 'LexicalAccess'
+        # (a package scalar's stale copy too, but not a `local`'s saved value)
+        return $n && ( ( $n->{op} // '' ) eq 'LexicalAccess'
+                || ( $n->{op} // '' ) eq 'EntryDef' && ( $bound{$id} // '' ) =~ /stale\d+\z/ )
             ? $self->_expr_uncached($id)
             : $self->_expr($id);
     }
@@ -9598,9 +9603,12 @@ class SoN::Deparse 0.01 {
             && !( ( $nodes->{ $in[0] }{op} // '' ) eq 'Phi'
                   && ( $bound{ $in[0] } // '' ) !~ /(?:stale|saved)\d+\z/ );
         # A FOUR-ARGUMENT substr REWRITES ITS FIRST ARGUMENT IN PLACE, so that
-        # argument is a location -- see _location.
-        $args[0] = $self->_location($in[0])
-            if ( $f->{name} // '' ) eq 'substr' && @in == 4;
+        # argument is a location -- see _location. (Through its Coerce.)
+        if ( ( $f->{name} // '' ) eq 'substr' && @in == 4 ) {
+            my $s = $in[0];
+            $s = $nodes->{$s}{inputs}[0] while ( $nodes->{$s}{op} // '' ) eq 'Coerce';
+            $args[0] = $self->_location($s);
+        }
         $args[0] = $self->_location($in[0]) if ( $f->{name} // '' ) eq 'set_arylen';
 
         if ($kind eq 'direct') {

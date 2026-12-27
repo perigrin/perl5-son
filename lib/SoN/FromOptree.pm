@@ -4213,6 +4213,7 @@ class SoN::FromOptree 0.01 {
                 $unwind->set_eval_id($EVAL_ID) if defined $EVAL_ID;
                 _set_message_site($unwind, $op);
                 _pin_die($sim, $factory, $unwind);
+                _push_dead_operand($op, $sim, $factory);
                 $op = $op->next;
                 next;
             }
@@ -5278,6 +5279,7 @@ class SoN::FromOptree 0.01 {
                 $unwind->set_eval_id($EVAL_ID) if defined $EVAL_ID;
                 _set_message_site($unwind, $op);
                 _pin_die($sim, $factory, $unwind);
+                _push_dead_operand($op, $sim, $factory);
                 $op = $op->next;
                 next;
             }
@@ -8900,6 +8902,28 @@ class SoN::FromOptree 0.01 {
         }
         _pin($sim, $unwind);
         _exc_edge($sim, $unwind);
+        return;
+    }
+
+    # _push_dead_operand($op, $sim, $factory) -> after a die or an exit, which
+    # push nothing: an undef where it is an operand (`$x . die`), for the dead
+    # operator the walk still builds -- else it popped a live operand, or none.
+    # Not for an arm, a statement or a sub's value: those walks know it left.
+    sub _push_dead_operand ($op, $sim, $factory) {
+        return unless ( $op->flags & 3 ) == 2;   # OPf_WANT_SCALAR
+        my ( $kid, $p ) = ( $op, eval { $op->parent } );
+        ( $kid, $p ) = ( $p, eval { $p->parent } ) while $p && $$p && $p->name =~ m{\A(?:null|scope|leave)\z};
+        return unless $p && $$p && $p->name !~ m{\A(?:leave\w+|lineseq|return|paramstore)\z};
+        return if $p->isa('B::LOGOP') && ${ $p->first } != $$kid;
+        for ( my ( $k, $q ) = ( $kid, $p ); $q && $$q && $q->name !~ m{\A(?:leave\w*|lineseq)\z}; ( $k, $q ) = ( $q, eval { $q->parent } ) ) {
+            next unless $q->isa('B::LOGOP');
+            last if ${ $q->first } != $$k;
+            my $up = $q->parent;
+            $up = $up->parent while $$up && $up->name eq 'null';
+            die "GAP: a loop whose condition always leaves, by a die or an exit in it, is not yet lowered\n"
+                if $$up && $up->name eq 'leaveloop';
+        }
+        $sim->push_node( _undef_constant($factory) );
         return;
     }
 
@@ -14800,6 +14824,7 @@ class SoN::FromOptree 0.01 {
             elsif ($target->isa('SoN::IR::Node::Call')
                     && ($target->name // '') eq 'substr') {
                 my @args = $target->v1_inputs->@*;
+                $args[0] = _entry_at_memory($factory, $sim, $args[0]);
                 # WITHOUT A LENGTH it runs to the end: length($s), which perl
                 # clamps to the end from any offset.
                 push @args, $factory->make('Length', inputs => [ $args[0] ],
@@ -16604,22 +16629,27 @@ class SoN::FromOptree 0.01 {
             # A VOID ONE THAT STORED A PACKAGE SCALAR BY POSITION is its
             # EntryWrites and bindings: the Assign is nobody's value, on
             # neither chain, and a record of no `my` (wire v2's V7). Not left.
-            if ( $positional && ( $op->flags & 3 ) == 1 && !defined $node->control_in
-                    && !$node->consumers->@* && grep { $_ eq 'package' } @storage ) {
+            # (NOR WHERE ITS VALUE IS ITS TARGETS, OR A COUNT, made below)
+            my $drop_record = sub () {
+                return unless $positional && !defined $node->control_in
+                    && !$node->consumers->@* && grep { $_ eq 'package' } @storage;
                 $_->remove_consumer($node) for grep { blessed($_) } $node->inputs->@*;
-                return ($op->next, 'handled');
-            }
+                return 1;
+            };
+            return ($op->next, 'handled') if ( $op->flags & 3 ) == 1 && $drop_record->();
             # ITS VALUE BY CONTEXT: in scalar context the count of the right
             # side, where it is known (`scalar(($x, $y) = (7, 8, 9))` is 3, not
-            # "78"); in a list, where every target is a `my` scalar, the
-            # targets themselves as they are after it (`print $x, (($x, $y) =
-            # (5, 6))` is 556). Elsewhere the Assign, as before.
+            # "78"); in a list, where every target is a scalar -- a `my`, or a
+            # package one stored by position (probe n/x09) -- the targets
+            # themselves as they are after it (`print $x, (($x, $y) = (5, 6))`
+            # is 556). Elsewhere the Assign, as before.
             my $want_ctx = $op->flags & 3;
             # (AN `undef` SLOT yields the value at its position, a temporary:
             # `() = (($x, undef, $y) = (7, 8, 9))` is 3 -- audit 8, R17)
             my $undef_slot = sub ($t) { $positional && $t->isa('SoN::IR::Node::Constant') && ( $t->const_type // '' ) eq 'undef' };
-            my $all_my_scalars = @targets && !grep {
-                !( $_->isa('SoN::IR::Node::LexicalAccess') && ($_->sigil // '') eq '$' && $_->targ || $undef_slot->($_) )
+            my $pkg_scalar = sub ($t) { $positional && $t->isa('SoN::IR::Node::EntryDef') && ( $t->sigil // '' ) eq '$' };
+            my $all_scalars = @targets && !grep {
+                !( $_->isa('SoN::IR::Node::LexicalAccess') && ($_->sigil // '') eq '$' && $_->targ || $undef_slot->($_) || $pkg_scalar->($_) )
             } @targets;
             # (a match is as many values as it returns, whatever its stamp:
             # Boolean, it was counted 1 -- sixth final audit, U8)
@@ -16631,6 +16661,7 @@ class SoN::FromOptree 0.01 {
             my $sized = !grep { !$one->($_) } @rhs;
             # (the count is the right side's, whatever the targets are)
             if ($sized && $want_ctx == 2) {
+                $drop_record->();
                 $sim->push_node($factory->make('Constant', value => scalar(@rhs), const_type => 'integer',
                     stamp => SoN::IR::Stamp->new(type => 'Int')));
                 return ($op->next, 'handled');
@@ -16639,6 +16670,7 @@ class SoN::FromOptree 0.01 {
             if ($want_ctx == 2 && @rhs && !grep {
                     !( $_->isa('SoN::IR::Node::Call') && ($_->dispatch_kind // '') ne 'builtin'
                        || $_->isa('SoN::IR::Node::RegexMatch') || $_->isa(q{SoN::IR::Node::Match}) || $one->($_) ) } @rhs) {
+                $drop_record->();
                 $sim->push_node(_list_count($factory, $sim, @rhs));
                 return ($op->next, 'handled');
             }
@@ -16646,11 +16678,18 @@ class SoN::FromOptree 0.01 {
             # item's store into one is seen -- fifth final audit, Q6:
             # `((($x, $y) = (7,8)), $x = 9)` is `9 8 9`. A note for each.)
             my @multi;
-            if ($all_my_scalars && $want_ctx == 3) {
+            if ($all_scalars && $want_ctx == 3) {
+                $drop_record->();
                 for my $i ( 0 .. $#targets ) {
                     my $t = $targets[$i];
                     if ( $undef_slot->($t) ) {
                         $sim->push_node( $vals[$i] // $t );
+                        next;
+                    }
+                    if ( $pkg_scalar->($t) ) {
+                        my $v = _at_memory( $factory, $t, $sim->memory );
+                        $sim->push_node($v);
+                        push @multi, { depth => $sim->stack_depth - 1, node => $v, mem => $sim->memory, how => 'read' };
                         next;
                     }
                     my $v = _pad_scalar_now( $cv, $t->targ, $sim, $factory, $ctx ) // $sim->lookup( $t->targ ) // $t;
@@ -16837,6 +16876,10 @@ class SoN::FromOptree 0.01 {
                     && defined _assign_target( _substr_string($op) )) {
                 $inputs[0] = _pad_slot($cv, $ctx, $sim, $factory, _copy_slot_targ( _substr_string($op), 'a mutating substr' ));
             }
+            # (A PACKAGE SCALAR IT REWRITES is read where it stands: audit 2's
+            # rule for an element; probe n/g20)
+            $inputs[0] = _entry_at_memory($factory, $sim, $inputs[0])
+                if $name eq 'substr' && @inputs && B::SoN::EffectTable::replaces_first($op);
 
             if (defined $node_type) {
                 my %extra;
@@ -18030,6 +18073,7 @@ class SoN::FromOptree 0.01 {
                 # control was already advanced to it, and pushing its dead value
                 # would leave a stray operand on the stack (the void entersub path
                 # likewise pushes nothing). Every other node pushes normally.
+                _push_dead_operand($op, $sim, $factory) if $name eq 'exit';
                 if ($push_count && !$void_effect_call) {
                     $sim->push_node($node);
                 }
@@ -18956,6 +19000,16 @@ class SoN::FromOptree 0.01 {
             symbol  => $entry->symbol,
             mem     => $sim->memory,
             ( defined $stamp ? ( stamp => $stamp ) : () ));
+    }
+
+    # _entry_at_memory($factory, $sim, $node) -> the package scalar $node
+    # names (through a Coerce) read at this memory, never forwarded: a place a
+    # store rewrites. Any other node, or one with a version, as it is.
+    sub _entry_at_memory ($factory, $sim, $node) {
+        my $e = $node;
+        $e = $e->v1_inputs->[0] while $e isa SoN::IR::Node::Coerce;
+        return $node unless $e isa SoN::IR::Node::EntryDef && !defined $e->mem_in && defined $sim->memory;
+        return _at_memory($factory, $e, $sim->memory) // $node;
     }
 
     # _key_lives_in_memory($key) -> true for the scope key of a package scalar
@@ -23765,6 +23819,7 @@ class SoN::FromOptree 0.01 {
                 $unwind->set_eval_id($EVAL_ID) if defined $EVAL_ID;
                 _set_message_site($unwind, $op);
                 _pin_die($sim, $factory, $unwind);
+                _push_dead_operand($op, $sim, $factory);
                 $op = $op->next;
                 next;
             }
@@ -27455,6 +27510,7 @@ class SoN::FromOptree 0.01 {
                 $unwind->set_eval_id($EVAL_ID) if defined $EVAL_ID;
                 _set_message_site($unwind, $op);
                 _pin_die($sim, $factory, $unwind);
+                _push_dead_operand($op, $sim, $factory);
                 $op = $op->next;
                 next;
             }
