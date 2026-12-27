@@ -1,4 +1,4 @@
-# ABOUTME: A sub DECLARES its return type at IR construction, Unknown when undetermined.
+# ABOUTME: A sub DECLARES its return type at IR construction, Scalar when no more is known.
 # ABOUTME: Three layers: producer declares, loader narrows, the signature forces.
 use 5.42.0;
 use utf8;
@@ -45,12 +45,10 @@ subtest 'a Str-returning sub declares Str' => sub {
 
 # THE UNDETERMINED CASE, and the reason this is not just "stamp the repr".
 #
-# A Return whose value is a recursive call has nothing to read at producer time.
-# That must be declared `Unknown` -- a real lattice point meaning "inference has
-# not determined this" -- and NOT omitted. An absent field is not a type; it
-# forces every consumer to invent a meaning, which is the defect this whole
-# arc keeps hitting.
-subtest 'an undetermined return type is declared Unknown, not omitted' => sub {
+# A Return whose value is an argument or a recursive call: a scalar, which is
+# declared, NOT omitted. An absent field is not a type; it forces every consumer
+# to invent a meaning, which is the defect this whole arc keeps hitting.
+subtest 'a return type no more is known of is declared Scalar, not omitted' => sub {
     my $wire = wire_for(
         'sub fib { my $n = shift; $n < 2 ? $n : fib($n-1) + fib($n-2) } print fib(10), "\n";',
         'fib');
@@ -58,8 +56,8 @@ subtest 'an undetermined return type is declared Unknown, not omitted' => sub {
     ok $rec, 'sub fib recorded' or return;
     ok exists $rec->{return_type},
         'return_type is PRESENT even when undetermined';
-    is $rec->{return_type}, 'Unknown',
-        'and it says Unknown rather than being absent';
+    is $rec->{return_type}, 'Scalar',
+        'and it says Scalar rather than being absent';
 };
 
 # LAYER 2 -- the loader NARROWS. A declared type must never be overwritten by a

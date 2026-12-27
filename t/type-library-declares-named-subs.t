@@ -100,8 +100,8 @@ DECL
         return $c ? ( $c->{stamp} // 'NONE' ) : 'NO-CALL';
     };
 
-    is $stamp_of->(''), 'Unknown',
-        'without a declaration the callsite is honestly Unknown';
+    is $stamp_of->(''), 'Scalar',
+        'without a declaration the callsite says no more than its context: a scalar';
     is $stamp_of->("-I$dir -MDeclFor"), 'Num',
         'and the declaration is what fills it';
 };
