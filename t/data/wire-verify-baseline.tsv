@@ -63,8 +63,8 @@ corpus	#cases	427
 corpus	#graphs	892
 corpus	#wires	427
 probes	#cases	24227
-probes	#graphs	45159
-probes	#wires	21136
+probes	#graphs	45163
+probes	#wires	21140
 # 2026-11-21 (wire v2, stage 5): corpus2 V5 7 -> 0 and V2 1 -> 0, probes2 V5 4 -> 0 and V7 5 -> 1
 # (pl13, held in chalk's wire-verify.t), probes write-floating 4 -> 0: the verifier at a loop's
 # test chain, the producer's header memory Phi for a body writing its foreach alias or storing
@@ -83,5 +83,6 @@ probes	#wires	21136
 # @h{2..4}` deleted 3 only, silently, at 056d8482). Refused by name now; the sub is a graph less.
 # 2026-12-27: corpus #wires 431 -> 427, #graphs 1066 -> 892: 05370ebe dropped the four cases that
 # load core modules. The producer before a2a27bcd gives 1124 graphs with them and 892 without.
-# probes re-counted: 542 -> 24227 cases, 21136 wires; the producer refuses 3090 by name (#refused)
-# and crashes on one, which is dropped (n/e20, a stack underflow). A refusal is no drop, so this row is what catches a new one.
+# probes re-counted: 542 -> 24227 cases, 21140 wires; the producer refuses 3087 by name (#refused)
+# and drops none. A refusal is no drop, so this row is what catches a new one. (Four wires are from a die that
+# is an operand, lowered that day: n/e20, which crashed, and a/aum12, v/vh98, z/un60, which were refused.)
