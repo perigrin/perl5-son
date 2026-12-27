@@ -635,6 +635,27 @@ my %LIST_IN_LIST = map { $_ => 1 } qw(
 );
 sub list_in_list ($name) { return $LIST_IN_LIST{ $name // '' } ? 1 : 0 }
 
+# perls_method($name) -> the type of a method every object has from perl
+# itself, where no class gives its own; undef for any other name.
+sub perls_method ($name) {
+    state $of = {
+        can => SoN::MOP::Type->named('CodeRef')->maybe,
+        map { ( $_ => SoN::MOP::Type->named('Boolean') ) } qw(isa DOES),
+    };
+    return $of->{$name};
+}
+
+# is_handle_method($name) -> true for a method a file handle has: perl loads
+# IO::File, whose they are, when one is first called.
+my %HANDLE_METHOD = map { $_ => 1 } qw(
+    new new_tmpfile open binmode new_from_fd fdopen close opened fileno getc eof print printf say truncate read sysread
+    write syswrite stat autoflush output_field_separator output_record_separator input_record_separator
+    input_line_number format_page_number format_lines_per_page format_lines_left format_name format_top_name
+    format_line_break_characters format_formfeed formline format_write fcntl ioctl getline getlines constant ungetc
+    blocking clearerr error sync flush printflush setbuf setvbuf untaint seek sysseek tell getpos setpos import
+);
+sub is_handle_method ($name) { return $HANDLE_METHOD{$name} ? 1 : 0 }
+
 # core_builtins() -> the builtins CORE.tpm typed (a measured row may win).
 sub core_builtins () { return sort keys %CORE }
 

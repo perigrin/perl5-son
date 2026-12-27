@@ -123,7 +123,7 @@ subtest 'Class->new(k=>v) splits its kv-list into param_names + value inputs' =>
     is(scalar($new->inputs->@*), 1, 'one input: the value only (class dropped)');
     is($new->inputs->[0]->value, 10, 'the value input is Constant(10)');
     # A constructor returns the constructed object instance.
-    is($new->stamp && $new->stamp->name, 'Object', 'new is stamped Object');
+    is($new->stamp && $new->stamp->name, 'Object[Counter]', 'new is stamped an object of its class');
 };
 
 subtest 'void-chain Return leads with the return-expression value (R1.0)' => sub {
@@ -175,7 +175,7 @@ subtest 'a $self-> method call stamps the enclosing class_name (zhi 019f5dec)' =
     is($call->dispatch_kind, 'method', 'dispatch_kind is method');
     is($call->class_name, 'SelfCaller',
         'class_name is the ENCLOSING class (from the CV stash), not undef');
-    # The receiver is the $self LexicalAccess, Object-stamped (so the backend gives
+    # The receiver is the $self LexicalAccess, stamped the class's object (so the backend gives
     # it a repr) with no VarDecl input (so the backend lowers it to %self).
     my ($recv) = grep {
         $_->operation eq 'LexicalAccess'
@@ -183,8 +183,8 @@ subtest 'a $self-> method call stamps the enclosing class_name (zhi 019f5dec)' =
             && ( $_->symbol // '' ) eq 'self'
     } $g->nodes->@*;
     ok(defined $recv, 'the receiver is a $self LexicalAccess');
-    is(($recv->stamp ? $recv->stamp->name : undef), 'Object',
-        'the $self receiver is Object-stamped');
+    is(($recv->stamp ? $recv->stamp->name : undef), 'Object[SelfCaller]',
+        'the $self receiver is an object of the class');
     ok(!defined $recv->inputs->[0], 'the $self receiver has no VarDecl input');
 };
 

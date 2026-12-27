@@ -1355,11 +1355,12 @@ sub _untyped {
     return defined $kind ? grep { $_->isa("SoN::IR::Node::$kind") } @$left : @$left;
 }
 
+my %RECEIVER;         # call address => _receiver_classes (no pass changes what leads to a call)
 my %TYPED_OPERANDS;    # graph address => [ [ node, input, the type it wants ] ... ]
 
 # _forget_types() -- what is kept above of every graph, begun again.
 sub _forget_types {
-    %UNTYPED = %TYPED_OPERANDS = %TYPES_SET = %BEGUN = ();
+    %UNTYPED = %TYPED_OPERANDS = %TYPES_SET = %BEGUN = %RECEIVER = ();
     return;
 }
 
@@ -1484,8 +1485,12 @@ sub _resolve_deferred_stamps {
         # moves no node off Unknown. So a round that inserted anything is a
         # round that changed something, and the loop must go again.
         $unknown = _count_unknown_stamps($graphs);
-        last if !$coerced && $unknown == $before;
+        next if $coerced || $unknown != $before;
+        # A CALL STILL UNTYPED gives what its context says, and what reads it is asked again.
+        _floor_calls($graphs) or last;
+        $unknown = _count_unknown_stamps($graphs);
     }
+    _floor_calls($graphs);    # (the rounds ran out)
 
     return;
 }
@@ -2241,8 +2246,10 @@ sub _rederive_sub_return_types {
 # property of the builtin, not of a callee graph, and `shift`'s element type is
 # the Array[Scalar] wall, still a GAP. Anything not resolved here keeps the
 # stamp it was constructed with.
+my %RETURNS;    # what _return_type_in answered, for one round of the passes: "want sub" => type
 sub _stamp_calls_from_callees {
     my ( $graphs, $classes ) = @_;
+    %RETURNS = ();
 
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
@@ -2251,7 +2258,8 @@ sub _stamp_calls_from_callees {
             # class): a caller that KNOWS still wins, as at the factory default.
             next unless ( $node->stamp ? $node->stamp->plain->name : '' ) eq 'Unknown';
 
-            my $type = _callee_return_type( $node, $classes, $graphs );
+            my $type = _call_type_in( $node, $node->want, $graphs ) 
+                // ( $graphs->{ $node->name // '' } ? undef : _callee_return_type( $node, $classes ) );
             next unless defined $type && $type ne 'Unknown';
 
             _set_type( $graph, $node, $type );
@@ -2260,6 +2268,231 @@ sub _stamp_calls_from_callees {
     return;
 }
 
+# _floor_calls(\%graphs) -> how many calls of a sub nothing typed were given
+# their context's own type: a scalar, a list, or nothing. (perigrin,
+# 2026-12-27: every perl sub gives a List of Scalars, nothing, or never returns.)
+sub _floor_calls {
+    my ($graphs) = @_;
+    my $n = 0;
+    for my $gname ( sort keys $graphs->%* ) {
+        my $graph = $graphs->{$gname} or next;
+        for my $node ( _untyped( $graph, 'Call' ) ) {
+            next if $node->dispatch_kind !~ /\A(?:direct|indirect|method|dynamic_method)\z/ || $node->stamp->plain->name ne 'Unknown';
+            my $want = $node->want // 'caller';
+            _set_type( $graph, $node, $want eq 'scalar' ? 'Scalar' : $want eq 'void' ? 'Void' : 'List' );
+            $n++;
+        }
+    }
+    return $n;
+}
+
+# _call_type_in($call, $want, \%graphs, \%seen) -> the type a call gives where
+# $want ('scalar', 'list', 'void', or 'caller': either) is wanted of it: the
+# union over every sub it can reach; None where each always dies; undef where
+# one is not known.
+sub _call_type_in {
+    my ( $call, $want, $graphs, $seen ) = @_;
+    $want //= 'caller';
+    if ( $want eq 'caller' ) {
+        my ( $one, $many ) = map { _call_type_in( $call, $_, $graphs, $seen ) } qw(scalar list);
+        return $one && $many && $one == $many ? $one : undef;
+    }
+    my $kind = $call->dispatch_kind // '';
+    my $subs = $kind eq 'method' ? _reachable_subs( $call, $graphs )
+             : $kind eq 'direct' && $graphs->{ $call->name // '' } ? [ $call->name ] : undef;
+    my $none = SoN::MOP::Type->named('None');
+    my $type = $subs ? $none : $kind eq 'method' ? _perls_own_type($call) : undef;
+    for my $sub ( $subs ? @$subs : () ) {
+        my $gives = _return_type_in( $sub, $want eq 'void' ? 'list' : $want, $graphs, $seen );
+        $type = $gives && $type ? $type->join($gives) : undef;
+        last unless $type;
+    }
+    return $want eq 'void' && !( $type && $type == $none ) ? SoN::MOP::Type->named('Void') : $type;
+}
+
+# _perls_own_type($call) -> the type of a call of perl's own `can`, `isa` or
+# `DOES`, where no class of the program has or may make one; undef otherwise.
+sub _perls_own_type {
+    my ($call) = @_;
+    my $type = B::SoN::TypeLibrary::perls_method( $call->name ) // return undef;
+    return $type unless SoN::FromOptree::ModSets::_user_subs()->{ $call->name } || SoN::FromOptree::ModSets::_user_subs()->{AUTOLOAD}
+        || SoN::FromOptree::ModSets::_subs_elsewhere()->{ $call->name } || _may_be_made( $call->name );
+    return undef;
+}
+
+# _return_type_in($sub, $want, \%graphs, \%seen) -> the type a sub's graph
+# gives to a 'scalar' or 'list' caller: the union of each way to its Return
+# that does not die (None: they all do); undef where one is not known.
+sub _return_type_in {
+    my ( $sub, $want, $graphs, $seen ) = @_;
+    my $key = "$want $sub";
+    return $RETURNS{$key} if exists $RETURNS{$key};
+    return undef if $seen->{$key};    # (what it gives is what it gives itself)
+    my @returns = $graphs->{$sub}->returns->@*;
+    return undef unless @returns == 1 && $returns[0] isa SoN::IR::Node::Return;
+    my $ret  = $returns[0];
+    my @ways = ( [ $want eq 'scalar' ? $ret->scalar_value // $ret->value : $ret->value, $ret->control_in ] );
+    my ( %been, @types );
+    while ( my $way = shift @ways ) {
+        my ( $value, $at ) = @$way;
+        next if SoN::FromOptree::_ends_dead($at);
+        # (one merge, of the paths and of what each gives)
+        if ( $value isa SoN::IR::Node::Phi && $at isa SoN::IR::Node::Region && $value->region && $value->region == $at
+            && $value->v1_inputs->@* == $at->v1_inputs->@* && !$been{ Scalar::Util::refaddr($value) }++ )
+        {
+            push @ways, map { [ $value->v1_inputs->[$_], $at->v1_inputs->[$_] ] } keys $at->v1_inputs->@*;
+            next;
+        }
+        push @types, _value_type_in( $value, $want, $graphs, { ( $seen // {} )->%*, $key => 1 } );
+    }
+    my $type = SoN::MOP::Type->named('None');
+    # (to a list, one that is a list settles it)
+    if ( $want eq 'list' && grep { $_ && $_->name eq 'List' } @types ) { $type = SoN::MOP::Type->named('List') }
+    else { $type = $type && $_ ? $type->join($_) : undef for @types }
+    return $RETURNS{$key} = $type;
+}
+
+# _value_type_in($value, $want, ...) -> the type of a sub's value as its caller has it.
+sub _value_type_in {
+    my ( $value, $want, $graphs, $seen ) = @_;
+    return undef unless $value isa SoN::IR::Node;
+    return _call_type_in( $value, $want, $graphs, $seen )
+        if $value isa SoN::IR::Node::Call && ( $value->want // '' ) eq 'caller' && $value->dispatch_kind ne 'builtin';
+    # (a list's scalar face: its last value, or a count)
+    $value = $value->v1_inputs->[0] if $want eq 'scalar' && $value isa SoN::IR::Node::Coerce && ( $value->from_repr // '' ) eq 'List';
+    my $empty = $value isa SoN::IR::Node::ArrayLiteral && !$value->v1_inputs->@*;
+    my $type  = $value->stamp // return undef;
+    return undef if $type->name eq 'Unknown';
+    return $type unless $type->plain->name =~ /\A(?:List|Array|Hash|Void)\z/;
+    return SoN::MOP::Type->named('List') if $want eq 'list';
+    return $empty ? SoN::MOP::Type->named('Undef') : undef;
+}
+
+
+# _reachable_subs($call, \%graphs) -> [ the names of the graphs a method call
+# can run, sorted ], or undef when they cannot all be known. A receiver whose
+# type names its class reaches that class's method and any override below it;
+# a class's name, that class's alone; any other, every sub of that name.
+sub _reachable_subs {
+    my ( $call, $graphs ) = @_;
+    my $name  = $call->name;
+    my $later = SoN::FromOptree::ModSets::made_later();
+    my ( $in, $super, $bare ) = $name =~ /\A(.+?)::(SUPER::)?(\w+)\z/ ? ( $1, $2, $3 ) : ( undef, undef, $name );
+    return undef if _may_be_made($bare);
+    my %found;
+    # (a class's method, by perl's own search; false when what it finds has no graph)
+    my $find = sub ( @from ) {
+        for my $class ( @from, 'UNIVERSAL' ) {
+            no strict 'refs';
+            next unless exists &{"${class}::$bare"};
+            my $home = eval { my $gv = B::svref_2object( \&{"${class}::$bare"} )->GV; $gv->STASH->NAME . '::' . $gv->NAME };
+            my ($key) = grep { defined && $graphs->{$_} } "${class}::$bare", $home;
+            return defined $key ? $found{$key} = 1 : 0;
+        }
+        no strict 'refs';
+        return !grep { exists &{"${_}::AUTOLOAD"} } @from, 'UNIVERSAL';   # (none: the call dies)
+    };
+    my $classes = _receiver_types($call);
+    if ( defined $in || $classes ) {
+        # (a package's parents may change as the program runs; a class's cannot)
+        my @at = defined $in ? $in : @$classes;
+        return undef if $later->{isa} && grep { no strict 'refs'; !SoN::ClassAux::is_class( \%{"${_}::"} ) } @at;
+        for my $class (@at) {
+            my @isa = mro::get_linear_isa($class)->@*;
+            shift @isa if $super;
+            return undef unless $find->(@isa);
+        }
+        return [ sort keys %found ];
+    }
+    return undef if SoN::FromOptree::ModSets::_subs_elsewhere()->{$bare} || B::SoN::TypeLibrary::is_handle_method($bare)
+        || B::SoN::TypeLibrary::perls_method($bare);
+    my $subs = SoN::FromOptree::ModSets::_user_subs();
+    return undef if $subs->{AUTOLOAD};
+    for my $cv ( ( $subs->{$bare} // [] )->@* ) {
+        my $gv  = $cv->GV;
+        my $key = $gv->STASH->NAME . '::' . $gv->NAME;
+        return undef unless $graphs->{$key};
+        $found{$key} = 1;
+    }
+    return [ sort keys %found ];
+}
+
+# _may_be_made($name) -> true when the program may make a sub of that name as it runs.
+sub _may_be_made {
+    my ($name) = @_;
+    my $later = SoN::FromOptree::ModSets::made_later();
+    return 1 if $later->{any_sub} || $later->{subs}{$name};
+    return grep { !defined || /\b(?:sub|method|class|package|use|require|do|import)\b|\*/ } $later->{codes}->@*;
+}
+
+# _receiver_types($call) -> [ the classes a method call's receiver can be of ],
+# or undef when nothing says.
+sub _receiver_types {
+    my ($call) = @_;
+    # (a constructor's arguments by name leave no place for its class)
+    return [ $call->class_name ] if $call->name eq 'new' && ( $call->param_names // [] )->@*;
+    my $of = $call->v1_inputs->[0] // return undef;
+    if ( $of isa SoN::IR::Node::Constant ) {
+        my $class = ( $of->const_type // '' ) eq 'string' ? $of->value : undef;
+        no strict 'refs';
+        return defined $class && $class =~ /\A\w+(?:::\w+)*\z/ && %{"${class}::"} ? [$class] : undef;
+    }
+    my $had  = _receiver_classes($call);
+    my $type = $of->stamp;
+    my @of   = grep { $_->name ne 'Undef' } $type ? $type->members->@* : ();    # (undef has no methods: the call dies)
+    return $had if !@of || grep { !$_->can('class') } @of;
+    my %all = map { ( $_ => 1 ) } map { ( $_, mro::get_isarev($_)->@* ) } map { $_->class } @of;
+    return [ grep { $all{$_} } $had ? @$had : sort keys %all ];
+}
+
+# _receiver_classes($call) -> [ the classes that have every method already
+# called on this call's receiver, on every path to it ], or undef when no such
+# call says. Those calls returned, so the receiver has the method.
+sub _receiver_classes {
+    my ($call) = @_;
+    return $RECEIVER{ Scalar::Util::refaddr($call) } //= do {
+        my $of = $call->v1_inputs->[0];
+        my %with;    # a call on the same value => { the classes it could have been of }
+        # (a place is read anew at each call, which may find another value there)
+        for my $c ( $of->can('place') && $of->place ? () : $of->consumers->@* ) {
+            next unless $c isa SoN::IR::Node::Call && $c->dispatch_kind eq 'method' && $c != $call
+                && $c->v1_inputs->@* && $c->v1_inputs->[0] == $of;
+            my $classes = _classes_with( $c->name ) // next;
+            $with{ Scalar::Util::refaddr($c) } = $classes;
+        }
+        my ( $all, %seen );
+        for ( my $at = $call->control_in; %with && $at && !$seen{ Scalar::Util::refaddr($at) }++; $at = _dominator($at) ) {
+            my $has = $with{ Scalar::Util::refaddr($at) } // next;
+            $all = $all ? { map { ( $_ => 1 ) } grep { $has->{$_} } keys %$all } : $has;
+        }
+        \( $all ? [ sort keys %$all ] : undef );
+    }->$*;
+}
+
+# _dominator($control) -> the control node every path to $control passed last.
+sub _dominator {
+    my ($at) = @_;
+    return $at->control_in unless $at isa SoN::IR::Node::Region || $at isa SoN::IR::Node::Loop || $at isa SoN::IR::Node::Proj;
+    my @in = grep { defined } $at->v1_inputs->@*;
+    # (a loop is entered by its first way in; a merge of one way is that way)
+    return $in[0] if @in == 1 || !( $at isa SoN::IR::Node::Region );
+    return $at->head // $at->eval_entry;
+}
+
+# _classes_with($name) -> { class => 1 } of the classes that have a method, or
+# undef where a call of it that returned does not prove an object of one of
+# them: perl lets only an object of the class run a `method`, but any class's
+# name run a `sub`.
+my %WITH;
+sub _classes_with {
+    my ($name) = @_;
+    return $WITH{$name} if exists $WITH{$name};
+    my $subs = SoN::FromOptree::ModSets::_user_subs();
+    return $WITH{$name} = undef if $name =~ /::/ || !$subs->{$name} || $subs->{AUTOLOAD} || _may_be_made($name)
+        || SoN::FromOptree::ModSets::_subs_elsewhere()->{$name} || B::SoN::TypeLibrary::is_handle_method($name)
+        || grep { !( $_->CvFLAGS & B::CVf_IsMETHOD() ) } $subs->{$name}->@*;
+    return $WITH{$name} = { map { ( $_ => 1 ) } map { ( $_, mro::get_isarev($_)->@* ) } map { $_->STASH->NAME } $subs->{$name}->@* };
+}
 
 # _stamp_literal_subscripts(\%graphs) -- give a subscript of a LITERAL aggregate
 # the type of the elements it could select.
@@ -2907,70 +3140,19 @@ sub _declared_slot_type {
     return undef;
 }
 
-# _callee_return_type($call, \%classes) -- the declared return type of the callee
-# this Call names, or undef when it is not a statically-resolved user callee.
-#
-# Reads the SAME records the wire carries, so the callsite stamp and the callee
-# metadata cannot disagree: one source, consulted twice.
+# _callee_return_type($call, \%classes) -- what is recorded of a sub called by
+# name that has no graph here (it was refused, or is another module's), or undef.
 sub _callee_return_type {
-    my ( $call, $classes, $graphs ) = @_;
-    my $kind = $call->dispatch_kind // '';
-    my $name = $call->name          // '';
+    my ( $call, $classes ) = @_;
+    return undef unless ( $call->dispatch_kind // '' ) eq 'direct';
+    my $name = $call->name // '';
+    my ( $pkg, $bare ) = $name =~ /^(.*)::([^:]+)$/ ? ( $1, $2 ) : ( 'main', $name );
+    my $rec = ( ( $classes->{$pkg} // {} )->{subs} // {} )->{$bare};
+    return $rec->{return_type} if $rec && defined $rec->{return_type};
 
-    # A method call names its class explicitly; the return type rides in the
-    # class section's method_return_types, keyed by bare method name.
-    if ( $kind eq 'method' ) {
-        my $cname = $call->class_name // return undef;
-        my $cls   = $classes->{$cname} or return undef;
-        my $t     = ( $cls->{method_return_types} // {} )->{$name};
-        return $t if defined $t;
-        # A PACKAGE'S METHOD IS ITS SUB: blessed-hash OO declares no `method`,
-        # so a name the class does not have as one is its sub of that name
-        # (its own, not inherited -- as chalk resolves it).
-        my $rec = ( $cls->{subs} // {} )->{$name};
-        return $rec ? $rec->{return_type} : undef;
-    }
-
-    # A direct sub call names the callee fully qualified (main::f). The sub
-    # record hangs off its owning class under the BARE name.
-    if ( $kind eq 'direct' ) {
-        # THE GRAPH IS THE MORE DIRECT SOURCE, and for an anon callee it is the
-        # ONLY one. Two independent things kept an anon body's type from its
-        # callsite, either alone sufficient:
-        #
-        #   1. No sub record exists for one. `_record_sub` runs from the stash
-        #      walks, and an anon body enters %graphs through %ANON_BODIES
-        #      without passing through it.
-        #   2. The pkg/bare split cannot parse the name even if a record did
-        #      exist: `main::__PROGRAM__::__ANON__:1:2` has a `1:2` tail, and
-        #      `[^:]+` cannot match it, so the whole match fails and the
-        #      fallback looks up a key that is never present.
-        #
-        # A Call names its callee graph exactly, so ask the graph first and
-        # neither problem arises. The class record stays the fallback: it
-        # carries a type for a sub whose graph was skipped, which the graph
-        # itself cannot then answer for.
-        if ( $graphs && exists $graphs->{$name} ) {
-            my $t = _graph_return_type( $graphs->{$name} );
-            return $t if defined $t && $t ne 'Unknown';
-        }
-
-        my ( $pkg, $bare )
-            = $name =~ /^(.*)::([^:]+)$/ ? ( $1, $2 ) : ( 'main', $name );
-        my $cls = $classes->{$pkg};
-        my $rec = $cls ? ( $cls->{subs} // {} )->{$bare} : undef;
-        return $rec->{return_type} if $rec && defined $rec->{return_type};
-
-        # LAST, BECAUSE IT IS AN ASSERTION. We have neither the callee's graph
-        # nor a record derived from its body, so this is a sub we never
-        # compiled -- a CPAN module, typically. A declared signature is
-        # someone's claim about it (TypeScript's `@types/Foo`), and a claim is
-        # only worth consulting where measurement has nothing to say.
-        return B::SoN::TypeLibrary::result_for( [ 'Call', $name ] );
-    }
-
-    # Builtins are not user callees -- see the note above.
-    return undef;
+    # LAST, BECAUSE IT IS AN ASSERTION: a sub we never compiled, whose type the
+    # type library declares (Test::More's `is`), or nothing does.
+    return B::SoN::TypeLibrary::result_for( [ 'Call', $name ] );
 }
 
 # _emit_referenced_classes(\%graphs, \%classes) — walk the emitted graphs for
@@ -3083,6 +3265,9 @@ sub _emit_constructors {
                 # (named, not perl's `(eval N)`: that count is of every eval run so far, and it reached the wire)
                 my $cv = eval qq{package SoN::Construct::Src; no strict; no warnings;\n#line 1 "$name"\n$src} or die $@;
                 $graphs->{$name} = SoN::FromOptree->translate($cv);
+                # (its `$self` is the object, stored once: ConstructGraph wrote it)
+                my $object = SoN::FromOptree::_object_type( $k->name );
+                $_->set_stamp($object) for grep { ( $_->symbol // '' ) eq 'self' } $graphs->{$name}->nodes('LexicalAccess')->@*;
                 $classes->{ $k->name }{$as} = $name;
             }
         }

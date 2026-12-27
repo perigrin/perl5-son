@@ -358,35 +358,99 @@ sub _stores ( $cv, $o ) {
 # known names only what its text does.)
 sub closed_method ( $class, $name ) {
     my $subs = _user_subs();
-    state %open;
-    my $later = $open{ Scalar::Util::refaddr($subs) } //= do {
-        my $main = B::main_cv();
-        my @code = ( [ $main, B::main_root() ], map { [ $_, _root($_) ] } map { @$_ } values %$subs );
-        my $isa = sub ( $cv, $o ) { my $gv = eval { _fo('_op_gv')->( $cv, $o ) }; $gv && $$gv && $gv->NAME eq 'ISA' };
-        my %l = ( isa => 0, codes => [] );
-        for ( @code ) {
-            my ( $cv, $root ) = @$_;
-            next unless $root && $$root;
-            for my $o ( _fo('_subtree_ops')->($root) ) {
-                push $l{codes}->@*, scalar _fo('_eval_code_string')->( $cv, $o ) if $o->name eq 'entereval';
-                $l{isa} = 1 if $o->name eq 'gv' && $isa->( $cv, $o );
-            }
-        }
-        \%l;
-    };
+    my $later = made_later();
     return undef if $later->{isa};
     my @names = mro::get_linear_isa($class)->@*;
     return undef if grep { my $code = $_; !defined $code || grep { $code =~ /(?<![\w:])\Q$_\E(?![\w:])/ } @names } $later->{codes}->@*;
     return undef if grep { $_ ne $class } mro::get_isarev($class)->@*;
-    my $code = $class->can($name) or return undef;
+    my $code = UNIVERSAL::can( $class, $name ) or return undef;
     my $c = B::svref_2object($code);
     return undef unless grep { $$_ == $$c } ( $subs->{$name} // [] )->@*;
     return $c->GV->STASH->NAME . '::' . $c->GV->NAME;
 }
 
+# made_later() -> what the program's code may change of its classes and subs
+# as it runs: { isa => it names an @ISA, codes => [ the code of each string
+# eval, undef where not known ], subs => { a name whose glob it stores into },
+# any_sub => it stores into a glob it works out, or loads a file }.
+sub made_later () {
+    my $subs = _user_subs();
+    state %of;
+    return $of{ Scalar::Util::refaddr($subs) } //= do {
+        my %l = ( isa => 0, codes => [], subs => {}, any_sub => 0 );
+        my ( @code, %seen ) = ( B::main_cv(), ( map { @$_ } values %$subs ), _class_blocks() );
+        while ( my $cv = shift @code ) {
+            my $root = _root($cv);
+            next if $seen{$$cv}++ || !$root || !$$root;
+            my $named = sub ($o) { my $gv = eval { _fo('_op_gv')->( $cv, $o ) }; $gv && $$gv ? $gv->NAME : undef };
+            for my $o ( _fo('_subtree_ops')->($root) ) {
+                my $n = $o->name;
+                if    ( $n eq 'entereval' ) { push $l{codes}->@*, scalar _fo('_eval_code_string')->( $cv, $o ) }
+                elsif ( $n eq 'gv' )        { $l{isa} = 1 if ( $named->($o) // '' ) eq 'ISA' }
+                elsif ( $n eq 'dofile' )    { $l{any_sub} = 1 }
+                elsif ( $n eq 'require' ) {
+                    # (a version, and a file already loaded, load nothing)
+                    my $k = ( _kids($o) )[0];
+                    my $sv = $k && $k->name eq 'const' ? _sv_of( $cv, $k ) : undef;
+                    my $file = $sv && $$sv && $sv->can('FLAGS') && ( $sv->FLAGS & B::SVf_POK() ) ? $sv->PV : undef;
+                    $l{any_sub} = 1 unless $sv && $$sv && ( !defined $file || $file !~ /[a-z]/i || exists $INC{$file} );
+                }
+                elsif ( $n eq 'anoncode' ) {
+                    if ( my $in = eval { _fo('_anoncode_cv')->( $cv, $o ) } ) { push @code, $in }
+                }
+                elsif ( $n =~ /\A[sa]assign\z/ ) {
+                    for my $g ( grep { $_->name eq 'rv2gv' } _fo('_subtree_ops')->( ( _kids($o) )[-1] ) ) {
+                        my $k    = _strip( ( _kids($g) )[0] );
+                        my $name = $k->name eq 'gv' ? $named->($k) : undef;
+                        if ( defined $name ) { $l{subs}{$name} = 1 }
+                        else                 { $l{any_sub} = 1 }
+                    }
+                }
+            }
+        }
+        \%l;
+    };
+}
+
+# _class_blocks() -> the code of the program's classes that no stash names:
+# their ADJUST blocks and field initializers.
+sub _class_blocks () {
+    my ( %cv, %class );
+    $class{ $_->STASH->NAME } = 1 for grep { ref $_->STASH eq 'B::HV' } map { @$_ } values _user_subs()->%*;
+    for my $class ( sort keys %class ) {
+        no strict 'refs';
+        my $stash = \%{"${class}::"};
+        next unless SoN::ClassAux::is_class($stash);
+        for my $code ( SoN::ClassAux::adjust_cvs($stash), SoN::ClassAux::initfields_cv($stash) ) {
+            my $cv = ref $code ? B::svref_2object($code) : next;
+            $cv{$$cv} = $cv if $cv->isa('B::CV');
+        }
+    }
+    return map { $cv{$_} } sort { $a <=> $b } keys %cv;
+}
+
+# _subs_elsewhere() -> { name => 1 } of the subs a method call could find that
+# are not the program's: XS, a constant, a class of perl's own. The compiler's
+# own packages are not the program's to reach, nor is a lowercase one (utf8,
+# strict: functions and pragmas), but for `version`, a class.
+my $ELSEWHERE;
+sub _subs_elsewhere () { _user_subs(); return $ELSEWHERE }
+sub _is_no_class ($st) {
+    return 0 if $st eq 'main::' || $st eq 'version::';
+    return 1 if $st =~ /\A(?:[a-z]\w*|B|O|SoN|DB|Internals)::/;
+    state $followed = B::SoN->can('_followed_modules') ? B::SoN::_followed_modules() : {};
+    # (List::Util::_Pair is List::Util's)
+    for ( my $name = $st =~ s/::\z//r; length $name; $name =~ s/(?:::|\A)\w+\z// or last ) {
+        return 0 if $followed->{$name};
+        return 1 if exists $B::SoN::LOADED_INC{ $name =~ s{::}{/}gr . '.pm' };
+    }
+    return 0;
+}
+
 sub _user_subs () {
     return $BY_NAME if $BY_NAME;
     my %by;
+    $ELSEWHERE = {};
     my $ours = B::SoN->can('_cv_is_user_code');
     my @stashes = ('main::');
     my %seen;
@@ -400,9 +464,16 @@ sub _user_subs () {
             # (a sub perl keeps in the stash as a bare code reference, no glob
             # made for it: audit 8, R11 -- `sub w { r(0) }` was no caller of r)
             my $code = ref( \$glob ) eq 'GLOB' ? *{$glob}{CODE} : ref($glob) eq 'CODE' ? $glob : undef;
-            $code or next;
+            if ( !$code ) {
+                # (a constant's value, or a name declared, stands there for its sub)
+                $ELSEWHERE->{$name} = 1 if ref( \$glob ) ne 'GLOB' && !_is_no_class($st);
+                next;
+            }
             my $c = B::svref_2object($code);
             next unless $c->isa('B::CV');
+            # (UNIVERSAL's own three: B::SoN::TypeLibrary::perls_method)
+            $ELSEWHERE->{$name} = 1
+                if $ours && !$ours->($c) && !_is_no_class($st) && !( $st eq 'UNIVERSAL::' && $name =~ /\A(?:can|isa|DOES)\z/ );
             next unless $st eq 'main::' || !$ours || $ours->($c);
             push $by{$name}->@*, $c;
         }
@@ -754,6 +825,59 @@ sub stores_invocant ( $cv, $call ) {
         return 1 if grep { $_->{loc} eq 'P' && !$_->{reshape} && ( $_->{key} eq '0' || $_->{key} eq '*' ) } summary($sub)->@*;
     }
     return 0;
+}
+
+# invocant_stored($method) -> true when something may store into a method's
+# `$self`: its own code or a closure's, by name, by reference or by a loop's
+# alias; a sub it is handed to; or one that is not known here, where any sub
+# of the program stores through its arguments.
+my %SELF_STORED;
+sub invocant_stored ($cv) {
+    return $SELF_STORED{$$cv} //= _may_store_lex( $cv, scalar( ( _lex( $cv, 1 ) )[0] ) ) ? 1 : 0;
+}
+sub _may_store_lex ( $cv, $loc ) {
+    my $root = _root($cv) or return 1;
+    my $is_it = sub ($o) { $o->name eq 'padsv' && ( ( _lex( $cv, $o->targ ) )[0] // '' ) eq $loc };
+    for my $o ( _fo('_subtree_ops')->($root) ) {
+        return 1 if $o->name eq 'entereval';
+        if ( $o->name =~ /\As?refgen\z/ ) {
+            my @k = _kids($o);
+            while ( my $k = shift @k ) {
+                return 1 if $is_it->($k);
+                push @k, _kids($k) if $k->name =~ /\A(?:null|list)\z/;
+            }
+        }
+        if ( $o->name eq 'anoncode' ) {
+            my $in = eval { _fo('_anoncode_cv')->( $cv, $o ) } or return 1;
+            return 1 if _may_store_lex( $in, $loc );
+        }
+    }
+    for my $e ( subtree_effects( $cv, $root ) ) {
+        return 1 if $e->{loc} eq $loc || $e->{loc} eq 'U' && _args_are_stored_through();
+    }
+    return 0;
+}
+
+# _args_are_stored_through() -> true when a sub of the program, or a closure
+# in one, stores through its arguments.
+sub _args_are_stored_through () {
+    my $subs = _user_subs();
+    state %any;
+    return $any{ Scalar::Util::refaddr($subs) } //= do {
+        my @code = map { @$_ } values %$subs;
+        my ( $found, %seen );
+        while ( my $cv = shift @code ) {
+            my $root = _root($cv);
+            next if $seen{$$cv}++ || !$root || !$$root;
+            if ( grep { $_->{loc} eq 'P' && !$_->{reshape} } _direct($cv)->{effects}->@* ) { $found = 1; last }
+            push @code, grep { defined } map { $_->name eq 'anoncode' ? eval { _fo('_anoncode_cv')->( $cv, $_ ) } : () } _fo('_subtree_ops')->($root);
+        }
+        # (and what the main line makes)
+        $found //= 1 if grep { $_->name eq 'anoncode' && do {
+            my $in = eval { _fo('_anoncode_cv')->( B::main_cv(), $_ ) };
+            !$in || grep { $_->{loc} eq 'P' && !$_->{reshape} } _direct($in)->{effects}->@* } } _fo('_subtree_ops')->( B::main_root() );
+        $found ? 1 : 0;
+    };
 }
 
 # _reads_args_op($sub, $op) -> true for an op of $sub that reads its @_: an

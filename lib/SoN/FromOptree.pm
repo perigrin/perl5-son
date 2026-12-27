@@ -3900,7 +3900,63 @@ class SoN::FromOptree 0.01 {
     # the scan read: its stores are no writer of the program's.
     # ...and with it, the followed module's file it stores the lexicals of
     # (B::SoN::_module_file_lexicals).
-    sub _translate_from ($cv, $start_op, %opts) {
+    # _is_perls_new($class) -> whether its `new` is the one perl gives a class, no sub written there.
+    sub _is_perls_new ($class) {
+        my $new = UNIVERSAL::can( $class, 'new' ) or return 0;
+        my $root = B::svref_2object($new)->ROOT;
+        return $$root ? 0 : 1;
+    }
+
+    # _object_type($class) -> the type of an object of a `class`; undef for a package.
+    sub _object_type ($class) {
+        no strict 'refs';
+        return undef unless SoN::ClassAux::is_class( \%{"${class}::"} );
+        my ( undef, @above ) = mro::get_linear_isa($class)->@*;
+        return SoN::MOP::Type->object( $class, @above );
+    }
+
+    # _invocant_type($cv, $targ) -> the type of pad slot $targ when it is a
+    # method's own `$self`, or a closure's capture of one, and nothing stores
+    # into it; else undef.
+    sub _invocant_type ($cv, $targ) {
+        while (1) {
+            my $pn = eval { $cv->PADLIST->ARRAYelt(0)->ARRAYelt($targ) };
+            return undef unless ref $pn eq 'B::PADNAME' && ( $pn->PV // '' ) eq '$self';
+            last unless $pn->FLAGS & B::PADNAMEf_OUTER();
+            $targ = eval { $pn->PARENT_PAD_INDEX } || return undef;
+            $cv   = $cv->OUTSIDE;
+            return undef unless ref $cv eq 'B::CV' && $$cv;
+        }
+        # (perl keeps the invocant in slot 1, PADIX_SELF)
+        return undef unless $targ == 1 && ( $cv->CvFLAGS & B::CVf_IsMETHOD() );
+        my $type = _object_type( $cv->STASH->NAME );
+        return $type && !SoN::FromOptree::ModSets::invocant_stored($cv) ? $type : undef;
+    }
+
+    # _type_invocant($cv, $graph) -> $graph, its reads of a method's `$self` typed.
+    sub _type_invocant ($cv, $graph) {
+        my %type;    # by slot
+        my $at = sub ($targ) { exists $type{$targ} ? $type{$targ} : ( $type{$targ} = _invocant_type( $cv, $targ ) ) };
+        for my $n ( $graph->nodes('LexicalAccess')->@* ) {
+            next unless ( $n->sigil // '' ) eq '$' && ( $n->symbol // '' ) eq 'self' && $n->targ;
+            my $t = $at->( $n->targ ) // next;
+            $n->set_stamp($t);
+        }
+        # (a cell says a name, not a slot: the sub's one `$self`)
+        my @cells = grep {
+            my $of = $_->v1_inputs->[0];
+            $of && ( ( $of isa SoN::IR::Node::CellParam ? $of->name : $of isa SoN::IR::Node::MakeCell ? $of->cell_name : undef ) // '' ) eq '$self'
+        } $graph->nodes('CellRead')->@* or return $graph;
+        my $names = $cv->PADLIST->ARRAYelt(0);
+        my @slots = grep { my $pn = $names->ARRAYelt($_); ref $pn eq 'B::PADNAME' && ( $pn->PV // '' ) eq '$self' } 1 .. $names->MAX;
+        my $t = @slots == 1 ? $at->( $slots[0] ) : undef;
+        if ($t) { $_->set_stamp($t) for @cells }
+        return $graph;
+    }
+
+    sub _translate_from ($cv, $start_op, %opts) { return _type_invocant( $cv, _walk_from( $cv, $start_op, %opts ) ) }
+
+    sub _walk_from ($cv, $start_op, %opts) {
         local $OPS_CV = $cv;
         my $program_root = $opts{program_root};
         # Its stores of package scalars are known before it is walked.
@@ -6721,6 +6777,18 @@ class SoN::FromOptree 0.01 {
         $value->set_want('caller');
     }
 
+    # _ends_dead($control) -> true when every path to $control has died: nothing goes on from it.
+    sub _ends_dead ($c, $seen = {}) {
+        return 0 if !blessed($c) || $seen->{ refaddr($c) }++;
+        # A die an eval catches goes on at the eval's join, which dies no more.
+        return !defined $c->eval_id if $c->operation eq 'Unwind';
+        # (nor does an exit: a path ending on it never returns -- Harness::LLI::lli)
+        return 1 if $c->operation eq 'Call' && ( $c->dispatch_kind // '' ) eq 'builtin' && ( $c->name // '' ) eq 'exit';
+        return 0 unless $c->operation eq 'Region' && !defined $c->eval_entry;
+        my @in = grep { defined } ( $c->v1_inputs // [] )->@*;
+        return @in && !grep { !_ends_dead($_, { %$seen }) } @in;   # per path: a shared set made order matter
+    }
+
     # _build_single_exit($factory, \@exits) -> the single Return node.
     # One exit: a plain Return. Multiple exits (early returns): merge the
     # control edges through a Region and the values through a Phi over that
@@ -6733,17 +6801,7 @@ class SoN::FromOptree 0.01 {
         # scalar caller got a count (chalk's Context::_lower_constant).
         # ...OR A MERGE OF PATHS THAT ALL DIE: `if (C) { die } die` ends on a
         # Region of two Unwinds (chalk's Context::lower_value).
-        my $dies;
-        $dies = sub ($c, $seen = {}) {
-            return 0 if !blessed($c) || $seen->{ refaddr($c) }++;
-            # A die an eval catches goes on at the eval's join, which dies no more.
-            return !defined $c->eval_id if $c->operation eq 'Unwind';
-            # (nor does an exit: a path ending on it never returns -- Harness::LLI::lli)
-            return 1 if $c->operation eq 'Call' && ( $c->dispatch_kind // '' ) eq 'builtin' && ( $c->name // '' ) eq 'exit';
-            return 0 unless $c->operation eq 'Region' && !defined $c->eval_entry;
-            my @in = grep { defined } ( $c->v1_inputs // [] )->@*;
-            return @in && !grep { !$dies->($_, { %$seen }) } @in;   # per path: a shared set made order matter
-        };
+        my $dies = \&_ends_dead;
         # THE MEMORY AT THE SUB'S END, which its Return names (wire v2): an
         # exit's own, or a memory Phi where exits with different memory merge.
         # Wire v1 has no place for that Phi.
@@ -8457,12 +8515,6 @@ class SoN::FromOptree 0.01 {
                 && $invocant->isa('SoN::IR::Node::LexicalAccess')
                 && _padname($cv, $invocant->targ) eq '$self') {
                 $self_class = eval { $cv->GV->STASH->NAME };
-                # The self receiver is the object instance: stamp it Object so it
-                # carries a repr into the backend (which lowers a self LexicalAccess to
-                # the method's %self pointer). Without a repr the receiver LexicalAccess
-                # GAPs before the Call is even reached.
-                $invocant->set_stamp(SoN::MOP::Type->named('Object'))
-                    if $invocant->can('set_stamp');
             }
             if ($invocant
                 && $invocant->isa('SoN::IR::Node::LexicalAccess')) {
@@ -8538,9 +8590,10 @@ class SoN::FromOptree 0.01 {
             # not pushed; a value call pushes its result on top of that same
             # control pin.
             my $void = ($op->flags & 3) == 1;   # OPf_WANT_VOID
-            # A constructor (Class->new) returns the constructed object
-            # instance; stamp it Object so the shape/repr contract holds.
             my $ctor = defined $class_name && $pending_method eq 'new';
+            # What a `class`'s own constructor makes is its object; a package's
+            # `new` is a sub, whose type its graph says.
+            my $made = $ctor && $is_class && _is_perls_new($class_name) ? _object_type($class_name) : undef;
             # `$self->m` IN A CLOSED CLASS (nothing subclasses it, nothing can
             # make a class later) reaches one sub: a direct call of it, whose
             # graph says its count (Chalk::CodeGen::Pipeline::_run's exits).
@@ -8562,7 +8615,7 @@ class SoN::FromOptree 0.01 {
                 want          => _want_of($op),
                 (defined $class_name ? (class_name => $class_name) : ()),
                 (defined $param_names ? (param_names => $param_names) : ()),
-                ($ctor ? (stamp => SoN::MOP::Type->named('Object')) : ()),
+                ($made ? (stamp => $made) : ()),
             );
             _pin($sim, $node);
             _call_memory_barrier($sim, $node, $ctx);
@@ -8676,7 +8729,7 @@ class SoN::FromOptree 0.01 {
                 return $r;
             };
             my $node = $what eq 'new_object'
-                ? $factory->make('NewObject', class_name => $lit->( $args->[0] ))
+                ? $factory->make('NewObject', class_name => $lit->( $args->[0] ), stamp => _object_type( $lit->( $args->[0] ) ))
                 : $factory->make('FieldInit', inputs => [ $val->( $args->[0] ), $val->( $args->[3] ) ],
                     field_stash => $lit->( $args->[1] ), field_index => $lit->( $args->[2] ));
             _pin($sim, $node, 1);   # (a version: it writes the object)
