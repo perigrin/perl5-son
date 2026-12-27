@@ -2299,7 +2299,8 @@ sub _call_type_in {
     }
     my $kind = $call->dispatch_kind // '';
     my $subs = $kind eq 'method' ? _reachable_subs( $call, $graphs )
-             : $kind eq 'direct' && $graphs->{ $call->name // '' } ? [ $call->name ] : undef;
+             : $kind eq 'direct' && $graphs->{ $call->name // '' } ? [ $call->name ]
+             : $kind eq 'indirect' ? _sub_of_a_ref( $call->v1_inputs->[0], $graphs ) : undef;
     my $none = SoN::MOP::Type->named('None');
     my $type = $subs ? $none : $kind eq 'method' ? _perls_own_type($call) : undef;
     for my $sub ( $subs ? @$subs : () ) {
@@ -2308,6 +2309,15 @@ sub _call_type_in {
         last unless $type;
     }
     return $want eq 'void' && !( $type && $type == $none ) ? SoN::MOP::Type->named('Void') : $type;
+}
+
+# _sub_of_a_ref($value, \%graphs) -> [ the one sub `\&name` is of ], where none
+# is made in its stead; undef for any other value.
+sub _sub_of_a_ref {
+    my ( $value, $graphs ) = @_;
+    my $code = $value isa SoN::IR::Node::Ref ? $value->v1_inputs->[0] : undef;
+    return undef unless $code isa SoN::IR::Node::Constant && ( $code->const_type // '' ) eq 'code' && $graphs->{ $code->value };
+    return SoN::FromOptree::ModSets::may_be_made( $code->value =~ s/.*:://r ) ? undef : [ $code->value ];
 }
 
 # _perls_own_type($call) -> the type of a call of perl's own `can`, `isa` or

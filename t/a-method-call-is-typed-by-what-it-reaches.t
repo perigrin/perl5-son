@@ -64,6 +64,8 @@ is( call_type( "class C { method m { 1 } } $can", 'can' ), 'Maybe[CodeRef]', "pe
 is( call_type( "class C { method can (\$n) { \$n } } $can", 'can' ), 'Scalar', "... where a class has its own" );
 is( call_type( 'sub f ($x) { my $r = $x->isa("C"); return $r } print f("C");', 'isa' ), 'Boolean', "perl's isa" );
 is( call_type( 'sub f ($c) { my $r = $c->(1); return $r } print f(sub { 1 });', '' ), 'Scalar', 'a code value' );
+is( call_type( 'sub g { return $_[0] * 2 } my $c = \&g; print $c->(21);', '' ), 'Num', '... of one known sub' );
+is( call_type( 'sub g { return $_[0] * 2 } my $c = \&g; { no warnings; *g = sub { "x" } } print $c->(21);', '' ), 'List', '... that may be replaced' );
 is( call_type( 'sub g { return $_[0] } sub f ($c) { my $r = g($c); return $r } print f(1);', 'main::g' ), 'Scalar', 'a sub by its name' );
 is( call_type( 'sub g { my @a = @_; return @a } sub f ($c) { my $r = g($c); return $r } print f(1);', 'main::g' ), 'Int', '... its count' );
 is( call_type( 'sub f ($x, $m) { my $r = $x->$m; return $r } class C { method m { 1 } } print f(C->new, "m");', '' ), 'Scalar', 'a method by a name made at run time' );

@@ -388,7 +388,7 @@ sub made_later () {
                 my $k = $o;
                 $k = ( grep { $_->name ne 'pushmark' } _kids($k) )[0] while $k && $k->name =~ /\A(?:rv2gv|rv2cv|null|list)\z/ && ( $k->flags & B::OPf_KIDS );
                 my $gv = $k && $k->can('name') ? $gv_of->($k) : undef;
-                return $gv ? ( $gv->NAME, $gv->EGV->NAME ) : ();    # (`*al = *f`: a store into either is one into both)
+                return map { $_->NAME } grep { $_ && $_->isa('B::GV') } $gv, $gv && $gv->EGV;    # (`*al = *f`: a store into either is one into both)
             };
             my $strict = 1;    # `use strict 'refs'` holds: no name made at run time is a variable's
             for my $o ( _fo('_subtree_ops')->( _root($cv) ) ) {
@@ -416,7 +416,7 @@ sub made_later () {
                     my $code = $gv->CV;
                     $l{isa}     = 1 if $gv->NAME eq 'ISA';
                     $l{any_sub} = 1 if $gv->NAME =~ /::\z/;
-                    $l{uses_b}  = 1 if grep { $_ && $$_ && $_->isa('B::HV') && ( $_->NAME // '' ) eq 'B' } $gv->STASH, $code && $$code ? $code->GV->STASH : ();
+                    $l{uses_b}  = 1 if grep { $_ && $$_ && $_->isa('B::HV') && ( $_->NAME // '' ) eq 'B' } $gv->STASH, $code && $$code && $code->GV->isa('B::GV') ? $code->GV->STASH : ();
                 }
                 elsif ( $n eq 'require' ) {
                     # (a version, and a file already loaded, load nothing)
@@ -528,7 +528,7 @@ sub _user_subs () {
             # made for it: audit 8, R11 -- `sub w { r(0) }` was no caller of r)
             my $code = ref( \$glob ) eq 'GLOB' ? *{$glob}{CODE} : ref($glob) eq 'CODE' ? $glob : undef;
             # (`*al = *f`: what is stored into one is the other's sub too)
-            $ELSEWHERE->{$name} = 1 if $code && !$not_ours && ref( \$glob ) eq 'GLOB' && B::svref_2object( \*{"$st$name"} )->EGV->NAME ne $name;
+            $ELSEWHERE->{$name} = 1 if $code && !$not_ours && ref( \$glob ) eq 'GLOB' && ( eval { B::svref_2object( \*{"$st$name"} )->EGV->NAME } // $name ) ne $name;
             push @VARIABLES, grep { defined } map { *{$glob}{$_} } qw(SCALAR ARRAY HASH) if ref( \$glob ) eq 'GLOB' && !$not_ours;
             if ( !$code ) {
                 # (a constant's value, or a name declared, stands there for its sub)

@@ -87,12 +87,11 @@ subtest 'a visible callee is inferred; an external one is not' => sub {
                          'bc-visible', 'main::g');
     is $vis, 'Int', 'a visible sub body gives its call a real type';
 
-    # utf8::encode is compiled elsewhere, so its return type is not on the
-    # wire. Stamping it would be inventing an answer.
+    # utf8::encode is compiled elsewhere, so what it returns is not on the
+    # wire. Its call says what its context does, and no more: here, nothing.
     my $ext = call_stamp('my $s = "x"; utf8::encode($s); print $s;',
                          'bc-external', 'utf8::encode');
-    ok +($ext eq 'Unknown' || $ext eq 'NO STAMP' || $ext eq 'NO CALL'),
-        "an external callee stays unknown ($ext)";
+    is $ext, 'Void', 'an external callee gives what its context asks';
 };
 
 # THE COMMON SPELLING IS NOT A sprintf OP AT ALL. perl compiles

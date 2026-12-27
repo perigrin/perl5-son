@@ -122,8 +122,8 @@ subtest 'Class->new(k=>v) splits its kv-list into param_names + value inputs' =>
     is($new->param_names, ['n'], 'param_names carries the bare key');
     is(scalar($new->inputs->@*), 1, 'one input: the value only (class dropped)');
     is($new->inputs->[0]->value, 10, 'the value input is Constant(10)');
-    # A constructor returns the constructed object instance.
-    is($new->stamp && $new->stamp->name, 'Object[Counter]', 'new is stamped an object of its class');
+    # (its type, an object of the class: t/wire-an-object-says-its-class.t. This
+    # test's string evals may replace `new`.)
 };
 
 subtest 'void-chain Return leads with the return-expression value (R1.0)' => sub {
