@@ -1642,9 +1642,10 @@ class SoN::Deparse 0.01 {
                 next;
             }
             # (in its caller's context any call is stamped List: the callee says)
-            $bound{$id} = ( $is_call
-                              ? $want eq 'list' || $want eq '' && $self->_callee_returns_list($n)
-                              : ($n->{stamp} // '') eq 'List' )
+            my $callers = $is_call && ( ( $n->{fields} // {} )->{want} // '' ) eq 'caller';
+            $bound{$id} = ( $callers              ? $self->_callee_returns_list($n)
+                          : $is_call && $want ne '' ? $want eq 'list'
+                          :                         ($n->{stamp} // '') eq 'List' )
                 ? sprintf('@eff%d', $id) : sprintf('$eff%d', $id);
             # A SLICE WHOSE SCALARS A LOOP WALKS is bound as references to
             # them: an array of copies would take the loop's stores.
