@@ -181,7 +181,7 @@ sub private_checker ($wire) {
     my %read_only;
     my $args_read_only = sub ($h) {
         return $read_only{$h} //= do {
-            my $ok = !grep { $_->{op} eq 'Call' && _fields($_)->{shares_args} } values $by{$h}->%*;
+            my $ok = 1;
             for my $s ( grep { $_->{op} eq 'ArgsSource' } values $by{$h}->%* ) {
                 for my $u ( ( $cons{$h}{ $s->{id} } // [] )->@* ) {
                     next if $u->{op} eq 'Count' || $u->{op} eq 'Assign' && _fields($u)->{record};

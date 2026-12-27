@@ -63,6 +63,20 @@ subtest '$_ does not become an ArgsSource' => sub {
         '$_ is not an ArgsSource' or diag "ops: @ops";
 };
 
+# `&f` HANDS ON THE CALLER'S @_: an edge from it, as `f(@_)` has. (shares_args
+# says the array itself, not a new one of its aliases.) `&f()` passes nothing.
+subtest '&f takes @_ as its input' => sub {
+    my $wire = wire_for('sub f { "@_" } sub g { &f } sub h { &f() } sub i { my $c = shift; &$c } print g(1), h(1), i(\&f, 2), "\n";', 'amper');
+    my $ins = sub ($graph) {
+        my %op = map { ( $_->{id} => $_->{op} ) } nodes_of( $wire, $graph );
+        my ($call) = grep { $_->{op} eq 'Call' && $_->{fields}{dispatch_kind} ne 'builtin' } nodes_of( $wire, $graph );
+        return join( ' ', map { $op{$_} } $call->{inputs}->@* ) . ( $call->{fields}{shares_args} ? ' shared' : '' );
+    };
+    is $ins->('main::g'), 'ArgsSource shared', '&f';
+    is $ins->('main::h'), '', '&f()';
+    is $ins->('main::i'), 'Call ArgsSource shared', '&$c: the code value, then @_';
+};
+
 # And the OTHER remaining role stays put: a package variable read before any
 # write in this unit is an entry definition, and still a EntryDef until
 # step 4 renames it.

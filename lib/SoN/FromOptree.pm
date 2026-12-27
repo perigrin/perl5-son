@@ -8740,16 +8740,16 @@ class SoN::FromOptree 0.01 {
             return;
         }
         my $indirect = $call_name eq 'unknown' && defined $cv_node;
+        # `&name;` passes the caller's @_ through, the array itself: AMPER (8,
+        # asked of B) without OPf_STACKED (64). Corpus 197. `&$ref;` too (corpus 200).
+        my $shares = ( $op->private & 8 ) && !( $op->flags & 64 ) ? 1 : 0;
         my $node = $factory->make('Call',
-            inputs        => [ ($indirect ? ($cv_node) : ()),
-                               ($args->@* ? $args->@* : ()) ],
+            inputs        => [ ($indirect ? ($cv_node) : ()), $args->@*,
+                               ($shares ? _args_source($factory) : ()) ],
             dispatch_kind => $indirect ? 'indirect' : 'direct',
             name          => $indirect ? '' : $call_name,
             want          => _want_of($op),
-            # `&name;` passes the caller's @_ through: AMPER (8, asked of B)
-            # without OPf_STACKED (64). Corpus 197. `&$ref;` too (corpus 200).
-            shares_args   => ( ($op->private & 8)
-                               && !($op->flags & 64) ) ? 1 : 0,
+            shares_args   => $shares,
             external      => $external,
             xs            => $xs,
         );
