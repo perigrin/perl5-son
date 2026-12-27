@@ -296,6 +296,10 @@ class SoN::FromOptree 0.01 {
                     $sim, stamp => $int);
             }
             elsif ($t eq 'ArrayRef' || $t eq 'HashRef') { $scalars++ }
+            # (A LIST ASSIGN IS ITS TARGETS, as they are after it: `() = (($x, @a) = ...)`)
+            elsif ($op eq 'Assign' && defined $v->targets) {
+                push @counts, _list_count( $factory, $sim, $v->v1_inputs->@[ 0 .. $v->targets - 1 ] );
+            }
             # (AN AGGREGATE BY ITS SIGIL, as a target is: `my @x` read in a sub
             # before anything stamps it is Unknown, and counted as one value
             # `sub f { my $n = () = @x; $n }` said 1 for 3.)
@@ -16758,6 +16762,12 @@ class SoN::FromOptree 0.01 {
                 $_->isa('SoN::IR::Node::LexicalAccess') && ($_->sigil // '') eq '$' && $_->targ
                     && !$ctx->{addr_taken}{ $_->targ } } @targets : ();
             my $record = !( $stores || @LOOP_STACK || @rebound_pad || !$positional && $introduces && $single_call );
+            # (A `my` HASH AMONG THE VALUES OF A RECORD is read here, at this
+            # memory, as an array mutated in place is: `my ($x, $y) = %h; $h{a} = 2`
+            # named no version, and the store was read)
+            if ( $record && defined $sim->memory ) {
+                $_ = _deref_read( $factory, $sim, $_, '%' ) for grep { $_->isa('SoN::IR::Node::HashLiteral') && defined $_->symbol } @rhs;
+            }
             my $node = $factory->make('Assign',
                 inputs => [ $lhs->@*, ( $by_element ? @args_elems : @rhs ) ],
                 targets => scalar $lhs->@*, ( $record ? ( record => 1 ) : () ));
