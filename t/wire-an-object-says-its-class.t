@@ -42,5 +42,6 @@ for ( [ '$self = 5;', 'stored into' ], [ 'my $r = \$self; $$r = 5;', 'stored int
     [ 'my $h = \&main::h; $h->($self);', '... which is not known by name' ], [ 'my $c = sub { $self = 5 }; $c->();', '... or by a closure' ], [ '$_ = 5 for $self;', '... or by a loop over it' ] ) {
     unlike( types( "sub h { \$_[0] = 5 } class Foo { method m { $_->[0] print \$self; } } Foo->new->m;", 'Foo::m', $self ), qr/FOO/, "one $_->[1]" );
 }
+unlike( types( 'my $mk = sub { return sub { $_[0] = "abc"; 1 } }; class Foo { method m ($c) { $c->()->($self); print $self } } Foo->new->m($mk);', 'Foo::m', $self ), qr/FOO/, 'one stored into by a closure a closure makes' );
 
 done_testing;
