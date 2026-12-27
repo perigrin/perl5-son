@@ -13,7 +13,10 @@ t/wire-verify-ratchet.t fails only when a recorded graph rises. A graph not
 in the record is printed. corpus and probes stay totals. Re-record at merge.
 
 A dropped wire fails too: tools/wire-verify.pl counts a compile that timed
-out, was killed or wrote no JSON as #dropped, and does not cache it. A
+out, was killed or wrote no JSON as #dropped, and does not cache it.
+(2026-12-27: a program the producer refuses by name writes no wire since
+a2a27bcd, and is counted as #refused, not #dropped; the ratchet holds it by
+`#wires`, and at 0 in chalk's lib.) A
 program perl rejects (exit 255) keeps the wire B::SoN writes of what
 compiled, as it always did: chalk's Target/LLVM/Node/*.pm and probe p/st3
 are such programs. (An exit-status-only rule dropped them: 10 chalk wires,
