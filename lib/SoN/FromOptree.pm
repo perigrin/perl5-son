@@ -22110,8 +22110,9 @@ class SoN::FromOptree 0.01 {
         # the padsv pushed the variable's SLOT, and the slot held nothing
         # the graph had bound: `map { "[$_]" } $p, $q` printed `[],[]`, and
         # a foreach or grep over them the same. A body that DOES write the
-        # alias keeps the slots, which its write-back needs.
-        if (!$writes_iter && $array->isa('SoN::IR::Node::ArrayLiteral')
+        # alias keeps the slots, which its write-back needs. (A NAMED literal
+        # is a variable, `my @o = @m`: its items were taken where it was made.)
+        if (!$writes_iter && $array->isa('SoN::IR::Node::ArrayLiteral') && !defined $array->symbol
             && grep { $_->isa('SoN::IR::Node::LexicalAccess') } $array->v1_inputs->@*) {
             my @vals = map {
                 my $v = $_;
