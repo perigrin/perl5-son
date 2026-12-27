@@ -25,6 +25,9 @@ for my $c (
     [ q(an element of a package array stored by name, over a sort), q(our @p = (3, 1, 2); for my $x (sort { $a <=> $b } @p) { $p[0] = 9; $o .= "$x;" } $o .= "@p";) ],
     [ 'a value stored by name, over a sort',       'for my $x (sort { $a <=> $b } values %h) { $h{p} = 9; $o .= "$x;" }' ],
     [ 'values, sorted, each stored',      'for my $x (sort { $a <=> $b } values %h) { $x++; $o .= $x }' ],
+    [ 'stored by a callee and the body, over a reverse', 'sub g { $a[$_]++ for 0 .. 2 } for my $x (reverse @a) { g(); print $x; $x = 0 }' ],
+    [ 'stored by a callee and the body, over a slice', 'sub g { $a[$_]++ for 0 .. 2 } for my $x (@a[2, 0]) { g(); $x *= 2; print $x }' ],
+    [ 'stored by a callee and the body, over sorted values', 'sub g { $h{$_}++ for qw(p q) } for my $x (sort { $a <=> $b } values %h) { g(); print $x; $x = 0 }' ],
     [ 'in a loop, its list made again',   'for my $n (1, 2) { for my $x (reverse @a) { $x += $n; $o .= "$x;" } }' ],
     [ 'a map over a shifted array',       '$o = join ",", map { shift @a; $_ } @a;' ],
 ) {

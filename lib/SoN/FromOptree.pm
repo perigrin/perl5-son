@@ -2826,6 +2826,10 @@ class SoN::FromOptree 0.01 {
         # final audit, R5: `for my $e ($x) { $x .= "a"; print $e }` was `1`.
         for my $e ( $STALE_ALIAS_SCAN ? () : grep { $_->name ne 'enteriter' || !( $_->flags & 64 ) } _ops_named( $root, qw(enteriter mapstart grepstart) ) ) {
             local $ADDR_TAKEN = \%taken;
+            # (A LIST OF ALIASES -- a slice, a sort's, a reverse's -- of an array
+            # or hash a call in the body may store into: the same)
+            $taken{ $e->targ } = 1 if !$only_referenced && $e->name eq 'enteriter' && $e->targ && !$taken{ $e->targ }
+                && _listed_as_aliases( $cv, $e ) && _stores_its_alias( $cv, $e ) && _body_calls_store_array( $cv, $e );
             local $STALE_ALIAS_SCAN = [];
             eval { _refuse_aliased_call_list( $cv, $e ); 1 } and next;
             next unless $@ eq "stale alias\n";
@@ -14611,10 +14615,14 @@ class SoN::FromOptree 0.01 {
             # (A BOUND READ IS A VALUE, NOT A PLACE: `my $t = $Y; $t++` binds
             # $t to the read of $Y, and the arms below took a read of a package
             # scalar or a field as the name to store into -- they wrote $Y)
-            my ($targ, $bound_read);
+            my ($targ, $bound_read, $rebind);
             if ($old->isa('SoN::IR::Node::LexicalAccess')) {
                 $targ  = $old->targ;
                 my $bound = $sim->lookup($targ);
+                # (a slot in memory is read where it stands, as an op='s is,
+                # and what was bound is bound again)
+                $rebind = defined $bound && $ctx->{addr_taken}{$targ};
+                $bound = _pad_scalar_now( $cv, $targ, $sim, $factory, $ctx ) if $rebind;
                 $old = $bound if defined $bound;
                 $bound_read = defined $bound && $bound->mem_operand;
             }
@@ -14851,7 +14859,7 @@ class SoN::FromOptree 0.01 {
                         || $old->isa('SoN::IR::Node::Subscript') && $ITER_ELEMENT{$targ} )) {
                 my $store = $factory->make('Assign', inputs => [$old, $new]);
                 _place($sim, $store);
-                $targ = undef;
+                $targ = undef unless $rebind;
             }
             # A SLOT IN MEMORY READ THROUGH A BINDING -- a range foreach's
             # iterator a reference is taken of -- is stored too, and rebound
@@ -17557,9 +17565,11 @@ class SoN::FromOptree 0.01 {
                             inputs => [$handle], mem => $sim->memory,
                             stamp  => SoN::MOP::Type->named('Unknown'));
                     }
+                    # (A SLOT IN MEMORY is read there, now: a binding an earlier
+                    # statement left is its value before any call since)
                     else {
-                        my $bound = $sim->lookup($lvalue_targ);
-                        $inputs[0] = $bound if defined $bound;
+                        my $now = _pad_scalar_now( $cv, $lvalue_targ, $sim, $factory, $ctx );
+                        $inputs[0] = $now if defined $now;
                     }
                 }
 
@@ -22494,7 +22504,7 @@ class SoN::FromOptree 0.01 {
                 # in-place op's value, _slot_now), or the value of the store
                 # just made. Every version of the slot stored its item (_place).
                 my $m = $s->memory;
-                return if $hooked && defined $m && (
+                return if ( $hooked || $iter_is_element ) && defined $m && (
                     $new->isa('SoN::IR::Node::LexicalAccess') && ( $new->targ // q{} ) eq $x_targ
                         && defined $new->mem_in && $new->mem_in->resolved == $m->resolved
                     || $m->operation eq 'Assign' && $m->inputs->[1]->resolved == $new->resolved
