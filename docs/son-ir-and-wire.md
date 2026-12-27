@@ -620,6 +620,9 @@ CLASS, as observed (values spelled as JSON):
   class_name?, param_names?}` (v1's `memory_input` is gone: a builtin's
   memory is its `mem_in`) -- `string_eval` (true, or
   absent) on the direct call of an eval string's compiled body (§1.3).
+  `shares_args` is on `&f;` and `&$ref;`, whose last input is the caller's
+  `ArgsSource`: the callee's `@_` is that array itself, where `f(@_)`, with
+  the same input and no flag, makes a new one of the same aliases.
 - **Ref** `{each?, fresh_each_pass?, file?, line?}`
   Inputs `[operand]`; one to an aggregate's element (`mem_in`: the memory it
   reads) (`\$a[i]`, `\$h{k}`, `\$r->[i]`, `\(@a)`, `\($a[0],
