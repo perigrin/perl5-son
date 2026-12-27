@@ -12,10 +12,12 @@ srand 23;
 require( __FILE__ =~ s{[^/]+\z}{AnyNode.pl}r );
 our ( @all, @ops, @MADE );
 
+my ( $foo, $bar ) = map { SoN::MOP::Type->object( $_, 'Base' ) } qw(Foo Bar);
+my @OBJECT = ( $foo, $foo, $bar, $foo->maybe, $foo->join($bar), SoN::MOP::Type->object('Base') );
 sub type_of ($n) { my $s = $n->stamp; return $s ? $s->name : '-' }
 sub told ( $what, $code ) {
     my @r = eval { $code->() };
-    say "$what: ", $@ ? 'dies ' . $@ =~ s/ at \S+ line \d+.*//sr : join ' ', map { $_ // 'undef' } @r;
+    say "$what: ", $@ ? 'dies ' . $@ =~ s/ at \S+ line \d+.*//sr : join ' ', map { $_ isa SoN::MOP::Type ? $_->name : $_ // 'undef' } @r;
     return;
 }
 my $UNKNOWN = SoN::MOP::Type->named('Unknown');
@@ -49,6 +51,7 @@ for my $round ( 1 .. 60 ) {
         $args{values} = delete $args{inputs} if $op eq "Phi" && $args{inputs};
         delete @args{qw(nonsense compat_class predecessors stamp)};
         $args{stamp} = SoN::MOP::Type->named( rand() < 0.6 ? 'Unknown' : pick( @all, (qw(Int Num Str)) x 8 ) ) if $op ne 'Phi' || rand() < 0.9;
+        $args{stamp} = pick(@OBJECT) if $args{stamp} && $op ne 'Phi' && rand() < 0.15;
         my $how = $op =~ /\A(?:If|Proj|Region|Loop|PackageMark|Exc|Leave)\z/ ? 'make_cfg' : pick(qw(make make_unique));
         my $n = eval { $f->$how( $op, %args ) } // next;
         $n->set_mem_in( pick(@MADE) ) if rand() < 0.1 && !$n->mem_operand;
@@ -116,7 +119,7 @@ for my $round ( 1 .. 60 ) {
             }
         },
         settled => sub { told( "$round settled $_", sub { B::SoN::_settled( 'here', $graphs{$_} ) } ) for qw(a b a) },
-        set     => sub { my ( $n, $t ) = ( pick(@MADE), pick( @all, 'Int' ) ); B::SoN::_set_type( $graphs{ pick(qw(a b c)) }, $n, $t ) if $n->isa('SoN::IR::Value') },
+        set     => sub { my ( $n, $t ) = ( pick(@MADE), pick( @all, 'Int', @OBJECT ) ); B::SoN::_set_type( $graphs{ pick(qw(a b c)) }, $n, $t ) if $n->isa('SoN::IR::Value') },
         merges  => sub { B::SoN::_stamp_merges( \%graphs ) },
         derived => sub { B::SoN::_stamp_derived( \%graphs ) },
         backward => sub { B::SoN::_infer_backward( \%graphs ) },

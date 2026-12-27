@@ -48,7 +48,7 @@ class SoN::FromOptree 0.01 {
     sub _result_stamp ($node_type, $inputs, $builtin = undef) {
         my $key = defined $builtin ? [$node_type, $builtin] : $node_type;
         my $type = B::SoN::TypeLibrary::result_for($key,
-            map { $_->stamp ? $_->stamp->name : undef } $inputs->@*)
+            map { $_->stamp ? $_->stamp->plain->name : undef } $inputs->@*)
             // return undef;
         return SoN::MOP::Type->named($type);
     }
@@ -85,9 +85,9 @@ class SoN::FromOptree 0.01 {
     # loader resolves them, failed as `Coerce[Scalar->Str] is not lowered`.
     sub _coerce_to_str ($factory, $node) {
         my $stamp = $node->stamp;
-        return $node if defined $stamp && $stamp->name eq 'Str';
+        return $node if defined $stamp && $stamp->plain->name eq 'Str';
         return $factory->make('Coerce',
-            from_repr => (defined $stamp ? $stamp->name : 'Unknown'),
+            from_repr => (defined $stamp ? $stamp->plain->name : 'Unknown'),
             to_repr   => 'Str',
             inputs    => [$node],
             stamp     => SoN::MOP::Type->named('Str'));
@@ -105,7 +105,7 @@ class SoN::FromOptree 0.01 {
     # unconditionally Num, so this is the division coercion contract, not a guess.
     sub _coerce_int_to_num ($factory, $node) {
         my $stamp = $node->stamp;
-        return $node unless defined $stamp && $stamp->name eq 'Int';
+        return $node unless defined $stamp && $stamp->plain->name eq 'Int';
         return $factory->make('Coerce',
             from_repr => 'Int',
             to_repr   => 'Num',
@@ -276,7 +276,7 @@ class SoN::FromOptree 0.01 {
         my ($scalars, @counts) = (0);
         for my $v (@values) {
             my $op = $v->operation;
-            my $t  = defined $v->stamp ? $v->stamp->name : 'Unknown';
+            my $t  = defined $v->stamp ? $v->stamp->plain->name : 'Unknown';
             my $builtin = $op eq 'Call' && ($v->dispatch_kind // '') eq 'builtin';
             # A MATCH IN LIST CONTEXT RETURNS ITS GROUPS where it matched (a
             # single 1 with none), nothing where it failed: counted as one
@@ -487,7 +487,7 @@ class SoN::FromOptree 0.01 {
                 next;
             }
             # (an array, not a reference to one: `$c ? [1] : [2]` is a scalar)
-            return false unless $n->stamp && $n->stamp->name =~ /\A(?:Array|List)\z/
+            return false unless $n->stamp && $n->stamp->plain->name =~ /\A(?:Array|List)\z/
                 || $n->isa('SoN::IR::Node::LexicalAccess') && ($n->sigil // '') eq '@';
             $array = 1;
         }
@@ -501,7 +501,7 @@ class SoN::FromOptree 0.01 {
         return true if $op eq 'ArgsSource';
         my $stamp = $node->stamp;
         return false unless defined $stamp;
-        my $t = $stamp->name;
+        my $t = $stamp->plain->name;
         # Array/Hash COUNT TOO, and leaving them out repeated the ArgsSource
         # miscompile above one lattice member over. `Array` is what a value
         # BOUND to an aggregate carries -- an accumulated map/grep result, or
@@ -1336,7 +1336,7 @@ class SoN::FromOptree 0.01 {
     sub _ref_kind_type ($n) {
         $n = $n->inputs->[0] while blessed($n) && $n->operation eq 'Call' && ( eval { $n->name } // '' ) eq 'bless'
             && blessed( $n->inputs->[0] );
-        return blessed($n) && $n->stamp ? $n->stamp->name : 'Unknown';
+        return blessed($n) && $n->stamp ? $n->stamp->plain->name : 'Unknown';
     }
     sub _through_ref_container ($c) {
         return 0 unless blessed($c) && $c->can('operation');
@@ -4620,7 +4620,7 @@ class SoN::FromOptree 0.01 {
                     if ( $x->stamp && $t != $x->stamp ) {
                         # unique: never hash-consed with another body's, so
                         # dropping an unread one below drops only this one
-                        my $narrow = $factory->make_unique('Coerce', from_repr => $x->stamp->name,
+                        my $narrow = $factory->make_unique('Coerce', from_repr => $x->stamp->plain->name,
                             to_repr => $t->name, inputs => [$x], stamp => $t);
                         my $b = $rhs_sim->scope_bindings;
                         for my $targ (grep { ref $b->{$_} && $b->{$_} == $x } keys %$b) {
@@ -4891,7 +4891,7 @@ class SoN::FromOptree 0.01 {
                     # pvm 089 / c089, after e877b01c).
                     my ($r_way, $l_way) = ($rhs, $lhs);
                     # (a call wanting a list is one, though not yet stamped)
-                    my $rst = $rhs->stamp ? $rhs->stamp->name // '' : '';
+                    my $rst = $rhs->stamp ? $rhs->stamp->plain->name // '' : '';
                     if (($op->flags & 3) == 3
                             && ( $rst =~ /\A(?:List|Array)\z/
                                  || $rhs->isa('SoN::IR::Node::Call') && ( $rhs->want // '' ) eq 'list'
@@ -5874,7 +5874,7 @@ class SoN::FromOptree 0.01 {
         my $face = sub ($v, $want) {
             return $v unless blessed($v) && $v->operation eq 'Call' && ( $v->dispatch_kind // '' ) eq 'builtin'
                 && !defined $v->want && B::SoN::TypeLibrary::list_in_list( $v->name )
-                && ( !$v->stamp || $v->stamp->name eq 'Unknown' );   # (one in a stated context is stamped)
+                && ( !$v->stamp || $v->stamp->plain->name eq 'Unknown' );   # (one in a stated context is stamped)
             die "GAP: a list builtin (" . $v->name . ") among a returned list's items, in its caller's context, is not yet lowered\n"
                 unless $FACE{ $v->name } && !defined $v->sort_cmp_body;   # (a comparator's own body runs for the list only)
             return _undef_constant($factory) if $v->name eq 'sort' && $want eq 'scalar';   # (what perl's pp_sort pushes there)
@@ -5890,7 +5890,7 @@ class SoN::FromOptree 0.01 {
             my $st = $v->stamp;
             # NOT ONE STORED INTO since: its inputs are the aggregate as first
             # built (`my %h=(a=>1); $h{b}=2; return %h` returned a => 1).
-            if ( defined $st && ( $st->name eq 'Array' || $st->name eq 'Hash' )
+            if ( defined $st && ( $st->plain->name eq 'Array' || $st->plain->name eq 'Hash' )
                  && $v->operation =~ /\A(?:Array|Hash)Literal\z/
                  && !$MUTATED_LITERALS{ Scalar::Util::refaddr($v) } ) {
                 push @flat, $v->v1_inputs->@*;
@@ -6299,7 +6299,7 @@ class SoN::FromOptree 0.01 {
     sub _reverse_return ($factory, $value) {
         return ($value) unless blessed($value) && $value->operation eq 'Call'
             && ( $value->name // '' ) eq 'reverse' && ( $value->dispatch_kind // '' ) eq 'builtin'
-            && ( !$value->stamp || $value->stamp->name eq 'Unknown' );
+            && ( !$value->stamp || $value->stamp->plain->name eq 'Unknown' );
         my @in = $value->inputs->@*;
         return map { $factory->make('Call', inputs => [@in], dispatch_kind => 'builtin', name => 'reverse',
             stamp => SoN::MOP::Type->named($_)) } qw(List Str);
@@ -6313,7 +6313,7 @@ class SoN::FromOptree 0.01 {
     sub _list_builtin_return ($factory, $value) {
         return ($value) unless blessed($value) && $value->operation eq 'Call' && ( $value->dispatch_kind // '' ) eq 'builtin'
             && ( $value->name // '' ) =~ /\A(?:caller|localtime|gmtime)\z/ && !defined $value->want
-            && ( !$value->stamp || $value->stamp->name eq 'Unknown' );   # (one in scalar context is stamped)
+            && ( !$value->stamp || $value->stamp->plain->name eq 'Unknown' );   # (one in scalar context is stamped)
         # (one node, made in the caller's context: _caller_context_mark)
         return ($value);
     }
@@ -6340,7 +6340,7 @@ class SoN::FromOptree 0.01 {
         my $is_agg = sub ($v) {
             return false unless defined $v && blessed($v);
             my $st = $v->stamp;
-            return true if $st && ($st->name eq 'Array' || $st->name eq 'Hash');
+            return true if $st && ($st->plain->name eq 'Array' || $st->plain->name eq 'Hash');
             return ($v->can('sigil') && ($v->sigil // '') =~ /\A[\@%]\z/)
                 ? true : false;
         };
@@ -6602,8 +6602,8 @@ class SoN::FromOptree 0.01 {
             my $lone_aggregate =
                    $args->@* == 1
                 && $args->[0]->stamp
-                && ( $args->[0]->stamp->name eq 'Array'
-                  || $args->[0]->stamp->name eq 'Hash' );
+                && ( $args->[0]->stamp->plain->name eq 'Array'
+                  || $args->[0]->stamp->plain->name eq 'Hash' );
 
             if ($args->@* > 1 || $lone_aggregate) {
                 ($value, $scalar_value) =
@@ -6717,7 +6717,7 @@ class SoN::FromOptree 0.01 {
         return if $k eq 'builtin' && !B::SoN::TypeLibrary::list_in_list( $value->name );
         # (a builtin made in a stated context is stamped: `my $p = caller(); $p`
         # is caller's scalar, whatever the sub's caller wants -- trs365)
-        return if $k eq 'builtin' && $value->stamp && $value->stamp->name ne 'Unknown';
+        return if $k eq 'builtin' && $value->stamp && $value->stamp->plain->name ne 'Unknown';
         $value->set_want('caller');
     }
 
@@ -8190,7 +8190,7 @@ class SoN::FromOptree 0.01 {
                 # is each item's place)
                 my ( $tp, $fp ) = map {
                     my $a = $_;
-                    $a isa SoN::IR::Node::ArrayLiteral && !defined $a->symbol && $a->stamp && $a->stamp->name eq 'List'
+                    $a isa SoN::IR::Node::ArrayLiteral && !defined $a->symbol && $a->stamp && $a->stamp->plain->name eq 'List'
                         ? do { my $in = _alias_list_items( [ grep { blessed($_) } $a->inputs->@* ], $factory );
                                grep( { refaddr( $in->[$_] ) != refaddr( ( grep { blessed($_) } $a->inputs->@* )[$_] ) } 0 .. $#$in )
                                    ? $factory->make('ArrayLiteral', inputs => $in, stamp => SoN::MOP::Type->named('List')) : $a }
@@ -11073,7 +11073,7 @@ class SoN::FromOptree 0.01 {
             if ($under_srefgen && $top
                 && $top->isa('SoN::IR::Node::Constant')
                 && ($top->const_type // '') eq 'string'
-                && $top->stamp && $top->stamp->name eq 'Str') {
+                && $top->stamp && $top->stamp->plain->name eq 'Str') {
                 $sim->pop_node;
                 # THE SUB'S PACKAGE GOES WITH IT. The gv pushed its short
                 # NAME, so `\&Q::c` arrived as `c` and the emission took
@@ -11205,7 +11205,7 @@ class SoN::FromOptree 0.01 {
             my $top = $sim->peek_node;
             if ($top && $top->isa('SoN::IR::Node::Constant')
                 && ($top->const_type // '') eq 'string'
-                && $top->stamp && $top->stamp->name eq 'Str') {
+                && $top->stamp && $top->stamp->plain->name eq 'Str') {
                 $sim->pop_node;
                 # A GLOB OUTSIDE main IS NAMED WITH ITS PACKAGE: the gv pushed
                 # its short name, and `*rr = \&A::rr` in package B bound
@@ -11392,7 +11392,7 @@ class SoN::FromOptree 0.01 {
             # ONLY WHEN THERE IS SOMETHING TO CONVERT. `eval "1 + 2"` is
             # already a Str, and inserting an identity Coerce there would be
             # noise -- Str is what the compile step wants.
-            my $src_type = defined $src->stamp ? $src->stamp->name : 'Str';
+            my $src_type = defined $src->stamp ? $src->stamp->plain->name : 'Str';
             if ( $src_type ne 'Str' ) {
                 # make_unique for the same reason the compile step below uses
                 # it: this rides the eval's effect, and an eval must happen
@@ -14731,7 +14731,7 @@ class SoN::FromOptree 0.01 {
             # `$x++` must yield 0 -- seventh final audit, V9: `f(local($x), $x++)`)
             my $old_type = ($old->can('stamp') && $old->stamp)
                 && !( defined $entry_lvalue && $old isa SoN::IR::Node::EntryDef && _last_write_is_local( $sim->memory, $old ) )
-                ? $old->stamp->name : 'Unknown';
+                ? $old->stamp->plain->name : 'Unknown';
             my $new = ($dir eq 'inc' && $old_type !~ /\A(?:Int|Num|Boolean)\z/)
                 ? $factory->make('Increment', inputs => [$old],
                     stamp => SoN::MOP::Type->named('Scalar'))
@@ -14788,7 +14788,7 @@ class SoN::FromOptree 0.01 {
             # A ?: OF TWO `my` SCALARS: each arm's variable incremented where
             # the ?: chose it (design 3).
             elsif (!defined $targ && _store_through_ternary( $sim, $factory, $op->first, $old, sub ($o) {
-                    my $t = ( $o->can('stamp') && $o->stamp ) ? $o->stamp->name : 'Unknown';
+                    my $t = ( $o->can('stamp') && $o->stamp ) ? $o->stamp->plain->name : 'Unknown';
                     ( $dir eq 'inc' && $t !~ /\A(?:Int|Num|Boolean)\z/ )
                         ? $factory->make('Increment', inputs => [$o], stamp => SoN::MOP::Type->named('Scalar'))
                         : $factory->make($node_type, inputs => [ $o, $one ], map { defined $_ ? ( stamp => $_ ) : () } _result_stamp($node_type, [ $o, $one ]));
@@ -16291,7 +16291,7 @@ class SoN::FromOptree 0.01 {
                             && ( ( $is_pad && $MUTATED_SLOTS->{ $target->targ } )
                                  || _reads_memory_cone($only) );
                         my $is_aggregate_value =
-                            defined $stamp && $stamp->name eq $want
+                            defined $stamp && $stamp->plain->name eq $want
                             && !$needs_container;
                         # ...UNLESS IT WAS CALLED IN SCALAR CONTEXT. `my $r =
                         # reverse(...); my @d = ($r)` inlines the call, and a
@@ -16300,7 +16300,7 @@ class SoN::FromOptree 0.01 {
                         # _context_builtin_stamp says which reading it is: List
                         # for the list one, something narrower for the scalar.
                         my $scalar_reading = defined $stamp
-                            && $stamp->name !~ /\A(?:List|Array|Hash|Unknown)\z/;
+                            && $stamp->plain->name !~ /\A(?:List|Array|Hash|Unknown)\z/;
                         # ...AND THE TARGET IS NOT MUTATED. A pop or push needs
                         # a container to name: bound as the call itself, `my
                         # @a = sort 3,1,2; pop @a` emitted `pop(sort ...)`,
@@ -16715,7 +16715,7 @@ class SoN::FromOptree 0.01 {
                 return ( ( $v->can('want') && $v->want ) // '' ) ne 'scalar'
                     if $v->isa('SoN::IR::Node::Call');
                 return 1 if $v->operation eq 'RegexMatch';
-                return 1 if $v->can('stamp') && $v->stamp && ( $v->stamp->name // '' ) eq 'List';
+                return 1 if $v->can('stamp') && $v->stamp && ( $v->stamp->plain->name // '' ) eq 'List';
                 return 0 unless $v->operation =~ /\A(?:And|Or|DefinedOr|Phi)\z/;
                 return scalar grep { $unsized_v->($_) } ( $v->v1_inputs // [] )->@*;
             };
@@ -16858,7 +16858,7 @@ class SoN::FromOptree 0.01 {
             # (a match is as many values as it returns, whatever its stamp:
             # Boolean, it was counted 1 -- sixth final audit, U8)
             my $one = sub ($v) {
-                my $t = $v->can('stamp') && $v->stamp ? $v->stamp->name : 'Unknown';
+                my $t = $v->can('stamp') && $v->stamp ? $v->stamp->plain->name : 'Unknown';
                 !( $v->isa('SoN::IR::Node::Call') || $v->isa('SoN::IR::Node::RegexMatch') || $v->isa(q{SoN::IR::Node::Match}) || _is_aggregate_node($v)
                     || $t =~ /\A(?:List|Array|Hash|Unknown)\z/ && !$v->isa('SoN::IR::Node::Constant') );
             };
@@ -17124,7 +17124,7 @@ class SoN::FromOptree 0.01 {
                     && $inputs[0]->isa('SoN::IR::Node::Constant')
                     && ($inputs[0]->const_type // '') eq 'string'
                     && $inputs[0]->stamp
-                    && $inputs[0]->stamp->name eq 'Str') {
+                    && $inputs[0]->stamp->plain->name eq 'Str') {
                     $inputs[0] = $factory->make('Constant',
                         value      => $inputs[0]->value,
                         const_type => 'glob',
@@ -17158,7 +17158,7 @@ class SoN::FromOptree 0.01 {
                     && @inputs
                     && $inputs[0]->isa('SoN::IR::Node::LexicalAccess')
                     && (!$inputs[0]->stamp
-                        || $inputs[0]->stamp->name eq 'Unknown')) {
+                        || $inputs[0]->stamp->plain->name eq 'Unknown')) {
                     $inputs[0]->set_stamp(
                         SoN::MOP::Type->named('GlobRef'))
                         if $inputs[0]->can('set_stamp');
@@ -18008,7 +18008,7 @@ class SoN::FromOptree 0.01 {
                     && grep {
                         my $in = $_;
                         $in = $in->v1_inputs->[0] while $in->isa('SoN::IR::Node::Coerce') && $in->v1_inputs->[0];
-                        ( $in->stamp ? $in->stamp->name : 'Unknown' ) !~ /\A(?:Int|Num|Boolean)\z/
+                        ( $in->stamp ? $in->stamp->plain->name : 'Unknown' ) !~ /\A(?:Int|Num|Boolean)\z/
                     } @inputs;
                 # ONE VARIABLE PER OPERAND, ASSIGNED ONCE: numifying is the
                 # variable's, and a node a copy, a second `my` of the same
@@ -18019,7 +18019,7 @@ class SoN::FromOptree 0.01 {
                     $in = $in->v1_inputs->[0] while $in->isa('SoN::IR::Node::Coerce') && $in->v1_inputs->[0];
                     my $b = $sim->scope_bindings;
                     my @vars = grep { /\A\d+\z/ && blessed($b->{$_}) && $b->{$_} == $in } keys %$b;
-                    ( $in->stamp ? $in->stamp->name : 'Unknown' ) !~ /\A(?:Int|Num|Boolean)\z/
+                    ( $in->stamp ? $in->stamp->plain->name : 'Unknown' ) !~ /\A(?:Int|Num|Boolean)\z/
                         && ( @vars > 1 || ( @vars == 1 && _stores_of_slot($cv, $vars[0]) > 1 ) );
                 } @inputs;
                 $pin_on_control = 1 if $pin_bit;
@@ -18039,7 +18039,7 @@ class SoN::FromOptree 0.01 {
                 my $maybe_object = grep {
                     my $in = $_;
                     $in = $in->v1_inputs->[0] while $in->isa('SoN::IR::Node::Coerce') && $in->v1_inputs->[0];
-                    ( $in->stamp ? $in->stamp->name : 'Unknown' ) =~ /\A(?:Object|BlessedRef|Unknown|Scalar)\z/
+                    ( $in->stamp ? $in->stamp->plain->name : 'Unknown' ) =~ /\A(?:Object|BlessedRef|Unknown|Scalar)\z/
                 } grep { blessed($_) } @inputs;
                 my $ov = _overload_key_of($name =~ s/\Ai_//r);
                 $ov = undef unless defined $ov && @inputs == 2 && $maybe_object;
@@ -19022,7 +19022,7 @@ class SoN::FromOptree 0.01 {
         return 1 if $op eq 'PostfixDeref';
         return 1 if $op eq 'ArrayLiteral'
             && (defined(eval { $array->symbol })
-                || ($array->stamp && $array->stamp->name eq 'ArrayRef'));
+                || ($array->stamp && $array->stamp->plain->name eq 'ArrayRef'));
         return 0;
     }
 
@@ -19548,7 +19548,7 @@ class SoN::FromOptree 0.01 {
                     return 1 if $r->name =~ /\A(?:anonlist|anonhash|refgen|srefgen)\z/;
                     my $t = $key->($r) // return 0;
                     my $b = $pre_scope->{$t} // return 1;
-                    return ( $b->stamp ? $b->stamp->name : '' ) =~ /\A(?:ArrayRef|HashRef)\z/;
+                    return ( $b->stamp ? $b->stamp->plain->name : '' ) =~ /\A(?:ArrayRef|HashRef)\z/;
                 };
                 my $simple = @lhs == @rhs && !( grep { $_ eq '' } @lhs )
                     && !( grep { $refish->($_) } @rhs )
@@ -19590,7 +19590,7 @@ class SoN::FromOptree 0.01 {
         my $agg = sub ($t) {
             my $b = $pre_scope->{$t} // return 0;
             return ( $b->can('sigil') && ( $b->sigil // '' ) =~ /\A[\@%]\z/ )
-                || ( $b->stamp ? $b->stamp->name : '' ) =~ /\A(?:Array|Hash)\z/;
+                || ( $b->stamp ? $b->stamp->plain->name : '' ) =~ /\A(?:Array|Hash)\z/;
         };
         for my $t ( keys %$w ) { push $writes{$t}->@*, [ undef, undef ] unless $writes{$t} || $flip{$t} || $agg->($t) }
         $writes{$_} = [] for keys %flip;
@@ -19936,7 +19936,7 @@ class SoN::FromOptree 0.01 {
     sub _list_of_temporaries ($array) {
         return $array->can('operation') && $array->operation eq 'ArrayLiteral'
             && !defined( eval { $array->symbol } )
-            && ( $array->stamp ? $array->stamp->name : '' ) ne 'ArrayRef'    # (a [...] is a container)
+            && ( $array->stamp ? $array->stamp->plain->name : '' ) ne 'ArrayRef'    # (a [...] is a container)
             # (a class field's place is a copy's item all the same: its write-back
             # stores the field through its alias -- audit 14; as its element, a
             # substr or an s/// in an arm was refused)
@@ -20312,11 +20312,11 @@ class SoN::FromOptree 0.01 {
                 # own type does not depend on them is fine.
                 next;
             }
-            next if $new->name eq $cur->name;
+            next if $new == $cur;
 
             # Narrower than it was is not a widening -- leave it alone rather
             # than tightening a claim the body already made.
-            next unless $cur->join($new)->name eq $new->name;
+            next unless $cur->join($new) == $new;
 
             $bumped{$node->id}++;
             $node->set_stamp($new);
@@ -20338,7 +20338,7 @@ class SoN::FromOptree 0.01 {
         # case the elsif branch already handles.
         if (_is_narrowed($init->stamp) && _is_narrowed($post->stamp)) {
             my $join = $init->stamp->join($post->stamp);
-            if (defined $phi->stamp && $join->name ne $phi->stamp->name) {
+            if (defined $phi->stamp && $join != $phi->stamp) {
                 # THE BODY WAS WALKED UNDER THE OPTIMISTIC INIT STAMP, so a
                 # widening back-edge can leave a consumer holding a stamp that
                 # is now too narrow -- a type-level miscompile, and the reason
@@ -20453,7 +20453,7 @@ class SoN::FromOptree 0.01 {
     sub _is_comparison ($node) {
         return 1 if $COMPARISON_OP{ $node->operation };
         my $stamp = $node->stamp;
-        return 1 if defined $stamp && $stamp->name eq 'Boolean';
+        return 1 if defined $stamp && $stamp->plain->name eq 'Boolean';
         return 0;
     }
 
@@ -20466,7 +20466,7 @@ class SoN::FromOptree 0.01 {
     # not stamped numeric is tested as perl tests it, `!!$value` -- a Not is
     # already a Boolean the header accepts.
     sub _truthiness_test ($value, $factory) {
-        my $type = $value->can('stamp') && $value->stamp ? $value->stamp->name : '';
+        my $type = $value->can('stamp') && $value->stamp ? $value->stamp->plain->name : '';
         unless ($type eq 'Int' || $type eq 'Num') {
             my $bool = SoN::MOP::Type->named('Boolean');
             my $not = $factory->make('Not', inputs => [$value], stamp => $bool);
@@ -21370,7 +21370,7 @@ class SoN::FromOptree 0.01 {
         # (each a single value: a constant, a [...] or {...} -- nothing that
         # flattens, so the count is the literal's; a hash's keys constants)
         return 0 if grep { !$_->isa('SoN::IR::Node::Constant')
-            && !( $_->can('stamp') && $_->stamp && ( $_->stamp->name // '' ) =~ /\A(?:ArrayRef|HashRef)\z/ ) } @in;
+            && !( $_->can('stamp') && $_->stamp && ( $_->stamp->plain->name // '' ) =~ /\A(?:ArrayRef|HashRef)\z/ ) } @in;
         return 0 if $hash && grep { !$in[ 2 * $_ ]->isa('SoN::IR::Node::Constant') } 0 .. int( @in / 2 ) - 1;
         if ($hash) {
             my %keys = map { ( $in[ 2 * $_ ]->value // '' ) => 1 } 0 .. int( @in / 2 ) - 1;
@@ -21829,7 +21829,7 @@ class SoN::FromOptree 0.01 {
             # so is a list of values a call made.)
             return 0 if $array->can('operation') && $array->operation eq 'ArrayLiteral'
                 && !defined(eval { $array->symbol })
-                && !($array->stamp && $array->stamp->name eq 'ArrayRef')
+                && !($array->stamp && $array->stamp->plain->name eq 'ArrayRef')
                 && !grep { !$_->isa('SoN::IR::Node::Constant') } $array->v1_inputs->@*;
             # A NESTED LOOP aliases its own list, and an inner write to an
             # element of this one is seen through the reference; under a
@@ -21912,7 +21912,7 @@ class SoN::FromOptree 0.01 {
             $temp_list = ($array->can('operation') && $array->operation eq 'PostfixDeref')
                 || ($array->can('operation') && $array->operation eq 'ArrayLiteral'
                 && !defined(eval { $array->symbol })
-                && !($array->stamp && $array->stamp->name eq 'ArrayRef')
+                && !($array->stamp && $array->stamp->plain->name eq 'ArrayRef')
                 && grep { !$_->isa('SoN::IR::Node::Constant') } $array->v1_inputs->@*);
             # OR A NAMED ARRAY, whose literal is then marked changed (below),
             # or a merge spelled as its own `@phiN`: a later read names the
@@ -22037,7 +22037,7 @@ class SoN::FromOptree 0.01 {
         # element, as perl calls it), and not once before the loop.
         my $tied = %TIED_AGG && _names_tied($array);
         # (A HASH is its keys and values: twice its count -- `map { ... } %h`)
-        my $is_hash = blessed($array) && $array->can('stamp') && $array->stamp && $array->stamp->name eq 'Hash';
+        my $is_hash = blessed($array) && $array->can('stamp') && $array->stamp && $array->stamp->plain->name eq 'Hash';
         my $len = $tied ? undef : $is_hash ? _list_count($factory, $sim, $array) : _make_count($factory, $array, $sim);
         my $zero = $factory->make('Constant',
             value => 0, const_type => 'integer',
@@ -22134,7 +22134,7 @@ class SoN::FromOptree 0.01 {
             # can ask about: its reference needs no guard.
             my $no_holes = $array isa SoN::IR::Node::AliasList || $array->can('operation') && $array->operation eq 'ArrayLiteral'
                 && !defined(eval { $array->symbol })
-                && !($array->stamp && $array->stamp->name eq 'ArrayRef');
+                && !($array->stamp && $array->stamp->plain->name eq 'ArrayRef');
             my $exists;
             unless ($no_holes) {
                 $exists = $factory->make_unique('Exists', kind => 'array',
@@ -23298,7 +23298,7 @@ class SoN::FromOptree 0.01 {
                 my $spin = $factory->make_cfg('Loop',
                     inputs => [$sim->control]);
                 my $test = $factory->make_unique('Coerce',
-                    from_repr => ($cond->stamp ? $cond->stamp->name
+                    from_repr => ($cond->stamp ? $cond->stamp->plain->name
                                                : 'Unknown'),
                     to_repr   => 'Boolean',
                     inputs    => [$cond],
@@ -24343,7 +24343,7 @@ class SoN::FromOptree 0.01 {
     # read through here: its value is always one of them.
     # ponytail: DefinedOr only; widen when a corpus operand needs another join.
     sub _goto_operand_type ($n) {
-        my $ty = $n->stamp ? $n->stamp->name : 'Unknown';
+        my $ty = $n->stamp ? $n->stamp->plain->name : 'Unknown';
         return $ty unless $ty eq 'Unknown' && $n->operation eq 'DefinedOr';
         return (grep { _goto_operand_type($_) ne 'Str' } $n->v1_inputs->@*)
             ? 'Unknown' : 'Str';
@@ -25439,7 +25439,7 @@ class SoN::FromOptree 0.01 {
     sub _guarded_stamp ($cond, $val) {
         my $st = $val->stamp;
         return $st unless $st && $cond->operation eq 'Defined'
-            && $cond->v1_inputs->[0] == $val && $st->name =~ /\AMaybe\[(.+)\]\z/;
+            && $cond->v1_inputs->[0] == $val && $st->plain->name =~ /\AMaybe\[(.+)\]\z/;
         return SoN::MOP::Type->named($1);
     }
 
@@ -28936,10 +28936,10 @@ class SoN::FromOptree 0.01 {
         # leaves the floor standing rather than loosening it.
         if ($pad_node && $pad_node->can('set_stamp')
             && $value && $value->can('stamp') && $value->stamp
-            && $value->stamp->name ne 'Unknown') {
+            && $value->stamp->plain->name ne 'Unknown') {
             my $cur = $pad_node->stamp;
             if (!$cur || $cur->name eq 'Unknown'
-                || ($value->stamp->name ne $cur->name    # strict: is_subtype_of is reflexive
+                || ($value->stamp != $cur    # strict: is_subtype_of is reflexive
                     && $value->stamp->is_subtype($cur))) {
                 $pad_node->set_stamp($value->stamp);
             }
@@ -29374,7 +29374,7 @@ class SoN::FromOptree 0.01 {
         my ($pkg, $sym) = $name =~ /\A(.*)::([^:]+)\z/
             ? ($1, $2) : ('main', $name);
 
-        my $type = $value->stamp ? $value->stamp->name : undef;
+        my $type = $value->stamp ? $value->stamp->plain->name : undef;
 
         # AN ALL-SLOT ALIAS IS EXPRESSIBLE, AND THE EXPRESSION IS `*`. This
         # refused with "which no single typed binding expresses" -- true, and
@@ -30592,7 +30592,7 @@ class SoN::FromOptree 0.01 {
                     local $SoN::IR::NodeFactory::ON_VALUE = undef;
                     my $mem = $sim->memory;
                     my $list = sub (@in) { $factory->make('Slice', inputs => [@in], mem => $mem, stamp => SoN::MOP::Type->named('List'),
-                        kind => $in[-1]->stamp && $in[-1]->stamp->name eq 'Hash' || ( eval { $in[-1]->sigil } // '' ) eq '%' ? 'hash' : 'array') };
+                        kind => $in[-1]->stamp && $in[-1]->stamp->plain->name eq 'Hash' || ( eval { $in[-1]->sigil } // '' ) eq '%' ? 'hash' : 'array') };
                     my $now;
                     if ( $old->operation eq 'Call' ) {   # values %h
                         my ($h) = $old->inputs->@*;
@@ -30602,7 +30602,7 @@ class SoN::FromOptree 0.01 {
                         my $hn = blessed($h) ? _at_memory( $factory, $h, $mem ) : undef;
                         $now = $hn ? $list->( $keys, $hn ) : undef;
                     }
-                    elsif ( ( eval { $old->sigil } // '' ) eq '@' || $old->stamp && $old->stamp->name eq 'Array' ) {
+                    elsif ( ( eval { $old->sigil } // '' ) eq '@' || $old->stamp && $old->stamp->plain->name eq 'Array' ) {
                         my $n = $factory->make('Count', inputs => [$old], ( defined $old->mem_in ? ( mem => $old->mem_in ) : () ),
                             stamp => SoN::MOP::Type->named('Int'));
                         my $one  = $factory->make('Constant', value => 1, const_type => 'integer', stamp => SoN::MOP::Type->named('Int'));
@@ -30617,7 +30617,7 @@ class SoN::FromOptree 0.01 {
                     # where it was pushed, each with its value now -- a key/value
                     # slice (kind kvhash): the new key is no element the list
                     # holds (audit 8, R9, tra158).
-                    elsif ( ( eval { $old->sigil } // '' ) eq '%' || $old->stamp && $old->stamp->name eq 'Hash' ) {
+                    elsif ( ( eval { $old->sigil } // '' ) eq '%' || $old->stamp && $old->stamp->plain->name eq 'Hash' ) {
                         my $then = $old->mem_in // $d->{mem};
                         my $keys = $factory->make('Call', inputs => [$old], dispatch_kind => 'builtin', name => 'keys', want => 'list',
                             stamp => SoN::MOP::Type->named('List'), ( defined $then ? ( mem => $then ) : () ));
@@ -30715,7 +30715,7 @@ class SoN::FromOptree 0.01 {
                     # exists for the index the walk reads it at: no guard)
                     my $c0 = $old->v1_inputs->[0];
                     my $temp = blessed($c0) && ( $c0->operation =~ /\A(?:Call|Range)\z/
-                        || $c0->operation eq 'ArrayLiteral' && !defined( eval { $c0->symbol } ) && ( $c0->stamp ? $c0->stamp->name : '' ) eq 'List' );
+                        || $c0->operation eq 'ArrayLiteral' && !defined( eval { $c0->symbol } ) && ( $c0->stamp ? $c0->stamp->plain->name : '' ) eq 'List' );
                     # (printf's element is deferred, OPpLVAL_DEFER: read as it is
                     # when printf runs, made by a later operand or not -- R6)
                     if ( $new && $d->{how} eq 'element' && !$temp && $op->name !~ /\A(?:prtf|sprintf)\z/ ) {
@@ -31598,7 +31598,7 @@ class SoN::FromOptree 0.01 {
         my $list    = SoN::MOP::Type->named('List');
         my $holds   = sub ( $n, $mem ) {
             my $held = _held_scalar( $n, $factory, $mem, \%scalar, $missing ) or return;
-            $held = $factory->make( 'ArrayLiteral', inputs => [$held], stamp => $list ) unless $held->stamp && $held->stamp->name eq 'List';
+            $held = $factory->make( 'ArrayLiteral', inputs => [$held], stamp => $list ) unless $held->stamp && $held->stamp->plain->name eq 'List';
             return $factory->make( 'AliasList', inputs => [$held], mem => $mem, stamp => $list );
         };
         my ( $n, $mem ) = ( $sim->node_at( $sim->stack_depth - 1 ), $sim->memory );
@@ -31639,7 +31639,7 @@ class SoN::FromOptree 0.01 {
             return $r;
         }
         # (a list written out: an arm's is stamped Array till its ?: is made)
-        if ( $kind eq 'ArrayLiteral' && !defined $n->symbol && $n->stamp && $n->stamp->name =~ m{\A(?:List|Array)\z} ) {
+        if ( $kind eq 'ArrayLiteral' && !defined $n->symbol && $n->stamp && $n->stamp->plain->name =~ m{\A(?:List|Array)\z} ) {
             my @in = map { $sub->($_) } $n->v1_inputs->@*;
             return undef if grep { !defined } @in;
             return $factory->make( 'ArrayLiteral', inputs => \@in, stamp => $n->stamp );

@@ -227,7 +227,7 @@ sub SoN::IR::NodeFactory::_may_die ($op, $in, $integer = 0) {
         my $e = $in->[0];
         return 0 unless blessed($e) && $e->isa('SoN::IR::Node::Subscript');
         my $c = $e->inputs->[0];
-        my $t = blessed($c) && $c->can('stamp') && $c->stamp ? $c->stamp->name : '';
+        my $t = blessed($c) && $c->can('stamp') && $c->stamp ? $c->stamp->plain->name : '';
         return $t !~ /\AHash/;
     }
     return 0;

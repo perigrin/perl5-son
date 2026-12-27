@@ -5,11 +5,12 @@ use v5.42.0;
 use SoN::MOP::Type ();
 use B::SoN::EffectTable ();
 
-# by_name($wire) -> a copy of a decoded wire with each type given by its name.
+# by_name($wire) -> a copy of a decoded wire with each type given by its name,
+# a class's object as Object.
 sub by_name ($wire) {
     return [ map { by_name($_) } @$wire ] if ref $wire eq 'ARRAY';
     return { map { ( $_ => by_name( $wire->{$_} ) ) } keys %$wire } if ref $wire eq 'HASH';
-    return $wire isa SoN::MOP::Type ? $wire->name : $wire;
+    return $wire isa SoN::MOP::Type ? $wire->plain->name : $wire;
 }
 
 # as_v1($wire) -> a new decoded wire in v1's shape, its types by name; $wire is

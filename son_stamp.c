@@ -12,14 +12,18 @@ enum { T_NONE = -1,
 #define T(t, p) T_##t,
     TYPES(T)
 #undef T
-    NTYPES, MAYBE = 64 };       /* Maybe[T]: T | MAYBE */
+    NTYPES, MAYBE = 64,         /* Maybe[T]: T | MAYBE */
+    FIRST_MADE = 2 * MAYBE };   /* from here on: a class's object, or a union with one, as they are met */
 
 static const struct { const char *name; int parent; } types[] = {
 #define T(t, p) { #t, T_##p },
     TYPES(T)
 #undef T
 };
-static SV *type_names[2 * MAYBE], *stamps[2 * MAYBE];
+static SV *type_names[FIRST_MADE], **stamps;
+static int *plains, ntypes = FIRST_MADE, room;      /* a made type's plain one */
+static son_map *number_of;                          /* the object -> its number + 1 */
+static HV *answers;                                 /* what Perl said of two types */
 
 /* t is p, or below it by the tree alone */
 static bool
@@ -49,10 +53,47 @@ maybe(int t)
     return (t & MAYBE) || below(T_Undef, t) ? t : t | MAYBE;
 }
 
+/* What SoN::MOP::Type's `method` answers of two types, when one is made as
+ * the program is read: its number, or whether it is true. Asked once, on a
+ * stack of its own (a caller may hold the other's top). */
+static int
+ask_perl(const char *method, int l, int r, bool is_type)
+{
+    dTHX;
+    char key[64];
+    const int len = my_snprintf(key, sizeof key, "%s %d %d", method, l, r);
+    SV **kept = hv_fetch(answers, key, len, 0);
+    int is;
+    if (kept) return (int)SvIV(*kept);
+    {
+        dSP;
+        PUSHSTACKi(PERLSI_REQUIRE);
+        ENTER;
+        SAVETMPS;
+        PUSHMARK(SP);
+        EXTEND(SP, 2);
+        PUSHs(son_stamp_sv(aTHX_ l));
+        PUSHs(son_stamp_sv(aTHX_ r));
+        PUTBACK;
+        call_method(method, G_SCALAR);
+        SPAGAIN;
+        is = is_type ? son_stamp_type(aTHX_ TOPs) : SvTRUE(TOPs) ? 1 : 0;
+        (void)POPs;
+        PUTBACK;
+        FREETMPS;
+        LEAVE;
+        POPSTACK;
+    }
+    (void)hv_store(answers, key, len, newSViv(is), 0);
+    return is;
+}
+#define MADE(l, r) ((l) >= FIRST_MADE || (r) >= FIRST_MADE)
+
 bool
 son_type_below(int l, int r)
 {
     if (l == r || l == T_None) return TRUE;
+    if (MADE(l, r)) return ask_perl("is_subtype", l, r, FALSE);
     return r != T_None && below(l, r);
 }
 
@@ -62,6 +103,7 @@ son_stamp_meet(int l, int r)
     int m, o, d;
     if (l == r)               return l;
     if (l == T_None || r == T_None) return T_None;
+    if (MADE(l, r)) return ask_perl("meet", l, r, TRUE);
     if (son_type_below(l, r)) return l;
     if (son_type_below(r, l)) return r;
     if (!((l | r) & MAYBE))   return T_None;    /* (a tree: nothing is below two that are not each other's) */
@@ -79,6 +121,7 @@ son_stamp_join(int l, int r)
     if (l == r)      return l;
     if (l == T_None) return r;
     if (r == T_None) return l;
+    if (MADE(l, r)) return ask_perl("join", l, r, TRUE);
     if (l == T_Undef && r != T_Unknown && below(r, T_Scalar)) return maybe(r);
     if (r == T_Undef && l != T_Unknown && below(l, T_Scalar)) return maybe(l);
     if ((l | r) & MAYBE) {
@@ -110,14 +153,28 @@ son_type_named(pTHX_ SV *name)
     return -1;
 }
 
+int
+son_type_plain(int t)
+{
+    return t < FIRST_MADE ? t : plains[t - FIRST_MADE];
+}
+
 SV *
 son_type_name(pTHX_ int t)
 {
+    t = son_type_plain(t);
     if (!type_names[t]) {
         type_names[t] = t & MAYBE ? newSVpvf("Maybe[%s]", types[t & ~MAYBE].name) : newSVpv_share(types[t].name, 0);
         SvREADONLY_on(type_names[t]);
     }
     return type_names[t];
+}
+
+static void
+keep(pTHX_ int t, SV *type)
+{
+    stamps[t] = newSVsv(type);
+    *(IV *)son_map_at(aTHX_ number_of, SvRV(type), NULL) = t + 1;
 }
 
 /* The types themselves are SoN::MOP::Type's objects, one a name (SoN.pm loads
@@ -126,7 +183,12 @@ static void
 stamps_load(pTHX)
 {
     int t;
-    for (t = 0; t < 2 * MAYBE; t++) {
+    room = FIRST_MADE + 64;
+    Newxz(stamps, room, SV *);
+    Newxz(plains, room - FIRST_MADE, int);
+    number_of = son_map_new(aTHX);
+    answers   = newHV();
+    for (t = 0; t < FIRST_MADE; t++) {
         dSP;
         const int plain = t & ~MAYBE;
         if (plain >= NTYPES || ((t & MAYBE) && (plain == T_None || plain == T_Unknown || below(T_Undef, plain)))) continue;
@@ -139,7 +201,7 @@ stamps_load(pTHX)
         PUTBACK;
         call_method("named", G_SCALAR);
         SPAGAIN;
-        stamps[t] = newSVsv(POPs);
+        keep(aTHX_ t, POPs);
         PUTBACK;
         FREETMPS;
         LEAVE;
@@ -149,18 +211,51 @@ stamps_load(pTHX)
 SV *
 son_stamp_sv(pTHX_ int t)
 {
-    if (!stamps[T_Unknown]) stamps_load(aTHX);
+    if (!stamps) stamps_load(aTHX);
     return stamps[t];
+}
+
+/* a type met for the first time: the next number */
+static int
+number(pTHX_ SV *sv)
+{
+    SV *plain;
+    int is;
+    dSP;
+    PUSHSTACKi(PERLSI_REQUIRE);
+    ENTER;
+    SAVETMPS;
+    PUSHMARK(SP);
+    XPUSHs(sv);
+    PUTBACK;
+    call_method("plain", G_SCALAR);
+    SPAGAIN;
+    plain = POPs;
+    is    = son_stamp_type(aTHX_ plain);
+    PUTBACK;
+    FREETMPS;
+    LEAVE;
+    POPSTACK;
+    if (ntypes == room) {
+        const int more = room * 2;
+        Renew(stamps, more, SV *);
+        Renew(plains, more - FIRST_MADE, int);
+        room = more;
+    }
+    plains[ntypes - FIRST_MADE] = is;
+    keep(aTHX_ ntypes, sv);
+    return ntypes++;
 }
 
 int
 son_stamp_type(pTHX_ SV *sv)
 {
-    int t;
-    if (!stamps[T_Unknown]) stamps_load(aTHX);
-    if (sv && SvROK(sv))
-        for (t = 0; t < MAYBE + NTYPES; t++)
-            if (stamps[t] && SvRV(stamps[t]) == SvRV(sv)) return t;
+    if (!stamps) stamps_load(aTHX);
+    if (sv && SvROK(sv)) {
+        void **at = son_map_find(number_of, SvRV(sv), NULL);
+        if (at) return (int)*(IV *)at - 1;
+        if (sv_derived_from(sv, "SoN::MOP::Type")) return number(aTHX_ sv);
+    }
     croak("not a type");
 }
 

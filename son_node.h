@@ -264,7 +264,8 @@ void      son_node_free(pTHX_ son_node *n);           /* one no one was told of 
 void son_stamps_boot(pTHX);
 int  son_stamp_type(pTHX_ SV *stamp);                 /* a number; croaks for none */
 SV  *son_stamp_sv(pTHX_ int type);                    /* its one object (not mortal) */
-SV  *son_type_name(pTHX_ int type);
+int  son_type_plain(int type);                        /* a class's object: Object */
+SV  *son_type_name(pTHX_ int type);                   /* the plain one's */
 int  son_type_named(pTHX_ SV *name);                  /* -1 for none */
 int  son_stamp_join(int l, int r);
 int  son_stamp_meet(int l, int r);

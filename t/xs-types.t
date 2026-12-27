@@ -1,5 +1,5 @@
 # ABOUTME: The type passes in C work on type numbers: over every pair of types, their subtype, join
-# ABOUTME: and meet are the very objects SoN::MOP::Type gives.
+# ABOUTME: and meet are the very objects SoN::MOP::Type gives, a class's object and unions of them too.
 use v5.42;
 use Test::More;
 use SoN;
@@ -8,6 +8,8 @@ open my $h, '<', 't/data/type-lattice.tsv' or die $!;
 my %names = map { ( ( split /\t/ )[0] => 1 ) } <$h>;
 my @types = map { SoN::MOP::Type->named($_) } sort keys %names;
 is( scalar @types, 51, 'the types' );
+my ( $base, $foo, $bar ) = map { SoN::MOP::Type->object(@$_) } ['Base'], [qw(Foo Base)], [qw(Bar Base)];
+push @types, $base, $foo, $bar, $foo->join($bar), $foo->maybe, $foo->join($bar)->maybe, $foo->join( SoN::MOP::Type->named('Str') );
 
 my @wrong;
 for my $l (@types) {

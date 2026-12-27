@@ -260,7 +260,7 @@ class SoN::FromOptree::StackSim 0.01 {
             return '' if !defined $n || $seen{ builtin::refaddr($n) }++;
             return $n->sigil if $n->isa('SoN::IR::Node::LexicalAccess')
                 && ($n->sigil // '') =~ /\A[\@%]\z/;
-            my $t = $n->can('stamp') && $n->stamp ? $n->stamp->name : '';
+            my $t = $n->can('stamp') && $n->stamp ? $n->stamp->plain->name : '';
             return $t eq 'Array' ? '@' : $t eq 'Hash' ? '%' : ''
                 if $t ne '' && $t ne 'Unknown';
             my @in = $n->isa('SoN::IR::Node::Phi') ? ($n->v1_inputs // [])->@*

@@ -1183,7 +1183,7 @@ sub _resolve_glob_slots {
             next unless ( eval { $entry->sigil } // '' ) eq '*';
 
             my $value = $in[1];
-            my $type  = $value && $value->stamp ? $value->stamp->name : 'Unknown';
+            my $type  = $value && $value->stamp ? $value->stamp->plain->name : 'Unknown';
 
             # AN ALL-SLOT ALIAS KEEPS ITS `*`, which IS the expression. A glob
             # RHS reaching here means inference derived it rather than the walk
@@ -1318,11 +1318,11 @@ sub _refuse_orphan_anon_bodies {
 # those already stamped.
 # _set_type($graph, $node, $type) -- every type these passes set goes through
 # here, so a graph says how many it was given: a pass that reads nothing beyond
-# the graph has nothing to add until that moves (_settled).
+# the graph has nothing to add until that moves (_settled). $type: a type, or its name.
 my %TYPES_SET;    # graph address => how many
 sub _set_type {
     my ( $graph, $node, $type ) = @_;
-    $node->set_stamp( SoN::MOP::Type->named($type) );
+    $node->set_stamp( ref $type ? $type : SoN::MOP::Type->named($type) );
     $TYPES_SET{ Scalar::Util::refaddr($graph) }++;
     return;
 }
@@ -1521,7 +1521,7 @@ sub _floor_subscripts {
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
         for my $node ( $graph->nodes('Subscript')->@* ) {
-            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->plain->name : '' ) eq 'Unknown';
             my @in = ( $node->v1_inputs // [] )->@*;
             # (A COPY OF AN ARGUMENT OF @_ stays untyped, as a parameter of the record
             # the promotion pass may make of it does -- P2)
@@ -1559,7 +1559,7 @@ sub _floor_subscripts {
                 my $st = $mem->stamp;
                 if ( $st && $st->name ne 'Unknown'
                      && $st->name !~ /\A(?:Array|Hash|List)\z/ ) {
-                    _set_type( $graph, $node, $st->name );
+                    _set_type( $graph, $node, $st );
                     next;
                 }
             }
@@ -1635,7 +1635,7 @@ sub _floor_list_assigns {
             # The write-once guard is right for a genuine narrowing (`$a[0] =
             # "foo"` is Assign:Str and must survive) and wrong here, because
             # what it is protecting was never a narrowing.
-            my $st = $node->stamp ? $node->stamp->name : '';
+            my $st = $node->stamp ? $node->stamp->plain->name : '';
             next unless $st eq 'Unknown' || $st eq 'Array' || $st eq 'List'
                      || $st eq 'Hash';
 
@@ -1659,7 +1659,7 @@ sub _floor_list_assigns {
             if ( @in == 2 ) {
                 my $rhs = $in[1] or next;
                 my $rt  = $rhs->can('stamp') && $rhs->stamp
-                        ? $rhs->stamp->name : '';
+                        ? $rhs->stamp->plain->name : '';
                 next unless $rt eq 'Array' || $rt eq 'Hash' || $rt eq 'List';
             }
 
@@ -1698,7 +1698,7 @@ sub _floor_package_globals {
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
         for my $node ( $graph->nodes('EntryDef')->@* ) {
-            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->plain->name : '' ) eq 'Unknown';
 
             my $type = $BY_SIGIL{ $node->sigil // '' } or next;
             _set_type( $graph, $node, $type );
@@ -1745,7 +1745,7 @@ sub _floor_element_removals {
             next unless ( $node->dispatch_kind // '' ) eq 'builtin';
             my $name = $node->name // '';
             next unless $name eq 'shift' || $name eq 'pop';
-            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->plain->name : '' ) eq 'Unknown';
 
             my $type = B::SoN::TypeLibrary::result_for( [ 'Call', $name ] )
                 // next;
@@ -1773,7 +1773,7 @@ sub _stamp_field_reads {
     for my $gname ( sort keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
         for my $node ( _untyped( $graph, 'FieldAccess' ) ) {
-            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->plain->name : '' ) eq 'Unknown';
 
             my $cls = $classes->{ $node->field_stash // '' } or next;
             my $fix = $node->field_index;
@@ -1926,7 +1926,7 @@ sub _stamp_reader_accessors {
             for my $node ( $graph->nodes('FieldAccess')->@* ) {
                 next unless ( $node->field_index // -1 ) == ( $f->{fieldix} // -2 );
                 next unless ( $node->field_stash // '' ) eq $cname;
-                next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
+                next unless ( $node->stamp ? $node->stamp->plain->name : '' ) eq 'Unknown';
                 _set_type( $graph, $node, $ftype );
                 $changed++;
             }
@@ -2034,7 +2034,7 @@ sub _coercion_sites {
 
         # An operand nothing typed cannot be tested. Leave it: the pass
         # reads types, it does not invent them.
-        my $from = $operand->stamp ? $operand->stamp->name : 'Unknown';
+        my $from = $operand->stamp ? $operand->stamp->plain->name : 'Unknown';
         next if $from eq 'Unknown';
 
         # AND NEVER STACK ONE ON A COERCE. Its result is already the
@@ -2249,7 +2249,7 @@ sub _stamp_calls_from_callees {
         for my $node ( _untyped( $graph, 'Call' ) ) {
             # Already typed by the walk (a constructor knows it returns its
             # class): a caller that KNOWS still wins, as at the factory default.
-            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->plain->name : '' ) eq 'Unknown';
 
             my $type = _callee_return_type( $node, $classes, $graphs );
             next unless defined $type && $type ne 'Unknown';
@@ -2305,7 +2305,7 @@ sub _stamp_literal_subscripts {
         my $graph = $graphs->{$gname} or next;
         next if _settled( '_stamp_literal_subscripts', $graph );
         for my $node ( _untyped( $graph, 'Subscript' ) ) {
-            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->plain->name : '' ) eq 'Unknown';
 
             my $type = _literal_element_type($node);
             next unless defined $type;
@@ -2380,7 +2380,7 @@ sub _literal_element_type {
     # Unknown is no more countable: a call stamped Unknown (`unpack`) may
     # return many elements.
     for my $e (@elems) {
-        my $et = ( $e && $e->can('stamp') && $e->stamp ) ? $e->stamp->name : '';
+        my $et = ( $e && $e->can('stamp') && $e->stamp ) ? $e->stamp->plain->name : '';
         return undef if $et eq 'List' || $et eq 'Array' || $et eq 'Hash' || $et eq 'Unknown';
     }
 
@@ -2500,7 +2500,7 @@ sub _stamp_merges {
             next if _settled( '_stamp_merges', $graph );
             for my $node ( _untyped($graph) ) {
                 next unless _is_merge_node($node);
-                next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
+                next unless ( $node->stamp ? $node->stamp->plain->name : '' ) eq 'Unknown';
 
                 my @inputs = ( $node->v1_inputs // [] )->@*;
                 next unless @inputs;
@@ -2522,7 +2522,7 @@ sub _stamp_merges {
                 }
                 next unless $ok && $joined && $joined->name ne 'Unknown';
 
-                _set_type( $graph, $node, $joined->name );
+                _set_type( $graph, $node, $joined );
                 $changed++;
             }
         }
@@ -2556,7 +2556,7 @@ sub _stamp_derived {
         next if _settled( '_stamp_derived', $graph );
         for my $node ( _untyped($graph) ) {
             next unless $node->isa('SoN::IR::Value');
-            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';
+            next unless ( $node->stamp ? $node->stamp->plain->name : '' ) eq 'Unknown';
 
             my $type = _derived_type($node);
             next unless defined $type;
@@ -2567,7 +2567,8 @@ sub _stamp_derived {
     return;
 }
 
-# _derived_type($node) -- the type this node can work out for itself, or undef.
+# _derived_type($node) -- the type this node can work out for itself (its name,
+# or an assignment's value's very type), or undef.
 sub _derived_type {
     my ($node) = @_;
     my $op     = $node->operation;
@@ -2583,7 +2584,7 @@ sub _derived_type {
     # \OPERAND: the reference kind follows the operand's kind.
     if ( $op eq 'Ref' ) {
         my $inner = $inputs[0] or return undef;
-        my $it = $inner->stamp ? $inner->stamp->name : '';
+        my $it = $inner->stamp ? $inner->stamp->plain->name : '';
         return 'ArrayRef'  if $it eq 'ArrayRef'  || $it eq 'Array';
         return 'HashRef'   if $it eq 'HashRef'   || $it eq 'Hash';
         return 'CodeRef'   if $it eq 'CodeRef'   || $it eq 'Code';
@@ -2611,7 +2612,7 @@ sub _derived_type {
         my $rhs = $inputs[1] or return undef;
         my $st  = $rhs->stamp or return undef;
         return undef if $st->name eq 'Unknown';
-        return $st->name;
+        return $st;
     }
 
     # WHATEVER THE SIGNATURES SAY. TypeLibrary owns the whole rule -- a fixed
@@ -2647,7 +2648,7 @@ sub _derived_type {
 
     return undef if defined B::SoN::TypeLibrary::result_for($key);
 
-    my @types = map { $_ && $_->stamp ? $_->stamp->name : undef } @inputs;
+    my @types = map { $_ && $_->stamp ? $_->stamp->plain->name : undef } @inputs;
     return B::SoN::TypeLibrary::result_for( $key, @types );
 }
 
@@ -2803,7 +2804,7 @@ sub _infer_backward {
         # meet(Str, Num) either way. A pass that re-narrowed on each use
         # would reach the same answer more slowly and lose the guarantee.
         for my $node (@open) {
-            next unless ( $node->stamp ? $node->stamp->name : '' ) eq 'Unknown';   # (a node two graphs hold)
+            next unless ( $node->stamp ? $node->stamp->plain->name : '' ) eq 'Unknown';   # (a node two graphs hold)
             next if $node->operation eq 'LexicalAccess' && $raw_sym{ $node->symbol // '' } && $param{ $node->symbol // '' };
             next if $raw{ $node->id }
                 && ( $node->operation eq 'Parameter'
@@ -3721,7 +3722,7 @@ sub _graph_return_type {
     #  field. Reading the latter here silently returned undef
     # for every determined type and declared everything Unknown.
     my $stamp = eval { $value->stamp };
-    my $type  = $stamp ? eval { $stamp->name } : undef;
+    my $type  = $stamp ? eval { $stamp->plain->name } : undef;
     return defined $type ? $type : 'Unknown';
 }
 
@@ -4451,7 +4452,7 @@ sub _wire_field_defaults {
                 $f->{default_unmodeled} = 1;
                 next;
             }
-            $field_type = $stamp->name;
+            $field_type = $stamp->plain->name;
             $value_node = $factory->make('Constant',
                 value => $value, stamp => $stamp, const_type => $const_type );
         }

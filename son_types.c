@@ -264,6 +264,7 @@ derived(pTHX_ const son_node *n)
     if (!f->is_join || !count) return -1;
     for (i = 0; i < count; i++) {
         if ((t = type_of(aTHX_ input(n, i))) < 0 || t == unknown) return -1;
+        t      = son_type_plain(t);
         joined = i ? son_stamp_join(joined, t) : t;
     }
     if (joined == unknown) return -1;
@@ -464,7 +465,8 @@ XS(xs_set_type)
     dXSARGS;
     int t;
     if (items != 3) croak_xs_usage(cv, "graph, node, type");
-    if ((t = son_type_named(aTHX_ ST(2))) < 0) croak("Unknown type: %" SVf "\n", SVfARG(ST(2)));
+    if (SvROK(ST(2))) t = son_stamp_type(aTHX_ ST(2));
+    else if ((t = son_type_named(aTHX_ ST(2))) < 0) croak("Unknown type: %" SVf "\n", SVfARG(ST(2)));
     set_type(aTHX_ kept_of(aTHX_ ST(0)), node_arg(aTHX_ ST(1)), t);
     XSRETURN_EMPTY;
 }
@@ -526,9 +528,11 @@ XS(xs_derived_type)
 {
     dXSARGS;
     int t;
+    const son_node *n;
     if (items != 1) croak_xs_usage(cv, "node");
-    t = derived(aTHX_ node_arg(aTHX_ ST(0)));
-    ST(0) = t < 0 ? &PL_sv_undef : sv_mortalcopy(son_type_name(aTHX_ t));
+    n = node_arg(aTHX_ ST(0));
+    t = derived(aTHX_ n);
+    ST(0) = t < 0 ? &PL_sv_undef : sv_mortalcopy(n->kind == K_Assign || n->kind == K_CompoundAssign ? son_stamp_sv(aTHX_ t) : son_type_name(aTHX_ t));
     XSRETURN(1);
 }
 
@@ -570,6 +574,7 @@ XS(xs_coercion_sites)
         AV *site;
         int from;
         if (!son_isa(in, K_Value) || in->kind == K_Coerce || (from = type_of(aTHX_ in)) < 0 || from == unknown) continue;
+        from = son_type_plain(from);
         if (son_stamp_meet(from, at->want) == from) continue;
         site = newAV();
         av_push(site, son_node_handle(aTHX_ at->node));
