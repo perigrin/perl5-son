@@ -1551,10 +1551,8 @@ class SoN::Deparse 0.01 {
             # readline Call stamp=List feeding an ArrayLiteral. Binding it to
             # a scalar silently dropped every line after the first.
             #
-            # A CALL SAYS SO DIRECTLY, in `want`. The stamp is the callee's
-            # INFERRED result, and a bare `return` infers Undef -- which bound
-            # `my @e = bare()` through `$eff`, one undef where perl has the
-            # empty list. The context perl compiled the call in is the fact.
+            # A CALL SAYS SO DIRECTLY, in `want`: the context perl compiled the
+            # call in is the fact, whatever type its stamp gives the result.
             # (`caller`: the context its own caller hands on -- none the
             # walk knows, as no `want` was before it was said)
             my $want = ($n->{fields} // {})->{want} // '';
@@ -1643,8 +1641,9 @@ class SoN::Deparse 0.01 {
                 $bound{$id} = sprintf('%seff%d', $sg, $id);
                 next;
             }
-            $bound{$id} = ( $is_call && $want ne ''
-                              ? $want eq 'list'
+            # (in its caller's context any call is stamped List: the callee says)
+            $bound{$id} = ( $is_call
+                              ? $want eq 'list' || $want eq '' && $self->_callee_returns_list($n)
                               : ($n->{stamp} // '') eq 'List' )
                 ? sprintf('@eff%d', $id) : sprintf('$eff%d', $id);
             # A SLICE WHOSE SCALARS A LOOP WALKS is bound as references to
