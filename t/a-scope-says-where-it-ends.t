@@ -56,7 +56,7 @@ is drops( $G . 'for my $i ( 1 .. 2 ) { my $g = G->new(7); next if $i == 1; print
 is drops( $G . 'sub f { my $g = G->new(1); print "f"; return 5 } f();', 'main::f' ), '. 1', 'at a return';
 is drops( $G . 'sub f { my $g = G->new(1); for my $i (1) { my $h = G->new(2); return 5 } } f();', 'main::f' ), '. . 1 2 1',
     'a return out of a loop: the inner scope first (and one at the end of the sub)';
-is drops( $G . 'sub f { print "f"; return G->new(1)->n } f();', 'main::f' ), '1^', 'a temporary of a return: the caller\'s statement ends it';
+is drops( $G . 'sub f { print "f"; return G->new(1)->n } f();', 'main::f' ), '1^ 1^', 'a temporary of a return: the caller\'s statement ends it (and where the call dies)';
 
 my $plain = 'package G { sub new ($c, $n) { return bless { n => $n }, $c } } { my $g = G->new(1); print "a" } my $h = G->new(2); $h = undef; print "b";';
 is drops($plain), '', 'no DESTROY, no ScopeDrop';
