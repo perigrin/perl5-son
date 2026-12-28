@@ -12113,6 +12113,8 @@ class SoN::FromOptree 0.01 {
                         # where the copy was made -- audit 2, K1)
                         || $_->isa('SoN::IR::Node::ArgsSource') && ( _args_may_change($cv) || _args_change_whole($cv) )
                         || ( ( $_->isa('SoN::IR::Node::HashLiteral') || $_->isa('SoN::IR::Node::ArrayLiteral') ) && defined $_->symbol )
+                        # (nor one a loop built, which its Phi names)
+                        || $_->isa('SoN::IR::Node::Phi') && $_->stamp && $_->stamp->plain->name =~ /\A(?:Array|Hash)\z/
                         # (nor another aggregate read whole at a version -- a
                         # shared `my @a` a sub reaches: pushed here, `"@c"`
                         # read @a after the call that stored into it; final
@@ -16509,6 +16511,9 @@ class SoN::FromOptree 0.01 {
                         $names_storage ||= ( $only->isa('SoN::IR::Node::HashLiteral') || $only->isa('SoN::IR::Node::ArrayLiteral') )
                             && defined $only->symbol
                             && _copies_pad_hash($op);
+                        # ...OR ONE A LOOP BUILT, which its Phi names: `my @a =
+                        # map {...} @l; my @b = @a; $b[0] = 9` stored in @a.
+                        $names_storage ||= $only->isa('SoN::IR::Node::Phi') && _copies_pad_hash($op);
                         if (($is_aggregate_value && !$names_storage)
                             || $is_list_builtin) {
                             # A DEREFERENCE BOUND AS A NAMED AGGREGATE IS A
@@ -16624,6 +16629,7 @@ class SoN::FromOptree 0.01 {
                     # floating, `my %d = (%h, x => 1); $h{a} = 2` read the store)
                     $copies_container ||= grep {
                         ( $_->isa('SoN::IR::Node::HashLiteral') || $_->isa('SoN::IR::Node::ArrayLiteral') ) && defined $_->symbol
+                            || $_->isa('SoN::IR::Node::Phi') && _copies_pad_hash($op)
                     } $rhs->@*;
                     # (and @_, whose elements are the caller's variables: a
                     # copy read where it stands -- audit 2, K1)
