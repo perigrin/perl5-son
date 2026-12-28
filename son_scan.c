@@ -289,9 +289,9 @@ son_operand_read(pTHX_ OP *op, const son_ops *kids, SSize_t i)
     OP *k = kids->a[i];
     SSize_t j, args = 0;
     if ((k->op_flags & OPf_WANT) == OPf_WANT_VOID) return FALSE;
-    if ((k->op_flags & OPf_MOD) && !SON_IS(op, OP_PRTF)
+    if ((k->op_flags & OPf_MOD) && !SON_ONE_OF(op, OP_PRTF, OP_SPRINTF)
         && !(SON_ONE_OF(son_strip_null(k), OP_PADSV, OP_GVSV)
-             && SON_ONE_OF(op, OP_SPRINTF, OP_JOIN, OP_PRINT, OP_SAY, OP_MULTICONCAT))) return FALSE;
+             && SON_ONE_OF(op, OP_JOIN, OP_PRINT, OP_SAY, OP_MULTICONCAT))) return FALSE;
     if (SON_IS(op, OP_SASSIGN)) return i != kids->n - 1;
     if (i) return TRUE;
     if (op->op_flags & OPf_STACKED) return FALSE;

@@ -1261,11 +1261,15 @@ class SoN::FromOptree 0.01 {
     # Not of what is never other than the aggregate: a glob (`@P`), a list
     # perl folded to a constant array (`("a" .. "c")`), a fresh [...] or {...},
     # a reference just taken.
+    # (sprintf's and printf's operands are OPf_MOD and only read: perl makes
+    # the array of an undef one, and dies of a string)
     sub _op_whole_deref_may_die ($op) {
         return 0 unless $op->name =~ /\A(?:rv2av|rv2hv)\z/ && ( $op->flags & B::OPf_KIDS() ) && ${ $op->first };
-        return 0 if $op->flags & ( B::OPf_REF() | B::OPf_MOD() );
+        return 0 if $op->flags & B::OPf_REF() || $op->flags & B::OPf_MOD() && !_op_formatted($op);
         return _deref_operand($op)->name !~ /\A(?:gv|const|anonlist|anonhash|s?refgen)\z/ ? 1 : 0;
     }
+    # _op_formatted($op) -> true for an operand of sprintf or printf.
+    sub _op_formatted ($op) { return _operand_consumer($op) =~ /\A(?:prtf|sprintf)\z/ ? 1 : 0 }
     # _op_pins_a_read($op) -> true for an op whose step makes a read through a
     # reference that _may_die_through_ref pins, where an arm holding it must
     # merge control: an element or exists of a deref, or a scalar deref, read
@@ -1292,13 +1296,14 @@ class SoN::FromOptree 0.01 {
     }
     # _op_reads_through_ref($op) -> true for an rv2av or rv2hv of what is not a glob
     # (`@$r`, `%{ $h->{k} }`) that READS: not marked for a write, or marked
-    # only by keys or values (which reset the iterator, and read). Not each:
+    # only by keys or values (which reset the iterator, and read), or by
+    # sprintf or printf (which only read). Not each:
     # its hash is the one it walks, pass after pass, no read of it standing.
     sub _op_reads_through_ref ($op) {
         return 0 unless $op->name =~ /\A(?:rv2av|rv2hv)\z/ && ( $op->flags & B::OPf_KIDS() ) && ${ $op->first } && $op->first->name ne 'gv';
         return 1 unless $op->flags & B::OPf_MOD();
         my $p = eval { $op->parent };
-        return $p && $$p && $p->name =~ /\A(?:keys|values)\z/ ? 1 : 0;
+        return $p && $$p && $p->name =~ /\A(?:keys|values)\z/ || _op_formatted($op) ? 1 : 0;
     }
     # _op_takes_an_element($op) -> true for an op that takes a reference to
     # an aggregate's ELEMENT: `\$a[i]`, `\$h{k}`, `\$r->[i]` (srefgen over an
@@ -10642,7 +10647,7 @@ class SoN::FromOptree 0.01 {
             # ArrayRef, so the length had nothing to measure. Measured: `$#x`
             # GAPped on Length.operand for every array size.
             my $is_target = ($op->private & 0x80)      # OPpLVAL_INTRO
-                         || ($op->flags & 0x20);       # OPf_MOD
+                         || ($op->flags & 0x20) && !_op_formatted($op);       # OPf_MOD
             # A PACKAGE HASH OR ARRAY READ IN SCALAR CONTEXT IS ITS COUNT, at
             # a memory version, as a lexical one is (the padav/padhv
             # handler): `%g ? :`, `if (@g)`, `!@g`, `@g + 1`, `my $n = %g`.
@@ -30523,7 +30528,7 @@ class SoN::FromOptree 0.01 {
         # noted still: its consumer decides, _reread_alias_operand_stored_later)
         # (printf and sprintf flag their operands OPf_MOD and only read them:
         # an element there is read where printf runs -- audit 8, R6, tra368)
-        return if ( $op->flags & B::OPf_MOD ) && $n !~ /\A(?:padsv|gvsv)\z/ && _operand_consumer($op) !~ /\A(?:prtf|sprintf)\z/;
+        return if ( $op->flags & B::OPf_MOD ) && $n !~ /\A(?:padsv|gvsv)\z/ && !_op_formatted($op);
         if ( $n eq 'padsv' ) {
             return if $op->private & B::OPpLVAL_INTRO;
             return if $TIED_SCALAR{ $op->targ };   # (its read is its FETCH, made where it stands)
@@ -30692,11 +30697,12 @@ class SoN::FromOptree 0.01 {
         return map { _alias_list_sources( $cv, $_ ) } @k[ 1 .. $#k ] if $n eq 'cond_expr';
         return ();
     }
-    sub _reread_alias_lists ( $cv, $kids, $sim, $factory ) {
+    # ($reads: printf's and sprintf's operands are flagged OPf_MOD and only read)
+    sub _reread_alias_lists ( $cv, $kids, $sim, $factory, $reads = 0 ) {
         for my $i ( 0 .. $#$kids - 1 ) {
             my $k = $kids->[$i];
-            next if ( $k->flags & 3 ) == 1 || ( $k->flags & B::OPf_MOD );
-            my @src = _alias_list_sources( $cv, $k ) or next;
+            next if ( $k->flags & 3 ) == 1 || !$reads && ( $k->flags & B::OPf_MOD );
+            my @src = _alias_list_sources( $cv, $k, $reads ) or next;
             my @later = $kids->@[ $i + 1 .. $#$kids ];
             # (A RESHAPE -- a push, a shift, a new key -- moves no element the
             # list holds, and their values are what the read where they were
@@ -30856,10 +30862,10 @@ class SoN::FromOptree 0.01 {
             ( ( $k->flags & 3 ) == 1                             # (a statement, not an operand)
             # (a store's own target -- but a variable perl marks OPf_MOD only
             # because its consumer may take it as an lvalue, sprintf's, is read)
-            # (printf stores none of its operands; perl marks every one OPf_MOD --
-            # eighth final audit, R6: `printf(.., $x[1], c())` read $x[1] early)
-            || ( $k->flags & B::OPf_MOD ) && $op->name ne 'prtf'
-                && !( _strip_null($k)->name =~ /\A(?:padsv|gvsv)\z/ && $op->name =~ /\A(?:sprintf|join|print|say|multiconcat)\z/ )
+            # (printf and sprintf store none of their operands; perl marks every one
+            # OPf_MOD -- eighth final audit, R6: `printf(.., $x[1], c())` read $x[1] early)
+            || ( $k->flags & B::OPf_MOD ) && $op->name !~ /\A(?:prtf|sprintf)\z/
+                && !( _strip_null($k)->name =~ /\A(?:padsv|gvsv)\z/ && $op->name =~ /\A(?:join|print|say|multiconcat)\z/ )
             || $_ == 0 && $stacked                                # (an op='s target)
             || $_ == $#kids && $op->name eq 'sassign'
             # (substr's string is its target where it stores: an lvalue, or a
@@ -30875,7 +30881,7 @@ class SoN::FromOptree 0.01 {
         return if $op->name =~ /\A(?:subst|trans|transr|chomp|chop|schomp|schop|undef|pos|vec|local)\z/;
         my $mem = $sim->memory;
         my @kids = _operand_kids($op);
-        _reread_alias_lists( $cv, \@kids, $sim, $factory );
+        _reread_alias_lists( $cv, \@kids, $sim, $factory, $op->name =~ /\A(?:prtf|sprintf)\z/ );
         my @operand = _operands_read($op);
         _refuse_hash_values_stored( $cv, [ map { $kids[$_] } grep { $operand[$_] } 0 .. $#kids ], [], $sim );
         for my $i ( 0 .. $#kids ) {

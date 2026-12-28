@@ -131,11 +131,20 @@ son_is_a_local(pTHX_ OP *o)
     return cBOOL(HAS(o, LVAL_INTRO));
 }
 
+/* an operand of sprintf or printf (_op_formatted) */
+static bool
+op_formatted(OP *o)
+{
+    do o = op_parent(o);
+    while (o && SON_ONE_OF(o, OP_NULL, OP_COND_EXPR, OP_AND, OP_OR, OP_DOR));
+    return o && (SON_IS(o, OP_SPRINTF) || SON_IS(o, OP_PRTF));
+}
+
 bool
 son_whole_deref_may_die(OP *o)
 {
     OP *k = SON_HAS_KIDS(o) && (SON_IS(o, OP_RV2AV) || SON_IS(o, OP_RV2HV)) ? SON_FIRST(o) : NULL;
-    if (!k || (o->op_flags & (OPf_REF | OPf_MOD))) return FALSE;
+    if (!k || (o->op_flags & OPf_REF) || ((o->op_flags & OPf_MOD) && !op_formatted(o))) return FALSE;
     while ((SON_IS(k, OP_SCOPE) || SON_IS(k, OP_LEAVE)) && cLISTOPx(k)->op_last) k = cLISTOPx(k)->op_last;
     switch (k->op_type) {
     case OP_GV: case OP_CONST: case OP_ANONLIST: case OP_ANONHASH: case OP_REFGEN: case OP_SREFGEN: return FALSE;
@@ -147,7 +156,7 @@ bool
 son_reads_through_ref(OP *o)
 {
     if (!(SON_IS(o, OP_RV2AV) || SON_IS(o, OP_RV2HV)) || !SON_HAS_KIDS(o) || !SON_FIRST(o) || SON_IS(SON_FIRST(o), OP_GV)) return FALSE;
-    if (!(o->op_flags & OPf_MOD)) return TRUE;
+    if (!(o->op_flags & OPf_MOD) || op_formatted(o)) return TRUE;
     o = op_parent(o);
     return o && (SON_IS(o, OP_KEYS) || SON_IS(o, OP_VALUES));
 }
