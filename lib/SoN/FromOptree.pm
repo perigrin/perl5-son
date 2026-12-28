@@ -25396,8 +25396,7 @@ class SoN::FromOptree 0.01 {
         # aggregate -- to the container, which both paths have: not a `my`.
         $sim->define($_, _undef_constant($factory))
             for grep { /\A\d+\z/ && defined $arm->{$_} && !defined $base->{$_}
-                       && !$arm->{$_}->isa('SoN::IR::Node::FieldAccess')
-                       && !_names_its_container($arm->{$_}) }
+                       && !_is_first_read($arm->{$_}) }
                 sort _scope_key_order keys %$arm;
         return;
     }
@@ -25409,6 +25408,12 @@ class SoN::FromOptree 0.01 {
         return $v->isa('SoN::IR::Node::LexicalAccess') && !$v->v1_inputs->@* && ( $v->sigil // '' ) ne '$';
     }
 
+    # _is_first_read($v) -> true for what a slot's first read binds it to: a
+    # field, or a container.
+    sub _is_first_read ($v) {
+        return $v->isa('SoN::IR::Node::FieldAccess') || _names_its_container($v);
+    }
+
     # _arm_my_skip_value($factory, $targ, $armv): the same for a slot an
     # arm bound, where the binding is a value (a first read of a field or of
     # a pad aggregate binds the container, which is no `my` of the arm).
@@ -25416,8 +25421,7 @@ class SoN::FromOptree 0.01 {
         # (what a `local` under a condition saved: _save_local_elem)
         return $targ =~ /:ran\z/ ? _ran_flag( $factory, 0 ) : _undef_constant($factory) if $targ =~ /\Asaved:/;
         return undef unless defined $armv && $targ =~ /\A\d+\z/
-            && !$armv->isa(q{SoN::IR::Node::FieldAccess})
-            && !_names_its_container($armv);
+            && !_is_first_read($armv);
         return _arm_intro_skip_value($factory, $targ);
     }
     $SoN::FromOptree::StackSim::ONE_SIDED = \&_arm_my_skip_value;
@@ -25555,8 +25559,9 @@ class SoN::FromOptree 0.01 {
             my $armv = $arm_scope->{$targ};
             # A `my` DECLARED IN THE ARM has no binding before it, and where
             # the arm did not run it is undef: `$a && (my $x = E)`.
+            # (not one the arm only read first: `$k && !defined $d{$k}`)
             $base //= _undef_constant($factory)
-                if defined $armv && $targ =~ /\A\d+\z/;
+                if defined $armv && $targ =~ /\A\d+\z/ && !_is_first_read($armv);
             next unless defined $base && defined $armv && $base != $armv;
             $ran //= $name eq 'dor'
                 ? $factory->make('Defined', inputs => [$lhs],
