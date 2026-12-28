@@ -11821,7 +11821,9 @@ class SoN::FromOptree 0.01 {
             # NOT IN A SCOUT: its own factory must not reach the real nodes
             # the reference is built from -- a probe's push, hung on them,
             # leaked into the graph as a second successor of Start.
-            if ( !$is_lvalue && $ITER_ALIAS_REF{$targ} ) {
+            # (pos($x) IS OF THE ITEM TOO, its operand marked as a write's or not:
+            # as the slot it was a variable nothing stores)
+            if ( $ITER_ALIAS_REF{$targ} && ( !$is_lvalue || _is_pos_operand($op) ) ) {
                 $sim->push_node( _iter_alias_read( $sim, $factory, $targ, $op ) );
                 return ($op->next, 'handled');
             }
@@ -29147,6 +29149,8 @@ class SoN::FromOptree 0.01 {
     # it is read by the call, as the alias perl passes. ONLY AT THE BODY'S
     # STATEMENT LEVEL: a branch may be lowered as a value merge, whose arms
     # share one control node, and two pins there gave it two successors.
+    # NOR WHERE pos() IS READ OR MOVED (pos, m//g, \G): that is the item's own,
+    # and what a pin holds is a copy of its value.
     sub _iter_alias_read ($sim, $factory, $targ, $op) {
         my $al = $ITER_ALIAS_REF{$targ};
         my $through = $factory->make_unique('PostfixDeref', sigil => '$',
@@ -29156,8 +29160,14 @@ class SoN::FromOptree 0.01 {
             inputs => [$al->{array}, $al->{index}], mem => $sim->memory,
             stamp  => SoN::MOP::Type->named('Scalar'));
         my $read = $al->{exists} ? _make_ternary($factory, $al->{exists}, $through, $by_index) : $through;
-        _pin($sim, $read) if !_is_call_argument($op) && !_under_a_branch($op);
+        _pin($sim, $read) if !_is_call_argument($op) && !_under_a_branch($op) && !_is_pos_operand($op)
+            && !( $op->name eq 'match' && ( $op->pmflags & B::PMf_GLOBAL() || ( $op->precomp // '' ) =~ /\\G/ ) );
         return $read;
+    }
+    # _is_pos_operand($op) -> true for the $x of pos($x).
+    sub _is_pos_operand ($op) {
+        my $p = eval { $op->parent } or return 0;
+        return $$p && $p->name eq 'pos' ? 1 : 0;
     }
     # _slot_now($sim, $factory, $slot) -> $slot's variable read at the current
     # memory. AN IN-PLACE s///-tr (pinned over its slot) IS NO VALUE TO HAND ON:
