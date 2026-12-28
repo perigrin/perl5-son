@@ -5979,10 +5979,10 @@ class SoN::FromOptree 0.01 {
         # scalar context, and the outer list's operand count is a different
         # number that happens to coincide whenever the leading operands are
         # as many as the trailing array is long.
-        my $scalar_src =
-            _last_return_operand_is_aggregate($exit_op)
+        my $scalar_src = _items_assigned( $values->[-1] )
+            // ( _last_return_operand_is_aggregate($exit_op)
                 ? _make_count($factory, $values->[-1], $sim)   # (read where it returns)
-                : $last_scalar;
+                : $last_scalar );
 
         my $scalar = $factory->make('Coerce',
             inputs   => [$scalar_src],
@@ -6401,7 +6401,25 @@ class SoN::FromOptree 0.01 {
             stamp => SoN::MOP::Type->named('Str'));
         return [ $factory->make('TernaryExpr', inputs => [ $has, $prop, $str->('Died') ], stamp => SoN::MOP::Type->named('Str')) ];
     }
+    # _chosen_items($factory, $value) -> the scalar reading of a ?: one of whose
+    # arms is a hash as its assignment left it (_items_assigned), or undef
+    sub _chosen_items ($factory, $v) {
+        my $arms = sub ($t) { blessed($t) && $t->operation eq 'TernaryExpr' ? ( $t->v1_inputs->@* )[ 1, 2 ] : () };
+        my $marked = sub ($t) { defined _items_assigned($t) || !!grep { __SUB__->($_) } $arms->($t) };
+        return undef unless $arms->($v) && $marked->($v);
+        return sub ($t) {
+            return _items_assigned($t) if defined _items_assigned($t);
+            if ( my @a = $arms->($t) ) {
+                my @read = map { __SUB__->($_) } @a;
+                return $factory->make( 'TernaryExpr', inputs => [ $t->v1_inputs->[0], @read ], stamp => $read[0]->stamp->join( $read[1]->stamp ) );
+            }
+            my $st = $t->stamp;
+            return $st && $st->plain->is(qw(Array Hash)) ? _make_count( $factory, $t, undef ) : $t;
+        }->($v);
+    }
+
     sub _merged_aggregate_return ($factory, $value) {
+        if ( my $items = _chosen_items( $factory, $value ) ) { return ( $value, $items ) }
         return ($value) unless defined $value && blessed($value)
             && $value->operation eq 'Phi';
         my $is_agg = sub ($v) {
@@ -6424,7 +6442,7 @@ class SoN::FromOptree 0.01 {
                       stamp => SoN::MOP::Type->named('List'))
                 : $_ } @in);
         my $scalar = $phi->(map {
-            $is_agg->($_) ? _make_count($factory, $_, undef) : $_ } @in);
+            _items_assigned($_) // ( $is_agg->($_) ? _make_count($factory, $_, undef) : $_ ) } @in);
         # The single-reading Phi is replaced, not kept: graph membership
         # walks consumers, so left registered it rode into the graph dead.
         $_->remove_consumer($value) for grep { defined } @in, $value->region;
@@ -6449,7 +6467,17 @@ class SoN::FromOptree 0.01 {
     # scalar-context one, and the count is of the right side as written (the
     # record of a copy from an array names the elements, not the array).
     our %CALLER_CONTEXT_ASSIGN;    # refaddr => [ the Assign (weak), its count ]
+    # A HASH ASSIGNED AS THE SUB'S VALUE (`sub f { my %h = @_ }`) is the hash to
+    # a list and how many items it was assigned to a scalar, which no count of
+    # the hash says (`f(a => 1, a => 2)` is 4): refaddr of the hash as the
+    # assignment left it => [ it (weak), that count ].
+    our %CALLER_CONTEXT_HASH;
+    sub _items_assigned ($value) {
+        my $m = blessed($value) && $CALLER_CONTEXT_HASH{ refaddr $value };
+        return $m && $m->[0] && $m->[0] == $value ? $m->[1] : undef;
+    }
     sub _list_assign_return ($factory, $sim, $value) {
+        if ( my $n = _items_assigned($value) ) { return ( $value, $n ) }
         my $mark = blessed($value) && $CALLER_CONTEXT_ASSIGN{ refaddr $value };
         return ($value) unless $mark && $mark->[0] && $mark->[0] == $value;
         delete $CALLER_CONTEXT_ASSIGN{ refaddr $value };
@@ -9545,7 +9573,25 @@ class SoN::FromOptree 0.01 {
         $n += scalar @$_ for grep { $_ && !$seen{ refaddr $_ }++ } $ctx->{local_saves}, @SAVES_STACK;
         return $n;
     }
+    # _bytes_gap($op): UNDER `use bytes` PERL'S STRING OPS TAKE A STRING'S
+    # BYTES, which the wire says of `length` alone (its `bytes`): any other is
+    # refused by name, written as the character op it is not it answered
+    # wrongly with no word (`ord` of "\x{100}" is 196 there). What prints or
+    # joins only numbers and constant ASCII is the same either way.
+    sub _bytes_gap ($op) {
+        my $n = $op->name;
+        return unless $n =~ /\A(?:ord|chr|r?index|substr(?:_left)?|s(?:eq|ne|lt|gt|le|ge|cmp)|match|subst|transr?|split|sprintf|formline
+            |reverse|[ul]c(?:first)?|fc|chop|chomp|quotemeta|vec|pack|unpack|concat|multiconcat|join|print|say|prtf|sort)\z/x
+            && _under_use_bytes($op);
+        return if $n =~ /\A(?:print|say|prtf|concat|multiconcat|join)\z/
+            && !grep { !( $_->name eq 'const' && ( _const_val( $OPS_CV, $_ ) // "\xff" ) !~ /[^\x00-\x7f]/ )
+                       && $_->name !~ /\A(?:pushmark|gv|length|ex-.*|null|i?_?(?:add|subtract|multiply|divide|modulo|n?cmp|eq|ne|lt|gt|le|ge))\z/ }
+                map { _strip_null($_) } _operand_kids_of_list($op);
+        die "GAP: `$n` under `use bytes`, which takes a string's bytes, is not yet lowered\n";
+    }
+
     sub _step ($cv, $op, $sim, $factory, $opmap, $ctx) {
+        _bytes_gap($op) if exists $INC{'bytes.pm'};
         my $case = _step_cases($op);
         _refuse_step( $cv, $op ) if $case & 1;
         # (a `local` of an element at program scope is a plain store: the
@@ -16321,6 +16367,16 @@ class SoN::FromOptree 0.01 {
                     # is the array's own, taken where it is pushed.)
                     my $hash_count = ($op->flags & 3) == 2 && $sigil eq '%'   # OPf_WANT_SCALAR
                         ? _list_count($factory, $sim, $rhs->@*) : undef;
+                    # (the sub's value, in its caller's context: both readings)
+                    my $items = !( $op->flags & 3 ) && $sigil eq '%' && _sub_value_used($OPS_CV)
+                        ? _list_count($factory, $sim, $rhs->@*) : undef;
+                    my $as_value = sub ($hash) {
+                        if ( defined $items ) {
+                            $CALLER_CONTEXT_HASH{ refaddr $hash } = [ $hash, $items ];
+                            Scalar::Util::weaken( $CALLER_CONTEXT_HASH{ refaddr $hash }[0] );
+                        }
+                        return $hash;
+                    };
 
                     # AN AGGREGATE RHS IS THE VALUE, NOT AN ELEMENT OF ONE. The
                     # wrap below makes each popped value one ELEMENT, which is
@@ -16486,7 +16542,7 @@ class SoN::FromOptree 0.01 {
                                 defined $hash_count ? $hash_count
                                 : (($op->flags & 3) == 2 && $sigil eq '@') # OPf_WANT_SCALAR
                                     ? _make_count($factory, $only, $sim)
-                                    : $only);
+                                    : $as_value->($only));
                             return ($op->next, 'handled');
                         }
                     }
@@ -16538,7 +16594,7 @@ class SoN::FromOptree 0.01 {
                             stamp  => SoN::MOP::Type->named($sigil eq '@' ? 'Array' : 'Hash'));
                         my $store = $factory->make('Assign', inputs => [$container, $list]);
                         _place($sim, $store);
-                        $sim->push_node($hash_count // $container) unless ($op->flags & 3) == 1;   # void
+                        $sim->push_node($hash_count // $as_value->($container)) unless ($op->flags & 3) == 1;   # void
                         return ($op->next, 'handled');
                     }
                     my $symbol = $is_pad ? $target->symbol : $key;
@@ -16623,7 +16679,7 @@ class SoN::FromOptree 0.01 {
                         defined $hash_count ? $hash_count
                         : (($op->flags & 3) == 2 && $sigil eq '@') # OPf_WANT_SCALAR
                             ? _make_count($factory, $value, $sim)
-                            : $value);
+                            : $as_value->($value));
                     return ($op->next, 'handled');
                 }
             }
