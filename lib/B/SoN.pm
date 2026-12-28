@@ -2067,6 +2067,8 @@ sub _coercion_sites {
         # saying so here keeps a second pass over the same graph from
         # depending on that.
         next if $operand->operation eq 'Coerce';
+        # NOR ON A PLACE (a field at no memory version): it is stored through.
+        next if $operand->operation eq 'FieldAccess' && !defined $operand->mem_in;
 
         my $meet = SoN::MOP::Type->named($from)->meet(SoN::MOP::Type->named($want));
         next if $meet->name eq $from;
