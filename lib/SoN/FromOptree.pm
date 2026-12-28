@@ -773,6 +773,8 @@ class SoN::FromOptree 0.01 {
     # the program) -- $ctx->{shared_lexicals}, reachable from the LexicalAccess
     # constructors that have no $ctx. See _file_lexicals_shared.
     our $SHARED_SLOTS;
+    our $OPENS_HERE = 0;   # this sub opens a file into a `my` (_opened_slots; son_steps.c reads it)
+    my %OPENED_SLOTS;
 
     # TWO LEXICAL AGGREGATES OF ONE NAME IN ONE SUB -- `my @n` in each of two
     # ifs -- are two variables, but a LexicalAccess is spelled by its name, and
@@ -1369,6 +1371,7 @@ class SoN::FromOptree 0.01 {
     sub _pad_aggregate_renames ($cv) {
         my %rename;
         my $names = eval { $cv->PADLIST->ARRAYelt(0) } or return \%rename;
+        my $opened = _opened_slots($cv);
         my %by_name;
         for my $i (1 .. $names->MAX) {
             my $pn = $names->ARRAYelt($i);
@@ -1378,7 +1381,8 @@ class SoN::FromOptree 0.01 {
             # `@_` aliases it) is named on the wire by its symbol alone, as an
             # aggregate is: a shadowing `my $x` was the outer `$x`.
             next unless $pv =~ /\A[\@%]\w+\z/
-                || ($pv =~ /\A\$\w+\z/ && $ADDR_TAKEN && $ADDR_TAKEN->{$i});
+                || ($pv =~ /\A\$\w+\z/ && $ADDR_TAKEN && $ADDR_TAKEN->{$i})
+                || $opened->{$i};    # (a file handle is its variable, by name)
             next if $pn->FLAGS & (B::PADNAMEf_OUTER() | B::PADNAMEf_OUR());
             push $by_name{$pv}->@*, $i;
         }
@@ -2004,6 +2008,14 @@ class SoN::FromOptree 0.01 {
         for (; $k && $$k; $k = $k->sibling) { push @a, $k unless $k->name eq q{pushmark} }
         pop @a;    # (the callee)
         return @a;
+    }
+    # _reads_the_pad_of($call, $invocant) -> true where $invocant is the read of
+    # the variable written there. Any other LexicalAccess is a value: what `$y`
+    # held, after `($x, $y) = ($y, $x)`, is no read of `$y` now.
+    sub _reads_the_pad_of ($call, $invocant) {
+        return 0 unless $invocant && $invocant->isa(q{SoN::IR::Node::LexicalAccess}) && defined $invocant->targ;
+        my ($op) = _entersub_args_and_invocant($call);
+        return $op && ( $op = _strip_null($op) )->name eq q{padsv} && $op->targ == $invocant->targ ? 1 : 0;
     }
     # _call_may_write_an_argument($cv, $entersub) -> false only when every sub
     # the call may reach (a method: every sub of its name) stores through no
@@ -4049,6 +4061,7 @@ class SoN::FromOptree 0.01 {
         local @SAVES_STACK = (@SAVES_STACK, $ctx->{local_saves});
         local @TEMPS = ([]);
         _seen_going();
+        local $OPENS_HERE = _opened_slots($cv)->%* ? 1 : 0;
         # THE SUB'S OWN WAY OUT (design B1): below any eval frame, so a node
         # that may die with no eval of this graph open, under a live `local`
         # of this graph, leaves by a rethrow edge (_exc_edge).
@@ -7463,6 +7476,8 @@ class SoN::FromOptree 0.01 {
     # it back (_leaveloop_match).
     sub _enterloop ($cv, $op, $sim, $factory, $opmap, $visited, $ctx, $in_loop_body = 0) {
         my $match = $sim->last_match;
+        # (a C-style for's first part is a statement: its temporaries go before the loop)
+        _statement_ends( $sim, $factory ) if _seen_going();
         my $next = _enterloop_walk($cv, $op, $sim, $factory, $opmap, $visited, $ctx, $in_loop_body);
         if ( delete $ctx->{bare_block_open}{$$op} ) {
             $ctx->{bare_match}{$$op} = [$match];
@@ -7641,7 +7656,7 @@ class SoN::FromOptree 0.01 {
         die "GAP: a bare block with a next/last/redo inside a loop body is not"
           . " yet lowered -- the controls target the block, not the enclosing"
           . " loop\n"
-            if $in_loop_body && _block_has_loop_exit($op);
+            if ( $in_loop_body || _in_a_loop($op) ) && _block_has_loop_exit($op);
         return $op->next;
     }
 
@@ -8540,8 +8555,7 @@ class SoN::FromOptree 0.01 {
                 # emission died "Can't call method on an undefined value" --
                 # the `bless` was in the graph for the literal spelling and
                 # absent for this one, which is what named the omission.
-                if ($invocant->isa('SoN::IR::Node::LexicalAccess')
-                    && $invocant->can('targ') && defined $invocant->targ) {
+                if ( _reads_the_pad_of( $op, $invocant ) ) {
                     my $bound = $sim->lookup($invocant->targ);
                     $invocant = $bound if $bound;
                 }
@@ -8587,8 +8601,7 @@ class SoN::FromOptree 0.01 {
                 && _padname($cv, $invocant->targ) eq '$self') {
                 $self_class = eval { $cv->GV->STASH->NAME };
             }
-            if ($invocant
-                && $invocant->isa('SoN::IR::Node::LexicalAccess')) {
+            if ( _reads_the_pad_of( $op, $invocant ) ) {
                 my $bound = $sim->lookup($invocant->targ);
                 $invocant = $bound if defined $bound;
             }
@@ -9642,12 +9655,21 @@ class SoN::FromOptree 0.01 {
             for my $slot ( sort { $b <=> $a } keys %$held ) {
                 my ( $was, $now ) = ( $held->{$slot}, $sim->lookup($slot) );
                 next if !$was || !$now;
-                # (a LexicalAccess: what a list assignment gave it; else nothing
-                # stored yet, or a place, whose store gives its old value up)
-                _scope_drop( $sim, $factory, $was ) if $was != $now && ( $was->operation ne 'LexicalAccess' || $LISTED{ refaddr $was } );
+                # (a LexicalAccess: an array or hash declared with no value, what a
+                # list assignment gave a scalar; else nothing stored yet, or a
+                # place, whose store gives its old value up)
+                _scope_drop( $sim, $factory, $was )
+                    if $was != $now && ( $was->operation ne 'LexicalAccess' || $LISTED{ refaddr $was } || ( $was->sigil // q{$} ) ne q{$} );
                 $LISTED{ refaddr $now } = $now if $given{$slot} && $now->operation eq 'LexicalAccess' && !$ctx->{addr_taken}{$slot} && !$ctx->{shared_lexicals}{$slot};
             }
         }
+        _my_begins( $cv, $op, $ctx );
+        _temporary_made( $op, $sim, $top );
+        return;
+    }
+    # _my_begins($cv, $op, $ctx, $only): the `my`s this op declares ($only: of
+    # these slots), kept where their block's end finds them
+    sub _my_begins ( $cv, $op, $ctx, $only = undef ) {
         # (`my $x = {}`, `my $x = undef`: one op, which stores in the `my` it begins)
         if ( _declares_lexical($op) && $op->name =~ /\Apad/ && !( $op->private & 64 )    # (OPpPAD_STATE)
                 || $op->name =~ /\A(?:emptyavhv|undef)\z/ && ( $op->private & 144 ) == 144 ) {   # (OPpLVAL_INTRO, OPpTARGET_MY)
@@ -9655,16 +9677,29 @@ class SoN::FromOptree 0.01 {
             my $block = eval { $op->parent };
             $block = eval { $block->parent } while $block && $$block && $block->name !~ /\A(?:leave|leaveloop|leavetry|poptry|leavesub|leavesublv|leavewrite|grepwhile|mapwhile)\z/;
             my ( $leave, $kind ) = $block && $$block ? ( $$block, $block->name ) : ( 0, '' );
+            # (a handle of a sub's or the file's own goes as the call or the program ends)
+            return if $only && ( $kind !~ /\Aleave(?:loop|try)?\z/ || $kind eq 'leave' && !${ $block->parent } );
             my $of = ( $OPENED{$leave} // [] )->[0]
                 // ( $kind =~ /\A(?:leavetry|poptry)\z/ && @EXC_FRAMES && !$EXC_FRAMES[-1]{rethrow} ? $SAVES_STACK[ $EXC_FRAMES[-1]{base} ]
                    : ( $kind =~ /\Aleave(?:sub|sublv|write)\z/ || $kind eq 'leave' && !${ $block->parent } ) && @EXC_FRAMES && $EXC_FRAMES[-1]{rethrow} ? $SAVES_STACK[ $EXC_FRAMES[-1]{base} ] : undef )
                 // $ctx->{local_saves};
             for my $slot ( $op->targ .. $op->targ + ( $op->name eq 'padrange' ? ( $op->private & 127 ) - 1 : 0 ) ) {
+                next if $only && !$only->{$slot};
                 push @$of, { my => $slot, name => [ _padparts( $cv, $slot ) ], of => $leave, own => $kind eq 'leavetry' ? 1 : 0 } unless grep { ( $_->{my} // 0 ) == $slot } @$of;
             }
         }
-        _temporary_made( $op, $sim, $top );
         return;
+    }
+    # _opened_slots($cv) -> { pad slot => 1 } of the `my`s an open here fills: a
+    # lexical file handle is closed as its scope ends, in any program
+
+    sub _opened_slots ($cv) {
+        my $root = $cv->ROOT;
+        $root = B::main_root() unless $$root;    # (the program itself)
+        return {} unless $$root;
+        return $OPENED_SLOTS{$$root} //= { map { ( $_->targ => 1 ) } grep { $_->name eq 'padsv' }
+            map { my $h = $_->first; $h = $h->sibling if $$h && $h->name =~ /\A(?:ex-)?pushmark\z/; $$h ? _subtree_ops($h) : () }
+            _ops_named( $root, 'open' ) };
     }
     # _temporary_made($op, $sim, $top): what $op left on the stack ($top: what was there) is its statement's
     sub _temporary_made ( $op, $sim, $top = undef ) {
@@ -9690,7 +9725,13 @@ class SoN::FromOptree 0.01 {
         # (what a sub answers is its caller's)
         $handed_on and $held{ refaddr $_ } = 1 for map { $sim->node_at($_) } 0 .. $sim->stack_depth - 1;
         my $called;
-        for my $key ( reverse $handed_on ? map { $_->@* } @TEMPS : splice $TEMPS[-1]->@* ) {
+        # WHAT A SUB HANDED ON TO THIS ONE is handed on once: it goes as this one
+        # is left. (perl 5.44's order among several is its temporaries stack's own)
+        _place( $sim, $factory->make( 'ScopeDrop', inputs => [], mem => $sim->memory ) )
+            if $handed_on && defined $sim->memory && !( $OPS_CV && eval { $OPS_CV->GV->SAFENAME eq 'BEGIN' } )    # (a `use`'s own)
+            && grep { /:call\z/ && $sim->lookup($_) } map { $_->@* } @TEMPS;
+        # (its caller lets go the last handed on first)
+        for my $key ( $handed_on ? map { $_->@* } @TEMPS : reverse splice $TEMPS[-1]->@* ) {
             my $v = $sim->lookup($key) or next;
             # (a variable's now, or made last and for nothing: gone already)
             _scope_drop( $sim, $factory, $v, $handed_on )
@@ -9709,24 +9750,25 @@ class SoN::FromOptree 0.01 {
     # an eval's. A way out of the sub hands its temporaries on to its caller.
     sub _all_left ( $sim, $factory, $frame, $node, $mys, $locals ) {
         my $going = $mys && _seen_going();
-        my @saves = grep { exists $_->{my} ? $going : $locals } map { $_->@* } @SAVES_STACK[ $frame->{base} .. $#SAVES_STACK ];
+        my @saves = grep { exists $_->{my} ? $mys : $locals } map { $_->@* } @SAVES_STACK[ $frame->{base} .. $#SAVES_STACK ];
         return unless @saves || $going;
         my $held = _values_held($sim);
         local $EXC_EDGE = 1;
-        local $MYS_GO   = $going;
+        local $MYS_GO   = $mys;
         my @own = $frame->{rethrow} ? () : grep { $_->{own} } @saves;
         my %own = map { ( refaddr($_) => 1 ) } @own;
         _restore_locals( $sim, { local_saves => [ grep { !$own{ refaddr $_ } } @saves ] }, $factory, 0, 1 );
         if ($going) {
             my %held = map { ( refaddr($_) => 1 ) } grep { $_ } values %$held;
-            my @temps  = reverse map { $_->@* } @TEMPS[ $frame->{rethrow} ? 0 : $frame->{temps} - 1 .. $#TEMPS ];
+            my @temps  = map { $_->@* } @TEMPS[ $frame->{rethrow} ? 0 : $frame->{temps} - 1 .. $#TEMPS ];
             my $on     = $frame->{rethrow} && $node ? 1 : 0;
+            @temps = reverse @temps unless $on;    # (the caller's end lets go the last handed on first)
             # (what the calls so far handed on, and the one that died)
             _place( $sim, $factory->make_unique( 'ScopeDrop', inputs => [], mem => $sim->memory ) )
                 if !$on && ( $node && $node->operation eq 'Call' || grep { /:call\z/ } @temps );
             for my $v ( grep { $_ && !$held{ refaddr $_ }++ } map { $sim->lookup($_) } @temps ) { _scope_drop( $sim, $factory, $v, $on ) }
-            _restore_locals( $sim, { local_saves => \@own }, $factory, 0, 1 );
         }
+        _restore_locals( $sim, { local_saves => \@own }, $factory, 0, 1 );
         # (this path ends: what the others hold is as it was)
         $sim->define( $_, $held->{$_} ) for grep { $held->{$_} } keys %$held;
         return;
@@ -9782,7 +9824,8 @@ class SoN::FromOptree 0.01 {
         my $steps = ++$STEPS;
         my @r = _step_op($cv, $op, $sim, $factory, $opmap, $ctx, $case);
         return @r unless ( $r[1] // '' ) eq 'handled';
-        _values_moved( $cv, $op, $sim, $factory, $ctx, $held, $top, $steps == $STEPS ) if $going;
+        if ($going) { _values_moved( $cv, $op, $sim, $factory, $ctx, $held, $top, $steps == $STEPS ) }
+        elsif ( $OPENS_HERE && _declares_lexical($op) ) { _my_begins( $cv, $op, $ctx, _opened_slots($cv) ) }
         die "GAP: " . $op->name . " stores ($stores) and its handler made no store -- no slot rebound, no memory"
           . " moved, nothing put on the chain -- so it is not yet lowered\n"
             if $stores && join( ',', @was ) eq join( ',', _store_marks($sim) );
@@ -14080,18 +14123,20 @@ class SoN::FromOptree 0.01 {
                 # is is `@a = undef`, which leaves ONE undef element. Binding
                 # the slot to an empty ArrayLiteral/HashLiteral is the `@a=()`
                 # shape, which already lowers.
+                # (perl 5.44 makes `my $x = undef @a` one op, which clears $x
+                # and leaves @a as it was)
+                die "GAP: `\$x = undef \@a` is not yet lowered -- perl 5.44 clears \$x and leaves the array or hash\n"
+                    if $kname =~ /\A(?:pad|rv2)[ah]v\z/ && $op->parent->name eq 'sassign'
+                    && _strip_null( $op->parent->last )->name eq 'padsv';
                 if ($kname eq 'padav' || $kname eq 'padhv') {
                     my $targ = $kid->targ
                         or die "GAP: undef(EXPR) on an unnamed aggregate not"
                              . " yet lowered ($kname)\n";
                     # The kid pushed the container; this is a WRITE of the slot.
                     $sim->pop_node if $sim->stack_depth > 0;
-                    my $empty = $factory->make(
-                        ( $kname eq 'padav' ? 'ArrayLiteral' : 'HashLiteral' ),
-                        inputs => [],
-                        stamp  => SoN::MOP::Type->named($kname eq 'padav' ? 'Array' : 'Hash' ));
-                    $sim->define($targ, $empty);
-                    $sim->push_node($empty);
+                    _empty_aggregate( $cv, $sim, $factory, $ctx,
+                        _make_pad_or_field( $cv, $targ, $factory ), $kname eq 'padav' ? '@' : '%' );
+                    $sim->push_node( _undef_constant($factory) );    # (perl's answer)
                     return ($op->next, 'handled');
                 }
 
@@ -14114,12 +14159,12 @@ class SoN::FromOptree 0.01 {
                 # equivalent. It keeps refusing.
                 if ($kname eq 'rv2av' || $kname eq 'rv2hv') {
                     my $cur = $sim->stack_depth > 0 ? $sim->pop_node : undef;
-                    my $empty = $factory->make(
-                        ( $kname eq 'rv2av' ? 'ArrayLiteral' : 'HashLiteral' ),
-                        inputs => [],
-                        stamp  => SoN::MOP::Type->named($kname eq 'rv2av' ? 'Array' : 'Hash' ));
-                    if ($cur && $cur->can('package') && $cur->can('sigil')) {
-                        $sim->define(_stash_key($cur), $empty);
+                    # (or what a reference leads to, `undef @$r`)
+                    if ($cur) {
+                        my ( $sigil, $kind ) = $kname eq 'rv2av' ? ( '@', 'Array' ) : ( '%', 'Hash' );
+                        $cur = $factory->make( 'PostfixDeref', inputs => [$cur], sigil => $sigil, stamp => SoN::MOP::Type->named($kind) )
+                            unless grep { $cur->isa("SoN::IR::Node::$_") } qw(EntryDef PostfixDeref ArrayLiteral HashLiteral LexicalAccess FieldAccess);
+                        _empty_aggregate( $cv, $sim, $factory, $ctx, $cur, $sigil );
                     }
                     # No resolvable name means the write would be dropped
                     # silently, which is worse than refusing.
@@ -14127,7 +14172,7 @@ class SoN::FromOptree 0.01 {
                         die "GAP: undef(EXPR) on a package aggregate whose name"
                           . " could not be resolved ($kname) not yet lowered\n";
                     }
-                    $sim->push_node($empty);
+                    $sim->push_node( _undef_constant($factory) );
                     return ($op->next, 'handled');
                 }
 
@@ -16596,23 +16641,7 @@ class SoN::FromOptree 0.01 {
                     # (`@g = map ...`, `@g = keys %h`) is as observable as a
                     # literal, and skipping the store left a sub reading @g
                     # with the old contents.
-                    my $store_observable = sub ($node) {
-                        _entry_store($factory, $sim, $target, $node) unless $is_pad;
-                        return unless $is_pad && ( $ctx->{shared_lexicals}{ $target->targ } || $SLOT_FILLED->{ $target->targ } );
-                        # THE SLOT IS ITS CONTAINER, not this value: a loop
-                        # that reassigns it carried a copy on a Phi, and a
-                        # closure's pushes went to the original.
-                        $sim->define($key, my $slot = _make_pad_or_field($cv, $target->targ, $factory));
-                        # (one no other sub reaches is its slot, as a list
-                        # assign's target is: at a version it is a read)
-                        my $loc = $ctx->{shared_lexicals}{ $target->targ } ? $factory->make('LexicalAccess',
-                            targ => $target->targ, sigil => $sigil,
-                            symbol => $target->symbol, shared => 1,
-                            mem => $sim->memory) : $slot;
-                        my $store = $factory->make('Assign',
-                            inputs => [$loc, $node]);
-                        _place($sim, $store);
-                    };
+                    my $store_observable = sub ($node) { _store_whole($cv, $sim, $factory, $ctx, $target, $node) };
 
                     my $want = $sigil eq '@' ? 'Array' : 'Hash';
                     if ($rhs->@* == 1) {
@@ -18837,9 +18866,11 @@ class SoN::FromOptree 0.01 {
             if ( exists $save->{my} ) {
                 if ( defined $LEAVING && $save->{of} != $LEAVING ) { push @stay, $save; next }
                 next if !$factory || $EXC_EDGE && !$MYS_GO;
-                # (one kept in memory with no value bound here: its place, as it is now)
+                # (a scalar kept in memory: its place, as it is now. What a
+                # way out before this one left bound to its name is not it)
                 my $slot = $save->{my};
-                my $v = $sim->lookup($slot) // ( ( $ADDR_TAKEN // {} )->{$slot} && !( $SHARED_SLOTS // {} )->{$slot} && defined $sim->memory
+                my $kept = ( $ADDR_TAKEN // {} )->{$slot} && !( $SHARED_SLOTS // {} )->{$slot} && defined $sim->memory;
+                my $v = ( $kept && $save->{name}[0] eq '$' ? undef : $sim->lookup($slot) ) // ( $kept
                     ? $factory->make( 'LexicalAccess', targ => $slot, sigil => $save->{name}[0], symbol => $save->{name}[1], mem => $sim->memory )
                     : next );
                 _scope_drop( $sim, $factory, $v );
@@ -19257,6 +19288,8 @@ class SoN::FromOptree 0.01 {
 
     sub _restored_at_program_end ($cv, $op) {
         return 0 unless $$cv == ${ _main_cv() };
+        # (an END block runs after that, and reads what is restored; so does what sees a value go)
+        return 0 if _seen_going() || B::end_av()->isa(q{B::AV}) && B::end_av()->FILL >= 0;
         for (my $p = $op->parent; ref $p && $$p; $p = $p->parent) {
             return 1 if $$p == ${ _main_root() };
             my $was = $p->name eq 'null' && $p->targ
@@ -23381,7 +23414,8 @@ class SoN::FromOptree 0.01 {
             elsif ($name eq 'leave') {
                 pop @enter_depth;
                 pop @enter_saves;
-                if ( _seen_going() ) { _block_left( $op, $sim, $factory ); _block_ends() }
+                _block_left( $op, $sim, $factory ) if _seen_going() || grep { exists $_->{my} } $ctx->{local_saves}->@*;
+                _block_ends() if _seen_going();
             }
             elsif ($name eq 'nextstate' && @enter_depth) {
                 # A statement boundary inside a do-block: discard the just-completed
@@ -25074,6 +25108,7 @@ class SoN::FromOptree 0.01 {
         return 1 if $name eq 'trans';
         return 1 if $name =~ /\A(?:av2arylen|aslice|hslice)\z/ && $op->flags & B::OPf_MOD();
         return 1 if $name eq 'aassign' && defined _stash_target_sigil($op);
+        return 1 if $name eq 'undef' && $op->flags & B::OPf_KIDS() && $op->first->name =~ /\A(?:pad|rv2)[ah]v\z/;
         # `($x, @r) = LIST`: a `my` aggregate among several targets is
         # stored into where it stands (_target_storage), not rebound.
         if ($name eq 'aassign' && $op->last->can('first')) {
@@ -26565,11 +26600,14 @@ class SoN::FromOptree 0.01 {
         die "GAP: `$spelling` into a lexical with no binding in this graph\n"
             unless defined $current;
         $sim->pop_node;    # what the target op pushed
-        if ( !_is_a_binding( $cv, $var, $factory, $ctx )
+        # (so is one whose old value a program could see go: it goes on that arm)
+        my $goes = _seen_going() && _is_a_binding( $cv, $var, $factory, $ctx ) && _may_go($current);
+        if ( $goes || !_is_a_binding( $cv, $var, $factory, $ctx )
             || _arm_advances_control($op->other, $store)
             || _arm_has_void_call($op->other, $store)) {
             my ($set_sim, $if_node) = $branch->($test_of->($current));
             _store_scalar( $cv, $var, $set_sim, $factory, $ctx, $walk_rhs->($set_sim) );
+            _scope_drop( $set_sim, $factory, $current ) if $goes;
             $sim->merge($set_sim, $factory, $if_node);
             $sim->push_node( _scalar_now( $cv, $var, $sim, $factory, $ctx ) );
             return $op->next;
@@ -29977,6 +30015,51 @@ class SoN::FromOptree 0.01 {
         return;
     }
 
+    # _store_whole($cv, $sim, $factory, $ctx, $target, $node): the aggregate
+    # $target, a LexicalAccess or EntryDef, now $node, where another graph can
+    # see it: a package's, or a `my` a named sub shares.
+    sub _store_whole ($cv, $sim, $factory, $ctx, $target, $node) {
+        return _entry_store($factory, $sim, $target, $node) unless $target->isa('SoN::IR::Node::LexicalAccess');
+        my $targ = $target->targ;
+        return unless $ctx->{shared_lexicals}{$targ} || $SLOT_FILLED->{$targ};
+        # THE SLOT IS ITS CONTAINER, not this value: a loop
+        # that reassigns it carried a copy on a Phi, and a
+        # closure's pushes went to the original.
+        $sim->define($targ, my $slot = _make_pad_or_field($cv, $targ, $factory));
+        # (one no other sub reaches is its slot, as a list
+        # assign's target is: at a version it is a read)
+        my $loc = $ctx->{shared_lexicals}{$targ} ? $factory->make('LexicalAccess',
+            targ => $targ, sigil => $target->sigil,
+            symbol => $target->symbol, shared => 1,
+            mem => $sim->memory) : $slot;
+        _place($sim, $factory->make('Assign', inputs => [$loc, $node]));
+        return;
+    }
+
+    # _empty_aggregate($cv, $sim, $factory, $ctx, $target, $sigil): $target
+    # emptied, as `@a = ()` does it: a store where anything else can see it.
+    sub _empty_aggregate ($cv, $sim, $factory, $ctx, $target, $sigil) {
+        my $is_pad = $target->isa('SoN::IR::Node::LexicalAccess');
+        my $named  = $is_pad || $target->isa('SoN::IR::Node::EntryDef');
+        my $key    = $is_pad ? $target->targ : $named ? _stash_key($target) : undef;
+        my @kind   = $sigil eq '@' ? ( 'ArrayLiteral', 'Array' ) : ( 'HashLiteral', 'Hash' );
+        my %is     = ( inputs => [], stamp => SoN::MOP::Type->named($kind[1]) );
+        # (`undef @$r`, a list assign of nothing, as `@$r = ()` is)
+        return _place( $sim, $factory->make( 'Assign', inputs => [$target], targets => 1 ) ) if $target->isa('SoN::IR::Node::PostfixDeref');
+        # (a field's, or a literal a reference names)
+        if ( !$named || $TIED_AGG{$key} || $is_pad && _reference_can_see_assign($key) ) {
+            my $container = $named ? $sim->lookup($key) // $target : $target;
+            _place( $sim, $factory->make( 'Assign', inputs => [ $container, $factory->make( $kind[0], %is ) ] ) );
+            return;
+        }
+        my $node = $factory->make( $kind[0], %is, sigil => $sigil, symbol => $is_pad ? $target->symbol : $key );
+        $sim->define( $key, $node );
+        my $shared = $is_pad && ( $ctx->{shared_lexicals}{$key} || $SLOT_FILLED->{$key} );
+        _pin( $sim, $node ) if $shared || !$is_pad && @LOOP_STACK;
+        _store_whole( $cv, $sim, $factory, $ctx, $target, $node );
+        return;
+    }
+
     # AN INTERPOLATED s/// PATTERN IS MARK-DELIMITED ON THE STACK, exactly as
     # an interpolated MATCH pattern is (dd9d5ab) -- and unlike an interpolated
     # REPLACEMENT, whose parts hang off pmreplroot as a subtree. Same construct
@@ -32981,6 +33064,9 @@ class SoN::FromOptree 0.01 {
         # parameter took the Parameter as its subject and the rewrite
         # reached no read: `sub f ($x) { $x =~ s/b/B/; $x }` gave abc.
         $sim->define($targ, $node) unless $ctx->{addr_taken}{$targ};
+        # (it is the sub's until its end, as a `my` at its top)
+        push $ctx->{local_saves}->@*, { my => $targ, name => [ _padparts( $cv, $targ ) ], of => ${ $cv->ROOT }, own => 0 }
+            if _seen_going() && $ctx->{local_saves};
     }
 
     # _multiparam($cv) -> perl 5.44's signature, or undef for a sub without

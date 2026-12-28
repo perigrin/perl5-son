@@ -56,7 +56,17 @@ is drops( $G . 'for my $i ( 1 .. 2 ) { my $g = G->new(7); next if $i == 1; print
 is drops( $G . 'sub f { my $g = G->new(1); print "f"; return 5 } f();', 'main::f' ), '. 1', 'at a return';
 is drops( $G . 'sub f { my $g = G->new(1); for my $i (1) { my $h = G->new(2); return 5 } } f();', 'main::f' ), '. . 1 2 1',
     'a return out of a loop: the inner scope first (and one at the end of the sub)';
-is drops( $G . 'sub f { print "f"; return G->new(1)->n } f();', 'main::f' ), '1^ 1^', 'a temporary of a return: the caller\'s statement ends it (and where the call dies)';
+is drops( $G . 'sub f { print "f"; return G->new(1)->n } f();', 'main::f' ), '. 1^ 1^', 'a temporary of a return: the caller\'s statement ends it (and where the call dies)';
+
+is drops( $G . 'my $x = G->new(1); $x &&= 0; print "b";' ), '. 1 0', 'what an `&&=` replaces, on the way that stores';
+is drops( $G . 'for ( my $i = G->new(1)->n; $i < 3; $i++ ) { print "a" } print "b";' ) =~ s{ Phi.*}{}r, '. 1', 'a temporary of a loop\'s first part, before the loop';
+is drops( $G . 'sub f { return G->new(1)->n } sub g { return f() + 1 } g();', 'main::g' ) =~ s/\s.*//r, '.', 'what a callee handed on, as this sub is left';
+is drops( $G . 'my %h = ( a => G->new(1) ); delete local $h{a}; print "b";' ) =~ /\A\.? ?1/ ? 'gone' : 'kept', 'kept', 'what a `local` at the file\'s level holds back: not where it stands';
+
+# `undef @k` stores into the array: whoever else holds it sees it empty.
+is scalar( grep { $_->{op} eq 'EntryWrite' } values nodes('our @k = (3); undef @k; print "@k";')->%* ), 2, '`undef @k` of a package\'s is a store';
+is scalar( grep { $_->{op} eq 'Assign' } values nodes('my @k = (3); sub f { print "@k" } undef @k; f();')->%* ), 2, '... and of a `my` a sub shares';
+is_deeply nodes('our @k = (3); my $x = undef @k; print "@k";'), {}, '`my $x = undef @k`, which perl 5.44 takes for `undef $x`, is refused';
 
 my $plain = 'package G { sub new ($c, $n) { return bless { n => $n }, $c } } { my $g = G->new(1); print "a" } my $h = G->new(2); $h = undef; print "b";';
 is drops($plain), '', 'no DESTROY, no ScopeDrop';

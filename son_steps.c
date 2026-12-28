@@ -10,7 +10,7 @@ static handler_t handlers[MAXO + 1];
 /* (_step_cases' bits a handler here looks at) */
 enum { REFUSAL = 1, OPERAND_BY_ALIAS = 64, NEW_SCALAR = 128 };
 
-static GV *current_package, *stmt_label, *site, *strict_refs, *seen_going, *tied_scalar, *iter_alias_ref, *alias_operand;
+static GV *current_package, *stmt_label, *site, *strict_refs, *seen_going, *opens_here, *tied_scalar, *iter_alias_ref, *alias_operand;
 static SV *INT, *STR, *ARRAY, *s_integer, *s_string, *s_dollar, *k_value, *k_stamp, *k_const_type, *k_targ, *k_sigil, *k_symbol, *k_mem;
 
 #define VAR(gv) GvSVn(gv)
@@ -221,7 +221,9 @@ XS(xs_step)
     if (items != 6) croak_xs_usage(cv, "cv, op, sim, factory, opmap, ctx");
     w.op = son_op(aTHX_ ST(1));
     /* (where a program can see a value go, Perl's step says where each does) */
-    f = w.op && !SvTRUE(GvSVn(seen_going)) ? handlers[w.op->op_type] : NULL;
+    /* (Perl keeps where the `my` an open fills ends: FromOptree.pm, _my_begins) */
+    f = w.op && !SvTRUE(GvSVn(seen_going))
+        && !(w.op->op_type == OP_PADSV && (w.op->op_private & OPpLVAL_INTRO) && SvTRUE(GvSVn(opens_here))) ? handlers[w.op->op_type] : NULL;
     if (f) {
         w.cv      = (CV *)son_sv(aTHX_ ST(0));
         w.sim     = ST(2);
@@ -257,6 +259,7 @@ son_steps_boot(pTHX)
     SCALAR(site,            "SoN::IR::NodeFactory::SITE");
     SCALAR(strict_refs,     "SoN::IR::NodeFactory::STRICT_REFS");
     SCALAR(seen_going,      "SoN::FromOptree::SEEN_GOING");
+    SCALAR(opens_here,      "SoN::FromOptree::OPENS_HERE");
     HASH(tied_scalar,       "SoN::FromOptree::TIED_SCALAR");
     HASH(iter_alias_ref,    "SoN::FromOptree::ITER_ALIAS_REF");
     HASH(alias_operand,     "SoN::FromOptree::ALIAS_OPERAND");

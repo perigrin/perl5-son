@@ -43,24 +43,12 @@ subtest 'undef on a package array empties it' => sub {
     ok scalar(@lit), 'an EMPTY ArrayLiteral is built -- the `@a = ()` shape';
 };
 
-# THE HASH FORM TRANSLATES, but its emptying is not yet OBSERVABLE by a later
-# read, and that is a separate pre-existing defect rather than something this
-# change introduces. Measured: `keys %h` compiles to rv2hv with OPf_MOD set
-# (sKM/KEYS), so the package-aggregate READ path takes its is_target branch and
-# builds a FRESH EntryDef, discarding whatever the scope map holds. The bind
-# this arm makes is correct and correctly keyed (main::%h, verified); nothing
-# downstream consults it.
-#
-# ASSERTED AS THE CURRENT STATE, not as success: the refusal is gone, and when
-# the read path stops rebuilding over a live binding this subtest fails and
-# someone comes back to strengthen it.
-subtest 'undef on a package hash translates (emptying not yet observable)' => sub {
+# The hash form too, and a later read sees it.
+subtest 'undef on a package hash empties it' => sub {
     my ($n, $err) = wire('our %h=(a=>1); undef %h; print scalar(keys %h);', 'pkg_hash');
     unlike $err, qr/GAP:|INTERNAL/, 'it translates rather than refusing';
     my @lit = grep { $_->{op} eq 'HashLiteral' && !(($_->{inputs} // [])->@*) } $n->@*;
-    is scalar(@lit), 0,
-        'the empty HashLiteral is NOT yet reachable from the later keys read'
-        . ' -- delete this expectation when the read path stops rebuilding';
+    ok scalar(@lit), 'an EMPTY HashLiteral is stored';
 };
 
 # THE LEXICAL FORMS MUST KEEP WORKING -- they already did, and a fix that
