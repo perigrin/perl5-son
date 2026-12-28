@@ -9695,7 +9695,7 @@ class SoN::FromOptree 0.01 {
             # (a variable's now, or made last and for nothing: gone already)
             _scope_drop( $sim, $factory, $v, $handed_on )
                 unless $held{ refaddr $v } || !$handed_on && $sim->control && $sim->control == $v
-                    && !grep { my $c = $_; blessed($c) && grep { blessed($_) && $_ == $v } $c->v1_inputs->@* } $v->consumers->@*;
+                    && !grep { my $c = $_; blessed($c) && $c->operation ne 'Exc' && grep { blessed($_) && $_ == $v } $c->v1_inputs->@* } $v->consumers->@*;
             # WHAT A SUB HANDED ON goes as this statement ends: a drop of no value of this sub's
             _place( $sim, $factory->make( 'ScopeDrop', inputs => [], mem => $sim->memory ) )
                 if $key =~ /:call\z/ && !$handed_on && !$called++ && defined $sim->memory;
