@@ -2407,7 +2407,7 @@ sub _value_type_in {
 sub _may_be_many {
     my ( $value, $seen ) = @_;
     return 0 if !( $value isa SoN::IR::Node ) || $seen->{ Scalar::Util::refaddr($value) }++;
-    return 1 if $value isa SoN::IR::Node::RegexMatch;
+    return 1 if $value isa SoN::IR::Node::RegexMatch || $value isa SoN::IR::Node::Match;
     return ( $value->want // '' ) ne 'scalar' && B::SoN::TypeLibrary::list_in_list( $value->name ) if $value isa SoN::IR::Node::Call && $value->dispatch_kind eq 'builtin';
     return 1 if $value isa SoN::IR::Node::Phi && $value->region && $value->region isa SoN::IR::Node::Region && defined $value->region->eval_entry;
     return 0 unless _is_merge_node($value) || $value isa SoN::IR::Node::TernaryExpr;

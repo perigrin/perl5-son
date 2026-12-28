@@ -11827,6 +11827,12 @@ class SoN::FromOptree 0.01 {
                 $sim->push_node( _iter_alias_read( $sim, $factory, $targ, $op ) );
                 return ($op->next, 'handled');
             }
+            # (AN ITEM OF AN INNER LOOP'S LIST is the element too, aliased: its
+            # place, not the slot's, which nothing stores)
+            if ( $ITER_ALIAS_REF{$targ} && _is_loop_list_item($op) ) {
+                $sim->push_node( _iter_alias_place( $factory, $targ ) );
+                return ($op->next, 'handled');
+            }
 
             # A bare `my $a;` -- a padsv that INTRODUCES the slot (OPpLVAL_INTRO)
             # in VOID context, with no store following -- declares a variable
@@ -16795,7 +16801,7 @@ class SoN::FromOptree 0.01 {
             # $c to the match's truth and $s to undef.
             my $single_call = @rhs == 1
                 && ( $rhs[0]->isa('SoN::IR::Node::Call')
-                     || $rhs[0]->operation =~ /\A(?:And|Or|DefinedOr|Phi|RegexMatch)\z/ );
+                     || $rhs[0]->operation =~ /\A(?:And|Or|DefinedOr|Phi|RegexMatch|Match)\z/ );
             my @vals = @args_elems ? @args_elems : @rhs;
             # AMONG SEVERAL VALUES TOO: `my ($a, $b, $c) = (two(), 5)` bound
             # $a to the call and $b to 5 (perl 1 2 5). Any one of them that
@@ -16808,7 +16814,7 @@ class SoN::FromOptree 0.01 {
                 return 0 if !blessed($v) || $seen{ refaddr($v) }++;
                 return ( ( $v->can('want') && $v->want ) // '' ) ne 'scalar'
                     if $v->isa('SoN::IR::Node::Call');
-                return 1 if $v->operation eq 'RegexMatch';
+                return 1 if $v->operation =~ /\A(?:RegexMatch|Match)\z/;
                 return 1 if $v->can('stamp') && $v->stamp && ( $v->stamp->plain->name // '' ) eq 'List';
                 return 0 unless $v->operation =~ /\A(?:And|Or|DefinedOr|Phi)\z/;
                 return scalar grep { $unsized_v->($_) } ( $v->v1_inputs // [] )->@*;
@@ -25995,7 +26001,10 @@ class SoN::FromOptree 0.01 {
         my $catch_sim = $sim->snapshot;
         $catch_sim->set_control($factory->make_cfg('Proj',
             inputs => [$if_node], index => 1));
-        $catch_sim->define($catch->targ, $exc) if $catch->targ;
+        # (A STORE where the variable is kept in its slot: passed to a call,
+        # referred to or captured, it read as undef there)
+        _store_into_slot( $cv, $catch->targ, $catch_sim, $factory,
+            { addr_taken => $ADDR_TAKEN // {}, shared_lexicals => $SHARED_SLOTS // {}, _cell_ctx() }, $exc ) if $catch->targ;
         my ($catch_end, $sig) = _walk_branch($cv, $catch->other, $catch_sim,
             $factory, $opmap, $visited, $exits, 1, _op_addr($leave),
             ($loop ? ($loop->{node}, $loop->{breaks}, 1) : ()));
@@ -29163,6 +29172,22 @@ class SoN::FromOptree 0.01 {
         _pin($sim, $read) if !_is_call_argument($op) && !_under_a_branch($op) && !_is_pos_operand($op)
             && !( $op->name eq 'match' && ( $op->pmflags & B::PMf_GLOBAL() || ( $op->precomp // '' ) =~ /\\G/ ) );
         return $read;
+    }
+    # _iter_alias_place($factory, $targ) -> the place of that element, for an
+    # alias of it: what the reference refers to, or a hole's by its index.
+    sub _iter_alias_place ($factory, $targ) {
+        my $al      = $ITER_ALIAS_REF{$targ};
+        my $through = $factory->make( 'PostfixDeref', sigil => '$', inputs => [ $al->{ref} ], place => 1, stamp => SoN::MOP::Type->named('Scalar') );
+        return $through unless $al->{exists};
+        return _make_ternary( $factory, $al->{exists}, $through,
+            $factory->make( 'Subscript', kind => 'array', inputs => [ $al->{array}, $al->{index} ], place => 1, stamp => SoN::MOP::Type->named('Scalar') ) );
+    }
+    # _is_loop_list_item($op) -> true for an item of a foreach's, map's or
+    # grep's list, or an arm of a ?: that is one.
+    sub _is_loop_list_item ($op) {
+        my $p = $op->parent;
+        $p = $p->parent while $p && $$p && $p->name =~ /\A(?:null|list|cond_expr)\z/;
+        return $p && $$p && $p->name =~ /\A(?:enteriter|mapstart|grepstart)\z/ ? 1 : 0;
     }
     # _is_pos_operand($op) -> true for the $x of pos($x).
     sub _is_pos_operand ($op) {

@@ -4853,7 +4853,7 @@ class SoN::Deparse 0.01 {
             return if $op =~ /\A(?:Ref|RegexSubst|Transliterate)\z/;
             return if $op =~ /\A(?:Array|Hash)Literal\z/
                 && !defined( ( $c->{fields} // {} )->{symbol} );
-            return if $op eq 'RegexMatch'
+            return if $op =~ /\A(?:RegexMatch|Match)\z/
                 && ( ( $c->{fields} // {} )->{flags} // '' ) =~ /g/;
         }
         # SOME USE IN THE BODY, beyond the condition's own -- and beyond a
@@ -7600,7 +7600,7 @@ class SoN::Deparse 0.01 {
                     # SO IS ONE FROM A MATCH: `my ($x) = $s =~ /z/` is its
                     # captures, or nothing; `my $x = ...` is its truth.
                     || (defined(($n->{fields} // {})->{targets})
-                        && ($src->{op} // '') =~ /\A(?:Call|RegexMatch)\z/));
+                        && ($src->{op} // '') =~ /\A(?:Call|RegexMatch|Match)\z/));
 
             # A WRITE-BACK THAT STORES ONLY A CHANGED VALUE (if_changed): an
             # unchanged one may sit in a read-only element perl never wrote.
