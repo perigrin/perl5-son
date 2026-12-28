@@ -19,7 +19,7 @@ use SoN::WireBatch;
 # usage: wire-verify.pl [--corpus] [--probes] [--chalk DIR] [--list] [--tsv]
 #                       [--wires DIR] [--jobs N]
 #   no source named: --corpus --probes.
-#   --chalk DIR   every lib/**/*.pm of a chalk checkout (its working tree: the
+#   --chalk DIR   a chalk checkout's lib, as one program (its working tree: the
 #                 commit is printed, and the numbers are that commit's).
 #   --list        every violation, after the counts.
 #   --tsv         only `source<TAB>rule<TAB>count` lines -- the format of
@@ -141,7 +141,12 @@ if ($chalk) {
     chomp( my $at = $ENV{SON_CHALK_AT} // `git -C '$chalk' rev-parse --short=8 HEAD 2>/dev/null` );
     say "# chalk at $at" unless $tsv;
     chomp( my @mods = `cd '$chalk' && find lib -name '*.pm' | sort` );
-    @chalk_cases = map { [ $_ =~ s{^lib/|\.pm$}{}gr, $_, $chalk ] } @mods;
+    # ONE PROGRAM, as chalk's wire-verify.t has it: chalk is not designed to
+    # work a module at a time, and one alone is refused for what the others hold.
+    open my $o, '>', "$tmp/chalk-lib.pl" or die $!;
+    print $o "use 5.42.0;\n", map( { 'use ' . ( s{^lib/|\.pm$}{}gr =~ s{/}{::}gr ) . " ();\n" } @mods ), qq{print "ok\\n";\n};
+    close $o or die $!;
+    @chalk_cases = ( [ 'chalk-lib', "$tmp/chalk-lib.pl", $chalk ] );
     compile_ahead( "chalk" => @chalk_cases );
 }
 if ($corpus) {
