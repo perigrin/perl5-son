@@ -11014,6 +11014,10 @@ class SoN::FromOptree 0.01 {
             elsif ($$kid && $kid->name eq 'padav' && $kid->targ) {
                 $ctx->{mutated_aggregate}{ $kid->targ } = 1;
             }
+            # (AN ARRAY OR HASH IS ONE PER PASS TOO, and its Ref says so)
+            $ctx->{fresh_each_pass}{$$op} = 1
+                if $$kid && $kid->name =~ /\Apad[ah]v\z/ && $kid->targ
+                && _renewed_per_pass($cv, $op, 0, { name => _padname($cv, $kid->targ), outer_idx => $kid->targ });
             $REFERENCED_SLOTS->{ $kid->targ } = 1
                 if $$kid && $kid->name =~ /\Apad[ah]v\z/ && $kid->targ;
 
@@ -12445,13 +12449,15 @@ class SoN::FromOptree 0.01 {
             # `$&` IS GROUP 0, perl's own numbering (RX_BUFF_IDX_FULLMATCH).
             my $group = $gv_name eq '&' ? 0 : $gv_name =~ /^[1-9][0-9]*$/ ? 0 + $gv_name : undef;
             my $own   = defined $group && !$IN_SUBST_BODY && ${ $op->next } && $op->next->name eq 'subst';
+            # (`A && !M ? $1 : ...`: M failed here, so $1 is A's match's)
+            my $held = defined $group && !$own && defined $sim->last_match ? _match_held( $op, $sim->last_match ) : undef;
             # TIED TO NO ONE MATCH, it is perl's variable: after a match only
             # some paths made; `$&` also where no match, or one the wire
             # cannot name (a s///, a pass's before), was the last.
             if ( defined $group && !$own ) {
-                my $m = $sim->last_match;
+                my $m = $held // $sim->last_match;
                 undef $group
-                    if defined $m && _match_unsure( $op, $m )
+                    if !$held && defined $m && _match_unsure( $op, $m )
                     || !$group && ( !defined $m || ref $m eq 'SoN::FromOptree::SubstMatch'
 
                         || grep { defined $_->{entry_match} && $_->{entry_match} == $m && $_->{loop_root}
@@ -12494,13 +12500,13 @@ class SoN::FromOptree 0.01 {
                 # exists.
                 # MERGED OUT OF A BRANCH'S BLOCK (_short_circuit_as_branch),
                 # while that match is still the last one.
-                if (defined $sim->last_match && defined $sim->capture_merge
+                if (!$held && defined $sim->last_match && defined $sim->capture_merge
                         && $sim->capture_merge == $sim->last_match
                         && defined(my $c = $sim->lookup("#capture$group"))) {
                     $sim->push_node($c);
                     return ($op->next, 'handled');
                 }
-                my $match = $sim->last_match
+                my $match = $held // $sim->last_match
                     // die "GAP: capture \$$gv_name inside a s///e replacement"
                      . " reads the substitution's OWN match, which is a cycle"
                      . " the wire has no defer-patch for (only a loop Phi's"
@@ -22240,7 +22246,12 @@ class SoN::FromOptree 0.01 {
         $sim->define($x_targ, $elem);
         # ALIASED BY REFERENCE: taken where the pass begins, so a shift later
         # in the pass does not move it; every read goes through it.
+        # (AN ITEM THERE IS CANNOT DIE, being referred to: its eval is not marked)
         my $aref;
+        my $item_ref = sub ($place) {
+            local $SoN::IR::NodeFactory::MAY_DIE;
+            return $factory->make('Ref', inputs => [$place], stamp => SoN::MOP::Type->named('ScalarRef'));
+        };
         if ($alias_ref) {
             # A HOLE IS NOT MADE: perl aliases a missing element without
             # creating it, and `\$a[$i]` would (`exists $a[0]` turned true).
@@ -22262,8 +22273,7 @@ class SoN::FromOptree 0.01 {
             }
             my $lv = $factory->make('Subscript', kind => 'array',
                 inputs => [$array, $i_phi]);
-            my $ref = $factory->make('Ref', inputs => [$lv],
-                stamp => SoN::MOP::Type->named('ScalarRef'));
+            my $ref = $item_ref->($lv);
             $aref = $exists
                 ? _make_ternary($factory, $exists, $ref,
                     $factory->make('Constant', value => undef, const_type => 'undef',
@@ -22296,8 +22306,7 @@ class SoN::FromOptree 0.01 {
             my $elem_read = $factory->make('Subscript', kind => 'array',
                 inputs => [$array, $i_phi], mem => $sim->memory);
             $topic_alias = $factory->make('LocalAlias', name => '_', inputs => [
-                $factory->make('Ref', inputs => [$elem_read],
-                    stamp => SoN::MOP::Type->named('ScalarRef'))]);
+                $item_ref->($elem_read)]);
             _place($sim, $topic_alias);
         }
         elsif ($topic_ok) {
@@ -22313,9 +22322,7 @@ class SoN::FromOptree 0.01 {
                     stamp => SoN::MOP::Type->named('Boolean'));
                 _pin($sim, $exists);
             }
-            my $ref = $factory->make('Ref', inputs => [
-                $factory->make('Subscript', kind => 'array', inputs => [$array, $i_phi])],
-                stamp => SoN::MOP::Type->named('ScalarRef'));
+            my $ref = $item_ref->( $factory->make('Subscript', kind => 'array', inputs => [$array, $i_phi]) );
             $ref = _make_ternary($factory, $exists, $ref,
                 $factory->make('Constant', value => undef, const_type => 'undef',
                     stamp => SoN::MOP::Type->named('Undef')))
@@ -25390,10 +25397,16 @@ class SoN::FromOptree 0.01 {
         $sim->define($_, _undef_constant($factory))
             for grep { /\A\d+\z/ && defined $arm->{$_} && !defined $base->{$_}
                        && !$arm->{$_}->isa('SoN::IR::Node::FieldAccess')
-                       && !($arm->{$_}->isa('SoN::IR::Node::LexicalAccess')
-                            && !$arm->{$_}->v1_inputs->@*) }
+                       && !_names_its_container($arm->{$_}) }
                 sort _scope_key_order keys %$arm;
         return;
+    }
+
+    # _names_its_container($v) -> true for an unversioned pad aggregate. A `my`
+    # SCALAR bound to its own LexicalAccess is one a list assign filled
+    # (`$c && ( my ( $x, $y ) = f() )`): a value the arm made.
+    sub _names_its_container ($v) {
+        return $v->isa('SoN::IR::Node::LexicalAccess') && !$v->v1_inputs->@* && ( $v->sigil // '' ) ne '$';
     }
 
     # _arm_my_skip_value($factory, $targ, $armv): the same for a slot an
@@ -25404,7 +25417,7 @@ class SoN::FromOptree 0.01 {
         return $targ =~ /:ran\z/ ? _ran_flag( $factory, 0 ) : _undef_constant($factory) if $targ =~ /\Asaved:/;
         return undef unless defined $armv && $targ =~ /\A\d+\z/
             && !$armv->isa(q{SoN::IR::Node::FieldAccess})
-            && !($armv->isa(q{SoN::IR::Node::LexicalAccess}) && !$armv->v1_inputs->@*);
+            && !_names_its_container($armv);
         return _arm_intro_skip_value($factory, $targ);
     }
     $SoN::FromOptree::StackSim::ONE_SIDED = \&_arm_my_skip_value;
@@ -25447,8 +25460,10 @@ class SoN::FromOptree 0.01 {
                 if    ( $n =~ /\Aand/ ) { $true = 1 unless $first }
                 elsif ( !$first || $true ) { return 0 }
             }
-            # (a block that may run no time, or leave early; a truth another op reads)
-            elsif ( $n =~ /while\z|\A(?:leavetry|leaveeval|leavetrycatch|subst|substcont|once|range|flip|flop)\z/ || $true && $n ne 'null' ) { return 0 }
+            # (a block that may run no time, or leave early; a truth another op
+            # reads -- not an `elsif`'s own statement, whose value its last op's is)
+            elsif ( $n =~ /while\z|\A(?:leavetry|leaveeval|leavetrycatch|subst|substcont|once|range|flip|flop)\z/
+                || $true && $n ne 'null' && !( $n eq 'lineseq' && !${ $c->sibling } ) ) { return 0 }
             $c = $p;
         }
         return 0;
@@ -27587,6 +27602,33 @@ class SoN::FromOptree 0.01 {
             return 1 unless grep { $_->{op} == $test && $_->{node} == $last } @MATCHES;
         }
         return 0;
+    }
+
+    # _match_held($op, $last) -> where $op is in the arm a true `A && !M` runs,
+    # M's match ($last) the test's last: the match before it that held there (a
+    # conjunct of the same test), or undef where that is not so.
+    sub _match_held ( $op, $last ) {
+        my ($at) = map { $_->{op} } grep { $_->{node} == $last } @MATCHES or return undef;
+        for ( my $c = $op; ( my $p = $c->parent )->$*; $c = $p ) {
+            my $yes = $p->name eq 'and' || $p->name eq 'cond_expr' ? $p->first->sibling : undef;
+            next unless $yes && $$yes == $$c;
+            my ( @held, @todo );
+            @todo = ( $p->first );
+            while ( my $t = _strip_null( shift @todo // last ) ) {
+                if ( $t->name eq 'and' ) { unshift @todo, $t->first, $t->first->sibling; next }
+                push @held, $t;
+            }
+            next unless @held > 1 && $held[-1]->name eq 'not' && ${ _strip_null( $held[-1]->first ) } == $at;
+            pop @held;
+            while ( my $t = pop @held ) {
+                next if $t->name eq 'not' && _strip_null( $t->first )->name eq 'match';
+                next unless grep { $_->name =~ /\A(?:match|subst|qr|entersub)\z/ } _subtree_ops($t);
+                my ($m) = grep { $_->{op} == $$t } @MATCHES;
+                return $m ? $m->{node} : undef;
+            }
+            return undef;
+        }
+        return undef;
     }
 
     # _reads_whole_match($cv, $op) -> true where the sub $op is in names `$&`.

@@ -148,7 +148,9 @@ son_runs_only_after(OP *op, OP *w)
             else if (!first || must) return FALSE;
         }
         else if (IS_ONE(p, OP_GREPWHILE, OP_MAPWHILE, OP_LEAVETRY, OP_LEAVEEVAL, OP_LEAVETRYCATCH, OP_SUBST, OP_SUBSTCONT, OP_ONCE,
-                        OP_RANGE, OP_FLIP, OP_FLOP) || (must && !SON_IS(p, OP_NULL)))
+                        OP_RANGE, OP_FLIP, OP_FLOP)
+                 /* (an elsif's own statement is worth its last op) */
+                 || (must && !SON_IS(p, OP_NULL) && !(SON_IS(p, OP_LINESEQ) && !OpHAS_SIBLING(c))))
             return FALSE;
     }
     return FALSE;
