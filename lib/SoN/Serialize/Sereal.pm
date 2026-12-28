@@ -460,6 +460,7 @@ sub _extract_fields ($node, $id_remap) {
         $f{at_return} = 1 if $op eq 'ElemRestore' && $node->at_return;
         return %f ? \%f : undef;
     }
+    return $node->handed_on ? { handed_on => 1 } : undef if $op eq 'ScopeDrop';
     if ($op eq 'Subscript') {
         my %f = ( ( defined $node->kind ? ( kind => $node->kind ) : () ), _stash_has($node) );
         return %f ? \%f : undef;

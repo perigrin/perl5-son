@@ -5,17 +5,18 @@ no warnings 'once';
 use Test::More;
 use FindBin qw($Bin);
 
-my $ask = sub ($perl) {
+my $ask = sub ( $perl, $seed ) {
     local $ENV{SON_PP} = $perl;
     local @ENV{qw(PERL_HASH_SEED PERL_PERTURB_KEYS)} = ( 0, 0 );
-    open my $out, '-|', join ' ', map { "'$_'" } $^X, ( map {"-I$_"} @INC ), "$Bin/lib/TypeAnswers.pl" or die $!;
+    open my $out, '-|', join ' ', map { "'$_'" } $^X, ( map {"-I$_"} @INC ), "$Bin/lib/TypeAnswers.pl", $seed or die $!;
     my @lines = <$out>;
     close $out;
     is( $?, 0, ( $perl ? 'the Perl' : 'the C' ) . ' answered to the end' );
     return @lines;
 };
-my @want = $ask->(1);
-my @got  = $ask->(0);
+for my $seed ( 23 .. 25 ) {
+my @want = $ask->( 1, $seed );
+my @got  = $ask->( 0, $seed );
 cmp_ok( scalar @want, '>', 8_000, 'enough was asked' );
 cmp_ok( scalar( grep { / derived \w+: (?!undef)./ } @want ), '>', 500, 'types were derived' );
 cmp_ok( scalar( grep { /sites: ./ } @want ), '>', 300, 'coercions were wanted' );
@@ -24,6 +25,7 @@ is( scalar @got, scalar @want, 'as many answers' );
 my @wrong = grep { ( $got[$_] // '' ) ne $want[$_] } 0 .. $#want;
 is( scalar @wrong, 0, 'every answer the same' );
 diag "line $_\nperl: ", substr( $want[$_], 0, 900 ), '   C: ', substr( $got[$_] // 'nothing', 0, 900 ) for @wrong[ 0 .. ( $#wrong > 3 ? 3 : $#wrong ) ];
+}
 
 require B::SoN;
 ok( $SoN::XS::PERL{"B::SoN::$_"}, "$_ runs in C" )

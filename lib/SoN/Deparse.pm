@@ -7038,6 +7038,8 @@ class SoN::Deparse 0.01 {
         # end is where perl puts the element back.
         # One made on a `return`'s path spells nothing: the return puts it back.
         return ( ($n->{fields} // {})->{at_return} ? '' : "}\n" ) if $op eq 'ElemRestore';
+        # (perl's own scopes end where the text's do)
+        return '' if $op eq 'ScopeDrop';
 
         # A FOREACH PASS'S TOPIC is aliased for the pass, as perl's foreach
         # aliases it: a callee reads and writes it by name. Restored at the

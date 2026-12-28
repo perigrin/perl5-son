@@ -304,6 +304,7 @@ son_content_hash(pTHX_ son_node *n)
     case K_MakeCell:    ALWAYS(MakeCell_cell_id, "cell_id="); break;
     case K_LocalAlias:  ALWAYS(LocalAlias_alias_id, "alias_id="); ALWAYS(LocalAlias_name, "name="); break;
     case K_Delete:      ALWAYS(Delete_delete_id, "delete_id="); IF_DEF(Delete_kind, "kind="); break;
+    case K_ScopeDrop:   ALWAYS(ScopeDrop_drop_id, "drop_id="); break;
     case K_ElemRestore: ALWAYS(ElemRestore_restore_id, "restore_id="); IF_DEF(ElemRestore_kind, "kind="); break;
     case K_BitAnd:      IF_DEF(BitAnd_flavor, "flavor="); break;
     case K_BitOr:       IF_DEF(BitOr_flavor, "flavor="); break;
@@ -471,6 +472,7 @@ counted_slot(son_kind k)
     case K_CellWrite:   return CellWrite_write_id;
     case K_Delete:      return Delete_delete_id;
     case K_ElemRestore: return ElemRestore_restore_id;
+    case K_ScopeDrop:   return ScopeDrop_drop_id;
     case K_EntryWrite:  return EntryWrite_write_id;
     case K_LocalAlias:  return LocalAlias_alias_id;
     case K_MakeCell:    return MakeCell_cell_id;

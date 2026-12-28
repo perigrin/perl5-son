@@ -574,8 +574,7 @@ XS(xs_coercion_sites)
         AV *site;
         int from;
         /* (a field at no memory version is a place, stored through) */
-        if (!son_isa(in, K_Value) || in->kind == K_Coerce || (in->kind == K_FieldAccess && !in->mem_in) || (from = type_of(aTHX_ in)) < 0 || from == unknown) continue;
-        from = son_type_plain(from);
+        if (!son_isa(in, K_Value) || in->kind == K_Coerce || (in->kind == K_FieldAccess && !in->mem_in) || (from = type_of(aTHX_ in)) < 0 || (from = son_type_plain(from)) == unknown) continue;
         if (son_stamp_meet(from, at->want) == from) continue;
         site = newAV();
         av_push(site, son_node_handle(aTHX_ at->node));

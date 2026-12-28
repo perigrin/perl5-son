@@ -128,6 +128,7 @@ serializes (§2.4). The rest are internal to the producer.
 | AnonSub | Value | **name** (the `methods` key of its body), **captures** |
 | LocalAlias | Value | **name** |
 | ElemRestore | Value | **kind**, **at_return** |
+| ScopeDrop | Value | **handed_on** |
 | Wantarray | Access | — |
 | EnvRead | Value | **key** |
 | **Aggregates** | | |

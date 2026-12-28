@@ -329,6 +329,10 @@ fields_of(pTHX_ son_node *n, HV *places)
     case K_Coerce:  ALWAYS("from_repr", Coerce_from_repr); ALWAYS("to_repr", Coerce_to_repr); break;
     case K_Exists:  always = FALSE; IF_SET("kind", Exists_kind); stash_has(aTHX_ n, h); break;
     case K_Delete:  always = FALSE; IF_SET("kind", Delete_kind); break;
+    case K_ScopeDrop:
+        always = FALSE;
+        if (IS_TRUE(x[ScopeDrop_handed_on])) PUT(h, "handed_on", newSViv(1));
+        break;
     case K_ElemRestore:
         always = FALSE;
         IF_SET("kind", ElemRestore_kind);

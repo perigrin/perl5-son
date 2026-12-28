@@ -292,7 +292,7 @@ sub _may_fault ( $n, $by ) {
 # LocalAlias among them: after it a store to `$_` -- a callee's too -- is a
 # store to the element it aliases (audit 2026-11-22: held out, it hid
 # `for (@l) { f() } sub f { $_ = 9 }` leaving @l as it was).
-my %WRITE = map { $_ => 1 } qw(EntryWrite CellWrite Delete ElemRestore MakeCell LocalAlias);
+my %WRITE = map { $_ => 1 } qw(EntryWrite CellWrite Delete ElemRestore ScopeDrop MakeCell LocalAlias);
 
 
 # The nodes control reaches $n from: a Region's every input; the first input

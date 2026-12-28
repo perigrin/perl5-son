@@ -66,6 +66,7 @@ use SoN::IR::Node::ArgsSource;
 use SoN::IR::Node::Wantarray;
 use SoN::IR::Node::Delete;
 use SoN::IR::Node::ElemRestore;
+use SoN::IR::Node::ScopeDrop;
 use SoN::IR::Node::LocalAlias;
 use SoN::IR::Node::Exists;
 use SoN::IR::Node::MakeCell;
@@ -129,7 +130,7 @@ my %DATA_CLASSES = map { $_ => "SoN::IR::Node::$_" } qw(
     And Or BitAnd BitOr BitXor LeftShift RightShift
     Assign Repeat Match NotMatch DefinedOr Xor Range Yada IsaOp
     Not Negate Complement Defined UnaryPlus Increment Ref RefType Length Count
-    LexicalAccess FieldAccess EntryDef EntryWrite ArgsSource Wantarray Exists Delete ElemRestore LocalAlias CellRead CellParam Parameter Subscript Slice Lvalue
+    LexicalAccess FieldAccess EntryDef EntryWrite ArgsSource Wantarray Exists Delete ElemRestore ScopeDrop LocalAlias CellRead CellParam Parameter Subscript Slice Lvalue
     Call HashLiteral ArrayLiteral ListAppend MakeCell CellWrite
     Interpolate AnonSub
     RegexMatch RegexSubst RegexSubstCount RegexCapture

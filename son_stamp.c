@@ -156,13 +156,15 @@ son_type_named(pTHX_ SV *name)
 int
 son_type_plain(int t)
 {
-    return t < FIRST_MADE ? t : plains[t - FIRST_MADE];
+    if (t >= FIRST_MADE) return plains[t - FIRST_MADE];
+    /* (a scalar or none is a scalar still; an array, say, or none is what holds both: List) */
+    return (t & MAYBE) && !below(t & ~MAYBE, T_Scalar) ? son_stamp_join(t & ~MAYBE, T_Undef) : t;
 }
 
 SV *
 son_type_name(pTHX_ int t)
 {
-    t = son_type_plain(t);
+    if (t >= FIRST_MADE) t = son_type_plain(t);
     if (!type_names[t]) {
         type_names[t] = t & MAYBE ? newSVpvf("Maybe[%s]", types[t & ~MAYBE].name) : newSVpv_share(types[t].name, 0);
         SvREADONLY_on(type_names[t]);

@@ -54,6 +54,7 @@
 #define F_LocalAlias(F, N) F(N, alias_id, OWN, UNDEF) F(N, name, DEF, S("_"))
 #define F_CellWrite(F, N)  F(N, write_id, OWN, UNDEF)
 #define F_Coerce(F, N)     F(N, from_repr, REQ, UNDEF) F(N, to_repr, REQ, UNDEF)
+#define F_ScopeDrop(F, N) F(N, drop_id, OWN, UNDEF) F(N, handed_on, DEF, ZERO)
 #define F_ElemRestore(F, N) F(N, restore_id, OWN, UNDEF) F(N, kind, DEF, UNDEF) F(N, at_return, DEF, ZERO)
 #define F_PostfixDeref(F, N) F(N, sigil, REQ, UNDEF) F(N, copy, DEF, ZERO) F_SITE(F, N) F(N, strict, DEF, ZERO) F(N, package, DEF, UNDEF) F(N, place, DEF, ZERO) F(N, soft, DEF, ZERO)
 #define F_CellParam(F, N)  F(N, index, DEF, ZERO) F(N, name, DEF, UNDEF)
@@ -140,6 +141,7 @@
     C(Exists, Access, NULL, F_KIND, DATA | MEM) \
     C(Delete, Value, NULL, F_Delete, DATA | MEM) \
     C(ElemRestore, Value, NULL, F_ElemRestore, DATA | MEM) \
+    C(ScopeDrop, Value, NULL, F_ScopeDrop, DATA | MEM) \
     C(LocalAlias, Value, NULL, F_LocalAlias, DATA | MEM) \
     C(CellRead, Access, NULL, F_NONE, DATA | MEM) \
     C(CellParam, Access, NULL, F_CellParam, DATA) \

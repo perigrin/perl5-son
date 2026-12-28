@@ -70,7 +70,7 @@ class SoN::IR::Node {
     # Print, the control nodes, a pinned value (a loop test, a division that
     # may fault, an allocation) touch none.
     my %TOUCHES_MEMORY = map { $_ => 1 } qw(
-        Assign EntryWrite CellWrite Delete ElemRestore MakeCell LocalAlias Call
+        Assign EntryWrite CellWrite Delete ElemRestore ScopeDrop MakeCell LocalAlias Call
         RegexSubst Transliterate Chomp
         Subscript Exists Count Slice RefType PostfixDeref Ref CellRead FieldAccess EntryDef LexicalAccess
         Return Unwind

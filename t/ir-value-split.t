@@ -121,7 +121,7 @@ my @KNOWN_AT_98 = qw(
     Access Add Aggregate And AnonSub ArgsSource ArrayLiteral Assign
     BacktickExpr BinOp BitAnd BitOr BitXor Call CellParam CellRead CellWrite
     Coerce Complement
-    CompoundAssign Concat Constant Count Defined DefinedOr Delete Divide ElemRestore EntryDef EntryWrite LocalAlias
+    CompoundAssign Concat Constant Count Defined DefinedOr Delete Divide ElemRestore ScopeDrop EntryDef EntryWrite LocalAlias
     EnvRead Exc Exists ExpressionList FieldAccess FieldInit HashLiteral If Interpolate
     Increment IsaOp Leave LeftShift Length ListAppend ListAssign Loop Match MemStart Modulo
     MakeCell
@@ -150,7 +150,7 @@ subtest 'every node class is one or the other, never neither' => sub {
     # is stale" -- and only one of those is interesting. chalk hit the second
     # running this suite against a lib/ snapshot taken one commit before an
     # Exists node landed, and nearly attributed the red to its own change.
-    my $EXPECTED = 116;
+    my $EXPECTED = 117;
     if (scalar @names != $EXPECTED) {
         my %known = map { $_ => 1 } @KNOWN_AT_98;
         my @extra   = grep { !$known{$_} } @names;

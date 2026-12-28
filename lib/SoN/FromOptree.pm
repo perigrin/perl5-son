@@ -736,6 +736,9 @@ class SoN::FromOptree 0.01 {
     # The `local_saves` of every walk under way, outermost first: a `return`
     # restores them all (_restore_locals_for_return).
     our @SAVES_STACK;
+    # The temporaries of the statements under way: a list for each open block,
+    # the innermost last (_statement_ends).
+    our @TEMPS = ([]);
     # The index in @SAVES_STACK of the innermost loop body's saves: a next or
     # last restores the elements localized from there on.
     our $LOOP_SAVES_BASE;
@@ -4038,6 +4041,8 @@ class SoN::FromOptree 0.01 {
                     is_program => (defined $program_root ? 1 : 0) };
         # A `return` restores the `local`s of every walk it leaves.
         local @SAVES_STACK = (@SAVES_STACK, $ctx->{local_saves});
+        local @TEMPS = ([]);
+        _seen_going();
         # THE SUB'S OWN WAY OUT (design B1): below any eval frame, so a node
         # that may die with no eval of this graph open, under a live `local`
         # of this graph, leaves by a rethrow edge (_exc_edge).
@@ -5230,6 +5235,7 @@ class SoN::FromOptree 0.01 {
                 # Not a postfix-while: `enter` opens a block, whose `local`s
                 # its `leave` restores.
                 push @enter_saves, scalar $ctx->{local_saves}->@*;
+                push @TEMPS, [];
                 push @enter_depth, $sim->stack_depth;
                 push @enter_match, $sim->last_match;   # (its leave puts back the last match: $1 is the block's)
                 $op = $op->next;
@@ -5267,6 +5273,7 @@ class SoN::FromOptree 0.01 {
                     local $LEAVE_OK = $fl ? $$op : undef;
                     _handle_entersub($cv, $op, $sim, $factory, $ctx);
                 }
+                _temporary_made( $op, $sim ) if _seen_going();
                 # A CALL THAT LEAVES ITS CALLER'S BLOCK: a Leave after it, its
                 # edge pending at the block's end. A statement of its own
                 # leaves the fall-through dead; in an and/or arm the walk
@@ -5334,6 +5341,7 @@ class SoN::FromOptree 0.01 {
                 _reread_exit_operands($cv, $op, $sim, $factory, $opmap, $ctx);
                 # Pass the CV's ROOT: the scalar reading of a multi-value
                 _restore_locals_for_return($sim, $ctx, $factory);
+                _statement_ends( $sim, $factory, 1 ) if _seen_going();
                 # return is its LAST OPERAND, which only the OPTREE still
                 # records -- by the time the values reach the stack they are
                 # flattened and the operand boundary is gone.
@@ -5357,6 +5365,7 @@ class SoN::FromOptree 0.01 {
                 pop @enter_depth;
                 $sim->set_last_match(pop @enter_match);
                 _restore_locals($sim, $ctx, $factory, pop @enter_saves);
+                _block_ends();
                 $op = $op->next;
                 next;
             }
@@ -5397,6 +5406,7 @@ class SoN::FromOptree 0.01 {
                 # A sub's end puts its `local`s back itself, as a return does.
                 _reread_exit_operands($cv, $op, $sim, $factory, $opmap, $ctx) unless $is_program_exit;
                 _restore_locals($sim, $ctx, $factory, 0, !$is_program_exit);
+                _statement_ends( $sim, $factory, !$is_program_exit ) if _seen_going();
 
                 push @exits, _exit_record($sim, $factory, 'leavesub', $op,
                                          $is_program_exit);
@@ -9110,7 +9120,7 @@ class SoN::FromOptree 0.01 {
         return;
     }
     # _rethrow_saves($frame) -> the saves of this graph live now, or ().
-    sub _rethrow_saves ($f) { return map { $_->@* } @SAVES_STACK[ $f->{base} .. $#SAVES_STACK ] }
+    sub _rethrow_saves ($f) { return grep { !exists $_->{my} } map { $_->@* } @SAVES_STACK[ $f->{base} .. $#SAVES_STACK ] }
 
     # _pin_die($sim, $factory, $unwind): a die, on the chain. In an eval here
     # its way out is an edge (_exc_edge). Where none is, the `local`s live
@@ -9539,10 +9549,114 @@ class SoN::FromOptree 0.01 {
                         : _has_lvalue_subs() };
         return;
     }
+    # WHERE A PROGRAM CAN SEE A VALUE GO -- one of its packages has a DESTROY
+    # that does something -- the wire says where perl gives each up: a
+    # ScopeDrop where a `my`'s scope ends (an entry of `local_saves`, beside
+    # the `local`s), where an assignment replaces a variable's value, and
+    # where the statement that made a temporary ends. In any other program
+    # there is none, and nothing below runs. Not on a way out by a die: what
+    # a frame owned goes there of itself, as an unwinding with no edge does.
+    our $SEEN_GOING;
+    sub _seen_going () {
+        return $SEEN_GOING //= grep( {
+            grep { $_->name !~ /\A(?:leavesub|lineseq|nextstate|stub|null|argcheck|argelem|pushmark|const|return|methstart)\z/ } _subtree_ops( $_->ROOT )
+        } _destroys('main::') ) ? 1 : 0;
+    }
+    # _destroys($stash) -> the program's own DESTROYs, there and below (not by
+    # ModSets' _user_subs: that fills the scalars of the globs it passes, which
+    # the wire's symbols would show)
+    sub _destroys ($st) {
+        no strict 'refs';
+        my $ours  = B::SoN->can('_cv_is_user_code') or return;    # (a walk of one sub by itself: no program)
+        my @below = map { _destroys( $st eq 'main::' ? $_ : $st . $_ ) } grep { /::\z/ && $_ ne 'main::' } sort keys %$st;
+        my $code  = exists $st->{DESTROY} ? ref( \$st->{DESTROY} ) eq 'GLOB' ? *{ $st->{DESTROY} }{CODE} : $st->{DESTROY} : undef;
+        my $cv    = ref $code eq q{CODE} ? B::svref_2object($code) : return @below;
+        return ( ( ${ $cv->ROOT } && $ours->($cv) ? $cv : () ), @below );
+    }
+    our $STEPS = 0;        # the steps taken: an op whose step took others walks them
+
+    # _may_go($value) -> false for a value whose going nothing can see: a
+    # number, a string, a boolean, undef.
+    sub _may_go ($v) {
+        return 0 if !blessed($v) || $v->operation eq 'Constant';
+        my $t = $v->can('stamp') ? $v->stamp : undef;
+        return !$t || grep( { !$_->is(qw(Str Num Int Boolean Undef None Void)) } $t->members->@* ) ? 1 : 0;
+    }
+    sub _scope_drop ( $sim, $factory, $v, $handed_on = 0 ) {
+        return if !_may_go($v) || !defined $sim->memory || $sim->control && $sim->control->operation eq 'Unwind';
+        _place( $sim, $factory->make( 'ScopeDrop', inputs => [$v], handed_on => $handed_on, mem => $sim->memory ) );
+        return;
+    }
+    # _values_held($sim) -> { pad slot => value } of the `my`s in scope
+    sub _values_held ($sim) {
+        return { map { ( $_ => $sim->lookup($_) ) } map { $_->{my} // () } map { $_->@* } @SAVES_STACK };
+    }
+    # _values_moved(...): after a step -- what it replaced, the `my` it began, the temporary it made
+    sub _values_moved ( $op, $sim, $factory, $ctx, $held, $top, $alone ) {
+        if ($alone) {
+            for my $slot ( sort { $b <=> $a } keys %$held ) {
+                my ( $was, $now ) = ( $held->{$slot}, $sim->lookup($slot) );
+                # (a LexicalAccess: nothing stored yet, or a place, whose store gives its old value up)
+                _scope_drop( $sim, $factory, $was ) if $was && $now && $was != $now && $was->operation ne 'LexicalAccess';
+            }
+        }
+        if ( _declares_lexical($op) && $op->name =~ /\Apad/ && !( $op->private & 64 ) ) {    # (OPpPAD_STATE)
+            # (one an arm that is no block makes is of the block the arm is in)
+            my $of = $ctx->{mode} eq 'branch' && !( $ctx->{blocks} // 0 ) && @SAVES_STACK > 1 ? $SAVES_STACK[-2] : $ctx->{local_saves};
+            for my $slot ( $op->targ .. $op->targ + ( $op->name eq 'padrange' ? ( $op->private & 127 ) - 1 : 0 ) ) {
+                push @$of, { my => $slot } unless grep { ( $_->{my} // 0 ) == $slot } @$of;
+            }
+        }
+        _temporary_made( $op, $sim, $top );
+        return;
+    }
+    # _temporary_made($op, $sim, $top): what $op left on the stack ($top: what was there) is its statement's
+    sub _temporary_made ( $op, $sim, $top = undef ) {
+        return unless $op->name =~ /\A(?:entersub|bless|anon(?:hash|list|code)|emptyavhv|s?refgen|delete|shift|pop|splice)\z/;
+        my $t = $sim->stack_depth ? $sim->peek_node : undef;
+        # (a call for nothing: what its callee hands on goes all the same)
+        $t = $sim->control if $op->name eq 'entersub' && $sim->control && $sim->control->operation eq 'Call';
+        return if !blessed($t) || $top && $t == $top;
+        # (a block blessed is the object: one value)
+        if ( $t->operation eq 'Call' && ( $t->name // '' ) eq 'bless' ) {
+            $TEMPS[-1]->@* = grep { my $v = $sim->lookup($_); !$v || $v != $t->inputs->[0] } $TEMPS[-1]->@*;
+        }
+        # (:call -- what its callee handed on goes with it)
+        my $key = "saved:temp:$$op" . ( $op->name eq 'entersub' ? ':call' : '' );
+        $sim->define( $key, $t );
+        push $TEMPS[-1]->@*, $key unless grep { $_ eq $key } $TEMPS[-1]->@*;
+        return;
+    }
+    # _statement_ends($sim, $factory): its temporaries go, the last made first.
+    # $handed_on: a sub is left, and what its statements had made goes as its caller's ends.
+    sub _statement_ends ( $sim, $factory, $handed_on = 0 ) {
+        my %held = map { $_ ? ( refaddr($_) => 1 ) : () } values _values_held($sim)->%*;
+        # (what a sub answers is its caller's)
+        $handed_on and $held{ refaddr $_ } = 1 for map { $sim->node_at($_) } 0 .. $sim->stack_depth - 1;
+        my $called;
+        for my $key ( reverse $handed_on ? map { $_->@* } @TEMPS : splice $TEMPS[-1]->@* ) {
+            my $v = $sim->lookup($key) or next;
+            # (a variable's now, or nothing was done since it was made)
+            _scope_drop( $sim, $factory, $v, $handed_on )
+                unless $held{ refaddr $v } || !$handed_on && $sim->control && $sim->control == $v;
+            # WHAT A SUB HANDED ON goes as this statement ends: a drop of no value of this sub's
+            _place( $sim, $factory->make( 'ScopeDrop', inputs => [], mem => $sim->memory ) )
+                if $key =~ /:call\z/ && !$handed_on && !$called++ && defined $sim->memory;
+        }
+        return;
+    }
+    # _block_ends: what its last statement made goes with the statement the block is in
+    sub _block_ends () {
+        return if @TEMPS < 2;
+        my $last = pop @TEMPS;
+        push $TEMPS[-1]->@*, $last->@*;
+        return;
+    }
+
     # _saves_live($ctx): the `local`s standing, of this walk and those it is in
     sub _saves_live ($ctx) {
         my ( $n, %seen ) = (0);
-        $n += scalar @$_ for grep { $_ && !$seen{ refaddr $_ }++ } $ctx->{local_saves}, @SAVES_STACK;
+        $n += grep { !exists $_->{my} } @$_ for grep { $_ && !$seen{ refaddr $_ }++ } $ctx->{local_saves}, @SAVES_STACK;
         return $n;
     }
     sub _step ($cv, $op, $sim, $factory, $opmap, $ctx) {
@@ -9558,8 +9672,13 @@ class SoN::FromOptree 0.01 {
         my $top    = $sim->peek_node;
         my $stores = $case & 8 ? _what_it_stores($op) : undef;
         my @was = $stores ? _store_marks($sim) : ();
+        my $going = _seen_going();
+        _statement_ends( $sim, $factory ) if $going && $op->name =~ /\A(?:nextstate|dbstate)\z/;
+        my $held  = $going ? _values_held($sim) : undef;
+        my $steps = ++$STEPS;
         my @r = _step_op($cv, $op, $sim, $factory, $opmap, $ctx, $case);
         return @r unless ( $r[1] // '' ) eq 'handled';
+        _values_moved( $op, $sim, $factory, $ctx, $held, $top, $steps == $STEPS ) if $going;
         die "GAP: " . $op->name . " stores ($stores) and its handler made no store -- no slot rebound, no memory"
           . " moved, nothing put on the chain -- so it is not yet lowered\n"
             if $stores && join( ',', @was ) eq join( ',', _store_marks($sim) );
@@ -12067,6 +12186,8 @@ class SoN::FromOptree 0.01 {
                         # where the copy was made -- audit 2, K1)
                         || $_->isa('SoN::IR::Node::ArgsSource') && ( _args_may_change($cv) || _args_change_whole($cv) )
                         || ( ( $_->isa('SoN::IR::Node::HashLiteral') || $_->isa('SoN::IR::Node::ArrayLiteral') ) && defined $_->symbol )
+                        # (nor one a loop built, which its Phi names)
+                        || $_->isa('SoN::IR::Node::Phi') && $_->stamp && $_->stamp->plain->name =~ /\A(?:Array|Hash)\z/
                         # (nor another aggregate read whole at a version -- a
                         # shared `my @a` a sub reaches: pushed here, `"@c"`
                         # read @a after the call that stored into it; final
@@ -16453,6 +16574,9 @@ class SoN::FromOptree 0.01 {
                         $names_storage ||= ( $only->isa('SoN::IR::Node::HashLiteral') || $only->isa('SoN::IR::Node::ArrayLiteral') )
                             && defined $only->symbol
                             && _copies_pad_hash($op);
+                        # ...OR ONE A LOOP BUILT, which its Phi names: `my @a =
+                        # map {...} @l; my @b = @a; $b[0] = 9` stored in @a.
+                        $names_storage ||= $only->isa('SoN::IR::Node::Phi') && _copies_pad_hash($op);
                         if (($is_aggregate_value && !$names_storage)
                             || $is_list_builtin) {
                             # A DEREFERENCE BOUND AS A NAMED AGGREGATE IS A
@@ -16568,6 +16692,7 @@ class SoN::FromOptree 0.01 {
                     # floating, `my %d = (%h, x => 1); $h{a} = 2` read the store)
                     $copies_container ||= grep {
                         ( $_->isa('SoN::IR::Node::HashLiteral') || $_->isa('SoN::IR::Node::ArrayLiteral') ) && defined $_->symbol
+                            || $_->isa('SoN::IR::Node::Phi') && _copies_pad_hash($op)
                     } $rhs->@*;
                     # (and @_, whose elements are the caller's variables: a
                     # copy read where it stands -- audit 2, K1)
@@ -18497,7 +18622,10 @@ class SoN::FromOptree 0.01 {
     # (pvm 176: `local $self->{c} = ...; return h($self)` kept the store).
     sub _restore_locals_for_return ($sim, $ctx, $factory) {
         local $ctx->{local_saves} = [ map { $_->@* } @SAVES_STACK ];
+        my $held = _values_held($sim);
         _restore_locals($sim, $ctx, $factory, 0, 1);
+        # (this path ends: a loop it leaves has rebound nothing)
+        $sim->define( $_, $held->{$_} ) for grep { $held->{$_} } keys %$held;
         return;
     }
 
@@ -18588,6 +18716,14 @@ class SoN::FromOptree 0.01 {
         my $saves = $ctx->{local_saves} or return;
         while ($saves->@* > $mark) {
             my $save = pop $saves->@*;
+            # (a `my`: its value goes, and it is empty on this path from here,
+            # as perl clears its pad -- by a die, of itself)
+            if ( exists $save->{my} ) {
+                my $v = $factory && !$EXC_EDGE && $sim->lookup( $save->{my} ) or next;
+                _scope_drop( $sim, $factory, $v );
+                $sim->define( $save->{my}, _undef_constant($factory) );
+                next;
+            }
             # AN ELEMENT'S RESTORE is one node at the block's exit: it puts
             # back what was saved, or deletes a key that did not exist. The
             # deparser spells nothing for it -- the store was spelled `local`.
@@ -23000,6 +23136,8 @@ class SoN::FromOptree 0.01 {
         # A `return` restores the `local`s of every walk it leaves.
         local @SAVES_STACK = (@SAVES_STACK, $ctx->{local_saves});
         local $LOOP_SAVES_BASE = $#SAVES_STACK;
+        local @TEMPS = ( @TEMPS, [] );
+        my @enter_saves;
         my $exit_proj;
         # A BARE BLOCK'S LOOP HAS NO CONDITION: its first and/or is a guard, as
         # a foreach body's is (`return 0 unless defined $x` took it for an until).
@@ -23110,9 +23248,13 @@ class SoN::FromOptree 0.01 {
             }
             elsif ($name eq 'enter') {
                 push @enter_depth, $sim->stack_depth;
+                push @enter_saves, scalar $ctx->{local_saves}->@*;
+                push @TEMPS, [];
             }
             elsif ($name eq 'leave') {
                 pop @enter_depth;
+                my $mark = pop(@enter_saves) // 0;
+                if ( _seen_going() ) { _restore_locals( $sim, $ctx, $factory, $mark ); _block_ends() }
             }
             elsif ($name eq 'nextstate' && @enter_depth) {
                 # A statement boundary inside a do-block: discard the just-completed
@@ -23143,6 +23285,7 @@ class SoN::FromOptree 0.01 {
                 next;
             }
             if ($name eq 'unstack') {
+                _statement_ends( $sim, $factory ) if _seen_going();
                 _restore_locals($sim, $ctx, $factory);
                 last;
             }
@@ -23222,6 +23365,8 @@ class SoN::FromOptree 0.01 {
             if ($name eq 'return' && $FN_EXITS) {
                 _reread_exit_operands($cv, $op, $sim, $factory, $opmap, $ctx);
                 _restore_locals_for_return($sim, $ctx, $factory);
+                _statement_ends( $sim, $factory, 1 ) if _seen_going();
+                $ctx->{local_saves}->@* = grep { !exists $_->{my} } $ctx->{local_saves}->@*;    # (gone: this pass ends here)
                 my $rec = _exit_record($sim, $factory, 'return', $op);
                 push @$FN_EXITS, $rec if defined $break_projs;
                 # THE BODY GOES ROUND BY AN EARLIER `next`, as a `last` after
@@ -27715,6 +27860,7 @@ class SoN::FromOptree 0.01 {
                     shared_lexicals => $SHARED_SLOTS // {}, _cell_ctx() };
         # A `return` restores the `local`s of every walk it leaves.
         local @SAVES_STACK = (@SAVES_STACK, $ctx->{local_saves});
+        local @TEMPS = @TEMPS;
         # The arm's ENTRY op, kept because $op is mutated by the walk below. A
         # back-edge test needs it: "did this unstack jump to something on the
         # path we have already walked" is the question, and the path starts
@@ -27762,9 +27908,13 @@ class SoN::FromOptree 0.01 {
             if ($name eq 'enter') {
                 push @enter_depth, $sim->stack_depth;
                 push @enter_saves, scalar $ctx->{local_saves}->@*;
+                push @TEMPS, [];
+                $ctx->{blocks}++;
             }
             elsif ($name eq 'leave') {
                 pop @enter_depth;
+                _block_ends();
+                $ctx->{blocks}--;
                 # THE BLOCK'S OWN `local`s ARE RESTORED AT ITS leave: an if
                 # arm's `local $g = 2` was never put back, and a call after
                 # the if saw 2 (perl 1).
@@ -27785,6 +27935,7 @@ class SoN::FromOptree 0.01 {
                 $visited->{$$op}++;
                 _reread_exit_operands($cv, $op, $sim, $factory, $opmap, $ctx);
                 _restore_locals_for_return($sim, $ctx, $factory) if $name eq 'return';
+                _statement_ends( $sim, $factory, 1 ) if _seen_going();
                 push @$exits, _exit_record($sim, $factory,
                     $name eq 'return' ? 'return' : 'leavesub', $op);
                 return ($op, 'exited');
