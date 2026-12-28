@@ -60,7 +60,7 @@ subtest 'the stamp follows the RHS, not the target' => sub {
 # A field store, the other shape in the corpus.
 subtest 'a field store takes the stored value type' => sub {
     my $src = 'use feature "class"; no warnings "experimental::class";
-class Counter { field $n = 0; method inc { $n = $n + 1; return $n } }
+class Counter { field $n = "a"; method inc { $n = 5; return $n } }
 my $c = Counter->new; say($c->inc);';
     my $wire = wire_for($src, 'field', no_filter => 1);
     my @as = assigns($wire, 'Counter::inc');

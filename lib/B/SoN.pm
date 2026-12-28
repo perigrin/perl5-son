@@ -1372,6 +1372,7 @@ sub _resolve_deferred_stamps {
     # _stamp_field_reads type the FieldAccess it produces on the very next
     # line, instead of needing a second path to type it.
     _readers_read_fields( $graphs, $classes );
+    _widen_stored_fields( $graphs, $classes );
 
     # (from here only _insert_type_coercions changes an edge)
     _forget_types();
@@ -1948,6 +1949,25 @@ sub _stamp_reader_accessors {
     return $changed;
 }
 
+# _widen_stored_fields(\%graphs, \%classes) -- a scalar field a method stores
+# to holds any scalar, whatever its default (`field $s = undef`, then `$s =
+# $v`). A store of any kind is through a FieldAccess that names no memory
+# version, the place; a read names the version it reads.
+# shortcut: Scalar, not the join of what is stored, until fields are typed by flow (stage C)
+sub _widen_stored_fields {
+    my ( $graphs, $classes ) = @_;
+    my %stored;
+    for my $graph ( grep { defined } values $graphs->%* ) {
+        $stored{ $_->field_stash }{ $_->field_index } = 1 for grep { !defined $_->mem_in } $graph->nodes('FieldAccess')->@*;
+    }
+    for my $cname ( keys %stored ) {
+        for my $f ( ( $classes->{$cname}{fields} // [] )->@* ) {
+            $f->{type} = 'Scalar' if $f->{type} && $f->{name} =~ /\A\$/ && $stored{$cname}{ $f->{fieldix} // -1 };
+        }
+    }
+    return;
+}
+
 # _floor_param_fields(\%graphs, \%classes) -- a `:param` field admits any
 # scalar, so one nothing else could type is `Scalar`, not nothing.
 #
@@ -1979,8 +1999,8 @@ sub _stamp_reader_accessors {
 # _floor_subscripts and for backward inference: the weakest answer must speak
 # LAST.
 #
-# ONLY FOR A `:param`. A field with no outside writer keeps whatever narrow type
-# its default gives it -- that default is the whole truth about it.
+# ONLY FOR A `:param`. A field nothing stores to (_widen_stored_fields) keeps
+# whatever narrow type its default gives it -- the whole truth about it.
 sub _floor_param_fields {
     my ( $graphs, $classes ) = @_;
     my $changed = 0;
@@ -4690,7 +4710,8 @@ sub _wire_field_defaults {
         #
         # The same shape as `my $x = 0; sub f() { $x }` -- Int at the
         # assignment, but f's return is the join over every WRITER. A field
-        # WITHOUT `:param` has no outside writer, so its default stands.
+        # WITHOUT `:param` has no outside writer: its default stands unless a
+        # method stores to it (_widen_stored_fields).
         #
         # A method body may still narrow this: `$v / 2` meets Scalar with the
         # Num that `/` requires and gets Num, which is how a use site recovers
