@@ -33304,6 +33304,9 @@ class SoN::FromOptree 0.01 {
                 && $k->first->name eq 'paramtest';
             $defaulted{ $k->first->targ } = 1;
         }
+        # A bare `$` with no default has a slot because the body reads it: the
+        # parameter of a field's :writer. It takes the name of an unnamed slot.
+        for my $p (@params) { $p->{name} = "\$?$p->{targ}" if $p->{name} eq '$' && !$defaulted{ $p->{targ} } }
         return {
             op        => $o,
             mandatory => $max - $inv,

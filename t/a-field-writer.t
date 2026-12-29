@@ -18,11 +18,13 @@ close $fh;
 my $wire = qx($^X -Ilib -MO=-q,SoN,sereal $dir/p.pl 2>$dir/err);
 my $said = do { local ( @ARGV, $/ ) = "$dir/err"; <> };
 unlike $said, qr/INTERNAL|GAP/, 'nothing is refused' or diag $said;
-my $m = Sereal::Decoder->new->decode($wire)->{methods} // {};
+my $w = Sereal::Decoder->new->decode($wire);
+my $m = $w->{methods};
 for my $sub (qw(Box::set_x Box::put)) {
     my @n = $m->{$sub}{nodes}->@*;
     is scalar( grep { $_->{op} eq 'Parameter' } @n ), 1, "$sub has its parameter";
     is scalar( grep { $_->{op} eq 'Assign' } @n ),    1, '... and stores it';
+    is scalar( $w->{classes}{Box}{method_signatures}{ $sub =~ s{.*:}{}r }{params}->@* ),   1, '... which its signature lists';
 }
 
 done_testing;
