@@ -31066,6 +31066,10 @@ class SoN::FromOptree 0.01 {
         # (a later operand may store what @ops push: its effects against their place, or any effect where no place is known)
         my $later_stores = sub (@ops) {
             my @eff = map { SoN::FromOptree::ModSets::subtree_effects( $cv, $_ ) } @$later;
+            # (what a delete, shift or pop takes out and hands on is the same scalar still, its value as it was)
+            @eff = grep { !$_->{reshape} } @eff
+                unless grep { $_->name =~ /\A(?:delete|shift|pop)\z/ ? ( $_->flags & 3 ) == 1
+                    : $_->name =~ /\A(?:push|unshift|splice|sort|split|entersub|entereval|require|dofile)\z/ } map { _subtree_ops($_) } @$later;
             return 0 unless @eff;
             return 1 unless @ops;
             for my $o (@ops) {
