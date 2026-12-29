@@ -4107,6 +4107,11 @@ class SoN::FromOptree 0.01 {
                     cells => {}, cells_written => {}, cell_params => {},
                     mutated_aggregate => {},
                     is_program => (defined $program_root ? 1 : 0) };
+        # A METHOD'S START SETS `$self`, in pad slot 1 (PADIX_SELF). Bound where it was
+        # first read, on the right of a `||`, it was taken for a `my` of that arm: undef
+        # after the join where the arm had not run.
+        $sim->define( 1, $factory->make( 'LexicalAccess', targ => 1, sigil => '$', symbol => 'self' ) )
+            if ( $cv->CvFLAGS & B::CVf_IsMETHOD() ) && !$ctx->{addr_taken}{1};
         # A `return` restores the `local`s of every walk it leaves.
         local @SAVES_STACK = (@SAVES_STACK, $ctx->{local_saves});
         local @TEMPS = ([]);
