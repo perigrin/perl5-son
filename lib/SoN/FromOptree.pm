@@ -8094,7 +8094,7 @@ class SoN::FromOptree 0.01 {
           . " lowered -- perl's local gives \$_ a new scalar, the wire a new value\n"
             if $op->name eq 'enteriter' && ( $op->targ || ( $iter // '' ) ne 'N:$main::_' )
             && _localized_anywhere('N:$main::_')
-            && _may_localize_topic( $cv, $op->parent )
+            && _may_localize_topic( $cv, $op->sibling )
             && grep { my $g = _scalar_gv_op($_); my $gv = $g && _op_gv( $cv, $g ); $gv && $gv->NAME eq '_' } map { _handed_on_leaves($_) } @items;
         my $writes_iter = grep { $_->{loc} eq ( $iter // 'U' ) || $_->{loc} eq 'U' } @eff;
         # (A FOREACH OVER A GREP whose body stores through its alias: perl
