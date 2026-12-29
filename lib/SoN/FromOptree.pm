@@ -33348,6 +33348,8 @@ class SoN::FromOptree 0.01 {
         }
         my $name = _padname($cv, $targ);
         return ('$', $name) if $name =~ /\A\$\?/;
+        # (a bare `$`, as perl names the parameter of a field's :writer: unnamed too)
+        return ( '$', "\$?$targ" ) if $name eq '$';
         return ($1, $2) if $name =~ /\A([\$\@\%\&\*])(.*)\z/s;
 
         # A PAD NAME WITH NO RECOGNISABLE SIGIL. Measured across base+comp:
