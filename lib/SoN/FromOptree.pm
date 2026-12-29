@@ -27408,7 +27408,8 @@ class SoN::FromOptree 0.01 {
             # caller would read that merged list as a count, where perl's comma
             # yields the last element; and an element-store arm's value is
             # checked below for one value only.
-            my $list_arms = $alloc_value && (@true_rest || @false_rest);
+            my $list_arms = $alloc_value && (@true_rest || @false_rest
+                || $list_ctx && _fills_scalars($op) && grep { _may_be_many($_) } $true_arm_val, $false_arm_val);
             # (one a foreach, map or grep aliases: a place-select of the arms'
             # lists, each item its place -- _alias_list_items)
             $place_select ||= $list_arms && ( ( $op->flags & B::OPf_MOD() ) && _aliasing_loop_of($op) || _item_to_hold( $cv, $op ) ) ? 1 : 0;
@@ -27543,7 +27544,8 @@ class SoN::FromOptree 0.01 {
         # SO A MULTI-ELEMENT ARM IS ITS WHOLE LIST: everything the arm pushed
         # above the base, in push order. $walk_arm popped the last value; the
         # rest are still on the arm's stack, top first, hence the unshift.
-        my $multi = $true_delta > 1 || $false_delta > 1;
+        my $multi = $true_delta > 1 || $false_delta > 1
+            || $list_ctx && _fills_scalars($op) && grep { _may_be_many($_) } $true_val, $false_val;
 
         # Merge arm pad rebinds in EVERY context -- an assignment inside a
         # value-context arm (`my $y = $c ? ($x = 1) : 2`) is a binding side
@@ -29584,6 +29586,24 @@ class SoN::FromOptree 0.01 {
         return 1 if ( $sigil eq '@' || $sigil eq '%' )
             && $node->operation =~ /\A(?:LexicalAccess|EntryDef|PostfixDeref)\z/;
         return _is_aggregate_node($node) ? 1 : 0;
+    }
+
+    # _may_be_many($value) -> true where it is one node and may be other than one value:
+    # an array, a hash, or a call or a match in list context.
+    sub _may_be_many ($value) {
+        return 0 unless defined $value;
+        return 1 if _flattens($value) || $value isa SoN::IR::Node::RegexMatch;
+        return $value isa SoN::IR::Node::Call && ( $value->want // '' ) eq 'list' ? 1 : 0;
+    }
+
+    # _fills_scalars($cond) -> true for a ?: on the right of a list assign with a scalar
+    # among its targets, which takes ITS OWN item: `my ( $n, $o ) = $c ? two() : 1` took
+    # the choice for one value, and gave $n two()'s last. (One array takes them all.)
+    sub _fills_scalars ($cond) {
+        my ( $c, $p ) = ( $cond, $cond );
+        while ( ( $p = $c->parent ) && $$p && $p->name =~ /\A(?:null|list|cond_expr|leave|scope|lineseq)\z/ ) { $c = $p }
+        return 0 unless $p && $$p && $p->name eq 'aassign' && ${ $p->first } == $$c;
+        return ( grep { $_->name !~ /\A(?:pushmark|pad[ah]v|rv2[ah]v)\z/ } _list_kids( $p->last ) ) ? 1 : 0;
     }
 
     # _is_scalar_rebind_target($node) -> bool
