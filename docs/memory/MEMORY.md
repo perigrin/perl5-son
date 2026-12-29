@@ -481,3 +481,11 @@
 - [A module's refused sub is not on stderr](a-modules-refused-sub-is-not-on-stderr.md) — T1 is NOT complete: 78 lib subs refused, in the wire's `refused` only; count that, never stderr; where an ordinary test's time goes
 - [A silent slow path hides a broken fast one](a-silent-slow-path-hides-a-broken-fast-one.md) — the fork server is the default (SON_XS='' for the slow way); a skip and a quiet fallback hid that it asked for json
 - [When the audit probes run](when-the-audit-probes-run.md) — the relevant ones to diagnose, all of them once before a push, never otherwise
+- [Compare a candidate with pu itself](compare-a-candidate-with-pu-itself.md) — a stored baseline goes stale; run pu on each probe that is not SAME, and list refusals of both producers side by side
+- [A parity test needs several seeds](a-parity-test-needs-several-seeds.md) — one lucky seed hid two C/Perl mismatches; removing a node field shifted the random graphs and showed them
+- [perl marks sprintf's operands MOD](perl-marks-sprintfs-operands-mod.md) — sprintf and printf only read, though each operand has OPf_MOD: padav, padhv, rv2av and the rest must ask _op_formatted
+- [An eval writes `$@`](an-eval-writes-the-error-variable.md) — entertry is a store into $@ (ModSets, in C and in Perl): `$@ || 1, f()` where f evals reads it again
+- [What the heap check cannot see](what-the-heap-check-cannot-see.md) — a checking T2 program never reuses a block: address-reuse bugs need a run without CHALK_T2_CHECK_HEAP
+- [Gates and long runs](gates-and-long-runs.md) — no deparse gate, ratchet skips the probes, gates.sh needs a git checkout; exit 0 is not a pass; a failing son-corpus-wide.t deadlocks prove
+- [A reviewer that writes programs](a-reviewer-that-writes-programs.md) — a fresh reviewer's 604 small programs found 181 wrong or refused scope ends that 25,904 probes did not
+- [A new wire node reaches far](a-new-wire-node-reaches-far.md) — ScopeDrop had to be left out of context counting, needed a corpus fixture, and gave a late read no way out to die by
