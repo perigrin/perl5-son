@@ -3805,7 +3805,7 @@ class SoN::FromOptree 0.01 {
     sub _slot_of_a_begin ($targ) {
         my $av = B::begin_av();
         return !!grep { my $begin = $_; grep { $_ == $targ } values %{ _outer_main_slots($begin) } }
-            grep { ref && $_->isa('B::CV') } ref($av) && $av->isa('B::AV') ? $av->ARRAY : ();
+            grep { ref && $_->isa('B::CV') && ${ $_->OUTSIDE } == ${ _main_cv() } } ref($av) && $av->isa('B::AV') ? $av->ARRAY : ();
     }
 
     # _outer_main_slots($cv, $file) -> { own pad index => $file's pad index }
