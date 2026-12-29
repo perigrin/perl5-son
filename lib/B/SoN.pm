@@ -856,22 +856,36 @@ sub _phase_blocks {
     my ($graphs) = @_;
     my @blocks;
     my $files = _files_by_loader();
-    my $file_block = sub ($file) { [ 'BEGIN', delete $graphs->{ $FILE_GRAPHS{$file} } // die("B::SoN: no graph for $file"), 'main' ] };
+    # (a followed module's block is walked with its file as the program, as its subs are)
+    local %SoN::FromOptree::FILES = map { ( ${ $_->[1] } => $_ ) } _followed_files();
+    my $block_of = sub ( $phase, $cv ) {
+        my $graph = eval { SoN::FromOptree->translate( $cv->object_2svref ) };
+        if ( !$graph ) {
+            _warn_skipped( "a $phase block", $@ );
+            return;
+        }
+        # THE PACKAGE IT RAN IN: a `use` imports into it, and `use
+        # parent` sets its @ISA -- the BEGIN's own stash says which.
+        return [ $phase, $graph, eval { $cv->STASH->NAME } // 'main' ];
+    };
+    # (A FOLLOWED FILE'S OWN BEGIN BLOCKS ran before its statements)
+    my %own;
+    my $begins = B::begin_av();
+    for my $cv ( ref($begins) && $begins->isa('B::AV') ? $begins->ARRAY : () ) {
+        next unless ref($cv) && $cv->isa('B::CV') && $FILE_GRAPHS{ $cv->FILE // '' } && _is_a_modules_begin($cv);
+        push $own{ $cv->FILE }->@*, $cv;
+    }
+    my $file_block = sub ($file) {
+        ( ( map { $block_of->( 'BEGIN', $_ ) } ( $own{$file} // [] )->@* ),
+            [ 'BEGIN', delete $graphs->{ $FILE_GRAPHS{$file} } // die("B::SoN: no graph for $file"), 'main' ] );
+    };
     for my $pair ( [ BEGIN => B::begin_av() ], [ END => B::end_av() ] ) {
         my ( $phase, $av ) = @$pair;
         next unless ref($av) && $av->isa('B::AV');
         for my $cv ( $av->ARRAY ) {
             next unless ref($cv) && $cv->isa('B::CV') && _cv_is_program_code($cv);
             push @blocks, map { $file_block->($_) } ( delete $files->{$$cv} // [] )->@*;
-            my $graph = eval { SoN::FromOptree->translate( $cv->object_2svref ) };
-            if ( !$graph ) {
-                _warn_skipped( "a $phase block", $@ );
-                next;
-            }
-            # THE PACKAGE IT RAN IN: a `use` imports into it, and `use
-            # parent` sets its @ISA -- the BEGIN's own stash says which.
-            my $pkg = eval { $cv->STASH->NAME } // 'main';
-            push @blocks, [ $phase, $graph, $pkg ];
+            push @blocks, $block_of->( $phase, $cv );
         }
     }
     return \@blocks;
@@ -3869,6 +3883,15 @@ sub _cv_module {
     state %followed_file;
     %followed_file = reverse %{ _followed_modules() } unless %followed_file;
     return $followed_file{$file};
+}
+
+# _is_a_modules_begin($cv) -> true for a BEGIN block written in a followed
+# module's file. Its `use`s are none: the files they load are placed on their
+# own. shortcut: nor is a block that also requires a file; upgrade when one is
+# seen storing what the file reads.
+sub _is_a_modules_begin {
+    my ($cv) = @_;
+    return defined _cv_module($cv) && !_required_files($cv) ? 1 : 0;
 }
 
 # Was this CV compiled from the program's own file (not a followed module)?

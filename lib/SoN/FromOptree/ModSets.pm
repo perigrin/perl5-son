@@ -302,6 +302,7 @@ sub _stores ( $cv, $o ) {
     my @e;
     push @e, _lex_effects( $cv, $o->targ, 0 ) if $o->targ && _target_my($o);
     push @e, _target_effects( $cv, $kids[0] ) if $n =~ /\A(?:i_)?(?:pre|post)(?:inc|dec)\z/;
+    push @e, _target_effects( $cv, $kids[0] ) if $n =~ /\A(?:or|and|dor)assign\z/;   # (its store has only a value: a sassign of one kid)
     push @e, _target_effects( $cv, $kids[0] )
         if $o->isa('B::BINOP') && ( $o->flags & B::OPf_STACKED ) && $n ne 'sassign'
         && !$o->isa('B::PMOP');   # op= (a PMOP's STACKED is its =~ target: subst is below, a match stores nothing)

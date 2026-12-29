@@ -540,6 +540,7 @@ son_stores_of(pTHX_ CV *cv, OP *o, son_stores *e)
     switch (n) {
     case OP_PREINC: case OP_PREDEC: case OP_POSTINC: case OP_POSTDEC:
     case OP_I_PREINC: case OP_I_PREDEC: case OP_I_POSTINC: case OP_I_POSTDEC:
+    case OP_ORASSIGN: case OP_ANDASSIGN: case OP_DORASSIGN:   /* (the store has only a value: a sassign of one kid) */
         son_target_effects(aTHX_ cv, first, TRUE, e);
     }
     /* op= (a PMOP's STACKED is its =~ target: subst is below, a match stores nothing) */

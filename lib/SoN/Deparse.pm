@@ -322,7 +322,14 @@ class SoN::Deparse 0.01 {
         # EACH IN THE PACKAGE IT RAN IN, and back to main after: everything
         # else is emitted fully qualified.
         my %in = (BEGIN => 'main', END => 'main');
-        for my $block (($data->{phase_blocks} // [])->@*) {
+        my @blocks = ( $data->{phase_blocks} // [] )->@*;
+        for my $i ( 0 .. $#blocks ) {
+            my $block = $blocks[$i];
+            # (a followed module's own BEGIN, just before its statements: the emitted `use` runs it)
+            my $marked = sub ($b) { grep { $_->{op} eq 'PackageMark' } ( $b->{nodes} // [] )->@* };
+            my $of = ( $block->{package} // 'main' ) ne 'main' && $block->{phase} eq 'BEGIN' ? $i + 1 : undef;
+            $of++ while $of && $blocks[$of] && ( $blocks[$of]{package} // 'main' ) eq $block->{package} && !$marked->( $blocks[$of] );
+            next if $of && $blocks[$of] && grep { ( ( $_->{fields} // {} )->{package} // '' ) eq $block->{package} } $marked->( $blocks[$of] );
             # (a followed module's own statements, which change package, or
             # B::SoN's store of its file lexicals: the emitted `use` runs them)
             next if $block->{phase} eq 'BEGIN' && grep { $_->{op} eq 'PackageMark' || _module_file_lexical($_) } ( $block->{nodes} // [] )->@*;
@@ -7040,6 +7047,8 @@ class SoN::Deparse 0.01 {
         return ( ($n->{fields} // {})->{at_return} ? '' : "}\n" ) if $op eq 'ElemRestore';
         # (perl's own scopes end where the text's do)
         return '' if $op eq 'ScopeDrop';
+        # (a command whose output nothing reads)
+        return $self->_expr( $n->{id} ) . ";\n" if $op eq 'BacktickExpr';
 
         # A FOREACH PASS'S TOPIC is aliased for the pass, as perl's foreach
         # aliases it: a callee reads and writes it by name. Restored at the

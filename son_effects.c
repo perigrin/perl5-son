@@ -21,7 +21,7 @@ static const struct { unsigned facts; const char *names; } facts[] = {
     { ROW | WRITES,
         "srand formline reset study lock weaken unweaken " },
     { ROW | WRITES,
-        "rand " },
+        "rand backtick " },
     { ROW | WRITES | IS_VERSION,
         "bless " },
     { ROW | WRITES | IS_VERSION,

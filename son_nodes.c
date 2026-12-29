@@ -277,6 +277,13 @@ part_inputs(pTHX_ SV *h, const son_node *n)
         part(aTHX_ h, is_true(aTHX_ n, Access_vivify) ? "place+vivify" : "place");
 }
 
+/* a match in list context: its captures, not its truth */
+static bool
+gives_list(pTHX_ son_node *n)
+{
+    return n->x[Node_stamp] && strEQ(SvPV_nolen(son_type_name(aTHX_ son_type_plain(son_stamp_type(aTHX_ n->x[Node_stamp])))), "List");
+}
+
 SV *
 son_content_hash(pTHX_ son_node *n)
 {
@@ -375,6 +382,7 @@ son_content_hash(pTHX_ son_node *n)
     case K_RegexMatch:
         ALWAYS(Regex_pattern, "pattern=");
         ALWAYS(Regex_flags, "flags=");
+        if (gives_list(aTHX_ n)) part(aTHX_ h, "list");
         if (is_true(aTHX_ n, Regex_code_bodies)) part_list(aTHX_ h, "code=", x[Regex_code_bodies]);
         break;
     case K_RegexCapture: ALWAYS(RegexCapture_n, "n="); break;
@@ -420,6 +428,7 @@ son_content_hash(pTHX_ son_node *n)
     case K_Assign: IF_TRUE(Assign_local, "local"); IF_TRUE(Assign_record, "record"); break;
     case K_Match:
         ALWAYS(Match_flags, "flags=");
+        if (gives_list(aTHX_ n)) part(aTHX_ h, "list");
         if (is_true(aTHX_ n, Match_code_bodies)) part_list(aTHX_ h, "code=", x[Match_code_bodies]);
         break;
     case K_Slice:

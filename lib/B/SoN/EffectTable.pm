@@ -43,7 +43,7 @@ use SoN ();
 #
 # WHAT IS NOT HERE, and why:
 #   - push, pop, shift, unshift, splice, delete, each, keys, values, chomp,
-#     chop, undef, local, s///, tr///, print, say, die, exit, the backtick
+#     chop, undef, local, s///, tr///, print, say, die, exit
 #     and every sub call: each has its own handler or node kind that places
 #     it. Their rows are in %OWN_HANDLER so that `writes` answers for them
 #     (SoN::Verify asks), and on_chain leaves them to their handlers.
@@ -89,6 +89,8 @@ _rows { writes => 1 }, qw(srand formline reset study lock weaken unweaken);
 # floating, `srand(42); $a = rand; srand(42); $b = rand` named one version
 # for both rands and nothing put them after their srands (final audit 4.10).
 _rows { writes => 1 }, qw(rand);
+# A COMMAND may do anything outside the program, its output read or not.
+_rows { writes => 1 }, qw(backtick);
 
 # A BLESS IS A STORE TO THE REFERENT'S CLASS, and `ref`, `blessed` and
 # `reftype` in this graph read it: a version, so a read after it names it.

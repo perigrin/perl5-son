@@ -84,4 +84,11 @@ print "[$out]";
 SRC
 };
 
+# A COMMAND WHOSE OUTPUT NOTHING READS runs all the same, where it stands.
+subtest 'a command read by nothing round-trips' => sub {
+    round_trips( '`(exit 3)`; print $? >> 8, "\n";', 'alone' );
+    round_trips( 'my $x = 1; `(exit 3)` if $x; print $? >> 8, "\n";', 'under an if' );
+    round_trips( 'my $x = 0; `(exit 3)`; `(exit 4)` if $x; my $y = `echo b; exit 5`; print $y, $? >> 8, "\n";', 'beside one that is read' );
+};
+
 done_testing;

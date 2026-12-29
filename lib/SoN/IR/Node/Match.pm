@@ -17,6 +17,7 @@ class SoN::IR::Node::Match :isa(SoN::IR::Node::BinOp) {
     method op_str()    { '=~' }
     method content_hash() {
         return join('|', $self->SUPER::content_hash(), "flags=$flags",
+            ( $self->stamp && $self->stamp->is('List') ? 'list' : () ),   # (its captures, not its truth)
             ( $code_bodies ? "code=" . join(',', @$code_bodies) : () ));
     }
 }

@@ -14,6 +14,7 @@ class SoN::IR::Node::Regex :isa(SoN::IR::Value) {
 
     method content_hash() {
         return join('|', $self->operation(), "pattern=$pattern", "flags=$flags",
+            ( $self->stamp && $self->stamp->is('List') ? 'list' : () ),   # (its captures, not its truth)
             ( $code_bodies ? "code=" . join(',', @$code_bodies) : () ), $self->_serialize_inputs());
     }
 }
