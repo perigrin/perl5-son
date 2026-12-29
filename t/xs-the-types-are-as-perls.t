@@ -15,7 +15,7 @@ my $ask = sub ($perl) {
     return @lines;
 };
 # (each seed other graphs: one alone hid that C kept `Maybe[Hash]` where Perl says List)
-for my $seed ( 23, 1, 4, 6 ) {
+for my $seed ( 23, 1, 4, 24 ) {
 local $ENV{SON_SEED} = $seed;
 my @want = $ask->(1);
 my @got  = $ask->(0);
