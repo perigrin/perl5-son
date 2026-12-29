@@ -16471,41 +16471,8 @@ class SoN::FromOptree 0.01 {
             if (defined $sim->control) {
                 _pin($sim, $node);
             }
-            my $targ = $op->targ;
-
-            # A DEMOTED SLOT IS STORED, as sassign and the TARGMY path store
-            # it. `my $h = {}; f($h)` passes $h by alias, so the call reads the
-            # slot from memory; a scope rebind alone left that read at the
-            # slot's old memory version, and the callee wrote into undef.
-            if ($ctx->{addr_taken}{$targ}) {
-                my $loc = $factory->make('LexicalAccess',
-                    targ => $targ,
-                    do { my ($sg, $sy) = _padparts($cv, $targ);
-                         (sigil => $sg, symbol => $sy) },
-                    ($ctx->{shared_lexicals}{$targ} ? (shared => 1) : ()),
-                    mem => $sim->memory);
-                my $store = $factory->make('Assign', inputs => [$loc, $node]);
-                _place($sim, $store);
-                $sim->push_node($node);
-                return ($op->next, 'handled');
-            }
-
-            # A field store (TARGMY into a class field slot) threads on control
-            # via an explicit Assign, exactly like the generic TARGMY path; a pad
-            # slot is an SSA rebind. LVINTRO in main mode wraps the pad in a
-            # VarDecl so the `my` declaration stays reachable.
-            my $lv       = _make_pad_or_field($cv, $targ, $factory);
-            my $is_field = $lv->isa('SoN::IR::Node::FieldAccess');
-            if ($is_field) {
-                my $store = $factory->make('Assign', inputs => [$lv, $node]);
-                _place($sim, $store);
-            }
-            else {
-                if ($mode eq 'main' && ($op->private & 0x80)) {  # OPpLVAL_INTRO
-                    _declare($factory, $lv, $node);
-                }
-                $sim->define($targ, $node);
-            }
+            # (where the variable is kept: a captured one's cell, or memory where a call is handed it)
+            _store_into_targ( $cv, $op, $sim, $factory, $ctx, $node ) if $op->private & B::OPpTARGET_MY();
             $sim->push_node($node);
             return ($op->next, 'handled');
         }
