@@ -31025,12 +31025,20 @@ class SoN::FromOptree 0.01 {
     sub _entry_at ($factory, $var, @mem) {
         return $factory->make( 'EntryDef', package => $var->package, sigil => '$', symbol => $var->symbol, @mem );
     }
+    # _loops_binding($sim, $var) -> what a loop of this graph bound package
+    # scalar $var to (a foreach's alias, a header's Phi), or undef: the loop
+    # writes the binding back, and no store to the name does (`$_ ||= 5`)
+    sub _loops_binding ($sim, $var) {
+        my $key = _stash_key($var);
+        return ( grep { $_ eq $key } @ALIAS_BOUND_KEYS, @LOOP_PHI_KEYS ) ? $sim->lookup($key) : undef;
+    }
     sub _scalar_now ($cv, $var, $sim, $factory, $ctx) {
         return _pad_scalar_now( $cv, $var, $sim, $factory, $ctx ) unless ref $var;
-        return defined $sim->memory ? _entry_at( $factory, $var, mem => $sim->memory ) : undef;
+        return _loops_binding( $sim, $var ) // ( defined $sim->memory ? _entry_at( $factory, $var, mem => $sim->memory ) : undef );
     }
     sub _store_scalar ($cv, $var, $sim, $factory, $ctx, $value) {
         return _store_into_slot( $cv, $var, $sim, $factory, $ctx, $value ) unless ref $var;
+        $sim->define( _stash_key($var), $value ) if _loops_binding( $sim, $var );
         return _entry_store( $factory, $sim, _entry_at( $factory, $var ), $value );
     }
     sub _is_a_binding ($cv, $var, $factory, $ctx) {
