@@ -338,6 +338,7 @@ sub _stores ( $cv, $o ) {
     push @e, map { $_->{reshape} = 1; $_->{key} = '*'; $_ } _target_effects( $cv, $kids[0], 'whole' )
         if $n eq 'delete' && @kids;
     if ( $n eq 'undef' && @kids ) { push @e, _target_effects( $cv, $kids[0], 'whole' ) }
+    push @e, _effect('N:$main::@') if $n eq 'entertry';    # (an eval clears it, or a die sets it)
     if ( $n eq 'sort' && ( $o->private & B::OPpSORT_INPLACE() ) ) {
         push @e, map { $_->{reshape} = 1; $_ } _target_effects( $cv, $kids[-1], 'whole' );
     }

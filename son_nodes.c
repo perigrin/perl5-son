@@ -292,6 +292,10 @@ son_content_hash(pTHX_ son_node *n)
         if (x[Constant_value]) ALWAYS(Constant_value, "value=");
         else part(aTHX_ h, "value=undef");
         IF_DEF(Constant_flags, "flags=");
+        /* (equal strings, kept two ways: `use bytes` tells them apart) */
+        if (x[Constant_value] && SvUTF8(x[Constant_value]) && SvPOK(x[Constant_value])
+            && !is_utf8_invariant_string((const U8 *)SvPVX_const(x[Constant_value]), SvCUR(x[Constant_value])))
+            part(aTHX_ h, "utf8");
         return h;
     case K_Parameter:
         ALWAYS(Parameter_index, "index=");
@@ -322,7 +326,6 @@ son_content_hash(pTHX_ son_node *n)
     case K_EnvRead:     ALWAYS(EnvRead_key, "key="); break;
     case K_FieldAccess: ALWAYS(FieldAccess_field_index, "field_index="); ALWAYS(FieldAccess_field_stash, "field_stash="); break;
     case K_FieldInit:   ALWAYS(FieldInit_field_index, "field_index="); ALWAYS(FieldInit_field_stash, "field_stash="); break;
-    case K_Length:      IF_TRUE(Length_bytes, "bytes"); break;
     case K_LexicalAccess:
         ALWAYS(LexicalAccess_sigil, "sigil=");
         ALWAYS(LexicalAccess_symbol, "symbol=");

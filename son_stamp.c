@@ -157,14 +157,14 @@ int
 son_type_plain(int t)
 {
     if (t >= FIRST_MADE) return plains[t - FIRST_MADE];
-    /* (a scalar or none is a scalar still; an array, say, or none is what holds both: List) */
-    return (t & MAYBE) && !below(t & ~MAYBE, T_Scalar) ? son_stamp_join(t & ~MAYBE, T_Undef) : t;
+    /* (undef joined with what is no scalar: SoN::MOP::Type::Union's plain) */
+    return t & MAYBE && !below(t & ~MAYBE, T_Scalar) ? son_stamp_join(t & ~MAYBE, T_Undef) : t;
 }
 
 SV *
 son_type_name(pTHX_ int t)
 {
-    if (t >= FIRST_MADE) t = son_type_plain(t);
+    if (t >= FIRST_MADE) t = plains[t - FIRST_MADE];
     if (!type_names[t]) {
         type_names[t] = t & MAYBE ? newSVpvf("Maybe[%s]", types[t & ~MAYBE].name) : newSVpv_share(types[t].name, 0);
         SvREADONLY_on(type_names[t]);

@@ -46,7 +46,6 @@
 #define F_RegexCapture(F, N) F(N, n, REQ, UNDEF)
 #define F_TernaryExpr(F, N) F(N, rebind_arm, DEF, UNDEF)
 #define F_EnvRead(F, N)    F(N, key, REQ, UNDEF)
-#define F_Length(F, N)     F(N, bytes, DEF, ZERO)
 #define F_ReadOnly(F, N)   F(N, if_false, DEF, ZERO)
 #define F_Match(F, N)      F(N, flags, DEF, S("")) F(N, code_bodies, DEF, UNDEF)
 #define F_Lvalue(F, N)     F(N, kind, REQ, UNDEF) F(N, site, DEF, ZERO)
@@ -130,7 +129,7 @@
     C(Increment, UnaryOp, "++", F_NONE, DATA) \
     C(Ref, UnaryOp, "\\", F_Ref, DATA | MEM) \
     C(RefType, UnaryOp, "ref", F_NONE, DATA | MEM) \
-    C(Length, UnaryOp, "length", F_Length, DATA) \
+    C(Length, UnaryOp, "length", F_NONE, DATA) \
     C(Count, Access, "count", F_Count, DATA | MEM) \
     C(LexicalAccess, Access, NULL, F_LexicalAccess, DATA | MEM) \
     C(FieldAccess, Access, NULL, F_FIELD, DATA | MEM) \

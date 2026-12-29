@@ -341,10 +341,6 @@ fields_of(pTHX_ son_node *n, HV *places)
     case K_Subscript:  always = FALSE; IF_SET("kind", Subscript_kind); stash_has(aTHX_ n, h); break;
     case K_Lvalue:     ALWAYS("kind", Lvalue_kind); break;
     case K_LocalAlias: ALWAYS("name", LocalAlias_name); break;
-    case K_Length:
-        always = FALSE;
-        if (IS_TRUE(x[Length_bytes])) PUT(h, "bytes", newSViv(1));
-        break;
     default: always = FALSE; if (son_is_integer(aTHX_ n)) PUT(h, "integer", A_TRUE);
     }
 #undef ALWAYS
@@ -431,8 +427,15 @@ visit(pTHX_ son_node *n, list_t *order, list_t *open, list_t *todo)
             n->id->state = 2;
             push(aTHX_ order, n);
         }
-        else if (!n->id->state) {
+        else {
             SSize_t from, to;
+            /* (reached only from a node that control alone joined: not met yet, its marks another graph's) */
+            if (n->id->wire != walk) {
+                n->id->wire  = walk;
+                n->id->place = -1;
+                n->id->state = 0;
+            }
+            if (n->id->state) continue;
             n->id->state = 1;
             push(aTHX_ open, n);
             push(aTHX_ todo, NULL);

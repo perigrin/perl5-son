@@ -43,6 +43,10 @@ sub nodes ($src) {
 }
 for my $src (
     'our @a = (1, 2); sub c { push @a, 9; "c" } print sprintf("%s-%s-%s", @a, c()), "\n";',
+    'my @x = (1, 2); sub c { push @x, 9; "c" } print sprintf("%s-%s-%s", @x, c()), "\n";',
+    'my @x = (1, 2); sub c { $x[0] = 9; "c" } print sprintf("%s-%s-%s", @x, c()), "\n";',
+    'my %h = (a => 2); sub c { $h{a} = 9; "c" } print sprintf("%s-%s-%s", %h, c()), "\n";',
+    'my %h = (a => 2); sub c { $h{b} = 9; "c" } print sprintf("%s-%s-%s", %h, c()), "\n";',
     'use strict; my $r = [1, 2]; sub c { push @$r, 9; "c" } print sprintf("%s-%s-%s", $r->@*, c()), "\n";',
 ) {
     is nodes($src), nodes( $src =~ s/sprintf/join/r ), "as join's: $src";

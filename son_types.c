@@ -244,7 +244,7 @@ derived(pTHX_ const son_node *n)
     case K_Ref: {
         static const char *const to[][2] = { { "ArrayRef", "Array" }, { "HashRef", "Hash" }, { "CodeRef", "Code" }, { "GlobRef", "Glob" } };
         const char *is;
-        if ((t = type_of(aTHX_ input(n, 0))) < 0 || t == unknown) return -1;
+        if ((t = type_of(aTHX_ input(n, 0))) < 0 || (t = son_type_plain(t)) == unknown) return -1;
         is = SvPV_nolen(son_type_name(aTHX_ t));
         for (i = 0; i < 4; i++)
             if (strEQ(is, to[i][0]) || strEQ(is, to[i][1])) return son_type_named(aTHX_ sv_2mortal(newSVpv(to[i][0], 0)));
@@ -263,8 +263,7 @@ derived(pTHX_ const son_node *n)
     f = facts_of(aTHX_ n);
     if (!f->is_join || !count) return -1;
     for (i = 0; i < count; i++) {
-        if ((t = type_of(aTHX_ input(n, i))) < 0 || t == unknown) return -1;
-        t      = son_type_plain(t);
+        if ((t = type_of(aTHX_ input(n, i))) < 0 || (t = son_type_plain(t)) == unknown) return -1;
         joined = i ? son_stamp_join(joined, t) : t;
     }
     if (joined == unknown) return -1;
@@ -574,8 +573,9 @@ XS(xs_coercion_sites)
         AV *site;
         int from;
         /* (a field at no memory version is a place, stored through) */
-        if (!son_isa(in, K_Value) || in->kind == K_Coerce || (in->kind == K_FieldAccess && !in->mem_in) || (from = type_of(aTHX_ in)) < 0 || (from = son_type_plain(from)) == unknown) continue;
-        if (son_stamp_meet(from, at->want) == from) continue;
+        if (!son_isa(in, K_Value) || in->kind == K_Coerce || (in->kind == K_FieldAccess && !in->mem_in) || (from = type_of(aTHX_ in)) < 0) continue;
+        from = son_type_plain(from);
+        if (from == unknown || son_stamp_meet(from, at->want) == from) continue;
         site = newAV();
         av_push(site, son_node_handle(aTHX_ at->node));
         av_push(site, newSViv(at->i));
