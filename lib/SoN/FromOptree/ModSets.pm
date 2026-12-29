@@ -589,6 +589,48 @@ sub args_may_be_places ($cv) {
     return may_be_called_unknown($cv);
 }
 
+# runs_again($cv) -> what may run $cv again while a call of it is under way:
+# 'drop', a DESTROY (so any drop of an object), 'call', a call it makes, or ''.
+# A sub this walk cannot name may be any. (A match keeps its groups with its op,
+# for every call of its sub: _capture_memory.)
+# shortcut: as effects are, an overloaded operator's and a tie's calls are not seen.
+my %RUNS_AGAIN;
+sub runs_again ($cv) {
+    return $RUNS_AGAIN{$$cv} //= do {
+        my $root = _root($cv);
+        my $may  = sub (@todo) {
+            my %seen;
+            while (@todo) {
+                my $c = shift @todo // return 1;
+                my $r = _root($c) or next;
+                return 1 if $$r == $$root;
+                push @todo, _may_run($c) unless $seen{$$r}++;
+            }
+            return 0;
+        };
+          !$root || $$cv == ${ B::main_cv() } ? ''
+        : $may->( ( _user_subs()->{DESTROY} // [] )->@* ) ? 'drop'
+        : $may->( _may_run($cv) ) ? 'call' : '';
+    };
+}
+
+# _may_run($cv) -> the subs $cv's calls may run, an s///e's replacement's with
+# them; undef where one is not known.
+sub _may_run ($cv) {
+    my @roots = _root($cv) // return;
+    my @cvs;
+    while ( my $r = shift @roots ) {
+        for my $o ( _fo('_subtree_ops')->($r) ) {
+            if ( $o->name eq 'subst' ) { my $e = $o->pmreplroot; push @roots, $e if ref $e && $$e && $e->isa('B::OP') }
+            next unless _is_call($o);
+            my $site = _site( $cv, $o );
+            return undef if $site->{unknown};
+            push @cvs, $site->{cvs}->@*;
+        }
+    }
+    return @cvs;
+}
+
 # Methods every object has that store nothing of the program's.
 my %UNIVERSAL_READ = map { $_ => 1 } qw(isa can DOES VERSION);
 

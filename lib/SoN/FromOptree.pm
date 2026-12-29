@@ -815,6 +815,9 @@ class SoN::FromOptree 0.01 {
     our $IN_SUBST_BODY;   # (a s///g's replacement, a graph of its own, is being walked)
     our @MATCHES;         # this sub's matches as walked (_saw_match, _match_unsure)
     our %READS_WHOLE;     # a sub's root op => whether it names `$&` (_reads_whole_match)
+    our %MATCHED_AT;      # a match's address => [ it, the memory it ran at ] (_capture_memory)
+    our %CAPTURES_MOVE;   # a sub => what may change its captures between two reads (_captures_move)
+    our $MATCHES_WRITE;   # where so in this sub: its matches with 'groups', or 'all', are writes on the chain (_match_writes)
     # TWO FILE LEXICALS OF ONE NAME, BOTH SHARED WITH SUBS, are two variables
     # -- `{ my $c; sub a {...} } { my $c; sub b {...} }` -- and a LexicalAccess is
     # spelled by its name, so both were `$c` on the wire and in the emission
@@ -4140,6 +4143,8 @@ class SoN::FromOptree 0.01 {
         local %ASSIGN_LVALUE = ();
         local %SUBSTR_STORED = ();
         local @MATCHES = ();
+        local %MATCHED_AT = ();
+        local $MATCHES_WRITE = _captures_move($cv) && ( _reads_whole_match( $cv, SoN::FromOptree::ModSets::_root($cv) ) ? 'all' : 'groups' );
         local %SHARED_SYMBOL = _shared_scalar_renames($cv, $ctx->{is_program})->%*;
         # A SLOT ANOTHER SUB SHARES is written behind this graph's back, so
         # it reads as mutated from the start.
@@ -12883,7 +12888,8 @@ class SoN::FromOptree 0.01 {
                 # while that match is still the last one.
                 if (!$held && defined $sim->last_match && defined $sim->capture_merge
                         && $sim->capture_merge == $sim->last_match
-                        && defined(my $c = $sim->lookup("#capture$group"))) {
+                        && defined(my $c = $sim->lookup("#capture$group"))
+                        && !defined _capture_memory( $cv, $sim, $sim->last_match )) {   # (else read where its groups are kept)
                     $sim->push_node($c);
                     return ($op->next, 'handled');
                 }
@@ -12904,9 +12910,11 @@ class SoN::FromOptree 0.01 {
                   . " matches too, is not yet lowered -- a later pass reads an earlier pass's match\n"
                     if grep { defined $_->{entry_match} && $_->{entry_match} == $match && $_->{loop_root}
                               && grep { $_->name =~ /\A(?:match|subst|qr)\z/ } _subtree_ops( $_->{loop_root} ) } @LOOP_STACK;
+                my $at = _capture_memory( $cv, $sim, $match );
                 my $node = $factory->make('RegexCapture',
                     inputs => [$match],
                     n      => $group,
+                    ( defined $at ? ( mem => $at ) : () ),
                     stamp  => SoN::MOP::Type->named('Str'));
                 $sim->push_node($node);
             }
@@ -13487,7 +13495,7 @@ class SoN::FromOptree 0.01 {
             my $pin = ( $ctx->{mode} // '' ) eq 'main'
                 && ( $demoted_subject || $flags =~ /g/ || $has_code
                      || $void_capture )
-                || $flags =~ /g/;
+                || $flags =~ /g/ || _match_writes($op);
             die "GAP: a /g match where the walk keeps no memory is not yet lowered -- its pos() write would be placed nowhere\n"
                 if $flags =~ /g/ && !defined $sim->memory;
             # A CODE BLOCK IS AN EFFECT, and only a pinned match is ordered:
@@ -13531,6 +13539,7 @@ class SoN::FromOptree 0.01 {
             }
             $sim->set_last_match($node);
             _saw_match($op, $node);
+            $MATCHED_AT{ refaddr($node) } = [ $node, $sim->memory ];
             $sim->push_node($node);
             return ($op->next, 'handled');
         }
@@ -25600,7 +25609,7 @@ class SoN::FromOptree 0.01 {
             # it is on the chain wherever it is walked (U9), so its arm needs
             # an If -- `while ($d && $t =~ /\G.../gc)` hung the match off the
             # Loop beside the condition's If (chalk's Actions.pm, f6 merge).
-            return 1 if _what_it_stores($op);
+            return 1 if _what_it_stores($op) || _match_writes($op);
             # SO DOES A WRITE TO A FOREACH'S ALIAS: it is a store to the
             # element where it stands (the foreach walker's hook).
             return 1 if grep { $SoN::FromOptree::StackSim::ON_DEFINE{$_} && _op_writes_key( $op, $_ ) }
@@ -28081,6 +28090,48 @@ class SoN::FromOptree 0.01 {
                 return $m ? $m->{node} : undef;
             }
             return undef;
+        }
+        return undef;
+    }
+
+    # A MATCH KEEPS ITS GROUPS IN ONE PLACE, its op's, however deep the calls
+    # are: one that runs it again changes what `$1` reads after it.
+    # _captures_move($cv) -> 'call' or 'drop' where the sub reads a capture and
+    # one (ModSets::runs_again) may run it again; else ''.
+    sub _captures_move ($cv) {
+        return $CAPTURES_MOVE{$$cv} //= do {
+            my @roots = SoN::FromOptree::ModSets::_root($cv) // ();
+            my $reads;
+            while ( !$reads and my $r = shift @roots ) {
+                my @ops = _subtree_ops($r);
+                $reads = grep { _capture_var( $cv, $_ ) } @ops;
+                push @roots, grep { ref $_ && $$_ && $_->isa('B::OP') } map { $_->pmreplroot } grep { $_->name eq 'subst' } @ops;
+            }
+            $reads ? SoN::FromOptree::ModSets::runs_again($cv) : '';
+        };
+    }
+    # _match_writes($op) -> true for a match such a sub's captures may read: its
+    # groups are written where it stands, before or after a call that writes them.
+    sub _match_writes ($op) {
+        return $MATCHES_WRITE && $op->name eq 'match' && ( $MATCHES_WRITE eq 'all' || ( $op->precomp // '(' ) =~ /\((?!\?[^<P'])/ ) ? 1 : 0;
+    }
+    # _capture_memory($cv, $sim, $match) -> the memory a capture of $match read
+    # here is read at, where something since the match may have run it again;
+    # undef where nothing has: it is the match's own.
+    sub _capture_memory ( $cv, $sim, $match ) {
+        my $by  = _captures_move($cv) or return undef;
+        my $was = $MATCHED_AT{ refaddr($match) } or return undef;
+        my $now = $sim->memory // die "GAP: a capture variable of a match a call may run again, where the walk keeps"
+          . " no memory, is not yet lowered\n";
+        return $now if $by eq 'drop';
+        my ( %seen, @todo );
+        @todo = ($now);
+        while ( my $m = shift @todo ) {
+            next if !blessed($m) || $seen{ refaddr($m) }++ || defined $was->[1] && $m == $was->[1];
+            # (a loop's: a later pass comes from its end, not walked yet)
+            return $now if $m->operation eq 'Phi' ? $m->region->operation eq 'Loop'
+                : $m->operation !~ /\A(?:MemStart|Assign|EntryWrite|RegexMatch|Match|Subscript|Exists|PostfixDeref|Count|RefType|EntryDef|LexicalAccess|FieldAccess|CellRead|Slice)\z/;
+            push @todo, $m->operation eq 'Phi' ? $m->inputs->@* : $m->mem_in;
         }
         return undef;
     }
@@ -30829,6 +30880,7 @@ class SoN::FromOptree 0.01 {
                 flags   => ($flags // ''),
                 stamp   => SoN::MOP::Type->named('Boolean'));
             $rsim->set_last_match($match_half);
+            $MATCHED_AT{ refaddr($match_half) } = [ $match_half, $sim->memory ];
             _saw_match($op, $match_half, $$op);   # (its replacement's own)
         }
         # A REPLACEMENT THAT DOES SOMETHING RUNS ONLY WHEN THE PATTERN MATCHES,
@@ -31033,6 +31085,7 @@ class SoN::FromOptree 0.01 {
             $AGG_OPERAND{$$op} = { %d };   # (its own note: the others' rules re-read what $ALIAS_OPERAND names)
             return;
         }
+        if ( $top->operation eq 'RegexCapture' && _captures_move($cv) ) { $ALIAS_OPERAND{$$op} = { %d, how => 'capture' }; return }
         my $sv = $n =~ /\A(?:gvsv|rv2sv)\z/;
         my $el = $n =~ /\A(?:aelem|helem|multideref|aelemfast_lex)\z/;
         return unless $sv || $el;
@@ -31053,6 +31106,14 @@ class SoN::FromOptree 0.01 {
             $ALIAS_OPERAND{$$op}{existed} = $ex;
         }
         return;
+    }
+
+    # _capture_now($cv, $sim, $factory, $capture) -> it, read as it is now.
+    sub _capture_now ( $cv, $sim, $factory, $c ) {
+        my $m   = $c->inputs->[0];
+        my $mem = $sim->last_match == $m ? _capture_memory( $cv, $sim, $m ) : undef;
+        return $c unless defined $mem;
+        return $factory->make( 'RegexCapture', inputs => [$m], n => $c->n, mem => $mem, stamp => $c->stamp );
     }
 
     # _at_memory($factory, $node, $mem) -> the read $node makes, made at $mem.
@@ -31388,6 +31449,11 @@ class SoN::FromOptree 0.01 {
                 next unless $d->{depth} < $sim->stack_depth && refaddr( $sim->node_at( $d->{depth} ) ) == refaddr( $d->{node} );
                 my $old = $d->{node};
                 my $new;
+                if ( $d->{how} eq 'capture' ) {
+                    $new = _capture_now( $cv, $sim, $factory, $old );
+                    $sim->replace_at( $d->{depth}, $new ) if refaddr($new) != refaddr($old);
+                    next;
+                }
                 next if $d->{how} eq 'element' && ( _elem_alias_refused( $cv, $d->{op} // $k, $op ) // '' ) eq 'keep';
                 $mem = $sim->memory;   # (a read made again just now may have been pinned: a version)
                 if ( $d->{how} eq 'target' ) {
@@ -31534,6 +31600,7 @@ class SoN::FromOptree 0.01 {
             my $at  = $d ? $d->{depth} : $rd->{depth} - 1;
             my $top = $at >= 0 && $sim->stack_depth > $at ? $sim->node_at($at) : undef;
             my $now = sub ($x) {
+                return _capture_now( $cv, $sim, $factory, $x->{node} ) if $x->{how} eq 'capture';
                 return undef unless $x->{how} eq 'read' || $x->{how} eq 'target' && defined $x->{targ};
                 return $x->{how} eq 'target' ? _pad_scalar_now( $cv, $x->{targ}, $sim, $factory, $ctx )
                     : _at_memory( $factory, $x->{node}, _before_local_of( $x->{node}, $mem, $x->{mem} ) );

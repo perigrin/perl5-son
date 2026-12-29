@@ -695,6 +695,9 @@ CLASS, as observed (values spelled as JSON):
 - **ListAppend** `{collector}`
 - **Slice** `{index_count?, kind?}`
 - **RegexCapture** `{n}`: group `n` of its match, 0 the whole match (`$&`), as perl numbers them. Read after a match that only some paths made, `$1` or `$&` is of no one match: an EntryDef of perl's variable
+  With a `mem_in`, it is read where perl keeps that match's groups: one place for every call of the sub, so a call or a
+  DESTROY since the match that ran it again, and matched, changed them. Its value is then of the last run that matched
+  before that memory version, not of the match node's own run
 - **EnvRead** `{key}`
 - **VarDecl** `{scope}`
 - **Coerce** `{from_repr, to_repr}`
