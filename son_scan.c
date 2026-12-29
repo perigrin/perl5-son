@@ -345,6 +345,18 @@ son_vivifies_foreach_list(OP *o)
     return o && SON_IS(o, OP_ENTERITER);
 }
 
+/* what `scalar( ... )` is of, where that is a scalar: perl hands on the variable (_under_scalar) */
+static OP *
+under_scalar(OP *op)
+{
+    while (SON_IS(op, OP_SCALAR) && SON_HAS_KIDS(op)) {
+        OP *of = son_strip_null(SON_FIRST(op));
+        if (!IS_ONE(of, OP_SCALAR, OP_PADSV, OP_GVSV, OP_RV2SV, OP_AELEM, OP_AELEMFAST, OP_AELEMFAST_LEX, OP_HELEM, OP_MULTIDEREF, OP_COND_EXPR)) break;
+        op = of;
+    }
+    return op;
+}
+
 /* a call's arguments, and with the callee after them (all kids but the
  * invocant of a list not folded), or the invocant too and no callee */
 void
@@ -356,7 +368,7 @@ son_entersub_args(pTHX_ OP *op, bool invocant, son_ops *l)
     if (invocant) {
         k = SON_IS(f, OP_PUSHMARK) ? OpSIBLING(f) : SON_HAS_KIDS(f) ? SON_FIRST(f) : NULL;
         for (; k; k = OpSIBLING(k))
-            if (!SON_IS(k, OP_PUSHMARK)) son_push_op(aTHX_ l, k);
+            if (!SON_IS(k, OP_PUSHMARK)) son_push_op(aTHX_ l, under_scalar(k));
         if (l->n) l->n--;
         return;
     }
@@ -366,5 +378,5 @@ son_entersub_args(pTHX_ OP *op, bool invocant, son_ops *l)
         if (k) k = OpSIBLING(k);
     }
     else k = SON_HAS_KIDS(f) ? SON_FIRST(f) : NULL;
-    for (; k; k = OpSIBLING(k)) son_push_op(aTHX_ l, k);
+    for (; k; k = OpSIBLING(k)) son_push_op(aTHX_ l, under_scalar(k));
 }

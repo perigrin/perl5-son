@@ -194,8 +194,12 @@ step_padsv(pTHX_ step_t *w)
     key   = sv_2mortal(newSVuv(targ));
     value = son_sim_lookup(aTHX_ w->sim, key);
     if (value && !SvOK(value)) value = NULL;
-    if (ctx_set(aTHX_ w, "addr_taken", targ))
-        value = variable(aTHX_ w, key, name, son_sim_memory(aTHX_ w->sim));
+    if (ctx_set(aTHX_ w, "addr_taken", targ)) {
+        SV *const mem = son_sim_memory(aTHX_ w->sim);
+        /* (maybe just stored undef, of which a dereference makes a new hash, array or scalar: _undef_in_memory) */
+        if (mod && deref && mem && SvROK(mem) && son_node_of(mem)->kind == K_Assign) return FALSE;
+        value = variable(aTHX_ w, key, name, mem);
+    }
     else {
         if (mod && (deref == OPpDEREF_AV || deref == OPpDEREF_HV) && may_vivify(aTHX_ w, value)) return FALSE;
         if (!value || (mod && !deref && !only_reads(aTHX_ o))) {

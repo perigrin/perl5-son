@@ -1520,8 +1520,20 @@ class SoN::FromOptree 0.01 {
                   : $list->can('first') && ${$list->first} ? $list->first
                   : undef;
         my @args;
-        for (my $k = $first; ref($k) && $$k; $k = $k->sibling) { push @args, $k }
+        for (my $k = $first; ref($k) && $$k; $k = $k->sibling) { push @args, _under_scalar($k) }
         return @args;
+    }
+
+    # _under_scalar($op) -> what `scalar( ... )` is of, where that is a scalar: perl
+    # hands on the variable itself, `sub f { $_[0]++ } f( scalar($x) )` steps $x. (Of
+    # an array or a hash it is a count, its own value.)
+    sub _under_scalar ($op) {
+        while ( $op->name eq 'scalar' && ( $op->flags & B::OPf_KIDS ) ) {
+            my $of = _strip_null( $op->first );
+            last if $of->name !~ /\A(?:scalar|padsv|gvsv|rv2sv|aelem|aelemfast|aelemfast_lex|helem|multideref|cond_expr)\z/;
+            $op = $of;
+        }
+        return $op;
     }
 
     # _list_assign_fills($root) -> { targ => 1 }: the `my` arrays and hashes a
@@ -2029,7 +2041,7 @@ class SoN::FromOptree 0.01 {
         my $l = $call->first;
         my $k = $l->name eq q{pushmark} ? $l->sibling : $$l && ($l->flags & 4) ? $l->first : undef;
         my @a;
-        for (; $k && $$k; $k = $k->sibling) { push @a, $k unless $k->name eq q{pushmark} }
+        for (; $k && $$k; $k = $k->sibling) { push @a, _under_scalar($k) unless $k->name eq q{pushmark} }
         pop @a;    # (the callee)
         return @a;
     }
@@ -9542,6 +9554,18 @@ class SoN::FromOptree 0.01 {
         $sim->define( $targ, $node );
         return;
     }
+    # _undef_in_memory($sim, $targ) -> the `my` scalar kept in memory at $targ was
+    # last stored undef, with only other `my` scalars stored since.
+    # shortcut: past a call, a loop's head or a join it says no, and an undef one is not autovivified there.
+    sub _undef_in_memory ($sim, $targ) {
+        for ( my $m = $sim->memory; blessed($m) && $m->operation eq 'Assign'; $m = $m->mem_in ) {
+            my ( $slot, $value ) = $m->inputs->@*;
+            return 0 unless $slot isa SoN::IR::Node::LexicalAccess;
+            next if $slot->targ != $targ;
+            return blessed($value) && $value->operation eq 'Constant' && ( $value->const_type // '' ) eq 'undef' ? 1 : 0;
+        }
+        return 0;
+    }
     # _is_a_local($op) -> true when $op carries the OPpLVAL_INTRO of a
     # `local` (_subtree_localises' rule, for one op)
     sub _is_a_local ($op) {
@@ -12293,6 +12317,23 @@ class SoN::FromOptree 0.01 {
             }
 
             if ($ctx->{addr_taken}{$targ}) {
+                # (AUTOVIVIFIED, as a bound one is above: known undef here, the
+                # new hash, array or scalar is stored in the slot first)
+                if ( ( $op->flags & 32 ) && $is_deref && _undef_in_memory( $sim, $targ ) ) {
+                    my $new;
+                    if ( $is_deref == 48 ) {
+                        $new = _ref_to_a_new_scalar( $sim, $factory, _undef_constant($factory) );
+                    }
+                    else {
+                        my $is_hash = $is_deref == 32;
+                        $new = $factory->make_unique( $is_hash ? 'HashLiteral' : 'ArrayLiteral',
+                            inputs => [], stamp => SoN::MOP::Type->named( $is_hash ? 'HashRef' : 'ArrayRef' ) );
+                        _pin( $sim, $new ) if defined $sim->control;
+                    }
+                    _store_into_slot( $cv, $targ, $sim, $factory, $ctx, $new );
+                    $sim->push_node($new);
+                    return ( $op->next, 'handled' );
+                }
                 # Built with the memory input rather than mutated after: a
                 # node's inputs are a construction :param, and the memory
                 # version is what makes two reads either side of a store
@@ -18195,6 +18236,11 @@ class SoN::FromOptree 0.01 {
                     && ($sim->peek_node->sigil // '') eq '$') {
                     $stacked_dest = $sim->pop_node;
                 }
+                # (a field, or a variable a closure holds: its place is under the handle too)
+                elsif ( $name eq 'readline' && ( $op->flags & 64 ) && $sim->stack_depth
+                        && $sim->peek_node->operation =~ /\A(?:FieldAccess|CellParam|MakeCell)\z/ ) {
+                    $stacked_dest = $sim->pop_node;
+                }
                 # AN op= WHOSE TARGET NO ARM ABOVE TAKES is refused, not
                 # dropped: the arithmetic was built and reached no store
                 # (final audit 2026-11-24, class D: `($x = 5) += 2` printed
@@ -18768,7 +18814,11 @@ class SoN::FromOptree 0.01 {
                         _entry_store($factory, $sim, $stacked_dest, $node);
                     }
                     else {
-                        $sim->define($stacked_dest->targ, $node);
+                        # (where the variable lives in memory, the store too: `while
+                        # ($l = <$in>) { f($l) }` handed on an empty $l each time)
+                        my $targ = $stacked_dest isa SoN::IR::Node::LexicalAccess ? $stacked_dest->targ : _strip_null( $op->parent->first )->targ;
+                        _store_into_slot( $cv, $targ, $sim, $factory, $ctx, $node );
+                        $sim->define( $targ, $node ) if $stacked_dest isa SoN::IR::Node::LexicalAccess;
                     }
                 }
 
