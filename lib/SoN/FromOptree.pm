@@ -6698,6 +6698,7 @@ class SoN::FromOptree 0.01 {
         return $l->name =~ /\A(?:cond_expr|and|or|dor)\z/ ? 1 : 0;
     }
     sub _exit_record ($sim, $factory, $kind, $exit_op = undef, $is_program = 0) {
+        undef $exit_op if $exit_op && !$$exit_op;    # (a sort block's `return` has none: perl gives a B::NULL)
         my $value;
         # (the sub ends in the empty list itself, not in a void statement:
         # `sub { for (...) { } }` returns a false value to a list, one item)
