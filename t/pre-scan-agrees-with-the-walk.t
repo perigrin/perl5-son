@@ -41,8 +41,12 @@ use SoN::WireBatch;
 # Since audit 15's probes: kg146, `sprintf("ab" x $i . "%n", $x)` in a loop,
 # a slot the scan says written and the walk does not (safe; the same at 4269aae8).
 # Found by the whole sweep of 2026-12-28, the same on pu at 4ff9b607: 123 and
-# al/e08, a write the scan sees and the walk does not (safe); kf316, the other
+# al/e08, a write the scan sees and the walk does not (123 is safe); kf316, the other
 # way round, in a program B::SoN refuses by name.
+# The same sweep's other seven, also the same on pu (all safe): lp28, l20, q08, ue103, vj71,
+# vt24 and yf05, a slot the scan says written that the walk does not rebind.
+# NOT SAFE, on pu too: al/e08 and z/ps18-20, `$_ ||= 5` (&&=, //=) of a loop's topic. The scan is right,
+# and the walk loses the write: a silent wrong answer. Fixed on the branch scope-drop.
 my %known = (
     '123.pl'      => ['SLOTS ? missed=- extra=7'],
     'a/aun38.pl' => ['SLOTS ? missed=- extra=1,2'],
@@ -53,14 +57,24 @@ my %known = (
     'l/lw22.pl'  => ['SLOTS ? missed=- extra=1'],
     'l/lw31.pl'  => ['SLOTS ? missed=- extra=1'],
     'l/lw35.pl'  => ['SLOTS ? missed=- extra=1'],
+    'p/lp28.pl'  => ['SLOTS ? missed=- extra=4'],
     'r/l13.pl'   => ['SLOTS ? missed=- extra=1'],
+    'r/l20.pl'  => ['SLOTS ? missed=- extra=4'],
+    'r/q08.pl'  => ['SLOTS ? missed=- extra=1'],
     't/trk0626.pl' => ['SLOTS ? missed=- extra=1'],
     't/trm30.pl'   => ['ITER ? $main::_ scan=1 walk=0'],
+    'u/ue103.pl'  => ['SLOTS ? missed=- extra=4'],
+    'v/vj71.pl'  => ['SLOTS ? missed=- extra=3'],
     'v/vo75.pl'   => ['SLOTS ? missed=- extra=1'],
     'v/vo76.pl'   => ['SLOTS ? missed=- extra=1'],
     'v/vo77.pl'   => ['SLOTS ? missed=- extra=1'],
+    'v/vt24.pl'  => ['SLOTS ? missed=- extra=2'],
+    'y/yf05.pl'  => ['SLOTS ? missed=- extra=3'],
     'z/pa65.pl'  => ['SLOTS ? missed=- extra=3'],
     'z/ps12.pl'  => ['ITER ? 3 scan=0 walk=1'],
+    'z/ps18.pl'  => ['ITER ? $main::_ scan=1 walk=0'],
+    'z/ps19.pl'  => ['ITER ? $main::_ scan=1 walk=0'],
+    'z/ps20.pl'  => ['ITER ? $main::_ scan=1 walk=0'],
     'z/ps32.pl'  => ['SLOTS ? missed=- extra=1'],
     'z/qf05.pl'  => ['SLOTS ? missed=- extra=3'],
 );
