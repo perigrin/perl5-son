@@ -63,8 +63,8 @@ corpus	#cases	427
 corpus	#graphs	892
 corpus	#wires	427
 probes	#cases	24227
-probes	#graphs	45163
-probes	#wires	21140
+probes	#graphs	45136
+probes	#wires	21125
 # 2026-11-21 (wire v2, stage 5): corpus2 V5 7 -> 0 and V2 1 -> 0, probes2 V5 4 -> 0 and V7 5 -> 1
 # (pl13, held in chalk's wire-verify.t), probes write-floating 4 -> 0: the verifier at a loop's
 # test chain, the producer's header memory Phi for a body writing its foreach alias or storing
@@ -86,3 +86,8 @@ probes	#wires	21140
 # probes re-counted: 542 -> 24227 cases, 21140 wires; the producer refuses 3087 by name (#refused)
 # and drops none. A refusal is no drop, so this row is what catches a new one. (Four wires are from a die that
 # is an operand, lowered that day: n/e20, which crashed, and a/aum12, v/vh98, z/un60, which were refused.)
+# 2026-12-29: probes #wires 21140 -> 21125, #graphs 45163 -> 45136, #refused 3087 -> 3102. pu
+# (4ff9b607) counts 21142 and 3085, so 17 more are refused by name. Fifteen (te0298 te0349
+# te0468 te0485 te0502 te0672 te0689 te0859 te0876 te0893 tra218 tra219 tra317 tra318 yc161) read
+# an operand of sprintf or printf before a later operand wrote it (one prints `9|c` in perl, `1|c` by its
+# wire). ua21 and ua22 are substr and index under `use bytes`, whose wires counted characters.
