@@ -4251,7 +4251,7 @@ class SoN::FromOptree 0.01 {
                 $sim->set_control($first->control);
                 $sim->set_memory($first->memory);
                 my $b = $first->scope_bindings;
-                $sim->define($_, $b->{$_}) for keys %$b;
+                $sim->bind($_, $b->{$_}) for keys %$b;
                 $goto_dead = 0;
             }
             $sim->merge($_, $factory) for @$edges;
@@ -4426,7 +4426,7 @@ class SoN::FromOptree 0.01 {
                             inputs => [$if], index => 0),
                         memory => $sim->memory);
                     my $b = $sim->scope_bindings;
-                    $edge->define($_, $b->{$_}) for keys %$b;
+                    $edge->bind($_, $b->{$_}) for keys %$b;
                     push $pending_goto{$l}->@*, $edge;
                     $sim->set_control($factory->make_cfg('Proj',
                         inputs => [$if], index => 1));
@@ -4470,7 +4470,7 @@ class SoN::FromOptree 0.01 {
                 my $edge = SoN::FromOptree::StackSim->new(
                     control => $edge_ctrl, memory => $sim->memory);
                 my $b = $sim->scope_bindings;
-                $edge->define($_, $b->{$_}) for keys %$b;
+                $edge->bind($_, $b->{$_}) for keys %$b;
                 push $pending_goto{$label}->@*, $edge;
                 if ($goto == $op) {
                     $goto_dead = 1;
@@ -5369,7 +5369,7 @@ class SoN::FromOptree 0.01 {
                     my $edge = SoN::FromOptree::StackSim->new(
                         control => $leave, memory => $sim->memory);
                     my $bind = $sim->scope_bindings;
-                    $edge->define($_, $bind->{$_}) for keys %$bind;
+                    $edge->bind($_, $bind->{$_}) for keys %$bind;
                     push $pending_leave{ ${ $b->{end} } }->@*, $edge;
                     if ($resume) {
                         my $back = $resume->{sim};
@@ -5377,7 +5377,7 @@ class SoN::FromOptree 0.01 {
                         $sim->set_control($back->control);
                         $sim->set_memory($back->memory);
                         my $bb = $back->scope_bindings;
-                        $sim->define($_, $bb->{$_}) for keys %$bb;
+                        $sim->bind($_, $bb->{$_}) for keys %$bb;
                         $op = $op->next;
                     }
                     else {
@@ -9885,7 +9885,7 @@ class SoN::FromOptree 0.01 {
         }
         _restore_locals( $sim, { local_saves => \@own }, $factory, 0, 1 );
         # (this path ends: what the others hold is as it was)
-        $sim->define( $_, $held->{$_} ) for grep { $held->{$_} } keys %$held;
+        $sim->bind($_, $held->{$_}) for grep { $held->{$_} } keys %$held;
         return;
     }
     # _block_ends: what its last statement made goes with the statement the block is in
@@ -18944,7 +18944,7 @@ class SoN::FromOptree 0.01 {
         my $held = _values_held($sim);
         _restore_locals($sim, $ctx, $factory, 0, 1);
         # (this path ends: a loop it leaves has rebound nothing)
-        $sim->define( $_, $held->{$_} ) for grep { $held->{$_} } keys %$held;
+        $sim->bind($_, $held->{$_}) for grep { $held->{$_} } keys %$held;
         return;
     }
 
@@ -21326,7 +21326,7 @@ class SoN::FromOptree 0.01 {
                 inputs => [ ($header_exit ? ($header) : ()), @bvals ],
                 region => $exit_region,
                 (_is_narrowed($header->stamp) ? (stamp => $header->stamp) : ()));
-            $sim->define($targ, $exit_phi);
+            $sim->bind($targ, $exit_phi);
         }
         # MEMORY MERGES AT THE EXIT TOO. A store into a demoted slot on the
         # breaking arm -- `$so = $i; last` with $so passed to a sub -- lives
@@ -22980,11 +22980,9 @@ class SoN::FromOptree 0.01 {
                 return if $new->isa('SoN::IR::Node::Phi')
                     && $new->region->isa('SoN::IR::Node::Loop')
                     && do { my $k = $LOOP_PHI_KEY{ refaddr $new }; !$k || $k->[1] != $new || $k->[0] eq $x_targ };
-                # (A MERGE'S Phi -- an arm's, an inner loop's exit: each way in
-                # stored its own write where it was made. Stored again at the
-                # merge, every pass wrote its item, a literal's too, which perl
-                # never writes: "Modification of a read-only value" -- audit 14)
-                return if $new->isa('SoN::IR::Node::Phi') && !$new->region->isa('SoN::IR::Node::Loop');
+                # (THE ALIAS'S OWN MERGE -- an arm's, an inner loop's exit -- is not
+                # told here: each way in stored its write, and the merge is bound
+                # (StackSim::bind). Another variable's merge is a value to store.)
                 # A DEMOTED ITERATOR'S COPY (over temporaries) is read through
                 # its slot, so the slot is stored too (probes/f/n20) -- unless
                 # $new is in it already: the slot's read at this version (an
@@ -24164,7 +24162,7 @@ class SoN::FromOptree 0.01 {
                     }
                     $sim->set_control($skip_sim->control);
                     $sim->set_memory($skip_sim->memory);
-                    $sim->define($_, $merged->{$_}) for keys %$merged;
+                    $sim->bind($_, $merged->{$_}) for keys %$merged;
                 }
                 else {
                     # `last`: the guard-taken arm LEAVES the loop. Its Proj is an
@@ -24183,7 +24181,7 @@ class SoN::FromOptree 0.01 {
                             my $edge = SoN::FromOptree::StackSim->new(
                                 control => $taken_proj, memory => $sim->memory);
                             my $b = $sim->scope_bindings;
-                            $edge->define($_, $b->{$_}) for keys %$b;
+                            $edge->bind($_, $b->{$_}) for keys %$b;
                             push $frame->{nexts}->@*, $edge;
                         }
                     }
@@ -24201,7 +24199,7 @@ class SoN::FromOptree 0.01 {
                     $sim->set_control($rest_sim->control);
                     $sim->set_memory($rest_sim->memory);
                     my $rest_scope = $rest_sim->scope_bindings;
-                    $sim->define($_, $rest_scope->{$_}) for keys %$rest_scope;
+                    $sim->bind($_, $rest_scope->{$_}) for keys %$rest_scope;
                 }
 
                 # Resume the outer walk at the op the rest-arm converged on (the
@@ -24515,7 +24513,7 @@ class SoN::FromOptree 0.01 {
                 }
                 $sim->set_control($lhs->control);
                 $sim->set_memory($lhs->memory);
-                $sim->define($_, $merged->{$_}) for keys %$merged;
+                $sim->bind($_, $merged->{$_}) for keys %$merged;
 
                 # Resume on the not-taken path: the rest of the body runs for
                 # both arms, from the merged state.
@@ -25097,7 +25095,7 @@ class SoN::FromOptree 0.01 {
         $sim->set_control($first->control);
         $sim->set_memory($first->memory);
         my $b = $first->scope_bindings;
-        $sim->define($_, $b->{$_}) for keys %$b;
+        $sim->bind($_, $b->{$_}) for keys %$b;
         return 1;
     }
 
@@ -26542,7 +26540,7 @@ class SoN::FromOptree 0.01 {
         $sim->set_control($ok_sim->control);
         $sim->set_memory($ok_sim->memory);
         my $b = $ok_sim->scope_bindings;
-        $sim->define($_, $b->{$_}) for keys %$b;
+        $sim->bind($_, $b->{$_}) for keys %$b;
 
         $visited->{$$leave}++;
         return $leave->next;
@@ -27372,7 +27370,7 @@ class SoN::FromOptree 0.01 {
                 $sim->set_control($stay->control);
                 $sim->set_memory($stay->memory);
                 my $sc = $stay->scope_bindings;
-                $sim->define($_, $sc->{$_}) for keys %$sc;
+                $sim->bind($_, $sc->{$_}) for keys %$sc;
                 # The value, when it is used, is the staying arm's alone.
                 my $stay_val = $left{true} ? $false_arm_val : $true_arm_val;
                 # ALL OF IT, IN A LIST: `my @r = C ? (return 1) : (3,4)` is
@@ -27488,13 +27486,13 @@ class SoN::FromOptree 0.01 {
                 $sim->set_control($true_sim->control);
                 $sim->set_memory($true_sim->memory);
                 my $ms = $true_sim->scope_bindings;
-                $sim->define($_, $ms->{$_}) for keys %$ms;
+                $sim->bind($_, $ms->{$_}) for keys %$ms;
                 return $true_end // $op->next;
             }
             $sim->set_control($true_sim->control);
             $sim->set_memory($true_sim->memory);
             my $merged_scope = $true_sim->scope_bindings;
-            $sim->define($_, $merged_scope->{$_}) for keys %$merged_scope;
+            $sim->bind($_, $merged_scope->{$_}) for keys %$merged_scope;
             # A die arm produces no value: the merged value is the LIVE (non-die)
             # arm's value alone, pushed whenever the block value is consumed (the
             # if/else is the last expression, WANT != explicit-void). No
@@ -27995,7 +27993,7 @@ class SoN::FromOptree 0.01 {
         $sim->set_control($keep_sim->control);
         $sim->set_memory($keep_sim->memory);
         my $merged = $keep_sim->scope_bindings;
-        $sim->define($_, $merged->{$_}) for keys %$merged;
+        $sim->bind($_, $merged->{$_}) for keys %$merged;
         $sim->push_node($value);
         $BRANCHED_DEFAULT{$$elem} = 1;
         return $elem;
@@ -28076,7 +28074,7 @@ class SoN::FromOptree 0.01 {
         $sim->set_control($first->control);
         $sim->set_memory($first->memory);
         my $merged = $first->scope_bindings;
-        $sim->define($_, $merged->{$_}) for keys %$merged;
+        $sim->bind($_, $merged->{$_}) for keys %$merged;
         # The merged captures stand for the arm's match until another runs.
         if ($captures) {
             $sim->set_last_match($captures);
@@ -28720,7 +28718,7 @@ class SoN::FromOptree 0.01 {
                         my $edge = SoN::FromOptree::StackSim->new(
                             control => $taken, memory => $sim->memory);
                         my $b = $sim->scope_bindings;
-                        $edge->define($_, $b->{$_}) for keys %$b;
+                        $edge->bind($_, $b->{$_}) for keys %$b;
                         _restore_local_elems_on_edge($edge, $factory) unless $labeled;
                         push $frame->{nexts}->@*, $edge;
                     }
@@ -28742,7 +28740,7 @@ class SoN::FromOptree 0.01 {
                 $sim->set_control($skip_sim->control);
                 $sim->set_memory($skip_sim->memory);
                 my $merged = $skip_sim->scope_bindings;
-                $sim->define($_, $merged->{$_}) for keys %$merged;
+                $sim->bind($_, $merged->{$_}) for keys %$merged;
                 return ($rest_end) if !ref($rest_end) || !$$rest_end;
                 $op = $rest_end;
                 next;
@@ -29103,7 +29101,7 @@ class SoN::FromOptree 0.01 {
                         my $edge = SoN::FromOptree::StackSim->new(
                             control => $sim->control, memory => $sim->memory);
                         my $b = $sim->scope_bindings;
-                        $edge->define($_, $b->{$_}) for keys %$b;
+                        $edge->bind($_, $b->{$_}) for keys %$b;
                         push $frame->{nexts}->@*, $edge;
                     }
                     return ($op, 'nexted');
@@ -31001,7 +30999,7 @@ class SoN::FromOptree 0.01 {
             $sim->set_control($rsim->control);
             $sim->set_memory($rsim->memory);
             my $b = $rsim->scope_bindings;
-            $sim->define($_, $b->{$_}) for keys %$b;
+            $sim->bind($_, $b->{$_}) for keys %$b;
         }
 
         return $rsim->pop_node;
