@@ -490,3 +490,4 @@
 - [A reviewer that writes programs](a-reviewer-that-writes-programs.md) — a fresh reviewer's 604 small programs found 181 wrong or refused scope ends that 25,904 probes did not
 - [A new wire node reaches far](a-new-wire-node-reaches-far.md) — ScopeDrop had to be left out of context counting, needed a corpus fixture, and gave a late read no way out to die by
 - [A match keeps its groups with its op](a-match-keeps-its-groups-with-its-op.md) — recursion or a DESTROY changes $1 for the caller; pinned matches need an If in an && arm
+- [Self-compile first](self-compile-first.md) — it found a T2 refusal that every other suite passed; start validation with it
