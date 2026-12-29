@@ -20,7 +20,7 @@ like refusal('$_ = 1; for my $v ($_) { local $_ = 5; print $v }'), $gap, 'locali
 like refusal('$_ = 1; sub f { local $_ = 7; print $_[0] } for my $v ($_, 2) { f($v) }'), $gap, 'in a sub the body calls';
 like refusal('$_ = 1; our $v; for $v ($_) { local $_ = 5; print $v }'), $gap, 'under a package iterator';
 unlike refusal('{ local $_ = 3; for my $v ($_) { $_ = 4; print $v } }'), qr/GAP/, 'localized before the loop, not in it';
-unlike refusal('local $_ = 1; sub c { $_ = 9; "c" } for my $v ($_, c()) { print $v }'), qr/GAP/, 'a call in the list, over before the first pass';
+unlike refusal('local $_ = 1; sub c { $_ = 9; "c" } my @o; for my $v ($_, c()) { push @o, $v }'), qr/GAP/, 'a call in the list, over before the first pass';
 unlike refusal('$_ = 1; for my $v ($_) { print $v }'), qr/GAP/, 'nothing localizes it';
 unlike refusal('$_ = 1; for ($_) { local $_ = 5; print } print'), qr/GAP/, 'under $_ itself';
 unlike refusal('our $g = 1; for my $v ($g) { local $g = 5; print $v }'), qr/GAP/, 'another variable';
