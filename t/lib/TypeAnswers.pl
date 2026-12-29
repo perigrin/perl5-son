@@ -8,7 +8,7 @@ use Scalar::Util qw(refaddr);
 use SoN::IR::Graph ();
 use SoN::FromOptree ();
 use B::SoN ();
-srand 23;
+srand( $ENV{SON_SEED} // 23 );
 require( __FILE__ =~ s{[^/]+\z}{AnyNode.pl}r );
 our ( @all, @ops, @MADE );
 

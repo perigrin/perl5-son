@@ -8459,10 +8459,7 @@ class SoN::Deparse 0.01 {
         elsif ($op eq 'Length') {
             die "GAP: a Length with " . scalar(@in) . " inputs is not yet"
               . " rendered\n" unless @in == 1;
-            # UNDER `use bytes`, spelled with the pragma where it is taken.
-            $text = (($n->{fields} // {})->{bytes})
-                ? sprintf('do { use bytes; length(%s) }', $self->_expr($in[0]))
-                : sprintf('length(%s)', $self->_expr($in[0]));
+            $text = sprintf('length(%s)', $self->_expr($in[0]));
         }
         elsif ($op eq 'ArrayLiteral' || $op eq 'HashLiteral') {
             # A NAMED AGGREGATE IS ITS VARIABLE. The node represents the
@@ -8601,6 +8598,9 @@ class SoN::Deparse 0.01 {
             die "GAP: a Coerce with " . scalar(@in) . " inputs is not yet"
               . " rendered\n" unless @in == 1;
             $text = $self->_expr($in[0]);
+            # (TO BYTES, `use bytes`: the buffer, which no operator says by itself)
+            $text = "do { my \$bytes = $text; utf8::encode(\$bytes) if utf8::is_utf8(\$bytes); \$bytes }"
+                if ( ( $n->{fields} // {} )->{to_repr} // '' ) eq 'Bytes';
         }
         # `&&`, `||` AND `//` YIELD AN OPERAND, not a boolean -- `0 || "x"` is
         # "x", not 1. Rendering them as a boolean test would agree on

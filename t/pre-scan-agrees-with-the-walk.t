@@ -40,9 +40,15 @@ use SoN::WireBatch;
 # outer iterator, its slot read as rebound by the inner loop (safe, as lw22).
 # Since audit 15's probes: kg146, `sprintf("ab" x $i . "%n", $x)` in a loop,
 # a slot the scan says written and the walk does not (safe; the same at 4269aae8).
+# Found by the whole sweep of 2026-12-28, the same on pu at 4ff9b607: 123 and
+# al/e08, a write the scan sees and the walk does not (safe); kf316, the other
+# way round, in a program B::SoN refuses by name.
 my %known = (
+    '123.pl'      => ['SLOTS ? missed=- extra=7'],
     'a/aun38.pl' => ['SLOTS ? missed=- extra=1,2'],
+    'al/e08.pl'   => ['ITER ? $main::_ scan=1 walk=0'],
     'kf/kf132.pl' => ['SLOTS ? missed=- extra=3'],
+    'kf/kf316.pl' => ['ITER ? 3 scan=0 walk=1'],
     'kg/kg146.pl' => ['SLOTS ? missed=- extra=1'],
     'l/lw22.pl'  => ['SLOTS ? missed=- extra=1'],
     'l/lw31.pl'  => ['SLOTS ? missed=- extra=1'],

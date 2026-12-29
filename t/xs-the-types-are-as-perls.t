@@ -14,6 +14,9 @@ my $ask = sub ($perl) {
     is( $?, 0, ( $perl ? 'the Perl' : 'the C' ) . ' answered to the end' );
     return @lines;
 };
+# (each seed other graphs: one alone hid that C kept `Maybe[Hash]` where Perl says List)
+for my $seed ( 23, 1, 4, 6 ) {
+local $ENV{SON_SEED} = $seed;
 my @want = $ask->(1);
 my @got  = $ask->(0);
 cmp_ok( scalar @want, '>', 8_000, 'enough was asked' );
@@ -24,6 +27,7 @@ is( scalar @got, scalar @want, 'as many answers' );
 my @wrong = grep { ( $got[$_] // '' ) ne $want[$_] } 0 .. $#want;
 is( scalar @wrong, 0, 'every answer the same' );
 diag "line $_\nperl: ", substr( $want[$_], 0, 900 ), '   C: ', substr( $got[$_] // 'nothing', 0, 900 ) for @wrong[ 0 .. ( $#wrong > 3 ? 3 : $#wrong ) ];
+}
 
 require B::SoN;
 ok( $SoN::XS::PERL{"B::SoN::$_"}, "$_ runs in C" )

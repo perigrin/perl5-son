@@ -18,7 +18,9 @@ class SoN::IR::Node::Constant :isa(SoN::IR::Value) {
         return join('|', 'Constant',
             "const_type=$const_type",
             "value=" . (defined $value ? $value : 'undef'),
-            (defined $flags ? "flags=$flags" : ()));
+            (defined $flags ? "flags=$flags" : ()),
+            # (equal strings, kept two ways: `use bytes` tells them apart)
+            (defined $value && utf8::is_utf8($value) && $value =~ /[^\x00-\x7f]/ ? 'utf8' : ()));
     }
 }
 

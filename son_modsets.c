@@ -15,7 +15,7 @@ typedef struct {
 static name_t *names;
 static int nnames, names_cap;
 static HV *name_ids;
-static int ANY_KEY, ZERO, UNKNOWN, ARGS, TOPIC, MAIN_ARGS, R_SCALAR, R_ARRAY, R_HASH;     /* * 0 U P N:$main::_ N:@main::_ R:... */
+static int ANY_KEY, ZERO, UNKNOWN, ARGS, TOPIC, ERROR, MAIN_ARGS, R_SCALAR, R_ARRAY, R_HASH;     /* * 0 U P N:$main::_ N:$main::@ N:@main::_ R:... */
 
 static GV *keep_own;                                                 /* *KEEP_OWN: perl code localizes it too */
 static son_map *sites, *directs, *summaries, *reached, *under, *under_keep, *under_all, *referenceds;
@@ -82,6 +82,7 @@ son_modsets_boot(pTHX)
     UNKNOWN     = name_pv(aTHX_ "U");
     ARGS        = name_pv(aTHX_ "P");
     TOPIC       = name_pv(aTHX_ "N:$main::_");
+    ERROR       = name_pv(aTHX_ "N:$main::@");
     MAIN_ARGS   = name_pv(aTHX_ "N:@main::_");
     R_SCALAR    = name_pv(aTHX_ "R:scalar");
     R_ARRAY     = name_pv(aTHX_ "R:array");
@@ -599,6 +600,9 @@ son_stores_of(pTHX_ CV *cv, OP *o, son_stores *e)
         if (!(o->op_private & OPpSPLIT_ASSIGN)) return;
         if (o->op_private & OPpSPLIT_LEX) lex_effects(aTHX_ cv, o->op_targ, TRUE, ANY_KEY, e);
         else                              push_store(aTHX_ e, UNKNOWN, ANY_KEY, FALSE);
+        return;
+    case OP_ENTERTRY:                  /* (an eval clears it, or a die sets it) */
+        push_store(aTHX_ e, ERROR, ANY_KEY, FALSE);
         return;
     }
 }

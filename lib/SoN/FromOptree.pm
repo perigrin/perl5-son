@@ -93,6 +93,14 @@ class SoN::FromOptree 0.01 {
             stamp     => SoN::MOP::Type->named('Str'));
     }
 
+    # _coerce_to_bytes($factory, $node) -> $node's buffer as a string of bytes
+    # (its encoding flag ignored); undef stays undef.
+    sub _coerce_to_bytes ($factory, $node) {
+        my $from = defined $node->stamp ? $node->stamp->plain->name : 'Unknown';
+        return $factory->make( 'Coerce', from_repr => $from, to_repr => 'Bytes', inputs => [$node],
+            stamp => SoN::MOP::Type->named( $from =~ /\A(?:Str|Int|Num|Boolean)\z/ ? 'Str' : 'Maybe[Str]' ) );
+    }
+
     # _coerce_int_to_num($factory, $node) -- return a node whose stamp is Num,
     # wrapping an Int-stamped $node in a Coerce(Int->Num) unless it is already
     # non-Int. Perl `/` is always floating-point division, so an Int operand of a
@@ -9574,7 +9582,7 @@ class SoN::FromOptree 0.01 {
         return $n;
     }
     # _bytes_gap($op): UNDER `use bytes` PERL'S STRING OPS TAKE A STRING'S
-    # BYTES, which the wire says of `length` alone (its `bytes`): any other is
+    # BYTES, which the wire says of `length` alone (_coerce_to_bytes): any other is
     # refused by name, written as the character op it is not it answered
     # wrongly with no word (`ord` of "\x{100}" is 196 there). What prints or
     # joins only numbers and constant ASCII is the same either way.
@@ -12069,6 +12077,7 @@ class SoN::FromOptree 0.01 {
             # Length; a shift/pop operand keeps the ArrayRef for the builtin.
             my $want        = $op->flags & 3;         # OPf_WANT: 3=list 2=scalar
             my $ref_or_mod  = $op->flags & 0x30;      # OPf_REF | OPf_MOD
+            $ref_or_mod = 0 if $ref_or_mod == 0x20 && _op_formatted($op);    # (only read)
             my $is_lvintro  = $op->private & 0x80;    # OPpLVAL_INTRO (target)
             # (a named sub's `state @l` / `%h` keeps what it holds: no fresh aggregate)
             $is_lvintro = 0 if ( $op->private & 0x40 ) && defined $STATE_SLOT{"$$cv:$targ"};   # OPpPAD_STATE
@@ -18183,7 +18192,8 @@ class SoN::FromOptree 0.01 {
                     && defined $sim->control;
                 $pin_on_control = 1 if $runs_comparator;
                 $extra{want} = 'list' if $runs_comparator;
-                $extra{bytes} = 1 if $name eq 'length' && _under_use_bytes($op);
+                # UNDER `use bytes` A STRING IS ITS BUFFER, whatever way it is encoded.
+                @inputs = map { _coerce_to_bytes( $factory, $_ ) } @inputs if $name eq 'length' && _under_use_bytes($op);
                 $extra{fresh_each_pass} = 1 if $name eq 'srefgen' && $ctx->{fresh_each_pass}{$$op};
                 # A BITWISE OR SHIFT OP ON WHAT MAY BE A STRING numifies that
                 # string where it runs: pinned to its statement, made once per
