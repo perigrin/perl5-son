@@ -252,7 +252,7 @@ son_steps_boot(pTHX)
 {
 #define SCALAR(gv, name) gv = gv_fetchpvs(name, GV_ADDMULTI, SVt_PV)
 #define HASH(gv, name)   gv = gv_fetchpvs(name, GV_ADDMULTI, SVt_PVHV)
-    static const U16 skipped[] = { OP_NULL, OP_STUB, OP_ENTER, OP_LEAVE, OP_UNSTACK, OP_SCOPE, OP_LINESEQ, OP_METHSTART, OP_ARGCHECK, OP_LIST };
+    static const U16 skipped[] = { OP_NULL, OP_STUB, OP_ENTER, OP_LEAVE, OP_UNSTACK, OP_SCOPE, OP_LINESEQ, OP_METHSTART, OP_ARGCHECK };   /* (OP_LIST is the Perl step's: an inner one has a mark) */
     unsigned i;
     SCALAR(current_package, "SoN::FromOptree::CURRENT_PACKAGE");
     SCALAR(stmt_label,      "SoN::FromOptree::STMT_LABEL");

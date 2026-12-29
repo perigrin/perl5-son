@@ -46,4 +46,28 @@ for my $case (
     };
 }
 
+# A ScopeDrop OF AN AGGREGATE names the container and is at a version of its own, as a Delete is. One of a
+# scalar takes the value a read gives, so that read still names its version.
+subtest 'a hash whose scope ends' => sub {
+    my $data = graph_of(q{package C; sub new { bless {}, shift } sub DESTROY { print "D" } package main;
+        my %h = (o => C->new); delete $h{o}; print "E\n";}) or return fail 'a wire';
+    my @nodes = $data->{methods}{'main::__PROGRAM__'}{nodes}->@*;
+    my %by    = map { $_->{id} => $_ } @nodes;
+    my @drops = grep { $_->{op} eq 'ScopeDrop' && $_->{inputs}->@* && $by{ $_->{inputs}[0] }{op} eq 'LexicalAccess' } @nodes;
+    ok @drops && !( grep { !defined $_->{mem_in} } @drops ), 'its drop is at a version';
+    is [ map { $_->{rule} } SoN::Verify::verify($data)->{violations}->@* ], [], 'and is no unversioned read';
+};
+subtest 'a scalar read at no version, whose scope ends' => sub {
+    my $data = graph_of(q{use v5.38; use experimental 'class'; my $d = 0; class P { method DESTROY { $d++ } } { my $o = P->new; } say $d;})
+        or return fail 'a wire';
+    my @nodes = $data->{methods}{'P::new'}{nodes}->@*;
+    my %by    = map { $_->{id} => $_ } @nodes;
+    my ($read) = grep { $_->{op} eq 'LexicalAccess' && $_->{fields}{sigil} eq '$' && defined $_->{mem_in} }
+        map { $by{ $_->{inputs}[0] } } grep { $_->{op} eq 'ScopeDrop' && $_->{inputs}->@* } @nodes;
+    ok $read, 'the drop reads it at a version' or return;
+    is [ map { $_->{rule} } SoN::Verify::verify($data)->{violations}->@* ], [], 'and that is right';
+    delete $read->{mem_in};
+    ok scalar( grep { $_->{rule} =~ /\Aread-unversioned:my-/ } SoN::Verify::verify($data)->{violations}->@* ), 'without it the wire is refused';
+};
+
 done_testing;

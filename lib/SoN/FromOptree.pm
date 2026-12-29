@@ -5922,9 +5922,16 @@ class SoN::FromOptree 0.01 {
     sub _leavesub_list_items ($leave_op) {
         my $last = _sub_last_statement($leave_op);
         return () unless $last && ($last->name eq 'list' || $last->name eq 'return');
+        return _items_of_list($last);
+    }
+
+    # _items_of_list($list) -> its operand ops, those of a list among them in
+    # its place: perl keeps `return (3, (($x) = (7), 9))`'s inner list as an
+    # op, and each of its items is a value on the stack.
+    sub _items_of_list ($list) {
         my @items;
-        for (my $c = $last->first; $c && $$c; $c = $c->sibling) {
-            push @items, $c if $c->name ne 'pushmark';
+        for (my $c = $list->first; $c && $$c; $c = $c->sibling) {
+            push @items, $c->name eq 'list' && ( $c->flags & B::OPf_KIDS ) ? _items_of_list($c) : $c if $c->name ne 'pushmark';
         }
         return @items;
     }
@@ -5946,15 +5953,7 @@ class SoN::FromOptree 0.01 {
     # the boundary still exists. `padav`/`padhv`/`rv2av`/`rv2hv` are the
     # aggregate reads; anything else contributes its own scalar value.
     sub _last_return_operand_is_aggregate ($leave_op) {
-        my $last = _sub_last_statement($leave_op);
-        return false
-            unless $last && ($last->name eq 'list' || $last->name eq 'return');
-        my $tail;
-        my $c = $last->first;
-        while ($c && $$c) {
-            $tail = $c unless $c->name eq 'pushmark';
-            $c = $c->sibling;
-        }
+        my ($tail) = reverse _leavesub_list_items($leave_op);
         return false unless $tail;
         my $n = $tail->name;
         return ( $n eq 'padav' || $n eq 'padhv'
@@ -6781,9 +6780,17 @@ class SoN::FromOptree 0.01 {
                 && ( $args->[0]->stamp->plain->name eq 'Array'
                   || $args->[0]->stamp->plain->name eq 'Hash' );
 
+            my @items = !$exit_op ? () : $exit_op->name ne 'return' ? _leavesub_list_items($exit_op)
+                : $exit_op->flags & B::OPf_KIDS ? _items_of_list($exit_op) : ();
+            my $ends_empty = @items && $items[-1]->name eq 'stub';
             if ($args->@* > 1 || $lone_aggregate) {
                 ($value, $scalar_value) =
                     _list_return_value($factory, $args, $exit_op, $sim);
+            }
+            # (as many as it has, one: a last item `()` is no value to a list,
+            # and undef to a scalar caller, below)
+            elsif ( $args->@* && $ends_empty ) {
+                ($value) = _list_return_value($factory, $args, $exit_op, $sim);
             }
             # A BARE `return` (or `return ()`) IS THE EMPTY LIST, and undef only
             # to a scalar caller. Built as `return undef`, a list caller got
@@ -6802,6 +6809,7 @@ class SoN::FromOptree 0.01 {
                 ($value, $scalar_value) = _reverse_return($factory, $value) unless defined $scalar_value;
                 ($value, $scalar_value) = _list_builtin_return($factory, $value) unless defined $scalar_value;
             }
+            $scalar_value = _undef_constant($factory) if $args->@* && $ends_empty;
         }
         elsif ($sim->stack_depth > 0) {
             # The peephole optimizer elides an explicit `return` when it is the
@@ -11649,6 +11657,19 @@ class SoN::FromOptree 0.01 {
                     value      => $value,
                     const_type => 'glob',
                     stamp      => SoN::MOP::Type->named('Glob')));
+                return ($op->next, 'handled');
+            }
+        }
+
+        # A LIST AMONG A RETURN LIST'S ITEMS, `return (3, (($x) = (7), 9))`, which
+        # perl keeps as an op (the caller's context picks its value): its values
+        # stay and its mark goes, or the return takes them and leaves the 3. The
+        # last list's own mark is the exit's to read (_exit_record).
+        if ( $name eq 'list' && ( $op->flags & B::OPf_KIDS ) && $op->first->name eq 'pushmark' ) {
+            my $in = $op->parent;
+            $in = $in->parent while $in && $$in && $in->name eq 'null';
+            if ( $in && $$in && $in->name =~ /\A(?:list|return)\z/ ) {
+                $sim->push_node($_) for $sim->pop_to_mark->@*;
                 return ($op->next, 'handled');
             }
         }
@@ -31432,8 +31453,10 @@ class SoN::FromOptree 0.01 {
         if ( $n eq 'scalar' && ( $p->flags & B::OPf_KIDS ) ) {
             return $note_of->( _strip_null( $p->first ) );
         }
-        if ( $n eq q{scope} && ( $p->flags & B::OPf_KIDS ) ) {   # (a `do` of more than one statement is a leave, which copies)
-            my $in = $last->($p);
+        # (a `do` of more than one statement is a leave, which copies; a list
+        # kept among a return list's items hands its own on the same way)
+        if ( $n =~ /\A(?:scope|list)\z/ && ( $p->flags & B::OPf_KIDS ) ) {
+            my $in = $n eq 'list' ? $p : $last->($p);
             # (A LIST, the block's value: its items are handed on, each read
             # when the consumer runs, a later item's store seen -- fifth final
             # audit, Q2: `my @l = do { ($x, $x++) }` is `2 1`)

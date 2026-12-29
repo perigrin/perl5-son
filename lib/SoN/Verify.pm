@@ -610,6 +610,8 @@ sub _graph_v2 ( $name, $g, $res ) {
             return $alias_list{ $c->{id} } = ( @u && !grep { !__SUB__->(@$_) } @u ) ? 1 : 0;
         }
         return $i < ( $f->{targets} // 1 ) if $op eq 'Assign';
+        # (an aggregate's drop names its container, and is at a version itself)
+        return ( _fields( $by{ $c->{inputs}[$i] } )->{sigil} // '$' ) ne '$' && defined $c->{mem_in} if $op eq 'ScopeDrop';
         # (an AliasList is only ever a container, its own version the list's)
         return 1 if $op eq 'AliasList';
         # (a control node's control predecessor -- an alias list made where it
