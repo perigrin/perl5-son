@@ -1682,7 +1682,7 @@ class SoN::FromOptree 0.01 {
         my ( undef, $body, @items ) = do { my @k; for (my $k = $start->first; $k && $$k; $k = $k->sibling) { push @k, $k } @k };
         return 0 unless $body;
         my @targs = grep { $ctx->{cell_params}{$_} || $ctx->{cells}{$_} || !( $ADDR_TAKEN && $ADDR_TAKEN->{$_} ) && !$ctx->{addr_taken}{$_} && !$ctx->{shared_lexicals}{$_} }
-            map { $_->targ } grep { $_->name eq 'padsv' && $_->targ && !( $_->private & 128 ) } map { _strip_null($_) } @items;
+            map { $_->targ } grep { $_->name eq 'padsv' && $_->targ && !( $_->private & 128 ) } map { $_->name eq 'cond_expr' ? _ternary_arm_variables($_) : $_ } map { _strip_null($_) } @items;
         return 0 unless @targs;
         my @body = _subtree_ops($body);
         # ($_ IS THE VARIABLE: a write through it -- `$_ .= "!"`, or a sub
@@ -2726,7 +2726,8 @@ class SoN::FromOptree 0.01 {
                 my ($gv) = grep { $_->name eq 'gv' } @k;
                 my $g = $gv ? _op_gv($cv, $gv) : undef;
                 my $key = $op->targ || ( $g ? '$' . $g->STASH->NAME . '::' . $g->NAME : undef );
-                my @pads = !$list ? () : grep { $_->name eq 'padsv' && $_->targ && !( $_->private & 128 ) } map { _strip_null($_) } do { my @k; for ( my $k = $list->first; ref($k) && $$k; $k = $k->sibling ) { push @k, $k } @k };
+                # (one that an arm of a ?: names, too)
+                my @pads = !$list ? () : grep { $_->name eq 'padsv' && $_->targ && !( $_->private & 128 ) } map { $_->name eq 'cond_expr' ? _ternary_arm_variables($_) : $_ } map { _strip_null($_) } do { my @k; for ( my $k = $list->first; ref($k) && $$k; $k = $k->sibling ) { push @k, $k } @k };
                 if ( @pads && defined $key && $op->parent->$* ) {
                     # (SO IS ONE THE BODY STORES by its own name, or through a $_
                     # it is: `for ($x) { s/5/6/ }`)
