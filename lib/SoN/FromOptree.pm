@@ -8859,7 +8859,16 @@ class SoN::FromOptree 0.01 {
         # package-variable reads that share a name with a sub.
         my $external = 0;
         my $xs = 0;
-        if (my $callee_gv = _entersub_callee_gv($cv, $op)) {
+        my $callee_gv = _entersub_callee_gv($cv, $op);
+        # (a glob called as a value, `my $g = *f; $g->()`, is its sub: named in
+        # full, as a call by name is; one of main has its short name here)
+        if ( !$callee_gv && $cv_node isa SoN::IR::Node::Constant && ( $cv_node->const_type // '' ) eq 'glob' && $call_name =~ /\A[\w:]+\z/ ) {
+            $call_name = "main::$call_name" if $call_name !~ /::/;
+            no strict 'refs';
+            my $glob = \*{$call_name};
+            $callee_gv = B::svref_2object($glob) if defined *{$glob}{CODE};
+        }
+        if ($callee_gv) {
             $call_name = $callee_gv->STASH->NAME . '::' . $callee_gv->NAME;
             # A CALLEE THAT EXISTS AND IS NOT THIS FILE'S: a sub another
             # module defines, an import, an XSUB. A library is translated one
