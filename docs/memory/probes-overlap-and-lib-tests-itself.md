@@ -12,9 +12,10 @@ kinds only, no names or constants):
 - lib/ has 57,759 chains, the probes 71,791, both 15,765. Neither replaces the other. lib/ tests its own:
   the verifier, the self-compile and the self-hosted tests; but only where that code runs and its value shows.
 
-**How to apply (offered for after flow, not yet approved):** a covering set before each push and all of them now and
-then; a generator that aims at chains that neither has, with perl as the judge. First put old bugs back and see
-that the covering set still finds them: covering a chain is no proof.
+**How to apply (offered, not yet approved):** a covering set before each push and all of them now and then; first put
+old bugs back and see that the set still finds them, as covering a chain is no proof. The generator waits: when
+chalk goes beyond compiling itself, other people's programs come first (perigrin, 2026-12-30, saw that those
+combinations are covered then), and a generator is for what is left.
 
 **The same check ran three times in a validation:** chalk's wire-verify.t, `tools/wire-verify.pl --probes` and
 t/wire-verify-ratchet.t. Use the first; run the ratchet with `SON_RATCHET_NO_PROBES=1`.
