@@ -498,3 +498,4 @@
 - [Check an analysis as the program runs](check-an-analysis-as-the-program-runs.md) — a run-time type check over T2's suite found 20+ wrong rules that 472 marked programs did not; None is the alarm
 - [A dropped probe](a-dropped-probe-is-not-a-refusal.md) — wire-verify's one #dropped is yyo38, which perl cannot compile outside chalk's tree
 - [Probes overlap, lib tests itself](probes-overlap-and-lib-tests-itself.md) — 6,627 of 22,408 probes cover all their chains of three nodes; choose and generate by coverage; the same wire check ran three times
+- [Happy path first](happy-path-first.md) — until it is complete, do not go looking for more unhappy paths: fix what blocks, refuse or record the rest
