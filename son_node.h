@@ -174,8 +174,6 @@
     C(VarDecl, Node, NULL, F_SCOPE, DATA | NUMBERED) \
     C(ListAssign, Node, NULL, F_SCOPE, DATA | NUMBERED) \
     C(TernaryExpr, Value, NULL, F_TernaryExpr, DATA) \
-    C(StructRef, Value, NULL, F_NONE, DATA) \
-    C(StructFieldAccess, Value, NULL, F_NONE, DATA) \
     C(ExpressionList, Value, NULL, F_NONE, DATA) \
     C(Start, Node, NULL, F_NONE, DATA | CFG) \
     C(MemStart, Node, NULL, F_NONE, DATA) \

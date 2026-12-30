@@ -1,5 +1,5 @@
-# ABOUTME: Tests for 9 standalone node types (TernaryExpr, TryCatch, BacktickExpr,
-# ABOUTME: StructRef, StructFieldAccess, AnonSub, RegexMatch, RegexSubst, VarDecl).
+# ABOUTME: Tests for 7 standalone node types (TernaryExpr, TryCatch, BacktickExpr,
+# ABOUTME: AnonSub, RegexMatch, RegexSubst, VarDecl).
 
 use v5.42.0;
 use Test2::V0;
@@ -83,42 +83,6 @@ subtest 'BacktickExpr content_hash uses base class format' => sub {
 
     like($hash, qr/BacktickExpr/, 'content_hash contains BacktickExpr');
     like($hash, qr/\Q${\$cmd->id}\E/, 'content_hash contains input id');
-};
-
-subtest 'StructRef isa Node with correct operation' => sub {
-    my $orig = const('some_hash');
-    my $node = $factory->make('StructRef', inputs => [$orig]);
-
-    isa_ok($node, ['SoN::IR::Node'], 'StructRef isa Node');
-    is($node->operation, 'StructRef', 'operation is StructRef');
-    is(scalar $node->inputs->@*, 1, 'has 1 input');
-};
-
-subtest 'StructRef content_hash uses base class format' => sub {
-    my $orig = const('hash_val');
-    my $node = $factory->make('StructRef', inputs => [$orig]);
-    my $hash = $node->content_hash;
-
-    like($hash, qr/StructRef/, 'content_hash contains StructRef');
-    like($hash, qr/\Q${\$orig->id}\E/, 'content_hash contains input id');
-};
-
-subtest 'StructFieldAccess isa Node with correct operation' => sub {
-    my $struct = const('struct_val');
-    my $node   = $factory->make('StructFieldAccess', inputs => [$struct]);
-
-    isa_ok($node, ['SoN::IR::Node'], 'StructFieldAccess isa Node');
-    is($node->operation, 'StructFieldAccess', 'operation is StructFieldAccess');
-    is(scalar $node->inputs->@*, 1, 'has 1 input');
-};
-
-subtest 'StructFieldAccess content_hash uses base class format' => sub {
-    my $struct = const('struct_base');
-    my $node   = $factory->make('StructFieldAccess', inputs => [$struct]);
-    my $hash   = $node->content_hash;
-
-    like($hash, qr/StructFieldAccess/, 'content_hash contains StructFieldAccess');
-    like($hash, qr/\Q${\$struct->id}\E/, 'content_hash contains input id');
 };
 
 subtest 'AnonSub isa Node with correct operation' => sub {
@@ -315,14 +279,6 @@ subtest 'NodeFactory can create all 9 standalone nodes' => sub {
     my $bt = $factory->make('BacktickExpr', inputs => [$c]);
     isa_ok($bt, ['SoN::IR::Node'], 'factory BacktickExpr isa Node');
     is($bt->operation, 'BacktickExpr', 'factory BacktickExpr operation');
-
-    my $sr = $factory->make('StructRef', inputs => [$c]);
-    isa_ok($sr, ['SoN::IR::Node'], 'factory StructRef isa Node');
-    is($sr->operation, 'StructRef', 'factory StructRef operation');
-
-    my $sfa = $factory->make('StructFieldAccess', inputs => [$c]);
-    isa_ok($sfa, ['SoN::IR::Node'], 'factory StructFieldAccess isa Node');
-    is($sfa->operation, 'StructFieldAccess', 'factory StructFieldAccess operation');
 
     my $as = $factory->make('AnonSub', inputs => [$c]);
     isa_ok($as, ['SoN::IR::Node'], 'factory AnonSub isa Node');

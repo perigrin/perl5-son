@@ -23218,9 +23218,8 @@ class SoN::FromOptree 0.01 {
                     Ref          RefType      RegexCapture RegexMatch
                     RegexSubst   Repeat       RightShift   StrCmp
                     StrEq        StrGe        StrGt        StrLe
-                    StrLt        StrNe        StructFieldAccess
-                    SubDefined
-                    StructRef    Subscript    Subtract     TernaryExpr
+                    StrLt        StrNe        SubDefined
+                    Subscript    Subtract     TernaryExpr
                     UnaryPlus    Xor
                 ) };
                 # A SCALAR BUILTIN YIELDS ONE VALUE, and node kind cannot see

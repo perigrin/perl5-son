@@ -100,6 +100,7 @@ sub change ($n) {
         set_target          => ['t'], set_resolved_graph => ['g'], set_region => [ pick( grep { $_->operation eq 'Region' } @MADE ) ],
         set_backedge        => [$o], set_backedge_ctrl => [$o], set_forward => [ $o->operation eq 'Phi' ? undef : $o ],
     );
+    delete $how{set_backedge_ctrl} if ref $n->inputs->[1] eq 'ARRAY';    # (no loop has a list there)
     my $m = pick( grep { $n->can($_) } sort keys %how );
     my @a = $m eq 'set_site' && $n->operation eq 'Unwind' ? $how{$m}->@[ 0, 1 ] : $how{$m}->@*;
     say "  $m on ", $n->id, ' ', eval { $n->$m(@a); 1 } ? 'done' : 'dies ' . $@ =~ s/ at \S+ line \d+.*//sr;

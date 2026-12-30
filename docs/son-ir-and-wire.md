@@ -140,7 +140,7 @@ serializes (§2.4). The rest are internal to the producer.
 | Count | Access | **presence_test** |
 | PostfixDeref | Value | **sigil**, **copy**; **file**, **line**, **eval_id**, **strict**, **package** where it may die; **soft** on a `*` |
 | ListAppend (map, grep) | Value | **collector** |
-| ExpressionList, StructRef, StructFieldAccess, BacktickExpr | Value | — |
+| ExpressionList, BacktickExpr | Value | — |
 | TernaryExpr | Value | **rebind_arm** |
 | **Calls and effects** | | |
 | Call | Value | **dispatch_kind** (`builtin`, `direct`, `method`, `dynamic_method`, `indirect`), **name**, **want**, **class_name**, **param_names**, **shares_args**, **string_eval**, **eval_id**, **external**, **sort_cmp**, **sort_order**, **sort_cmp_body**, **sort_package**. Internal only: paren_form, target, resolved_graph. |

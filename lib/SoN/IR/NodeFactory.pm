@@ -106,8 +106,6 @@ use SoN::IR::Node::BacktickExpr;
 use SoN::IR::Node::VarDecl;
 use SoN::IR::Node::ListAssign;
 use SoN::IR::Node::TernaryExpr;
-use SoN::IR::Node::StructRef;
-use SoN::IR::Node::StructFieldAccess;
 use SoN::IR::Node::Start;
 use SoN::IR::Node::MemStart;
 use SoN::IR::Node::Return;
@@ -136,7 +134,7 @@ my %DATA_CLASSES = map { $_ => "SoN::IR::Node::$_" } qw(
     RegexMatch RegexSubst RegexSubstCount RegexCapture
     Chomp ChompValue Transliterate TransliterateCount Print EnvRead SubDefined TryCatch
     PostfixDeref CompoundAssign BacktickExpr VarDecl ListAssign
-    TernaryExpr StructRef StructFieldAccess
+    TernaryExpr
     ExpressionList
     Start MemStart Return Unwind
     Coerce Copy ReadOnly AliasList

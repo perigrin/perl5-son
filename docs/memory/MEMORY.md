@@ -492,4 +492,5 @@
 - [A match keeps its groups with its op](a-match-keeps-its-groups-with-its-op.md) — recursion or a DESTROY changes $1 for the caller; pinned matches need an If in an && arm
 - [Self-compile first](self-compile-first.md) — it found a T2 refusal that every other suite passed; start validation with it
 - [Order after flow](order-after-flow.md) — LXR-style cycle detection next, then front-end parity, and out of the Chalk::Bootstrap namespace
+- [The Perl half is deprecated](the-perl-half-is-deprecated.md) — where a rule exists in C and in Perl, the C counts; do not chase the Perl twin
 - [A builtin that fills a variable](a-builtin-that-fills-a-variable.md) — open/read/sysread into a plain `my` do not show the write; T2 refuses them, fix before it stops
