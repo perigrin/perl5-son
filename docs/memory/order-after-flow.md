@@ -20,3 +20,6 @@ namespace. It came from a misunderstanding that got away from us.
 **How to apply:** new modules don't go in `Chalk::Bootstrap`. New names are perigrin's to approve.
 `Chalk::Scheduler::*` is written by the front end and read only by tests: a candidate to
 remove in the same work, not yet approved.
+
+POD (chalk #165): chalk has none, so decide when the front end gets there (perigrin, 2026-12-30).
+One candidate: POD as part of the grammar's white space, as comments are.
