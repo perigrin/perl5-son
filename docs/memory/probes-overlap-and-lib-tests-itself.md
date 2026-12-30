@@ -15,7 +15,7 @@ kinds only, no names or constants):
 **How to apply (offered, not yet approved):** a covering set before each push and all of them now and then; first put
 old bugs back and see that the set still finds them, as covering a chain is no proof. The generator waits: when
 chalk goes beyond compiling itself, other people's programs come first (perigrin, 2026-12-30, saw that those
-combinations are covered then), and a generator is for what is left.
+combinations are covered then), and a generator, like the random tests of Rhei and pvm, is for when real code gives no more problems.
 
 **The same check ran three times in a validation:** chalk's wire-verify.t, `tools/wire-verify.pl --probes` and
 t/wire-verify-ratchet.t. Use the first; run the ratchet with `SON_RATCHET_NO_PROBES=1`.
