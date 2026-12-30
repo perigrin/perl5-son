@@ -1,5 +1,5 @@
 # ABOUTME: A method body if/else mutating a field in both arms builds real control flow (zhi 019f5368).
-# ABOUTME: The void/discarded form translates; a CONSUMED value-context field-store ternary GAPs, never silently drops the value.
+# ABOUTME: Where the value of the if/else or the ternary is used, it is the arm's own, merged as any other is.
 
 use v5.42.0;
 use utf8;
@@ -25,9 +25,11 @@ class Counter {
     # here, since branch fail-closed)
     method bump { if ($n < 100) { $n = $n + 5 } else { $n = $n + 1 } return }
     method val  { $n }
-    # The ternary VALUE is consumed (`my $x = ...; $x`), so the arm residuals are
-    # observed -- the consumed value-context field-store shape that must GAP.
     method consumed { my $x = ($n < 100) ? ($n = $n + 5) : ($n = $n + 1); $x }
+    # Perl marks the read of a field that is used as an array with the bit that
+    # on another op means `stores into its targ`: no field is stored here.
+    field $at = [ 3, 4 ];
+    method element { my $x = $n ? $at->[ $n - 1 ] : 7; $x }
 }
 
 my $renderer = SoN::Render::Text->new();
@@ -68,16 +70,15 @@ subtest 'a branched field-store method body translates with If/Region and no dea
     }
 };
 
-subtest 'a CONSUMED value-context field-store ternary GAPs, never silently drops the value' => sub {
-    # `my $x = ($n<100) ? ($n=$n+5) : ($n=$n+1); $x` -- the ternary VALUE is used.
-    # The arm residuals are unstamped field-read arithmetic, so a merged ternary
-    # would silently be Undef ($x would read undef, not the assigned value). GAP
-    # loudly instead of miscompiling (GAP-not-miscompile).
-    my $err = translate_err(\&Counter::consumed);
-    like($err, qr/^GAP:/, 'consumed value-context field-store ternary GAPs loudly')
-        or diag($err);
-    like($err, qr/consumed value-context ternary/,
-        'the GAP names the consumed-field-store shape');
+subtest 'the value of a ternary whose arms store a field is what they stored' => sub {
+    is(translate_err(\&Counter::consumed), '', 'it is translated');
+    my ($phi) = grep { $_->operation eq 'Phi' && !grep { $_->operation ne 'Add' && $_->operation ne 'FieldAccess' } $_->inputs->@* }
+        translate_ok(\&Counter::consumed)->nodes->@*;
+    ok($phi, 'a Phi merges what each arm stored');
+};
+
+subtest 'a ternary whose arm reads an element through a field stores none' => sub {
+    is(translate_err(\&Counter::element), '', 'an element of the array a field leads to');
 };
 
 done_testing();

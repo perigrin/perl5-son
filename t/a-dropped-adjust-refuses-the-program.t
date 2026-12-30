@@ -9,14 +9,15 @@ use File::Temp qw(tempdir);
 # THE DEFECT (found by chalk's llvm-adjust-runs-its-branches.t): an ADJUST whose
 # last statement is an if/else was refused (fail-closed, af72394a), and the
 # refusal only warned "constructed WITHOUT it": chalk built N without its
-# ADJUST and printed `` for perl's `bigsmall`, silently.
+# ADJUST and printed `` for perl's `bigsmall`, silently. (That one translates now;
+# a return two ternaries deep does not.)
 my $dir = tempdir( CLEANUP => 1 );
 sub wire ($src) {
     my $f = "$dir/p.pl"; open my $o, '>', $f or die $!; print $o $src; close $o;
     my $j = qx($^X -Ilib -MO=-q,SoN,sereal $f 2>$dir/err);
     return ( scalar( eval { Sereal::Decoder->new->decode($j) } ), do { local ( @ARGV, $/ ) = "$dir/err"; <> } );
 }
-my ( $w, $err ) = wire('use v5.42; use experimental "class"; class N { field $x :param; field $y; ADJUST { if ($x > 1) { $y = "big" } else { $y = "small" } } method y { $y } } print N->new(x => 2)->y, N->new(x => 0)->y, "\n";');
+my ( $w, $err ) = wire('use v5.42; use experimental "class"; class N { field $x :param; field $y; ADJUST { $y = ( $x > 1 ? ( $x > 4 ? (return) : 2 ) : $x ) + 10 } method y { $y } } print N->new(x => 2)->y, N->new(x => 0)->y, "\n";');
 is( $w, undef, 'an ADJUST it cannot translate: no wire' );
 like( $err, qr/^B::SoN: .*GAP: .*ADJUST/m, '... refused by name' );
 

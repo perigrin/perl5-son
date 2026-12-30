@@ -494,3 +494,4 @@
 - [Order after flow](order-after-flow.md) — LXR-style cycle detection next, then front-end parity, and out of the Chalk::Bootstrap namespace
 - [The Perl half is deprecated](the-perl-half-is-deprecated.md) — where a rule exists in C and in Perl, the C counts; do not chase the Perl twin
 - [A builtin that fills a variable](a-builtin-that-fills-a-variable.md) — open/read/sysread into a plain `my` do not show the write; T2 refuses them, fix before it stops
+- [A bit of op_private](a-bit-of-op-private-means-what-its-op-says.md) — bit 16 is OPpTARGET_MY on an add, OPpDEREF_AV on a padsv: a silent undef for `return $n ? $at->[$n] : 7` on fields

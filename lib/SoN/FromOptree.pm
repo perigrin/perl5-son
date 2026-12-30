@@ -25330,10 +25330,10 @@ class SoN::FromOptree 0.01 {
         return 1 if $name eq 'padsv_store';
         return 1 if $name eq 'padsv' && ($op->flags & 32)    # OPf_MOD
             && !_in_call_arg_ternary_arm($op);
-        return ($op->private & 16) ? 1 : 0;                    # OPpTARGET_MY
+        return _stores_its_targ($op);
     }
 
-    sub _arm_has_field_store ($cv, $start, $stop, $join = undef, $fields_only = 0) {
+    sub _arm_has_field_store ($cv, $start, $stop, $join = undef) {
         $stop = _op_addr($stop);
         my $padlist = $cv->PADLIST;   # loop-invariant; the padname table is per-CV
         return 0 unless $$padlist;
@@ -25351,19 +25351,19 @@ class SoN::FromOptree 0.01 {
             push @todo, $op->next;
             push @todo, $op->other if $op->can('other') && ref($op->other);
             # A STORE INTO A PACKAGE SCALAR is shared state the same way.
-            return 1 if !$fields_only && _writes_package_scalar($op);
+            return 1 if _writes_package_scalar($op);
             # A STORE INTO A DEMOTED SLOT threads on control just as a field
             # store does.
-            return 1 if !$fields_only && _stores_demoted_slot($op);
+            return 1 if _stores_demoted_slot($op);
             # SO IS A STORE THROUGH A SCALAR REFERENCE: `$$r-- if $$r > 0`
             # in an elsif arm hung the decrement off the arm's control beside
             # the rest of the arm, unguarded, and the deparser refused "a
             # control node with 2 successors". The lvalue rv2sv over a
             # non-glob is the write.
-            return 1 if !$fields_only && $op->name eq 'rv2sv'
+            return 1 if $op->name eq 'rv2sv'
                 && ($op->flags & 32)   # OPf_MOD
                 && ${$op->first} && $op->first->name ne 'gv';
-            my $is_targmy   = $op->can('targ') && $op->targ && ($op->private & 16);
+            my $is_targmy   = $op->can('targ') && $op->targ && _stores_its_targ($op);
             my $is_padstore = $op->name eq 'padsv_store' && $op->can('targ') && $op->targ;
             # ...AND THE UNOPTIMIZED FORM, which is the one this walk sees:
             # B::SoN suppresses the peephole, so `$field = 1` is an sassign
@@ -27210,16 +27210,12 @@ class SoN::FromOptree 0.01 {
         # an element store's value is checked where it merges. (The Undef
         # fallback this replaces is what made a consumed value refuse: an
         # unmerged residual would silently read undef.)
-        # A CLASS FIELD STORE keeps its own rule (below): its arm residual is
-        # unstamped, and a consumer cannot take an unstamped value Phi.
         # AN ARM THAT LEAVES THE LOOP -- `if (C) { ... } else { ...; next }` --
         # needs the branch built, so the leaving arm has its own Proj; of
         # `my $x = C ? next : V` the value is the staying arm's.
         my $loop_branch = $loop && ( _arm_has_loop_control($op->other, $join_addr)
                                   || _arm_has_loop_control($op->next, $join_addr) );
         my $alloc_only = ( $mem_branch || $loop_branch && ( $op->flags & 3 ) >= 2 )
-            && !_arm_has_field_store($cv, $op->other, $op->next, $join_addr, 1)
-            && !_arm_has_field_store($cv, $op->next, $op->other, $join_addr, 1)
             && !_arm_has_die($op->other, $op->next, $join_addr)
             && !_arm_has_die($op->next, $op->other, $join_addr)
             && !_arm_has_return($op->other, $op->next, $join_addr)
@@ -27229,16 +27225,6 @@ class SoN::FromOptree 0.01 {
             # (`my $x = $c ? ($a[0]=7) : ($a[0]=8)`) would need the pushed
             # element-store value merged into a stack Phi -- not yet lowered, so
             # refuse loudly rather than lean on a downstream backend GAP.
-            #
-            # A field store threads on control, so the void/discarded form (the
-            # method-body if/else `bump`, OPf_WANT unset = 0) merges to an Undef
-            # residual below and lowers fine. But when the ternary's VALUE is
-            # explicitly CONSUMED (OPf_WANT scalar=2 or list=3, e.g.
-            # `my $x = $c ? ($n = 5) : ($n = 8)`), the residual IS observed and
-            # must be the assigned value -- yet the field-read arms are unstamped
-            # here, so the merged ternary would silently collapse to Undef (a
-            # miscompile: $x would read undef, not 5). GAP loudly instead (zhi
-            # 019f5368 review). The discarded form (WANT=0) is unaffected.
             my $want    = $op->flags & 3;   # OPf_WANT: 0=void/context 1=void 2=scalar 3=list
             my $is_void = $want == 1 || $want == 0;
             # A die arm aborts -- it produces no value and does not rejoin. When
@@ -27268,10 +27254,10 @@ class SoN::FromOptree 0.01 {
               . " call argument, a reference or a foreach list); the alias is"
               . " not yet lowered\n"
                 if $elem_branch && $want != 1 && $op->flags & B::OPf_MOD() && !$place_select;
-            die "GAP: a consumed value-context ternary whose arms store a class"
-              . " field is not yet lowered (the arm residual is unstamped, so"
-              . " the merged value would silently be Undef)\n"
-                if !$is_void && !$die_branch && !$ret_branch && !$alloc_only;   # $elem_branch already died above; here it's a field store
+            # (an arm with a return deeper in: its value is not merged, and would be read as undef)
+            die "GAP: a consumed value-context ternary whose arm holds a return,"
+              . " a die or a loop exit deeper in is not yet lowered\n"
+                if !$is_void && !$die_branch && !$ret_branch && !$alloc_only;
             my $if_node = $factory->make_cfg('If',
                 inputs => [$sim->control, $cond]);
             my $true_proj  = $factory->make_cfg('Proj',
@@ -27365,11 +27351,7 @@ class SoN::FromOptree 0.01 {
             my %died = ( true  => $true_sim->control->operation eq 'Unwind',
                          false => $false_sim->control->operation eq 'Unwind' );
             my $two_live = $die_branch && !$ret_branch && !$died{true} && !$died{false};
-            my $stores_field = _arm_has_field_store($cv, $op->other, $op->next, $join_addr, 1)
-                            || _arm_has_field_store($cv, $op->next, $op->other, $join_addr, 1);
-            die "GAP: a consumed ternary whose arms store a class field, one holding a die, is not yet lowered\n"
-                if $two_live && $stores_field && !$is_void;
-            my $alloc_value = $want != 1 && ( $alloc_only || $two_live && !$stores_field );
+            my $alloc_value = $want != 1 && ( $alloc_only || $two_live );
             # ONE VALUE PER ARM, as the single-value select below demands: the
             # drain above would drop the rest of `wantarray ? (7, 8) : []`.
             # IN LIST CONTEXT each arm's value is its whole list, and a Phi over

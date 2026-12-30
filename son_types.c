@@ -515,7 +515,11 @@ XS(xs_every)
         list = by_name(aTHX_ ST(0));
         for (g = 0; g <= AvFILLp(list); g++) {
             AV *open = untyped(aTHX_ AvARRAY(list)[g]);
-            for (i = 0; i <= AvFILLp(open); i++) n += son_isa(son_node_of(AvARRAY(open)[i]), K_Value);
+            /* (one that another graph holds too may have its type from there) */
+            for (i = 0; i <= AvFILLp(open); i++) {
+                const son_node *v = son_node_of(AvARRAY(open)[i]);
+                n += son_isa(v, K_Value) && type_of(aTHX_ v) == unknown;
+            }
         }
         ST(0) = sv_2mortal(newSViv(n));
         XSRETURN(1);

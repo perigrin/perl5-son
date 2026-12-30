@@ -2958,7 +2958,8 @@ sub _count_unknown_stamps {
     my $n = 0;
     for my $gname ( keys $graphs->%* ) {
         my $graph = $graphs->{$gname} or next;
-        $n += grep { $_->isa('SoN::IR::Value') } _untyped($graph);
+        # (one that another graph holds too may have its type from there)
+        $n += grep { $_->isa('SoN::IR::Value') && $_->stamp->name eq 'Unknown' } _untyped($graph);
     }
     return $n;
 }
