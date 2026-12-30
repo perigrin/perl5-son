@@ -26,3 +26,8 @@ node kind the analysis never names, every sub that perl itself calls.
 
 **Test runs:** a shell variable leaks into the program under test. `N=600` made census programs that
 read `$ENV{N}` loop for ever: a false alarm. And do not edit a tree that a run reads.
+
+**None is for a call that never comes back (owner, 2026-12-30).** Code that nothing calls has no value either,
+but None there wrote over what T1 knew (`\%h` is a HashRef). It keeps T1's type, or is any value.
+**Known gap:** undef handed in as an argument and then used as an array (`sub f ($r) { push $r->@*, 1 } f(undef)`):
+perl makes the array, T2 stops with a message, and Flow calls what follows None. Mend both together.
