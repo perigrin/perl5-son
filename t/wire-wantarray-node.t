@@ -133,4 +133,26 @@ subtest 'a single-value ternary still translates' => sub {
     unlike $err, qr/GAP:|INTERNAL/, 'one value per arm still lowers';
 };
 
+# IN A BLOCK EVAL IT ASKS OF THE EVAL, and is known here (perl 5.44: each call
+# of f below is in list context, and gives '', 1, undef and the caller's).
+subtest 'wantarray in an eval is the eval\'s context' => sub {
+    my %is = (
+        'my $w = eval { wantarray }; $w'                => q{''},
+        'my @w = eval { wantarray }; $w[0]'             => q{1},
+        'my $w = 7; eval { $w = wantarray; 1 }; $w'     => 'undef',
+        'my @w = eval { my $v = eval { wantarray }; $v }; $w[0]' => q{''},
+    );
+    for my $body (sort keys %is) {
+        my ($w, $err) = wire("sub f { $body } my \@l = f(); print scalar(\@l);", 'wa_eval');
+        ok $w, "a graph was emitted for $body" or next;
+        my $n = nodes_of($w, 'main::f');
+        ok !( grep { $_->{op} eq 'Wantarray' } $n->@* ), '... which asks nothing of the caller';
+        my $type = $is{$body} eq 'undef' ? 'undef' : 'boolean';
+        ok scalar( grep { $_->{op} eq 'Constant' && $_->{const_type} eq $type && ( defined $_->{value} ? $_->{value} || q{''} : 'undef' ) eq $is{$body} } $n->@* ),
+            "... and holds $is{$body}";
+    }
+    my ($w) = wire('sub f { eval { wantarray } } my @l = f(); print scalar(@l);', 'wa_eval_last');
+    ok scalar( grep { $_->{op} eq 'Wantarray' } nodes_of($w, 'main::f')->@* ), 'an eval that is the last statement has its sub\'s';
+};
+
 done_testing;

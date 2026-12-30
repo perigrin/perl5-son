@@ -2547,6 +2547,17 @@ class SoN::FromOptree 0.01 {
         }
         return 0;
     }
+    # _eval_want($op) -> the context of the block eval that $op runs in, as its
+    # op says (1 void, 2 scalar, 3 list), or 0: it runs in none, or in one that
+    # has the context of its sub. (`try` is no eval here: pp_wantarray passes it.)
+    sub _eval_want ($op) {
+        for ( my $p = eval { $op->parent }; $p && $$p; $p = eval { $p->parent } ) {
+            next unless $p->can('first') && ${ $p->first } && $p->first->name eq 'entertry';
+            my $want = $p->first->flags & 3;    # OPf_WANT
+            return $want if $want;
+        }
+        return 0;
+    }
     # _only_undef_stored($root, $targ) -> the `my` at $targ is never given a
     # value under $root but undef (`my $n;`, `my $n = undef`), nor handed on
     # where a callee or a reference could: what a `$$n` of it reads is undef,
@@ -10089,6 +10100,14 @@ class SoN::FromOptree 0.01 {
                 $sim->push_node($k);
                 return ($op->next, 'handled');
             }
+        }
+        # `wantarray` IN A BLOCK EVAL ASKS OF THE EVAL, whose context is known
+        # here; it was read as the sub's (`my $w = eval { wantarray }`).
+        if ( $name eq 'wantarray' && ( my $want = _eval_want($op) ) ) {
+            $sim->push_node( $want == 1
+                ? $factory->make( 'Constant', value => undef, const_type => 'undef', stamp => SoN::MOP::Type->named('Undef') )
+                : $factory->make( 'Constant', value => $want == 3 ? 1 : '', const_type => 'boolean', stamp => SoN::MOP::Type->named('Boolean') ) );
+            return ( $op->next, 'handled' );
         }
         # A NAME MADE AT RUN TIME (`defined &$n`, `defined &{"nope"}`) was
         # Defined(the name): true for a sub that does not exist (audit 8 R27).
