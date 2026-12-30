@@ -252,6 +252,11 @@ class SoN::FromOptree 0.01 {
             %extra);
     }
 
+    # _count_as_read($factory, $agg) -> how many elements it had at the version it was read at.
+    sub _count_as_read ($factory, $agg) {
+        return _make_count( $factory, $agg, undef, ( defined $agg->mem_in ? ( mem => $agg->mem_in ) : () ) );
+    }
+
     # _list_count($factory, $sim, @values) -> an Int node: how many elements
     # the list of these values holds, which is what a list assignment yields
     # in scalar context (`my $n = () = LIST`, `if (%h = LIST)`). Call it BEFORE
@@ -6516,7 +6521,7 @@ class SoN::FromOptree 0.01 {
                 return $factory->make( 'TernaryExpr', inputs => [ $t->v1_inputs->[0], @read ], stamp => $read[0]->stamp->join( $read[1]->stamp ) );
             }
             my $st = $t->stamp;
-            return $st && $st->plain->is(qw(Array Hash)) ? _make_count( $factory, $t, undef ) : $t;
+            return $st && $st->plain->is(qw(Array Hash)) ? _count_as_read( $factory, $t ) : $t;
         }->($v);
     }
 
@@ -6544,7 +6549,7 @@ class SoN::FromOptree 0.01 {
                       stamp => SoN::MOP::Type->named('List'))
                 : $_ } @in);
         my $scalar = $phi->(map {
-            _items_assigned($_) // ( $is_agg->($_) ? _make_count($factory, $_, undef) : $_ ) } @in);
+            _items_assigned($_) // ( $is_agg->($_) ? _count_as_read($factory, $_) : $_ ) } @in);
         # The single-reading Phi is replaced, not kept: graph membership
         # walks consumers, so left registered it rode into the graph dead.
         $_->remove_consumer($value) for grep { defined } @in, $value->region;
@@ -31404,8 +31409,7 @@ class SoN::FromOptree 0.01 {
                         $now = $hn ? $list->( $keys, $hn ) : undef;
                     }
                     elsif ( ( eval { $old->sigil } // '' ) eq '@' || $old->stamp && $old->stamp->plain->name eq 'Array' ) {
-                        my $n = $factory->make('Count', inputs => [$old], ( defined $old->mem_in ? ( mem => $old->mem_in ) : () ),
-                            stamp => SoN::MOP::Type->named('Int'));
+                        my $n = _count_as_read( $factory, $old );
                         my $one  = $factory->make('Constant', value => 1, const_type => 'integer', stamp => SoN::MOP::Type->named('Int'));
                         my $zero = $factory->make('Constant', value => 0, const_type => 'integer', stamp => SoN::MOP::Type->named('Int'));
                         my $hi = $factory->make('Subtract', inputs => [ $n, $one ], stamp => SoN::MOP::Type->named('Int'));
