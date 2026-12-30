@@ -85,11 +85,10 @@ All eight items fixed or narrowed. perigrin accepted these remaining refusals by
   take a Maybe operand. Builtin rows open / binmode / -c -d -f -l are Maybe now.
 - Defined-guard narrowing, first form (2026-11-08): `defined X && X` is stamped
   join(Boolean, T) when X is Maybe[T] (Boolean for a print). Second form: the true
-  arm of `defined X ? X : Y` is T (`_guarded_stamp`). Third: an `if (defined X)` body
-  reads X through a pi node, Coerce(X : Maybe[T] -> T), made unique and dropped if
-  unread; bindings put back after. Few census programs reach it (only print makes a
-  Maybe today). Fourth: `!defined X || X` is join(Boolean, T), as the && is. All four
-  forms done; guards by early exit (`defined X or return`) are not.
+  arm of `defined X ? X : Y` is T (`_guarded_stamp`). Third, gone since 2026-12-30: an
+  `if (defined X)` body read X through Coerce(X : Maybe[T] -> T). The body reads X
+  itself now, and Chalk's Transform::Pi says what the test proved. Few census programs reach it (only print makes a
+  Maybe today). Fourth: `!defined X || X` is join(Boolean, T), as the && is.  guards by early exit (`defined X or return`) are not.
 
 ## Builtin return types from pvm's CORE.tpm (2026-11-09)
 
