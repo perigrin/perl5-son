@@ -23,3 +23,10 @@ remove in the same work, not yet approved.
 
 POD (chalk #165): chalk has none, so decide when the front end gets there (perigrin, 2026-12-30).
 One candidate: POD as part of the grammar's white space, as comments are.
+
+perigrin, 2026-12-31, the order now: (1) the speed fixes in Chalk's Flow, (2) the two-pass flow
+design, in B::SoN first: pass one in B::SoN, pass two as the first step of T1 to T2, (3) parity of
+Chalk's own front end with B::SoN's graph. Pass one goes into that front end after its graph has
+memory order and captures; the idea is to run it as the Earley sets close.
+**How to apply:** the design changes the wire and leaves decisions open: ask before building those.
+This order does not name the profile of T2's compile time or the LXR-style cycle detection: ask where they go.
