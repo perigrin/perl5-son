@@ -29473,10 +29473,15 @@ class SoN::FromOptree 0.01 {
                 # stacked below the literal replacement --
                 # `my $n = $f->{name} =~ s/^\$//r`. No name to rebind or store
                 # through. (Only for a caller that pops the stacked subject.)
+                # A REPLACEMENT MADE AT EACH RUN (`N$1`) IS A TREE OF ITS OWN and
+                # stacks nothing: the subject is on top. (Counted from two
+                # values up, it was whatever else waited there: silent.)
+                my $tree = $op->pmreplroot;
+                my $deep = ref $tree && $$tree ? 1 : 2;
                 if ($r_value_ok && ($op->pmflags & PMf_NONDESTRUCT)
                         && !($op->pmflags & PMf_EVAL)
-                        && $sim->stack_depth >= 2) {
-                    return ('', $sim->node_at(-2), undef);
+                        && $sim->stack_depth >= $deep) {
+                    return ('', $sim->node_at(-$deep), undef);
                 }
                 die "GAP: s/// on a target that is not a named scalar (an"
                   . " element, a dereference or an assignment) not yet"
