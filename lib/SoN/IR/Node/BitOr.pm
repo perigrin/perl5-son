@@ -6,21 +6,11 @@ use experimental 'class';
 
 use SoN::IR::Node::BinOp;
 
-class SoN::IR::Node::BitOr :isa(SoN::IR::Node::BinOp) {
-    # WHICH OPERATOR, when the `bitwise` feature says: 'numeric' (& | ^ ~ under
-    # `use v5.28`), 'string' (&. |. ^. ~.), or undef for the dual operator that
-    # reads its operands. In the content hash, so the three are three nodes.
-    field $flavor :param :reader = undef;
+# WHICH OPERATOR, when the `bitwise` feature says: 'numeric' (& | ^ ~ under
+# `use v5.28`), 'string' (&. |. ^. ~.), or undef for the dual operator that
+# reads its operands. In the content hash, so the three are three nodes.
+# field $flavor
 
-    method content_hash() {
-        return join('|', $self->operation(),
-            (defined $flavor ? "flavor=$flavor" : ()),
-            $self->_serialize_inputs(),
-            ($self->integer ? 'integer' : ()));
-    }
-
-    method operation() { 'BitOr' }
-    method op_str()    { '|' }
-}
+class SoN::IR::Node::BitOr :isa(SoN::IR::Node::BinOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::BitOr');

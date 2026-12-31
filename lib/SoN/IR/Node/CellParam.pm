@@ -19,17 +19,9 @@ use SoN::IR::Node::Access;
 #
 # `index` orders the captures within one closure so the caller's cell list and
 # the body's reads agree; `name` is the source variable, for diagnostics.
-class SoN::IR::Node::CellParam :isa(SoN::IR::Node::Access) {
-    field $index :param :reader = 0;
-    field $name  :param :reader = undef;
+# field $index
+# field $name
 
-    method operation() { 'CellParam' }
-
-    method content_hash() {
-        return join('|', 'CellParam', "index=$index",
-            (defined $name ? "name=$name" : ()),
-            $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::CellParam :isa(SoN::IR::Node::Access) { }
 
 SoN::XS::overlay('SoN::IR::Node::CellParam');

@@ -24,8 +24,6 @@ use SoN::IR::Node::UnaryOp;
 # AN IN-PLACE Transliterate (pinned, not /r, over its variable's slot) is
 # handed on as a value by no producer site, as for RegexSubst: chalk reads it
 # as its count; the new string is the variable read after it (audit 13).
-class SoN::IR::Node::TransliterateCount :isa(SoN::IR::Node::UnaryOp) {
-    method operation() { 'TransliterateCount' }
-}
+class SoN::IR::Node::TransliterateCount :isa(SoN::IR::Node::UnaryOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::TransliterateCount');

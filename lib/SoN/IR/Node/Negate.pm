@@ -6,14 +6,9 @@ use experimental 'class';
 
 use SoN::IR::Node::UnaryOp;
 
-class SoN::IR::Node::Negate :isa(SoN::IR::Node::UnaryOp) {
-    # Under `use integer`: the operands are read as IVs, the result wraps.
-    field $integer :param :reader = undef;
+# Under `use integer`: the operands are read as IVs, the result wraps.
+# field $integer
 
-    method content_hash() { return $integer ? $self->SUPER::content_hash() . '|integer' : $self->SUPER::content_hash() }
-
-    method operation() { 'Negate' }
-    method op_str()    { '-' }
-}
+class SoN::IR::Node::Negate :isa(SoN::IR::Node::UnaryOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::Negate');

@@ -6,8 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Node::Aggregate;
 
-class SoN::IR::Node::Interpolate :isa(SoN::IR::Node::Aggregate) {
-    method operation() { 'Interpolate' }
-}
+class SoN::IR::Node::Interpolate :isa(SoN::IR::Node::Aggregate) { }
 
 SoN::XS::overlay('SoN::IR::Node::Interpolate');

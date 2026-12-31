@@ -6,17 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Value;
 
-class SoN::IR::Node::ExpressionList :isa(SoN::IR::Value) {
-    method operation() { 'ExpressionList' }
-
-    # Items are stored as a single arrayref in inputs->[0].
-    # Empty list is permitted: ExpressionList(inputs => [[]]).
-    method items() {
-        my $inputs = $self->inputs();
-        return [] unless $inputs && $inputs->@*;
-        my $first = $inputs->[0];
-        return ref($first) eq 'ARRAY' ? $first : [];
-    }
-}
+class SoN::IR::Node::ExpressionList :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::ExpressionList');

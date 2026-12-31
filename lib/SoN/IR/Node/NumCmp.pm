@@ -6,9 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Node::BinOp;
 
-class SoN::IR::Node::NumCmp :isa(SoN::IR::Node::BinOp) {
-    method operation() { 'NumCmp' }
-    method op_str()    { '<=>' }
-}
+class SoN::IR::Node::NumCmp :isa(SoN::IR::Node::BinOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::NumCmp');

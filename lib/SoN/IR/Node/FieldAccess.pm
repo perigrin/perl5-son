@@ -6,15 +6,9 @@ use experimental 'class';
 
 use SoN::IR::Node::Access;
 
-class SoN::IR::Node::FieldAccess :isa(SoN::IR::Node::Access) {
-    field $field_index :param :reader;
-    field $field_stash :param :reader;
+# field $field_index
+# field $field_stash
 
-    method operation() { 'FieldAccess' }
-
-    method content_hash() {
-        return join('|', 'FieldAccess', "field_index=$field_index", "field_stash=$field_stash", $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::FieldAccess :isa(SoN::IR::Node::Access) { }
 
 SoN::XS::overlay('SoN::IR::Node::FieldAccess');

@@ -8,9 +8,7 @@ use SoN::IR::Node;
 
 # What follows an Exc on the control chain runs only when its node died: the
 # restores of the `local`s live there, then its eval's catch Region.
-class SoN::IR::Node::Exc :isa(SoN::IR::Node) {
-    method operation() { 'Exc' }
-}
+class SoN::IR::Node::Exc :isa(SoN::IR::Node) { }
 
 SoN::XS::overlay('SoN::IR::Node::Exc');
 

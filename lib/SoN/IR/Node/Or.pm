@@ -6,9 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Node::BinOp;
 
-class SoN::IR::Node::Or :isa(SoN::IR::Node::BinOp) {
-    method operation() { 'Or' }
-    method op_str()    { '||' }
-}
+class SoN::IR::Node::Or :isa(SoN::IR::Node::BinOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::Or');

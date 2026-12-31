@@ -11,8 +11,6 @@ use SoN::IR::Value;
 # store's arithmetic takes, which a consumer that aliases its list passes as
 # the variable. A Copy is no place: a consumer that aliases makes a new cell
 # of it. Design: docs/research/2026-12-05-wire-copy-node.md.
-class SoN::IR::Node::Copy :isa(SoN::IR::Value) {
-    method operation() { 'Copy' }
-}
+class SoN::IR::Node::Copy :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::Copy');

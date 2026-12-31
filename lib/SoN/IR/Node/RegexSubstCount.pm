@@ -35,8 +35,6 @@ use SoN::IR::Node::UnaryOp;
 # producer site: chalk reads it as its count, so the count is this node and
 # the new string is the variable read after it (FromOptree's _slot_now).
 # Stored as a value through a foreach copy it printed `1` for `Xb` (audit 13).
-class SoN::IR::Node::RegexSubstCount :isa(SoN::IR::Node::UnaryOp) {
-    method operation() { 'RegexSubstCount' }
-}
+class SoN::IR::Node::RegexSubstCount :isa(SoN::IR::Node::UnaryOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::RegexSubstCount');

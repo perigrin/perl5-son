@@ -6,8 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Node;
 
-class SoN::IR::Node::TryCatch :isa(SoN::IR::Node) {
-    method operation() { 'TryCatch' }
-}
+class SoN::IR::Node::TryCatch :isa(SoN::IR::Node) { }
 
 SoN::XS::overlay('SoN::IR::Node::TryCatch');

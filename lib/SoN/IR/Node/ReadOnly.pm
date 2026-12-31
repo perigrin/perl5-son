@@ -10,14 +10,8 @@ use SoN::IR::Value;
 # loop aliases, and a store through the alias is "Modification of a read-only
 # value attempted". `ref`, `blessed` and an s///g push the immortal only for
 # a false answer. Design: docs/research/2026-12-05-wire-read-only-node.md.
-class SoN::IR::Node::ReadOnly :isa(SoN::IR::Value) {
-    field $if_false :param :reader = 0;
+# field $if_false
 
-    method operation() { 'ReadOnly' }
-
-    method content_hash() {
-        return join('|', 'ReadOnly', "if_false=$if_false", $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::ReadOnly :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::ReadOnly');

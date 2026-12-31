@@ -23,12 +23,6 @@ use SoN::IR::Node::Access;
 # NO FIELDS. There is exactly one `@_` per sub invocation, so the node needs no
 # name, no stash, and no sigil to distinguish it -- and hash-consing one per
 # graph is correct rather than a collision.
-class SoN::IR::Node::ArgsSource :isa(SoN::IR::Node::Access) {
-    method operation() { 'ArgsSource' }
-
-    method content_hash() {
-        return join('|', 'ArgsSource', $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::ArgsSource :isa(SoN::IR::Node::Access) { }
 
 SoN::XS::overlay('SoN::IR::Node::ArgsSource');

@@ -15,8 +15,6 @@ use SoN::IR::Value;
 # or values, whose own arrays, `values` and greps of places are the scalars'.
 # `sort` orders the scalars, once, here: not again as the loop reads them.
 # Design: docs/memory/a-map-over-an-array-walks-its-scalars-as-pushed.md.
-class SoN::IR::Node::AliasList :isa(SoN::IR::Value) {
-    method operation() { 'AliasList' }
-}
+class SoN::IR::Node::AliasList :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::AliasList');

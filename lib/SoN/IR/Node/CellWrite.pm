@@ -14,18 +14,8 @@ use SoN::IR::Value;
 #
 # NEVER HASH-CONSED, for the same reason MakeCell is not: two writes of the
 # same value to the same cell are two distinct events.
-class SoN::IR::Node::CellWrite :isa(SoN::IR::Value) {
-    my $write_counter = 0;
-    field $write_id :reader;
+# field $write_id
 
-    ADJUST { $write_id = $write_counter++; }
-
-    method operation() { 'CellWrite' }
-
-    method content_hash() {
-        return join('|', 'CellWrite', "write_id=$write_id",
-            $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::CellWrite :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::CellWrite');

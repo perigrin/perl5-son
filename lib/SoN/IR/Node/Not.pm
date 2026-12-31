@@ -6,9 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Node::UnaryOp;
 
-class SoN::IR::Node::Not :isa(SoN::IR::Node::UnaryOp) {
-    method operation() { 'Not' }
-    method op_str()    { '!' }
-}
+class SoN::IR::Node::Not :isa(SoN::IR::Node::UnaryOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::Not');

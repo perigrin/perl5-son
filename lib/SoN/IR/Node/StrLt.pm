@@ -6,9 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Node::BinOp;
 
-class SoN::IR::Node::StrLt :isa(SoN::IR::Node::BinOp) {
-    method operation() { 'StrLt' }
-    method op_str()    { 'lt' }
-}
+class SoN::IR::Node::StrLt :isa(SoN::IR::Node::BinOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::StrLt');

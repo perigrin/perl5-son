@@ -32,27 +32,16 @@ use SoN::IR::Value;
 # so `my $v = delete $h{a}` binds that value; a missing key yields undef, which
 # is why a caller that cannot narrow the element type leaves this Unknown rather
 # than guessing.
-class SoN::IR::Node::Delete :isa(SoN::IR::Value) {
-    # Never hash-consed: two deletes of the same key from the same container are
-    # DIFFERENT removals (the second finds nothing), so they must stay distinct
-    # nodes even with identical inputs. The counter is what keeps them apart,
-    # the same device CellWrite and EntryWrite use.
-    my $delete_counter = 0;
-    field $delete_id :reader;
-    # `hash` or `array`, as the op says: the container, a scalar holding
-    # some reference, often cannot. See Subscript.
-    field $kind :param :reader = undef;
+# Never hash-consed: two deletes of the same key from the same container are
+# DIFFERENT removals (the second finds nothing), so they must stay distinct
+# nodes even with identical inputs. The counter is what keeps them apart,
+# the same device CellWrite and EntryWrite use.
+# field $delete_id
+# `hash` or `array`, as the op says: the container, a scalar holding
+# some reference, often cannot. See Subscript.
+# field $kind
 
-    ADJUST { $delete_id = $delete_counter++; }
-
-    method operation() { 'Delete' }
-
-    method content_hash() {
-        return join('|', 'Delete', "delete_id=$delete_id",
-            (defined $kind ? "kind=$kind" : ()),
-            $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::Delete :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::Delete');
 

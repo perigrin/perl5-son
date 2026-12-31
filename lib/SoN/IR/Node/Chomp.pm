@@ -6,18 +6,12 @@ use experimental 'class';
 
 use SoN::IR::Value;
 
-class SoN::IR::Node::Chomp :isa(SoN::IR::Value) {
-    # TWO OPERATIONS, NOT ONE. `chomp` removes a trailing $/ and returns how
-    # many characters that was; `chop` removes the LAST character whatever it
-    # is and returns that character. Perl gives them separate ops (schomp,
-    # schop) and a consumer cannot guess which from the inputs.
-    field $kind :param :reader = 'chomp';
+# TWO OPERATIONS, NOT ONE. `chomp` removes a trailing $/ and returns how
+# many characters that was; `chop` removes the LAST character whatever it
+# is and returns that character. Perl gives them separate ops (schomp,
+# schop) and a consumer cannot guess which from the inputs.
+# field $kind
 
-    method operation() { 'Chomp' }
-
-    method content_hash() {
-        return join('|', 'Chomp', "kind=$kind", $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::Chomp :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::Chomp');

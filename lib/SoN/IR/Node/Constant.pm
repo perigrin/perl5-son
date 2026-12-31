@@ -6,22 +6,11 @@ use experimental 'class';
 
 use SoN::IR::Value;
 
-class SoN::IR::Node::Constant :isa(SoN::IR::Value) {
-    field $value      :param :reader;
-    field $const_type :param :reader = 'string';
-    # A qr// literal's modifiers (`ix`, and a charset when not perl's default).
-    field $flags      :param :reader = undef;
+# field $value
+# field $const_type
+# A qr// literal's modifiers (`ix`, and a charset when not perl's default).
+# field $flags
 
-    method operation() { 'Constant' }
-
-    method content_hash() {
-        return join('|', 'Constant',
-            "const_type=$const_type",
-            "value=" . (defined $value ? $value : 'undef'),
-            (defined $flags ? "flags=$flags" : ()),
-            # (equal strings, kept two ways: `use bytes` tells them apart)
-            (defined $value && utf8::is_utf8($value) && $value =~ /[^\x00-\x7f]/ ? 'utf8' : ()));
-    }
-}
+class SoN::IR::Node::Constant :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::Constant');

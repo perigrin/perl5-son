@@ -6,9 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Node::UnaryOp;
 
-class SoN::IR::Node::UnaryPlus :isa(SoN::IR::Node::UnaryOp) {
-    method operation() { 'UnaryPlus' }
-    method op_str()    { '+' }
-}
+class SoN::IR::Node::UnaryPlus :isa(SoN::IR::Node::UnaryOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::UnaryPlus');

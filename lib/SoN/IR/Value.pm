@@ -91,8 +91,12 @@ use SoN ();
 # control -- `goto` is the filed instance, where only the missing control is
 # the bug. See docs/plans/2026-08-23-goto-silently-dropped.md in chalk. The
 # explicit refusal list in FromOptree's %UNBUILT_OP_GAP remains load-bearing.
-class SoN::IR::Value :isa(SoN::IR::Node) {
+# The FACTORY, not this class, is where an unanswered stamp becomes
+# `Unknown`. A node built by hand with no stamp still dies above: the
+# construction site is what failed to say, and only it can know whether
+# that is an honest gap or an omission.
 
+class SoN::IR::Value :isa(SoN::IR::Node) {
     # A node kind whose type is fixed by the KIND ALONE says so by overriding
     # this to return a type name; the general Value cannot, so undef -- "no
     # such fact" -- is the honest answer here. What a Subscript yields or a
@@ -111,21 +115,6 @@ class SoN::IR::Value :isa(SoN::IR::Node) {
     # that death is silent -- the class default is simply never seen and the
     # node falls through to Unknown. One `sub` serves both callers.
     sub default_stamp_type { undef }
-
-    ADJUST {
-        $self->set_stamp(
-            SoN::MOP::Type->named( $self->default_stamp_type ) )
-            if !defined $self->stamp && defined $self->default_stamp_type;
-
-        die ref($self) . ": a Value node must carry a stamp"
-            . " (use 'Unknown' when the type is genuinely not known)\n"
-            unless defined $self->stamp;
-    }
-
-    # The FACTORY, not this class, is where an unanswered stamp becomes
-    # `Unknown`. A node built by hand with no stamp still dies above: the
-    # construction site is what failed to say, and only it can know whether
-    # that is an honest gap or an omission.
 }
 
 SoN::XS::overlay('SoN::IR::Value');

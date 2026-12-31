@@ -13,9 +13,6 @@ use SoN::IR::Node::UnaryOp;
 #
 # Its one input is the value BEFORE the increment; the node is the value after.
 # Decrement has no magic form in perl, so there is no Decrement.
-class SoN::IR::Node::Increment :isa(SoN::IR::Node::UnaryOp) {
-    method operation() { 'Increment' }
-    method op_str()    { '++' }
-}
+class SoN::IR::Node::Increment :isa(SoN::IR::Node::UnaryOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::Increment');

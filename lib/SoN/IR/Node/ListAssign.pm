@@ -6,25 +6,21 @@ use experimental 'class';
 
 use SoN::IR::Node;
 
-class SoN::IR::Node::ListAssign :isa(SoN::IR::Node) {
-    field $scope :param :reader = 'my';
+# field $scope
 
-    method operation() { 'ListAssign' }
+# ListAssign has per-position (counter) identity, like VarDecl:
+# two textually-identical list declarations in different control
+# positions are distinct nodes (each carries its own control_in).
+# method content_hash
 
-    # ListAssign has per-position (counter) identity, like VarDecl:
-    # two textually-identical list declarations in different control
-    # positions are distinct nodes (each carries its own control_in).
-    method content_hash() {
-        return $self->id();
-    }
+# Convenience accessors for the standard input slots.
+# inputs->[0] = arrayref of name Constant nodes (the LHS variables)
+# inputs->[1] = init node (the RHS expression; typically an ExpressionList)
+# Control flows through control_in (set via set_control_in), not an input slot.
+# method control
+# method names
+# method init
 
-    # Convenience accessors for the standard input slots.
-    # inputs->[0] = arrayref of name Constant nodes (the LHS variables)
-    # inputs->[1] = init node (the RHS expression; typically an ExpressionList)
-    # Control flows through control_in (set via set_control_in), not an input slot.
-    method control() { return $self->control_in }
-    method names()   { return $self->inputs->[0] }
-    method init()    { return $self->inputs->[1] }
-}
+class SoN::IR::Node::ListAssign :isa(SoN::IR::Node) { }
 
 SoN::XS::overlay('SoN::IR::Node::ListAssign');

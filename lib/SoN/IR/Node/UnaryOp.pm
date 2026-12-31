@@ -6,16 +6,8 @@ use experimental 'class';
 
 use SoN::IR::Value;
 
-class SoN::IR::Node::UnaryOp :isa(SoN::IR::Value) {
-    field $operand :param :reader = undef;
+# field $operand
 
-    ADJUST {
-        $operand //= $self->inputs()->[0];
-    }
-
-    method op_str() {
-        die "Subclass must implement op_str()";
-    }
-}
+class SoN::IR::Node::UnaryOp :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::UnaryOp');

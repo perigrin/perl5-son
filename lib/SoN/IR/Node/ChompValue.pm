@@ -16,14 +16,8 @@ use SoN::IR::Value;
 # Its one input is the subject BEFORE the trim: what was removed is a function
 # of that string (and $/) alone, so a consumer can compute it from a copy
 # without running the trim a second time.
-class SoN::IR::Node::ChompValue :isa(SoN::IR::Value) {
-    field $kind :param :reader = 'chomp';
+# field $kind
 
-    method operation() { 'ChompValue' }
-
-    method content_hash() {
-        return join('|', 'ChompValue', "kind=$kind", $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::ChompValue :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::ChompValue');

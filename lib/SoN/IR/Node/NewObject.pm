@@ -6,15 +6,9 @@ use experimental 'class';
 
 use SoN::IR::Value;
 
-class SoN::IR::Node::NewObject :isa(SoN::IR::Value) {
-    field $class_name :param :reader;   # the class constructed (its field chain)
+# field $class_name: the class constructed (its field chain)
 
-    method operation() { 'NewObject' }
-
-    method content_hash() {
-        return join('|', 'NewObject', "class_name=$class_name", $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::NewObject :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::NewObject');
 

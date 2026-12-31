@@ -6,16 +6,10 @@ use experimental 'class';
 
 use SoN::IR::Value;
 
-class SoN::IR::Node::FieldInit :isa(SoN::IR::Value) {
-    field $field_index :param :reader;
-    field $field_stash :param :reader;
+# field $field_index
+# field $field_stash
 
-    method operation() { 'FieldInit' }
-
-    method content_hash() {
-        return join('|', 'FieldInit', "field_index=$field_index", "field_stash=$field_stash", $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::FieldInit :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::FieldInit');
 

@@ -6,9 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Node::BinOp;
 
-class SoN::IR::Node::Subtract :isa(SoN::IR::Node::BinOp) {
-    method operation() { 'Subtract' }
-    method op_str()    { '-' }
-}
+class SoN::IR::Node::Subtract :isa(SoN::IR::Node::BinOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::Subtract');

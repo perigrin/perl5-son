@@ -6,22 +6,10 @@ use experimental 'class';
 
 use SoN::IR::Value;
 
-class SoN::IR::Node::LocalAlias :isa(SoN::IR::Value) {
-    # inputs: [reference to the element, or undef over a hole]. Never
-    # hash-consed: each pass's alias is its own statement.
-    my $alias_counter = 0;
-    field $alias_id :reader;
-    field $name :param :reader = '_';
+# field $alias_id
+# field $name
 
-    ADJUST { $alias_id = $alias_counter++; }
-
-    method operation() { 'LocalAlias' }
-
-    method content_hash() {
-        return join('|', 'LocalAlias', "alias_id=$alias_id", "name=$name",
-            $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::LocalAlias :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::LocalAlias');
 

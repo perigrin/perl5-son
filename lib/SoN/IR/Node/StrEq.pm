@@ -6,9 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Node::BinOp;
 
-class SoN::IR::Node::StrEq :isa(SoN::IR::Node::BinOp) {
-    method operation() { 'StrEq' }
-    method op_str()    { 'eq' }
-}
+class SoN::IR::Node::StrEq :isa(SoN::IR::Node::BinOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::StrEq');

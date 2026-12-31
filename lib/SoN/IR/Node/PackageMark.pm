@@ -12,10 +12,8 @@ use SoN::IR::Node;
 # stands, in its package; without this mark a consumer could only emit them
 # at file level in main, spelling every such variable fully qualified.
 # Placed on the program graph only, and only where the package changes.
-class SoN::IR::Node::PackageMark :isa(SoN::IR::Node) {
-    field $package :param :reader;
+# field $package
 
-    method operation() { 'PackageMark' }
-}
+class SoN::IR::Node::PackageMark :isa(SoN::IR::Node) { }
 
 SoN::XS::overlay('SoN::IR::Node::PackageMark');

@@ -7,26 +7,16 @@ no warnings 'experimental::class';
 
 use SoN::IR::Value;
 
-class SoN::IR::Node::Coerce :isa(SoN::IR::Value) {
+# Source representation of the input value (e.g. 'Str', 'Int', 'Num', 'Scalar').
+# Part of content_hash: Coerce[Str->Num](x) and Coerce[Str->Int](x) are distinct
+# nodes. Two consumers needing the same coercion of the same value share one
+# hash-consed Coerce node (per typed-ir-representation.md §1a).
+# field $from_repr
 
-    # Source representation of the input value (e.g. 'Str', 'Int', 'Num', 'Scalar').
-    # Part of content_hash: Coerce[Str->Num](x) and Coerce[Str->Int](x) are distinct
-    # nodes. Two consumers needing the same coercion of the same value share one
-    # hash-consed Coerce node (per typed-ir-representation.md §1a).
-    field $from_repr :param :reader;
+# Target representation this node coerces the input to.
+# Part of content_hash for the same reason as from_repr.
+# field $to_repr
 
-    # Target representation this node coerces the input to.
-    # Part of content_hash for the same reason as from_repr.
-    field $to_repr :param :reader;
-
-    method operation() { 'Coerce' }
-
-    method content_hash() {
-        return join('|', 'Coerce',
-            "from=$from_repr",
-            "to=$to_repr",
-            $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::Coerce :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::Coerce');

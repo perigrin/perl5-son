@@ -43,22 +43,12 @@ use SoN::IR::Value;
 # The flag rides on the WRITE rather than the entry because it describes the
 # EVENT, not the variable: the same `@crackers` can be bound once and stored
 # into afterwards, and the entry must stay one hash-consed node for both.
-class SoN::IR::Node::EntryWrite :isa(SoN::IR::Value) {
-    my $write_counter = 0;
-    field $write_id :reader;
-    field $binds :param :reader = 0;
-    # A `local` OF THE NAME (design B, section 4): it binds the name to a new
-    # scalar holding the value -- the scalar it was bound to stays as it was.
-    field $local :param :reader = 0;
+# field $write_id
+# field $binds
+# A `local` OF THE NAME (design B, section 4): it binds the name to a new
+# scalar holding the value -- the scalar it was bound to stays as it was.
+# field $local
 
-    ADJUST { $write_id = $write_counter++; }
-
-    method operation() { 'EntryWrite' }
-
-    method content_hash() {
-        return join('|', 'EntryWrite', "write_id=$write_id",
-            $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::EntryWrite :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::EntryWrite');

@@ -29,12 +29,6 @@ use SoN::IR::Node::Access;
 # hash-consing one per graph is correct rather than a collision. This is the
 # same reasoning ArgsSource records for `@_`, and for the same reason: both are
 # properties the caller supplies.
-class SoN::IR::Node::Wantarray :isa(SoN::IR::Node::Access) {
-    method operation() { 'Wantarray' }
-
-    method content_hash() {
-        return join('|', 'Wantarray', $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::Wantarray :isa(SoN::IR::Node::Access) { }
 
 SoN::XS::overlay('SoN::IR::Node::Wantarray');

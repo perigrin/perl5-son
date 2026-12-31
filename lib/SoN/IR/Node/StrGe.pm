@@ -6,9 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Node::BinOp;
 
-class SoN::IR::Node::StrGe :isa(SoN::IR::Node::BinOp) {
-    method operation() { 'StrGe' }
-    method op_str()    { 'ge' }
-}
+class SoN::IR::Node::StrGe :isa(SoN::IR::Node::BinOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::StrGe');

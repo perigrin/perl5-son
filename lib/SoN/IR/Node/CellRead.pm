@@ -14,12 +14,6 @@ use SoN::IR::Node::Access;
 # THREADED EVEN WHEN THE CELL IS READ-ONLY. Whether the read can be elided
 # needs the whole program, which the consumer has and the producer does not --
 # and captured_written on the MakeCell already grants permission to elide it.
-class SoN::IR::Node::CellRead :isa(SoN::IR::Node::Access) {
-    method operation() { 'CellRead' }
-
-    method content_hash() {
-        return join('|', 'CellRead', $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::CellRead :isa(SoN::IR::Node::Access) { }
 
 SoN::XS::overlay('SoN::IR::Node::CellRead');

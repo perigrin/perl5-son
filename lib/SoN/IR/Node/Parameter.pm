@@ -44,25 +44,18 @@ use SoN::IR::Node::Access;
 # so it is a node, not a literal field. `default_when` says when it applies:
 # 'absent' (`= E`), 'undef' (`//= E`, absent included) or 'false' (`||= E`).
 # Without it the default was nowhere in the graph (corpus 028).
-class SoN::IR::Node::Parameter :isa(SoN::IR::Node::Access) {
-    field $index :param :reader;
-    field $name  :param :reader = undef;
-    field $sigil :param :reader = '$';
-    field $default_when :param :reader = undef;
+# field $index
+# field $name
+# field $sigil
+# field $default_when
 
-    method operation() { 'Parameter' }
+# INDEX ONLY, for a plain parameter. Two reads of the same parameter must
+# be one node; a name would not change that here, but including it would
+# make identity depend on debug information, and a synthesized parameter
+# with no pad name would then fail to cons with its named twin. A
+# defaulted one adds its rule and its default, which do change the value.
+# method content_hash
 
-    # INDEX ONLY, for a plain parameter. Two reads of the same parameter must
-    # be one node; a name would not change that here, but including it would
-    # make identity depend on debug information, and a synthesized parameter
-    # with no pad name would then fail to cons with its named twin. A
-    # defaulted one adds its rule and its default, which do change the value.
-    method content_hash() {
-        return join( '|', 'Parameter', "index=$index" )
-            unless defined $default_when;
-        return join( '|', 'Parameter', "index=$index",
-            "default_when=$default_when", $self->_serialize_inputs() );
-    }
-}
+class SoN::IR::Node::Parameter :isa(SoN::IR::Node::Access) { }
 
 SoN::XS::overlay('SoN::IR::Node::Parameter');

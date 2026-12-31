@@ -6,8 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Value;
 
-class SoN::IR::Node::BacktickExpr :isa(SoN::IR::Value) {
-    method operation() { 'BacktickExpr' }
-}
+class SoN::IR::Node::BacktickExpr :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::BacktickExpr');

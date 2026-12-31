@@ -8,9 +8,6 @@ use SoN::IR::Node::UnaryOp;
 
 # STRINGS ONLY. An aggregate's element count is a Count node; wrapping a
 # non-aggregate in one (or an aggregate in this) is a miscompile.
-class SoN::IR::Node::Length :isa(SoN::IR::Node::UnaryOp) {
-    method operation() { 'Length' }
-    method op_str()    { 'length' }
-}
+class SoN::IR::Node::Length :isa(SoN::IR::Node::UnaryOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::Length');

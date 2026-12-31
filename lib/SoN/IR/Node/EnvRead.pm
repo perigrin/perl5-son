@@ -6,17 +6,11 @@ use experimental 'class';
 
 use SoN::IR::Value;
 
-class SoN::IR::Node::EnvRead :isa(SoN::IR::Value) {
-    # Environment variable name (compile-time literal). The read takes the
-    # memory version where it stands (mem_in): a call may set %ENV, so two
-    # reads of one key are one node only at one memory version.
-    field $key :param :reader;
+# Environment variable name (compile-time literal). The read takes the
+# memory version where it stands (mem_in): a call may set %ENV, so two
+# reads of one key are one node only at one memory version.
+# field $key
 
-    method operation() { 'EnvRead' }
-
-    method content_hash() {
-        return join('|', 'EnvRead', "key=$key", $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::EnvRead :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::EnvRead');

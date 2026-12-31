@@ -6,9 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Node::UnaryOp;
 
-class SoN::IR::Node::Defined :isa(SoN::IR::Node::UnaryOp) {
-    method operation() { 'Defined' }
-    method op_str()    { 'defined' }
-}
+class SoN::IR::Node::Defined :isa(SoN::IR::Node::UnaryOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::Defined');

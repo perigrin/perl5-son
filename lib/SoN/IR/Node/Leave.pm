@@ -7,12 +7,10 @@ use experimental 'class';
 use SoN::IR::Node;
 
 # The callee's own way out is an Unwind marked with the same kind and label.
-class SoN::IR::Node::Leave :isa(SoN::IR::Node) {
-    field $kind  :param :reader;   # last
-    field $label :param :reader;
+# field $kind: last
+# field $label
 
-    method operation() { 'Leave' }
-}
+class SoN::IR::Node::Leave :isa(SoN::IR::Node) { }
 
 SoN::XS::overlay('SoN::IR::Node::Leave');
 

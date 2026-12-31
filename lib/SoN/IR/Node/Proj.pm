@@ -6,14 +6,8 @@ use experimental 'class';
 
 use SoN::IR::Node;
 
-class SoN::IR::Node::Proj :isa(SoN::IR::Node) {
-    field $index :param :reader;
+# field $index
 
-    method operation() { 'Proj' }
-
-    method content_hash() {
-        return join('|', 'Proj', "index=$index", $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::Proj :isa(SoN::IR::Node) { }
 
 SoN::XS::overlay('SoN::IR::Node::Proj');

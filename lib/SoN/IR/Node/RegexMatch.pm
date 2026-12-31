@@ -6,8 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Node::Regex;
 
-class SoN::IR::Node::RegexMatch :isa(SoN::IR::Node::Regex) {
-    method operation() { 'RegexMatch' }
-}
+class SoN::IR::Node::RegexMatch :isa(SoN::IR::Node::Regex) { }
 
 SoN::XS::overlay('SoN::IR::Node::RegexMatch');

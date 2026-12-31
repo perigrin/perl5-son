@@ -36,22 +36,13 @@ use SoN::IR::Node::Access;
 # exist and order a read that is genuinely free to float. So inputs are
 # [aggregate] for a computed list and [aggregate, memory] for one that lives
 # in memory.
-class SoN::IR::Node::Count :isa(SoN::IR::Node::Access) {
-    # A PRESENCE TEST is the argument count a signature default's branch
-    # synthesizes (`@_ > i`); the program never wrote it. A consumer that
-    # spells it may quiet what perl says about reading @_ under a signature,
-    # and must not quiet the program's own count. In the content hash, so
-    # the two never merge.
-    field $presence_test :param :reader = 0;
+# A PRESENCE TEST is the argument count a signature default's branch
+# synthesizes (`@_ > i`); the program never wrote it. A consumer that
+# spells it may quiet what perl says about reading @_ under a signature,
+# and must not quiet the program's own count. In the content hash, so
+# the two never merge.
+# field $presence_test
 
-    method content_hash() {
-        return join('|', $self->operation(),
-            ($presence_test ? 'presence_test' : ()),
-            $self->_serialize_inputs());
-    }
-
-    method operation() { 'Count' }
-    method op_str()    { 'count' }
-}
+class SoN::IR::Node::Count :isa(SoN::IR::Node::Access) { }
 
 SoN::XS::overlay('SoN::IR::Node::Count');

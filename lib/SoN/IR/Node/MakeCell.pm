@@ -27,26 +27,13 @@ use SoN::IR::Value;
 # lets a consumer skip the cell entirely and pass the value. The conservative
 # direction is TRUE: claiming written when it is not costs performance, never
 # correctness.
-class SoN::IR::Node::MakeCell :isa(SoN::IR::Value) {
-    my $cell_counter = 0;
+# field $cell_name
+# field $captured_written
+# THE VARIABLE IS ONE ITS LOOP RENEWS EACH PASS (`my $y` in the body), so
+# each pass's cell is that pass's variable, never the next one's.
+# field $fresh_each_pass
+# field $cell_id
 
-    field $cell_name        :param :reader = undef;
-    field $captured_written :param :reader = 0;
-    # THE VARIABLE IS ONE ITS LOOP RENEWS EACH PASS (`my $y` in the body), so
-    # each pass's cell is that pass's variable, never the next one's.
-    field $fresh_each_pass  :param :reader = 0;
-    field $cell_id          :reader;
-
-    ADJUST { $cell_id = $cell_counter++; }
-
-    method operation() { 'MakeCell' }
-
-    # Identity is the ALLOCATION, not the contents. Including a counter is what
-    # stops two identical allocations collapsing into one shared cell.
-    method content_hash() {
-        return join('|', 'MakeCell', "cell_id=$cell_id",
-            $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::MakeCell :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::MakeCell');

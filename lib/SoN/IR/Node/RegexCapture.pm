@@ -6,15 +6,9 @@ use experimental 'class';
 
 use SoN::IR::Value;
 
-class SoN::IR::Node::RegexCapture :isa(SoN::IR::Value) {
-    # Capture group number, as perl numbers them: 0 is the whole match ($&).
-    field $n :param :reader;
+# Capture group number, as perl numbers them: 0 is the whole match ($&).
+# field $n
 
-    method operation() { 'RegexCapture' }
-
-    method content_hash() {
-        return join('|', 'RegexCapture', "n=$n", $self->_serialize_inputs());
-    }
-}
+class SoN::IR::Node::RegexCapture :isa(SoN::IR::Value) { }
 
 SoN::XS::overlay('SoN::IR::Node::RegexCapture');

@@ -6,9 +6,6 @@ use experimental 'class';
 
 use SoN::IR::Node::UnaryOp;
 
-class SoN::IR::Node::RefType :isa(SoN::IR::Node::UnaryOp) {
-    method operation() { 'RefType' }
-    method op_str()    { 'ref' }
-}
+class SoN::IR::Node::RefType :isa(SoN::IR::Node::UnaryOp) { }
 
 SoN::XS::overlay('SoN::IR::Node::RefType');
