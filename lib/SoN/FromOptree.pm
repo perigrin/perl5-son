@@ -14585,6 +14585,14 @@ class SoN::FromOptree 0.01 {
                 $sim->push_node($undef);
                 return ($op->next, 'handled');
             }
+            # (`$a[0] += shift @a` stores into the element picked before the shift)
+            if ( $is_lvalue && defined $sim->memory ) {
+                my $up = _strip_null_up( $op->parent );
+                if ( $up && $$up && B::class($up) eq 'BINOP' && ( $up->flags & B::OPf_STACKED() )
+                        && $up->name !~ /\A(?:sassign|aassign|sort)\z/ && _strip_null( $up->first )->$* == $$op && _moved_by( $cv, $op, $up->last ) ) {
+                    $sub = $factory->make('PostfixDeref', inputs => [ _element_place( $sim, $factory, $sub ) ], sigil => '$');
+                }
+            }
             $sim->push_node($sub);
             return ($op->next, 'handled');
         }
@@ -18136,6 +18144,12 @@ class SoN::FromOptree 0.01 {
                 # `touch x` in backticks never ran, and one whose output is read
                 # later ran there.
                 $pin_on_control = 1 if $node_type eq 'BacktickExpr' && B::SoN::EffectTable::on_chain($name) && defined $sim->control;
+                # AN ELEMENT THESE ASK ABOUT IS MADE (perl fetches it as an lvalue):
+                # a reference to it, taken first, says so.
+                if ( $name =~ /\A(?:tied|untie|lock|pos)\z/ && blessed( $inputs[0] ) && $inputs[0]->isa('SoN::IR::Node::Subscript') && defined $sim->memory ) {
+                    _element_place( $sim, $factory, $inputs[0] );
+                    $extra{mem} = $sim->memory if $extra{mem};
+                }
                 my $make = $pin_bit || defined $ov ? 'make_unique' : 'make';
                 my $node = $factory->$make($node_type, inputs => \@inputs, %extra);
                 _call_memory_barrier($sim, $node, $ctx) if defined $ov && defined $sim->control;
@@ -25396,6 +25410,21 @@ class SoN::FromOptree 0.01 {
         return $leave->next;
     }
 
+    # _moved_by($cv, $elem, $op) -> true when running $op may move or remove the
+    # element the op $elem names, or replace what holds it.
+    sub _moved_by ( $cv, $elem, $op ) {
+        my $place = SoN::FromOptree::ModSets::place( $cv, $elem ) or return false;
+        my @eff   = _unmoving_pushes_dropped( $place, SoN::FromOptree::ModSets::subtree_effects( $cv, $op ) );
+        return ( SoN::FromOptree::ModSets::conflict( $place, \@eff ) // '' ) =~ /\A(?:reshape|unknown)\z/;
+    }
+    # _element_place($sim, $factory, $element) -> a reference to $element, taken
+    # here: the element is made, and stays the one named when its container moves.
+    sub _element_place ( $sim, $factory, $element ) {
+        my $ref = $factory->make_unique('Ref', inputs => [$element], mem => $sim->memory);
+        _note_literal_mutation($element);
+        return _place( $sim, $ref );
+    }
+
     # _handle_logassign($cv, $op, $sim, $factory, $opmap, $visited, $ctx)
     #   -> the op to resume at.
     #
@@ -25567,8 +25596,16 @@ class SoN::FromOptree 0.01 {
               . " another write\n"
                 unless $is_void || _logassign_value_unaliased($cv, $op);
             $sim->pop_node;
+            # (A RIGHT SIDE THAT MAY MOVE THE ELEMENTS, `$b[0] //= shift @b`:
+            # perl picked the element before it ran)
+            my $picked;
+            if ( _moved_by( $cv, _strip_null($tgt_op), $store->first ) ) {
+                $picked = _element_place( $sim, $factory, $lvalue );
+                $lvalue = $factory->make('PostfixDeref', inputs => [$picked], sigil => '$');
+            }
             my $read = sub ($s) {
-                my $r = $factory->make_unique('Subscript', kind => $lvalue->kind,
+                my $r = $picked ? $factory->make_unique('PostfixDeref', inputs => [$picked], mem => $s->memory, sigil => '$', stamp => SoN::MOP::Type->named('Scalar'))
+                                : $factory->make_unique('Subscript', kind => $lvalue->kind,
                     inputs => [$lvalue->v1_inputs->[0], $lvalue->v1_inputs->[1]],
                     mem => $s->memory);
                 _pin($s, $r);

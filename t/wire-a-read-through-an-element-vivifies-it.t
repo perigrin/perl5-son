@@ -45,4 +45,9 @@ round_trips(q{my @a = (1); for my $x ( $a[2]{k} ) { } print scalar(my @c = (@a, 
 round_trips(q{my %h; my $v = $h{a}{b}{c}; print join(",", sort keys %h), ":", join(",", keys %{$h{a}}), "\n";}, 'three levels');
 round_trips(q{my %h = (a => {b => 1}); my $x = $h{a}{b}; print "$x ", scalar(keys %h), "\n";}, 'one that is there');
 
+# (tied, lock and pos fetch theirs as an lvalue)
+round_trips(q{my @a = (1); my $t = tied $a[1]; print scalar(my @c = (@a, 'z')), "\n";}, 'tied of one');
+round_trips(q{my @a = (1); lock $a[1]; print scalar(my @c = (@a, 'z')), "\n";}, 'lock of one');
+round_trips(q{my %h; my $p = pos $h{x}; print scalar(keys %h), "\n";}, 'pos of one');
+
 done_testing;
