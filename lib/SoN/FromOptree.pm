@@ -1094,6 +1094,8 @@ class SoN::FromOptree 0.01 {
         _pin($sim, $node, 1);
         $node->set_mem_out(1);
         $sim->set_memory($node) if defined $sim->memory;
+        # (a store to an element, one that a read through it makes too)
+        _note_literal_mutation( $node->inputs->[0] ) if $node->operation eq 'Assign';
         # EVERY VERSION OF A HOOKED SLOT IS A WRITE OF IT: an Assign stores its
         # value; any other version whose subject (first operand) is the slot --
         # a 4-arg or lvalue substr, an in-place s/// or tr/// in either walker
@@ -7883,6 +7885,11 @@ class SoN::FromOptree 0.01 {
         return unless $list isa SoN::IR::Node::ArrayLiteral
             && grep { vivifies($_) } $list->inputs->@*;
         _place($sim, $list);
+        my @made = $list->inputs->@*;
+        while ( my $n = shift @made ) {
+            if ( $n isa SoN::IR::Node::TernaryExpr ) { push @made, $n->v1_inputs->@[ 1, 2 ] }
+            elsif ( vivifies($n) ) { _note_literal_mutation($n) }
+        }
         return;
     }
     # _alias_list_items(\@items, $factory) -> [items]: a foreach, map or grep

@@ -37,6 +37,11 @@ round_trips(q{my %h; my $x = $h{a}{b}; print scalar(keys %h), "\n";}, 'a hash el
 round_trips(q{my @a; my $x = $a[1]{k}; print scalar(@a), "\n";}, 'an array element read through');
 round_trips(q{my %h; print "y\n" if $h{a}{b}; print scalar(keys %h), "\n";}, 'read as a condition');
 round_trips(q{sub cfg { my $c = shift; return $c->{opt}{verbose} ? 1 : 0 } my %c; cfg(\%c); print join(",", keys %c), "\n";}, 'through a reference, in a sub');
+# (the array is no longer the items it was written with: a later copy of it took those)
+round_trips(q{my @a = (1); my $v = $a[2]{k}; my @c = (@a, 'z'); print scalar(@c), "\n";}, 'an array copied after it');
+round_trips(q{my @a = (1); my $v = $a[2][0]; my ($p, $q, $r) = (@a, 'z'); print defined $q ? 1 : 0, ref $r, "\n";}, 'an array assigned to a list after it');
+round_trips(q{my @a = (1); my @x = @{ $a[2] }{'k', 'j'}; print scalar(my @c = (@a, 'z')), "\n";}, 'a slice through one');
+round_trips(q{my @a = (1); for my $x ( $a[2]{k} ) { } print scalar(my @c = (@a, 'z')), "\n";}, 'a foreach over one');
 round_trips(q{my %h; my $v = $h{a}{b}{c}; print join(",", sort keys %h), ":", join(",", keys %{$h{a}}), "\n";}, 'three levels');
 round_trips(q{my %h = (a => {b => 1}); my $x = $h{a}{b}; print "$x ", scalar(keys %h), "\n";}, 'one that is there');
 
