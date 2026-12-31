@@ -1,5 +1,9 @@
 /* ABOUTME: SoN::FromOptree::ModSets in C: what a sub may store into, through the subs it calls,
  * ABOUTME: and whether that may reach a place. The Perl module says what each rule is for. */
+
+/* place($cv, $op) -> where an element operand lives: { levels => [ { loc,
+ * key, kind } ... ] outermost first, holder => loc of the scalar holding the
+ * first reference (or undef), refd => may a reference reach the container }. */
 #include "son.h"
 
 /* A LOCATION OR A KEY IS A NUMBER: the index of its text here. What the rules
@@ -189,6 +193,9 @@ son_gv_loc(pTHX_ char sigil, GV *gv)
 }
 
 /* (loc, own): a pad variable, by the pad that declares it */
+/* _lex($cv, $targ) -> (loc, own): a pad variable, by the pad that declares it.
+ * A capture is followed OUTSIDE to its declaration; a field or an `our` name is
+ * not a lexical's storage. */
 bool
 son_lex(pTHX_ CV *cv, PADOFFSET targ, int *loc, bool *own)
 {
@@ -363,6 +370,9 @@ son_mderef(pTHX_ CV *cv, OP *o, son_place *p)
 
 /* a store into a pad variable: one the sub declares is seen by no caller,
  * unless a closure or a reference reaches it */
+/* _lex_effects($cv, $targ, $reshape, $key) -> the effects of a store into a pad
+ * variable. One the sub declares itself is a new one each call: seen by no
+ * caller, unless a closure or a reference reaches it. */
 static void
 lex_effects(pTHX_ CV *cv, PADOFFSET targ, bool reshape, int key, son_stores *e)
 {
@@ -415,6 +425,9 @@ is_aggregate(const OP *o)
 
 /* the effects of storing into an lvalue: the variable itself (for an aggregate
  * a reshape), or each of its elements */
+/* _target_effects($cv, $op, $how) -> the effects of storing into $op, an lvalue:
+ * $how 'whole' (the variable itself; for an aggregate a reshape) or 'elems'
+ * (each of an aggregate's elements, as chomp(@a) or an argument does). */
 void
 son_target_effects(pTHX_ CV *cv, OP *o, bool whole, son_stores *e)
 {
@@ -733,6 +746,9 @@ method_callees(pTHX_ CV *cv, OP *c, OP *items, son_site *s)
 }
 
 /* the subs a call may reach; FALSE for one that cannot be resolved */
+/* _callees($cv, $entersub) -> (\@cvs, $shares_args) or () for a call that
+ * cannot be resolved: a named sub, a method by its name (every sub of that
+ * name), a code ref held by a lexical stored once with `\&name` or `sub {...}`. */
 bool
 son_callees(pTHX_ CV *cv, OP *call, son_site *s)
 {
@@ -1230,6 +1246,9 @@ son_op_effects(pTHX_ CV *cv, OP *o)
 }
 
 /* what the subs a call may run store but through the arguments it hands them */
+/* callee_effects($cv, $call) -> what the subs $call may run store but through
+ * the arguments it hands them (a store through @_ is into the place the call
+ * passes: op_effects counts it, this does not). */
 void
 son_callee_effects(pTHX_ CV *cv, OP *o, son_stores *e)
 {
@@ -1246,6 +1265,9 @@ son_callee_effects(pTHX_ CV *cv, OP *o, son_stores *e)
 
 /* what o's subtree may store, in cv's terms: its own ops' stores, a loop's
  * writes through its iterator into its list, and its calls' */
+/* subtree_effects($cv, $op) -> what $op's subtree may store, in $cv's terms:
+ * its own ops' stores, a foreach, map or grep's writes through its iterator
+ * into its list, and its calls' (audit 2, K7). */
 son_stores *
 son_subtree_effects(pTHX_ CV *cv, OP *o)
 {
@@ -1286,6 +1308,9 @@ son_own_effects(pTHX_ CV *cv, OP *o, son_stores *e)
 
 /* how many of o's own stores are into the variable key names: 'p<pad index>'
  * or 'g<sigil><stash>::<name>' */
+/* stores_var($cv, $op, $key) -> true when $op itself stores the variable
+ * $key names: 'p<pad index>' or 'g<sigil><stash>::<name>' (as
+ * SoN::FromOptree::_reread_alias_operand_stored_later spells it). */
 IV
 son_stores_var(pTHX_ CV *cv, OP *o, SV *key)
 {
@@ -1336,6 +1361,10 @@ son_call_stores_through_args(pTHX_ CV *cv, OP *o)
 
 /* a method call a sub of whose name may store its $_[0], a `my` scalar here,
  * which the wire passes as a value */
+/* stores_invocant($cv, $call) -> true for a method call a sub of whose name
+ * may store its $_[0] -- the caller's invocant variable, which the wire passes
+ * as a value (final audit 2026-11-24, class H). (Moving @_, a shift, is no
+ * store; nor is a store through the invocant, `$_[0]{k} = 1`.) */
 bool
 son_stores_invocant(pTHX_ CV *cv, OP *o)
 {
@@ -1517,6 +1546,9 @@ may_be(int e, const son_level *l)
 
 /* the worst the effects may do to the place: store into an element of the
  * container, reshape it (or replace what holds it), or no knowing */
+/* conflict($place, \@effects) -> undef, or the worst of: 'store' (an element
+ * of the container may be stored), 'reshape' (the container may be reshaped,
+ * or what holds it replaced), 'unknown' (a call nothing can be said of). */
 const char *
 son_conflict(pTHX_ const son_place *p, const son_store *e, SSize_t n)
 {
@@ -1744,6 +1776,14 @@ localized(pTHX_ CV *cv)
     *son_map_at(aTHX_ localizes, cv, NULL) = l;
     return l;
 }
+
+/* arg_localized_by_call: arg_localized_by_call($cv, $call, $places) -> true when the call is passed a
+ * variable or an element that a sub it reaches -- or one that sub calls --
+ * localizes, and the argument is an alias there: passed as a place ($places),
+ * or an $_[N] a reached sub takes a reference to (audit 2, K2). `local` gives
+ * the NAME a new scalar; the caller's $_[N] still holds the old one, which
+ * the place, a pointer to the name's storage, does not. A call this walk
+ * cannot see into may do either. */
 
 bool
 son_arg_localized(pTHX_ CV *cv, OP *call, bool places, bool elems, SV *only)

@@ -14,16 +14,10 @@ sub types ( $program, $sub, $want ) {
     my $f = File::Temp->new( SUFFIX => '.pl' );
     print $f "use v5.42; use experimental 'class';\n$program\n";
     close $f;
-    my @out;
-    for my $pp ( 0, 1 ) {
-        local $ENV{SON_PP} = $pp;
-        my $wire = Sereal::Decoder->new->decode( scalar qx($^X -Mblib -MO=-q,SoN,sereal $f 2>/dev/null) );
-        my @g = map { $wire->{methods}{$_} } grep { /\A(?:$sub)\z/ } sort keys $wire->{methods}->%*;
-        my %t = map { ( $_ => $_ ) } map { $_->{stamp} // () } grep { $want->($_) } map { $_->{nodes}->@* } @g;
-        push @out, join ' or ', map { $_ == $FOO ? 'FOO' : $_ == $BAR ? 'BAR' : $_->name } sort { $a->name cmp $b->name } values %t;
-    }
-    is( $out[1], $out[0], '(and without C)' );
-    return $out[0];
+    my $wire = Sereal::Decoder->new->decode( scalar qx($^X -Mblib -MO=-q,SoN,sereal $f 2>/dev/null) );
+    my @g = map { $wire->{methods}{$_} } grep { /\A(?:$sub)\z/ } sort keys $wire->{methods}->%*;
+    my %t = map { ( $_ => $_ ) } map { $_->{stamp} // () } grep { $want->($_) } map { $_->{nodes}->@* } @g;
+    return join ' or ', map { $_ == $FOO ? 'FOO' : $_ == $BAR ? 'BAR' : $_->name } sort { $a->name cmp $b->name } values %t;
 }
 my $self = sub ($n) { $n->{op} eq 'LexicalAccess' && ( $n->{fields}{symbol} // '' ) =~ /\A\$?self\z/ };
 my $new  = sub ($n) { $n->{op} eq 'Call' && ( $n->{fields}{name} // '' ) eq 'new' };

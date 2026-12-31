@@ -275,6 +275,22 @@ derived(pTHX_ const son_node *n)
     return t == none ? f->result : t;
 }
 
+/* _stamp_derived(\%graphs) -- stamps a node can compute from what it already
+ * holds: its own attributes, or the kind of its single operand.
+ * 
+ * WHAT WAS WRONG. Three separate one-line answers the producer had in hand:
+ * 
+ *   \@a          a reference to an array is an ArrayRef -- the operand node is
+ *                right there as the input, and its kind IS the answer
+ *   qr/foo/      the producer wrote const_type => 'regex' into this node's OWN
+ *                attributes and then stamped the node Unknown
+ *   $n * 2       arithmetic over two stamped operands is decidable
+ *   $a[0] = 42   an assignment yields the value it STORED, so it takes the RHS
+ *                type -- the reason `$x = $y = 5` works
+ * 
+ * ONLY PROPAGATES. An untyped operand leaves the result untyped: arithmetic
+ * widens what it is given and invents nothing. `f() * 2` where f is untyped
+ * stays Unknown, and has a test saying so. */
 static void
 stamp_derived(pTHX_ SV *all)
 {
@@ -296,6 +312,43 @@ stamp_derived(pTHX_ SV *all)
     }
 }
 
+/* _stamp_merges(\%graphs) -- stamp every node that YIELDS ONE OF ITS ARMS with
+ * the join of those arms.
+ * 
+ * ONE RULE, FOUR NODE KINDS. A Phi yields whichever arm's edge was taken. `&&`
+ * and `||` yield one operand or the other; so does `//`. None of them computes a
+ * new value, so in every case the result type is the join of the candidates --
+ * the same question, and join is the answer to all of it.
+ * Treating them separately would be four spellings of one rule.
+ * 
+ * WHAT WAS WRONG. The join was already being applied at TWO construction sites
+ * -- _patch_loop_phi for a loop-carried slot, and the guarded-loop merge path --
+ * but nowhere else, so an ordinary if/else merge reached the wire Unknown even
+ * with both arms Int constants, and `$a // $b` over two Ints did too. Measured
+ * over chalk's 231 corpus cases: 19 Phis and 8 logical-ops whose inputs were ALL
+ * already stamped. This generalises what those two sites do rather than adding a
+ * new rule.
+ * 
+ * THE LOGICAL OPS ARE WHY THIS RUNS TO FIXPOINT ACROSS KINDS, not just within
+ * Phi: a `//` feeding a merge leaves the Phi poisoned until the `//` itself is
+ * typed. Measured -- the corpus's `my $x = $a // 0; if (...) { $x = 1 }` case had
+ * a correctly-poisoned Phi whose real root was an Unknown DefinedOr.
+ * 
+ * TO FIXPOINT, because a Phi may feed another Phi -- a merge inside a merge, an
+ * elsif chain, a merge whose arm is a loop-carried value. One pass stamps the
+ * innermost, the next stamps what reads it. Iterating until nothing changes is
+ * what carries a type up a nested chain; a single pass leaves the outer merges
+ * Unknown, which is the shape the corpus's nested-if cases have.
+ * 
+ * AN UNKNOWN INPUT POISONS THE RESULT, and must: join(Int, Unknown) is Unknown.
+ * Taking the typed arm instead would assert a type the other path cannot
+ * support. That is the same rule _patch_loop_phi's _is_narrowed guard enforces,
+ * and it is why this only speaks when EVERY input is narrowed.
+ * 
+ * The bound is a backstop, not a schedule: the lattice has finite height and a
+ * join only ever moves up it, so this converges in a couple of passes. A run
+ * that hits the bound means the lattice or an input mutated under it, and
+ * stopping is better than spinning. */
 static void
 stamp_merges(pTHX_ SV *all)
 {
@@ -596,6 +649,40 @@ pass(pTHX_ const char *name, I32 which)
     CV *cv = newXS(name, xs_every, __FILE__);
     XSANY.any_i32 = which;
 }
+
+/* _infer_backward: _infer_backward(\%graphs) -- type a value from what its USES require.
+ * 
+ * WHAT WAS MISSING. Every other pass runs FORWARD: operands to result, refusing
+ * when an operand is Unknown. That leaves a value with NO forward seed untyped
+ * forever -- a sub parameter, a `:param` field. Nothing flows in, so nothing
+ * forward can decide it.
+ * 
+ * But a use site CONSTRAINS its operands. `$x + 1` puts `$x` in numeric context,
+ * so `$x` is Num -- from the BODY ALONE, with no callsite. That is the
+ * information the producer was holding and never asked for.
+ * 
+ * THE MEET IS THE OPERATION. A value carries what its declaration gives it (a
+ * scalar slot is `Scalar`) and its uses impose a requirement; the type is
+ * meet(declared, required). meet(Scalar, Num) = Num. This is the first caller of
+ * meet in the codebase -- forward passes join, this one meets.
+ * 
+ * `Num` AND NOT `Int`, even though the corpus calls `add1(5)`. `add1(0.5)` is
+ * legal and nothing in the body excludes it, so Int would be unsound. Narrowing
+ * to Int needs the CALLSITE, which is a separate pass over a different edge.
+ * 
+ * ONLY VALUES WITH NO FORWARD ANSWER. A node the forward passes already typed
+ * keeps that type -- this fills gaps, it does not overrule. And a value no
+ * constraining op consumes stays Unknown: the pass reads requirements, it does
+ * not invent them.
+ * 
+ * ONE SWEEP: a requirement is read off the graph's edges and the ops' signatures,
+ * never off a stamp, so nothing typed since makes a new one. */
+
+/* _count_unknown_stamps: _count_unknown_stamps(\%graphs) -- how many Value nodes are still untyped.
+ * 
+ * The fixpoint's progress measure. Every pass only ever REPLACES an `Unknown`
+ * with a narrower type, so this count falls monotonically and reaching a
+ * steady state means no pass can make further progress. */
 
 void
 son_types_boot(pTHX)

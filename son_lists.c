@@ -1,5 +1,9 @@
 /* ABOUTME: SoN::FromOptree's list rules in C: perl hands a list's items on as SVs, read when the
  * ABOUTME: list is used; what a later item or the callee may store by then is refused by name. */
+
+/* _readonly_off_the_wire($op) -> true for an op that may push perl's
+ * read-only yes, no or undef (EffectTable) as a value the wire does not
+ * mark read-only: a bare `undef` is a Constant, which chalk keeps read-only */
 #include "son.h"
 
 #define IS_ONE       SON_ONE_OF
@@ -192,6 +196,9 @@ son_arg_place_target(pTHX_ OP *o)
     return ((IS_ONE(t, OP_PADSV, OP_PADSV_STORE) || son_stores_its_targ(aTHX_ t)) && t->op_targ) || son_scalar_gv_op(t) ? t : NULL;
 }
 
+/* _assigns_one_array($op) -> true for a list assignment into one array,
+ * `my @l = LIST`: as an alias list's item it is that array, which the
+ * walk aliases (POSIX's `s/^/:/ for my @list = @_`). */
 bool
 son_assigns_one_array(pTHX_ OP *o)
 {
@@ -305,6 +312,9 @@ takes_a_ref(pTHX_ CV *cv)
 }
 
 /* how many of the effects may store the SV p hands on (or 1); matches: a match may run */
+/* _sv_may_be_stored($cv, $op, \@effects, $matches) -> true when a store in
+ * @effects may be into the SV $op pushes ($matches: a match or a call
+ * comes, which sets a capture variable again) */
 IV
 son_sv_may_be_stored(pTHX_ CV *cv, OP *p, const son_stores *e, bool matches)
 {
@@ -391,6 +401,9 @@ localizes_scalar(OP *o)
 
 /* _topic_is_a_constant: o is `$_` in the body of a map or a grep over
  * constants written out: perl dies of a store into one */
+/* _topic_is_a_constant($cv, $op) -> true where $op is `$_` in the body of a
+ * map or a grep over constants written out (`map { ($_ => f()) } 0, 1`):
+ * perl dies of a store into one, whoever makes it. */
 static bool
 topic_is_a_constant(pTHX_ OP *o)
 {
@@ -417,6 +430,10 @@ topic_is_a_constant(pTHX_ OP *o)
     return FALSE;
 }
 
+/* _later_may_store_sv($cv, $op, \@later) -> true when an op in @later may
+ * store the SV $op pushes: by its variable's name, through a reference, by
+ * a call nothing can be said of; any store, where its place is not known.
+ * A capture variable (`$1`, `$&`) is set by a later match or a call. */
 IV
 son_later_may_store_sv(pTHX_ CV *cv, OP *p, const son_ops *later)
 {
@@ -473,6 +490,11 @@ is_held(pTHX_ OP *o)
         && hv_exists(held, key, my_snprintf(key, sizeof key, "%" UVuf, PTR2UV(son_strip_null(o))));
 }
 
+/* _refuse_list_stored_later($cv, \@ops): the SVs @ops hand on, in order
+ * (_handed_on_leaves: a `do` block's list item by item), where a later one
+ * may store an earlier one: refused by name (fifth final audit, Q2, Q6).
+ * The consumer of such a list reads its items when it runs: a foreach or
+ * map aliases them, a `do` copies them at its end, a call reads @_. */
 void
 son_refuse_list_stored_later(pTHX_ CV *cv, const son_ops *ops, const son_ops *skip)
 {
@@ -512,6 +534,20 @@ son_refuse_list_stored_later(pTHX_ CV *cv, const son_ops *ops, const son_ops *sk
 }
 
 /* the places in items of the arrays the caller takes where they stand (SON_REPORT, SON_SNAP), onto moved */
+/* _refuse_moved_handed_on($cv, \@items, arrays => 1, after => \@effects):
+ * AN ELEMENT HANDED ON BY ITS INDEX is a place on the wire, `Subscript
+ * [@x, 0] place=true`, read when the consumer runs; perl's alias is the
+ * scalar, which a later shift, unshift, delete (a push, against an index
+ * from the end) leaves at another index or none. With `arrays`, an array
+ * flattened too (a call's arguments, a map's list): its place is read after
+ * a later push or shift. Refused by name where a later item, or what runs
+ * after them all (`after`: a body), may move what it holds (sixth final
+ * audit, U16).
+ * With `report` or `snap`, an array item it would refuse is not refused:
+ * its index among @items is returned, for the caller to take its scalars
+ * where it stands. (Where a later item REMOVES one, perl's stack holds a
+ * freed scalar and what it reads is chance: refused where it is seen, see
+ * _refuse_freed_items.) */
 void
 son_refuse_moved_handed_on(pTHX_ CV *cv, const son_ops *items, int how, const son_stores *after, son_ops *moved)
 {
@@ -767,6 +803,11 @@ refuse_list_assigns(pTHX_ CV *cv, OP *call, const son_ops *a)
     }
 }
 
+/* _refuse_args_handed_on($cv, $call): a sub's arguments are aliases, read
+ * when the callee reads @_. One the call cannot pass as a place (an lvalue
+ * substr, `$#a`, `$1`, a list `reverse`, a `do` block's or a list
+ * assignment's value) and the callee or a later argument may store is
+ * refused by name (fifth final audit, Q4, Q5). */
 void
 son_refuse_args_handed_on(pTHX_ CV *cv, OP *call)
 {

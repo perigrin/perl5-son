@@ -6,21 +6,15 @@ use File::Temp ();
 use Sereal::Decoder ();
 use SoN::MOP::Type ();
 
-# call_type($classes, $call, $name) -> the type of the program's one call of $name, C's and perl's the same.
+# call_type($classes, $call, $name) -> the type of the program's one call of $name.
 sub call_type ( $program, $name ) {
     my $f = File::Temp->new( SUFFIX => '.pl' );
     print $f "use v5.42; use experimental 'class';\n$program\n";
     close $f;
-    my @got;
-    for my $pp ( 0, 1 ) {
-        local $ENV{SON_PP} = $pp;
-        my $wire = eval { Sereal::Decoder->new->decode( scalar qx($^X -Mblib -MO=-q,SoN,sereal $f 2>/dev/null) ) } or return "no wire: $program";
-        my @c = grep { $_->{op} eq 'Call' && $_->{fields}{dispatch_kind} ne 'builtin' && ( $_->{fields}{name} // '' ) eq $name }
-            map { $_->{nodes}->@* } grep { defined } $wire->{methods}->@{qw(main::__PROGRAM__ main::f)};
-        push @got, join ' ', map { $_->{stamp} ? $_->{stamp}->name : 'none' } @c;
-    }
-    is( $got[1], $got[0], '(and without C)' );
-    return $got[0];
+    my $wire = eval { Sereal::Decoder->new->decode( scalar qx($^X -Mblib -MO=-q,SoN,sereal $f 2>/dev/null) ) } or return "no wire: $program";
+    my @c = grep { $_->{op} eq 'Call' && $_->{fields}{dispatch_kind} ne 'builtin' && ( $_->{fields}{name} // '' ) eq $name }
+        map { $_->{nodes}->@* } grep { defined } $wire->{methods}->@{qw(main::__PROGRAM__ main::f)};
+    return join ' ', map { $_->{stamp} ? $_->{stamp}->name : 'none' } @c;
 }
 my ( $SCALAR, $LIST, $VOID ) = ( 'my $r = $x->m; return $r', 'my @r = $x->m; return scalar @r', '$x->m; return 1' );
 for my $row (

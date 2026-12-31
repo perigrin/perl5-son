@@ -1,5 +1,9 @@
 /* ABOUTME: B::SoN::EffectTable in C: what each perl builtin does to memory and the world,
  * ABOUTME: and what an op pushes or stores into. The Perl module says why, fact by fact. */
+
+/* reads_at_version($name) -> true when the builtin's value is of state it
+ * reads at a memory version: its Call (or RefType, for `ref`) takes the
+ * current memory as its last input and is left to float. */
 #include "son.h"
 
 enum {
@@ -199,6 +203,11 @@ son_effect_names(pTHX)
 
 /* `%%` is a percent sign; a conversion runs to its letter:
  * /%[^a-zA-Z%]*(?:hh|ll|[hlqLVzjt])?n/ of the format less each `%%`. */
+/* format_stores($format) -> true when a sprintf/printf format holds `%n`,
+ * which stores the count of characters written so far into its argument:
+ * sprintf is pure (%PURE) only for a format that does not. `%%` is a percent
+ * sign; a conversion runs to its letter, `%ln` and `%2$n` included.
+ * Missed, a dead `sprintf("abc%n", $x)` was dropped with its store (audit 15, Y1). */
 bool
 son_format_stores(const char *s, STRLEN len)
 {
@@ -228,12 +237,25 @@ son_format_stores(const char *s, STRLEN len)
     return stores;
 }
 
+/* replaces_first($op) -> true for a substr op that stores into its string
+ * (its first operand): the 4-argument form (`substr($s, 0, 1, 'Q')`), or the
+ * lvalue form the peephole folds into its assignment (`substr($s, 0, 1) =
+ * 'Q'` is a 3-argument substr flagged REPL_FIRST). Unfolded, the lvalue
+ * substr is the assignment's target. Any other substr is a pure read.
+ * Missed, a foreach over `do { $x }` lowered the write as a copy's (audit 14, kf117). */
 bool
 son_replaces_first(const OP *o)
 {
     return SON_IS(o, OP_SUBSTR) && ((o->op_private & 7) == 4 || (o->op_private & OPpSUBSTR_REPL_FIRST));
 }
 
+/* bound_target($op) -> the op a binding builtin (s///, tr///) STORES INTO when
+ * `=~` names its target, or undef: none named (it stores `$_`, or a lexical
+ * by its targ), or it stores nothing (s///r, tr///r, a counting tr///).
+ * THE TWO SPELL IT APART: s/// takes its target as its first kid; tr/// has
+ * no kids, and `$x =~ tr/a/z/` is null(STACKED)[target, trans], the target
+ * its elder sibling (audit 3, risk 2: every scan that took a stacked store's
+ * target from its first kid saw no store by tr///). */
 OP *
 son_bound_target(OP *o)
 {
@@ -248,6 +270,10 @@ son_bound_target(OP *o)
     return up && SON_HAS_KIDS(up) && SON_FIRST(up) != o ? SON_FIRST(up) : NULL;
 }
 
+/* subst_r_target($op) -> for an `s///r`, the op whose SV it pushes when
+ * nothing matches: perl hands on its target itself, not a copy (seventh final
+ * audit, V6). Its first kid where bound by =~, else `$_` -- returned as the
+ * subst itself, a place no rule can name. Undef for any other op. */
 OP *
 son_subst_r_target(OP *o)
 {

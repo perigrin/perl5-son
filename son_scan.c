@@ -1,11 +1,25 @@
 /* ABOUTME: SoN::FromOptree's questions of the optree alone, in C: a loop's cycle of ops, and
- * ABOUTME: the `my`s under a condition. The Perl subs say what each is for. */
+ * ABOUTME: the `my`s under a condition. */
+
+/* _args_read_after_removal($cv, $k, $key, $calls) -> whether $cv may read @_
+ * once what it holds may be freed: after an op that removes an array's
+ * elements (the first $k shifts of the array $key free none), or, $calls,
+ * after a call. */
+
+/* _removes_array_elements($cv, $op) -> $op removes elements from an array that
+ * is not @_: shift, pop or splice of it, `undef @a`, a list assignment to
+ * it (not a `my` it declares). Perl's @_ does not own its elements, and
+ * one removed from the array it came from reads undef there after. */
 #include "son.h"
 
 #define IS_ONE SON_ONE_OF
 #define IS_BRANCH(o)   IS_ONE(o, OP_AND, OP_OR, OP_DOR, OP_COND_EXPR)
 
 /* the leaveloop of the loop a next, last or redo leaves; NULL for own's, or none */
+/* _jump_loop($op, $own) -> the leaveloop of the loop a next/last/redo
+ * $op jumps in, when it is a loop inside $own (else undef: $own's own, or
+ * one outside it). Unlabelled, the innermost; labelled, the one whose
+ * statement carries the label. */
 OP *
 son_jump_loop(pTHX_ OP *op, OP *own)
 {
@@ -124,6 +138,20 @@ child_holding(const OP *p, OP *w)
     return NULL;
 }
 
+/* _arm_intro_skip_value($factory, $targ) -> what a `my` the arm declared
+ * holds where the arm was skipped, or undef when $targ is no `my` of this
+ * CV (a first read of an outer slot binds in the arm too).
+ * 
+ * `my @e = (7, 8) if $c` (sixth final audit, U3, 29 probes): the arm's
+ * `my` was bound only in the arm's snapshot and the void merge keeps
+ * what both sides bound, so the store was dropped with no GAP. Skipped,
+ * the variable is what its pad holds: perl clears a `my` at scope exit
+ * only where its introduction ran, so the pad is empty -- unless its
+ * scope is re-entered (a sub, a loop) and something else writes it, the
+ * `my $x if 0` static: then the old value is the answer, refused here.
+ * _runs_only_after($op, $w) -> true when $w can run only where $op has, in
+ * one entry of the scope they share. Climbed from $op: `$c` having run
+ * (or, $true, having come out true) says $op ran. */
 bool
 son_runs_only_after(OP *op, OP *w)
 {
@@ -182,6 +210,10 @@ runs_once(OP *o)
 
 /* how many `my`s of targ under root are under a condition; and, when any is,
  * whether a write runs where none has, and whether each runs once at most */
+/* _conditional_intros($root, $targ, $main) -> of the `my`s of $targ under a
+ * condition: how many, whether a write can run where none of them has, and
+ * whether each runs once at most (in the main program, in no loop). Nothing
+ * when there is none. */
 SSize_t
 son_conditional_intros(pTHX_ OP *root, PADOFFSET targ, bool main, bool *other, bool *once)
 {
@@ -346,6 +378,9 @@ son_vivifies_foreach_list(OP *o)
 }
 
 /* what `scalar( ... )` is of, where that is a scalar: perl hands on the variable (_under_scalar) */
+/* _under_scalar($op) -> what `scalar( ... )` is of, where that is a scalar: perl
+ * hands on the variable itself, `sub f { $_[0]++ } f( scalar($x) )` steps $x. (Of
+ * an array or a hash it is a count, its own value.) */
 static OP *
 under_scalar(OP *op)
 {

@@ -13,21 +13,12 @@ use SoN::MOP::Type;
 require XSLoader;
 XSLoader::load('SoN', $VERSION);
 
-# THE PRODUCER IS MOVING TO C, a sub at a time. SoN::XS::PKG::name (C) stands
-# in for PKG::name (Perl) and must answer as it does: the Perl sub is the
-# answer key, kept in %SoN::XS::PERL. SON_PP=1 runs the Perl producer whole.
-# Each module calls this once its own subs are compiled.
-our %PERL;    # "PKG::name" -> the Perl sub replaced
-*SoN::XS::PERL = \%PERL;
-
+# SoN::XS::PKG::name (C) is PKG::name. Each module says so once its own subs
+# are compiled: a sub in C is not in the module too.
 sub SoN::XS::overlay ($package) {
-    return if $ENV{SON_PP};
     no strict 'refs';
     no warnings 'redefine';
-    for my $name ( sort grep { defined &{"SoN::XS::${package}::$_"} } keys %{"SoN::XS::${package}::"} ) {
-        $PERL{"${package}::$name"} = \&{"${package}::$name"};
-        *{"${package}::$name"} = \&{"SoN::XS::${package}::$name"};
-    }
+    *{"${package}::$_"} = \&{"SoN::XS::${package}::$_"} for grep { defined &{"SoN::XS::${package}::$_"} } keys %{"SoN::XS::${package}::"};
     return;
 }
 

@@ -1,5 +1,5 @@
 /* ABOUTME: SoN::FromOptree's questions of what a loop's body, or any op, may write: a variable by
- * ABOUTME: its pad slot or its name, and an array it takes elements from. The Perl subs say why. */
+ * ABOUTME: its pad slot or its name, and an array it takes elements from. */
 #include "son.h"
 
 /* What the walk has set: whose ops these are, the slots whose address is taken, and whether a list a loop
@@ -62,6 +62,9 @@ son_gvsv_key(pTHX_ OP *o)
 }
 
 /* the variable a foreach binds, or NULL */
+/* _enteriter_key($op) -> the scope key a foreach's enteriter binds: its
+ * pad slot; `$_` (OPpITER_DEF); else the package scalar whose glob is its
+ * last kid. */
 static SV *
 enteriter_key(pTHX_ const env_t *e, OP *o)
 {
@@ -214,6 +217,17 @@ writes(pTHX_ const env_t *e, OP *op, const var_t *key)
     return !son_effect_of(up)->reads_its_operands && !son_is_call_argument(place);
 }
 
+/* _op_writes_key($op, $key) -> whether $op may write $key (a pad targ, or
+ * a package scalar's `$main::x`): a pad op of the slot, or the scalar's gv,
+ * in an lvalue place; or an op that writes `$_` naming no operand.
+ * CONSERVATIVE: a place perl flags as modified is a write unless it is one
+ * of the places that change memory and not the binding -- a call's
+ * argument, a reference taken, an element's container or a reference's
+ * target, an aliasing list (a guess of "written" where the body does not
+ * write costs a refusal or a store of what was read, never a wrong value).
+ * A PACKAGE SCALAR'S PLACE IS ITS ex-rv2sv: the gvsv under it carries no
+ * lvalue flag (`$_ = 0`, `$_++` were read as no write). chomp's and chop's
+ * carries none either. */
 bool
 son_op_writes_key(pTHX_ OP *o, SV *key)
 {
@@ -223,6 +237,14 @@ son_op_writes_key(pTHX_ OP *o, SV *key)
 }
 
 /* whether a write of a slot whose address is taken rebinds it */
+/* _demoted_rebinds($op) -> whether a write _op_writes_key found rebinds a
+ * demoted slot as well as storing it: an op= but `.=`, an s/// or tr///.
+ * Measured on `eval { for my $x (@a) { WRITE } die }` (probes f/n03,
+ * f/n20, al/g03) over `my @a` and `our @a`. A form this misses is
+ * refused where the walk finds it (_check_writes).
+ * ($values: over a list of temporaries the slot is read through its
+ * binding, and an increment stores and rebinds it -- the increment's
+ * "slot in memory read through a binding") */
 bool
 son_demoted_rebinds(OP *op, bool values)
 {
@@ -253,6 +275,20 @@ is_under(OP *o, const OP *root)
     return FALSE;
 }
 
+/* _body_writes($start, $key) -> whether the loop body may write $key (its
+ * iterator), read off its ops before the walk: an op _op_writes_key says
+ * writes it. The walk never guesses it (clause 3); a write the ops do not
+ * show is refused where the walk finds it (_check_writes).
+ * A DEMOTED ITERATOR'S slot lives in memory: an assignment, `.=`, `++`,
+ * chop, `||=`, undef or a list assign stores it and leaves its binding,
+ * and only the rest rebind it (_demoted_rebinds). NOR A WRITE
+ * UNDER AN INNER foreach, map or grep that aliases the same name: that
+ * loop binds it, and puts it back where it ends.
+ * ($all: the whole body; else the ops on its way round, as the header's
+ * Phis ask)
+ * ($values: the iterator runs over a list of temporaries, _list_of_temporaries)
+ * ($stores: every write, a demoted slot's stores too -- whether the body
+ * writes it at all) */
 static bool
 body_writes(pTHX_ const env_t *e, OP *start, const var_t *key, bool all, bool values, bool stores)
 {
@@ -322,6 +358,14 @@ changed_in_place(OP *o, const OP *up)
         || son_is_call_argument(o);
 }
 
+/* _may_write_targs($start) -> { targ => 1 } -- the pad slots a loop body MAY
+ * rebind, read off its ops with no node built (wire v2 plan, 5.2: the set W
+ * a Braun header makes its Phis for). An over-approximation where it can
+ * be: a slot the body never rebinds costs a trivial Phi, forwarded at
+ * sealing -- but the walk reads a binding's class (a literal's element
+ * stamp, a sub known by its binding), so the scan leaves out what changes
+ * memory and not the binding. A slot it misses is refused at sealing, by
+ * name (_braun_seal); over the corpus and the probes it misses none. */
 HV *
 son_may_write_targs(pTHX_ OP *start)
 {
@@ -392,6 +436,9 @@ son_is_args_array(pTHX_ CV *cv, OP *o)
 }
 
 /* "my:@a", "our:main::a", or NULL for no array named */
+/* _array_key($cv, $op) -> 'my:@a' or 'our:main::a' for an array op naming
+ * one (a padav, an rv2av of a gv), else undef: what a shift names in a
+ * callee (a closure's padav carries the same name). */
 SV *
 son_array_key(pTHX_ CV *cv, OP *o)
 {
@@ -471,6 +518,16 @@ son_args_after_removal(pTHX_ CV *cv, IV k, SV *key, bool calls)
 /* THE ARRAYS AND HASHES A BODY CHANGES */
 
 /* whether a reference is taken only for `ref` to name its kind */
+/* _iterator_references($cv, $root, $key) -> the `\` ops under $root whose
+ * operand reads the foreach iterator $key anywhere in it: `\$x`, `\($x)`,
+ * and `\substr($x, 0, 1)`, an lvalue into the same scalar. Not into a call:
+ * `\f($x)` is a reference to what f returns, a copy -- whether that copy
+ * is itself a reference is the call rule's question. Only a
+ * reference: _address_taken also counts a /g match subject and a pos()
+ * operand, which alias nothing.
+ * _kind_only_ref($srefgen) -> true for `ref \$x`: a reference only `ref`
+ * reads, which asks what kind of thing $x is (reftype_of_ref) and makes
+ * none -- nothing can outlive a pass or reach the variable through it. */
 bool
 son_kind_only_ref(OP *o)
 {

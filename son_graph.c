@@ -197,6 +197,18 @@ set(pTHX_ son_args *a, const char *name, SV *v)
     son_arg_set(a, sv_2mortal(newSVpv(name, 0)), v);
 }
 
+/* Every SoN::IR::Value carries a stamp — undef is not a state a value
+ * node may be in (see SoN::IR::Value). Rather than require all ~80
+ * construction sites to remember, the guarantee is established once here,
+ * at the single chokepoint every data node passes through.
+ * 
+ * `Unknown` is the fallback because it is an ANSWER, not an absence: a
+ * real lattice member with defined join/meet, so downstream inference can
+ * compute with it. A caller that KNOWS the type still passes it and wins —
+ * this only fills the gap where nothing was said.
+ * A stamp is a SoN::MOP::Type OBJECT, not a type name -- the serializer
+ * reads $node->stamp->name and join operates on the objects. A
+ * plain string here would satisfy `defined` and then die at serialization. */
 static void
 default_stamp(pTHX_ int kind, son_args *a)
 {
@@ -296,6 +308,14 @@ finish_unique(pTHX_ factory_t *f, son_node *n)
     return n;
 }
 
+/* Construct a data node WITHOUT hash-consing, even when its op would
+ * normally dedupe by content_hash. B::SoN's FromOptree scout walk (a
+ * throwaway pre-pass detecting loop-carried slot mutation) builds
+ * placeholder Constants that must stay independently identifiable by
+ * object identity even when their content (e.g. value => 'scout') is
+ * identical across placeholders — hash-consing them to one node would
+ * silently break the mutation check ($after != $ph). Mirrors
+ * SoN::IR::NodeFactory::make_unique. */
 static son_node *
 make_unique(pTHX_ factory_t *f, SV *op, son_args *a)
 {
@@ -468,6 +488,12 @@ make_node(pTHX_ factory_t *f, SV *op, son_args *a)
     return n;
 }
 
+/* Permissive node construction. Accepts both data ops (hash-consed by
+ * content) and CFG-routed ops (If/Proj/Region/Phi/Loop — allocated
+ * fresh per call with a counter-suffixed id, mirroring Bootstrap's
+ * %CFG_OPS shape). This matches Bootstrap::IR::NodeFactory::make()'s
+ * behavior so Actions.pm can route every call through the typed
+ * factory without distinguishing between make() and make_cfg() shapes. */
 static son_node *
 make(pTHX_ factory_t *f, SV *op, son_args *a)
 {
@@ -905,6 +931,36 @@ method(pTHX_ const char *name, XSUBADDR_t body, I32 which)
     CV *cv = newXS(name, body, __FILE__);
     XSANY.any_i32 = which;
 }
+
+/* _graph_of_reachable: SoN::IR::Graph->nodes() returns only nodes reachable from the
+ * graph's own %cache (inputs unconditionally, consumers filtered to
+ * cache membership -- see the comment on Graph::nodes()). Actions.pm
+ * satisfies that contract by merge()-ing every node it builds as it
+ * goes; FromOptree instead builds the whole method body against a bare
+ * NodeFactory and only learns $start/$ret at the very end. Recover the
+ * same membership by walking the full reachable closure from $start
+ * and $ret -- inputs AND consumers, unconditionally, since every node
+ * here is a real node this translate() call built (never a foreign or
+ * orphan node, the reason Graph::nodes() itself must not walk consumers
+ * unconditionally) -- and merge() every node the walk finds.
+ * 
+ * A loop Phi's backedge input and the value it reads form a genuine
+ * data cycle (Phi -> backedge value -> ... -> Phi). Since all objects
+ * here are already fully-constructed, live Perl references (no
+ * serialization order to patch, unlike the loader's deferred
+ * loop-Phi backedge wiring), a plain visited-set walk crosses the
+ * cycle exactly once in each direction and terminates.
+ * 
+ * start/returns MUST be passed explicitly (not left to Graph's cache-
+ * scan fallback): a die-in-branch-arm body has BOTH an Unwind (the abort
+ * exit) and a Return (the live exit) in %cache, and Graph::start()/
+ * ->returns() without an explicit param scan `values %cache` -- Perl's
+ * per-hash-table randomization (not just per-process; two hashes with
+ * identical keys in the SAME process can iterate in different orders)
+ * would make $g->returns->[0] pick whichever of the two exits landed
+ * first, at random. $ret is the one true function-exit Return this
+ * translate() call built; passing it explicitly keeps start()/returns()
+ * deterministic regardless of what the closure walk also merges in. */
 
 void
 son_graphs_boot(pTHX)

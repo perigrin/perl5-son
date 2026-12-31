@@ -12,8 +12,6 @@ sub run ($src) {
     print $fh "use v5.42; no warnings; $src\n";
     close $fh;
     my $wire = qx($^X -Mblib -MO=-q,SoN,sereal,not_package=SoN $pl 2>/dev/null);
-    my $perl = do { local $ENV{SON_PP} = 1; qx($^X -Mblib -MO=-q,SoN,sereal,not_package=SoN $pl 2>/dev/null) };
-    ok $perl eq $wire, "the C and the Perl agree: $src";
     my $text = eval { SoN::Deparse->new->render( Sereal::Decoder->new->decode($wire) ) } // return ( undef, scalar qx($^X $pl) );
     my ( $oh, $out ) = tempfile( SUFFIX => '.pl', UNLINK => 1 );
     print $oh $text;

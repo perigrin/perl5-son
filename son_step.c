@@ -1,5 +1,26 @@
 /* ABOUTME: SoN::FromOptree's per-op rules in C: which of the step's rare rules an op may need, by
- * ABOUTME: what the op alone says. The Perl subs say what each rule is for. */
+ * ABOUTME: what the op alone says. */
+
+/* _op_reads_through_ref($op) -> true for an rv2av or rv2hv of what is not a glob
+ * (`@$r`, `%{ $h->{k} }`) that READS: not marked for a write, or marked
+ * only by keys or values (which reset the iterator, and read), or by
+ * sprintf or printf (which only read). Not each:
+ * its hash is the one it walks, pass after pass, no read of it standing. */
+
+/* _op_whole_deref_may_die($op) -> true for an rv2av or rv2hv of what is not
+ * a glob that reads the WHOLE array or hash in an rvalue context -- neither
+ * OPf_REF (an element's container, a slice's, $#) nor OPf_MOD (foreach,
+ * map, grep, keys, values, each, a call's argument: perl makes the
+ * aggregate there). Measured: `@$x > 0`, `"@$x"`, `my @c = @$x`, `%$h ?
+ * 1 : 0`, `sort @$x`, `return @$x` die of an undef $x under strict refs
+ * ("Can't use an undefined value as an ARRAY reference"), and of a string
+ * ("Can't use string ("3") as an ARRAY ref while "strict refs" in use");
+ * without strict an undef reads as empty and is left undef.
+ * Not of what is never other than the aggregate: a glob (`@P`), a list
+ * perl folded to a constant array (`("a" .. "c")`), a fresh [...] or {...},
+ * a reference just taken.
+ * (sprintf's and printf's operands are OPf_MOD and only read: perl makes
+ * the array of an undef one, and dies of a string) */
 #include "son.h"
 
 /* A private flag's bits on each op, by B::Op_private's names: asked of perl once a flag. */
@@ -167,6 +188,9 @@ son_readonly_off_wire(pTHX_ OP *o)
     return son_may_push_readonly(o) && !(SON_IS(o, OP_UNDEF) && !SON_HAS_KIDS(o));
 }
 
+/* _readonly_unmarked($op) -> true for such an op whose value is not marked
+ * ReadOnly (_mark_readonly): its consumer does not alias it (it is under a
+ * ?:, say), or it is a match in list context */
 bool
 son_readonly_unmarked(pTHX_ OP *o)
 {
@@ -188,6 +212,17 @@ is_aliased_copy(OP *o)
     return !SON_IS(o, OP_GV) && !son_may_push_readonly(o) && son_pushes_new_value(o);
 }
 
+/* _step_cases($op) -> WHICH OF THE STEP'S RARE RULES THE OP MAY NEED, by what
+ * the op alone says, as bits: nearly every op needs none.
+ *     1  a refusal (_refuse_step)         2  a `local`
+ *     4  stores its targ                  8  a storing op (_what_it_stores)
+ *    16  a boolean index                 32  its result is its target (_alias_result_target)
+ *    64  an operand read by alias (_note_alias_operand)
+ *   128  a new scalar its consumer aliases (_mark_copy)
+ *   256  perl's yes, no or undef, aliased (_mark_readonly)
+ *   512  has operands to read again (_reread_alias_operand_stored_later)
+ *  1024  may dereference a value of another kind (_deref_kind_dies)
+ *  2048  _op_whole_deref_may_die       4096  _op_reads_through_ref */
 U32
 son_step_cases(pTHX_ OP *o)
 {

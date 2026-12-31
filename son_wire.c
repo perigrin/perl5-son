@@ -1,5 +1,9 @@
 /* ABOUTME: SoN::Serialize::Sereal in C: a graph's nodes put in the wire's order, and each written
- * ABOUTME: with its fields. The Perl subs say what each field is for. */
+ * ABOUTME: with its fields. */
+
+/* -----------------------------------------------------------------------
+ * _serialize_graph($graph) — returns a Perl data structure for one graph.
+ * ----------------------------------------------------------------------- */
 #include "son.h"
 
 static GV *stash_keys, *arg_read_at;
@@ -580,6 +584,12 @@ son_wire_graph(pTHX_ SV *graph)
     for (i = 0; i <= av_top_index(returns); i++) av_push(ends, need_place(aTHX_ *av_fetch(returns, i, 0), NULL));
     return r;
 }
+
+/* _extract_fields: -----------------------------------------------------------------------
+ * _extract_fields($node, \%id_remap) — returns a hashref of extra fields
+ * for nodes that carry them, or undef if no extra fields.
+ * id_remap is needed for Phi whose region field holds a node reference.
+ * ----------------------------------------------------------------------- */
 
 SV *
 son_wire_fields(pTHX_ SV *node, SV *places)

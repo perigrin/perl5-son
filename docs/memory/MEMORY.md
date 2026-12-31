@@ -474,7 +474,7 @@
 - [A method-cache entry is not a class's method](a-method-cache-entry-is-not-a-classs-method.md) — `->can` at compile time caches an inherited CV in the subclass stash (GvCVGEN); the class walk skips it
 - [An lvalue ternary a loop aliases is a place-select](an-lvalue-ternary-a-loop-aliases-is-a-place-select.md) — TernaryExpr (List) of the arms' places; only for element-store arms (census 211)
 - [A lexical sub's captures live in its clone](a-lexical-subs-captures-live-in-its-clone.md) — file-level `my sub`: translate the PROTOCV, read captured file lexicals through the clone a method holds
-- [The producer moves to C a sub at a time](the-producer-moves-to-c-a-sub-at-a-time.md) — SON_PP=1 is the answer key; pin the hash seed, sort address-ordered answers, mutate the C once
+- [The producer moves to C a sub at a time](the-producer-moves-to-c-a-sub-at-a-time.md) — the build before is the answer key; pin the hash seed, sort address-ordered answers, mutate the C once
 - [XS modules will be pre-compiled for Chalk](xs-modules-will-be-precompiled-for-chalk.md) — our versions of high-river CPAN modules behind XSLoader/DynaLoader, later; refused by name until then
 - [Port what moves straight across, then stop](port-what-moves-straight-across-then-stop.md) — no 100x target any more; the peephole hook and any redesign wait for the owner; ordinary chalk tests are no faster (loading B::SoN is 0.21s of 0.26s)
 - [An answer key must not call the port](an-answer-key-must-not-call-the-port.md) — the kept Perl sub calls ported helpers by name; t/lib/InPerl.pm puts them back; delete the .o before a mutant's make
@@ -492,7 +492,7 @@
 - [A match keeps its groups with its op](a-match-keeps-its-groups-with-its-op.md) — recursion or a DESTROY changes $1 for the caller; pinned matches need an If in an && arm
 - [Self-compile first](self-compile-first.md) — it found a T2 refusal that every other suite passed; start validation with it
 - [Order after flow](order-after-flow.md) — LXR-style cycle detection next, then front-end parity, and out of the Chalk::Bootstrap namespace
-- [The Perl half is deprecated](the-perl-half-is-deprecated.md) — where a rule exists in C and in Perl, the C counts; do not chase the Perl twin
+- [The Perl half is deprecated](the-perl-half-is-deprecated.md) — a rule is in C or in Perl, never both; `_step` hands on to `_step_in_perl`
 - [A builtin that fills a variable](a-builtin-that-fills-a-variable.md) — open/read/sysread into a plain `my` do not show the write; T2 refuses them, fix before it stops
 - [A bit of op_private](a-bit-of-op-private-means-what-its-op-says.md) — bit 16 is OPpTARGET_MY on an add, OPpDEREF_AV on a padsv: a silent undef for `return $n ? $at->[$n] : 7` on fields
 - [The cheap suite goes first](the-cheap-suite-goes-first.md) — T2 suite before the self-compile; a lost SAME is no WRONG; ask what a reference is of

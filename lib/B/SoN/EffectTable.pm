@@ -174,26 +174,10 @@ my %ELSEWHERE = map { $_ => 1 } qw(
     grepstart mapstart allstart anystart coreargs custom
 );
 
-# known($name) -> true when the table says what the builtin does: a row, pure,
-# or placed by its own handler. The walk refuses a builtin Call that is not.
-sub known ($name) { $name //= ''; return $ROW{$name} || $PURE{$name} || $OWN_HANDLER{$name} || $ELSEWHERE{$name} ? 1 : 0 }
 
-# faults($name) -> true when the builtin may die on its operands' values.
-sub faults ($name) { return ( $ROW{ $name // '' } // {} )->{faults} ? 1 : 0 }
 
-# effect($name) -> the row, or undef for a builtin with no effect recorded.
-sub effect ($name) { return $ROW{ $name // '' } }
 
-# writes($name) -> true when the builtin changes memory or the world.
-sub writes ($name) {
-    $name //= '';
-    return 1 if $OWN_HANDLER{$name};
-    return 1 unless known($name);    # (no row: may write)
-    return ( $ROW{$name} // {} )->{writes} ? 1 : 0;
-}
 
-# reads_state($name) -> where the state its value is of lives, or undef.
-sub reads_state ($name) { return ( $ROW{ $name // '' } // {} )->{reads} }
 
 # The state classes a read of which is ORDERED BY CONTROL on this wire: a
 # handle's position, the call stack, a variable's pos(). An object-class read
@@ -201,38 +185,9 @@ sub reads_state ($name) { return ( $ROW{ $name // '' } // {} )->{reads} }
 # is the verifier's to count. The clock is ordered: sleep moves it.
 my %ORDERED_READ = map { $_ => 1 } qw(handle stack variable clock);
 
-# on_chain($name, lvalue => bool) -> true when the walk must pin this builtin
-# to the control chain whatever context its value is in.
-sub on_chain ( $name, %opt ) {
-    my $row = $ROW{ $name // '' } or return 0;
-    return 1 if $row->{writes} || $row->{faults};
-    my $reads = $row->{reads} // return 0;
-    return 0 unless $ORDERED_READ{$reads};
-    # `pos($s) = 0` is the store's target, not a read of the position.
-    return 0 if $reads eq 'variable' && $opt{lvalue};
-    return 1;
-}
 
-# reads_at_version($name) -> true when the builtin's value is of state it
-# reads at a memory version: its Call (or RefType, for `ref`) takes the
-# current memory as its last input and is left to float.
-sub reads_at_version ($name) { return ( ( $ROW{ $name // '' } // {} )->{reads} // '' ) eq 'object-class' ? 1 : 0 }
 
-# is_version($name) -> true when the builtin's Call carries the memory it
-# follows and is the memory after it.
-sub is_version ($name) { return $OWN_VERSION{ $name // '' } || ( $ROW{ $name // '' } // {} )->{version} ? 1 : 0 }
 
-# stores_operands($name) -> which operands the builtin STORES INTO, by alias:
-# 'first', 'second' or 'all' (each element of an array among them), or undef.
-# What a sub may store (SoN::FromOptree::ModSets) is built from these, with the
-# assignment, op=, ++/--, s///, tr/// and container ops the walk names itself.
-# (binmode is not here: it changes a handle's layers, not the variable.)
-my %STORES_OPERANDS = (
-    ( map { $_ => 'all' }    qw(chomp chop pipe_op sockpair) ),
-    ( map { $_ => 'first' }  qw(schomp schop open opendir socket accept) ),
-    ( map { $_ => 'second' } qw(read sysread recv) ),
-);
-sub stores_operands ($name) { return $STORES_OPERANDS{ $name // '' } }
 
 # reads_its_operands($name) -> true for an op perl flags its operands OPf_MOD
 # (`padsv sM`) though it only reads them: sprintf, printf, and the builtin::
@@ -244,55 +199,10 @@ my %READS_ITS_OPERANDS = map { $_ => 1 } qw(
     sprintf prtf
     is_bool blessed refaddr reftype is_weak ceil floor stringify is_tainted
 );
-sub reads_its_operands ($name) { return $READS_ITS_OPERANDS{ $name // '' } ? 1 : 0 }
 
-# format_stores($format) -> true when a sprintf/printf format holds `%n`,
-# which stores the count of characters written so far into its argument:
-# sprintf is pure (%PURE) only for a format that does not. `%%` is a percent
-# sign; a conversion runs to its letter, `%ln` and `%2$n` included.
-# Missed, a dead `sprintf("abc%n", $x)` was dropped with its store (audit 15, Y1).
-sub format_stores ($format) { return ( $format =~ s/%%//gr ) =~ /%[^a-zA-Z%]*(?:hh|ll|[hlqLVzjt])?n/ ? 1 : 0 }
 
-# replaces_first($op) -> true for a substr op that stores into its string
-# (its first operand): the 4-argument form (`substr($s, 0, 1, 'Q')`), or the
-# lvalue form the peephole folds into its assignment (`substr($s, 0, 1) =
-# 'Q'` is a 3-argument substr flagged REPL_FIRST). Unfolded, the lvalue
-# substr is the assignment's target. Any other substr is a pure read.
-# Missed, a foreach over `do { $x }` lowered the write as a copy's (audit 14, kf117).
-sub replaces_first ($op) {
-    require B;
-    return $op->name eq 'substr' && ( ( $op->private & 7 ) == 4 || $op->private & B::OPpSUBSTR_REPL_FIRST() ) ? 1 : 0;
-}
 
-# bound_target($op) -> the op a binding builtin (s///, tr///) STORES INTO when
-# `=~` names its target, or undef: none named (it stores `$_`, or a lexical
-# by its targ), or it stores nothing (s///r, tr///r, a counting tr///).
-# THE TWO SPELL IT APART: s/// takes its target as its first kid; tr/// has
-# no kids, and `$x =~ tr/a/z/` is null(STACKED)[target, trans], the target
-# its elder sibling (audit 3, risk 2: every scan that took a stacked store's
-# target from its first kid saw no store by tr///).
-sub bound_target ($op) {
-    require B;
-    my $n = $op->name;
-    return undef unless $n eq 'subst' || $n eq 'trans';
-    return undef unless $op->flags & B::OPf_STACKED();
-    return undef if $n eq 'subst' && ( ( eval { $op->pmflags } // 0 ) & B::PMf_NONDESTRUCT() );
-    return undef if $n eq 'trans' && ( $op->private & B::OPpTRANS_IDENTICAL() );
-    return $op->first if $n eq 'subst';
-    my $up = eval { $op->parent } or return undef;
-    return undef unless $$up && ( $up->flags & B::OPf_KIDS() ) && ${ $up->first } != $$op;
-    return $up->first;
-}
 
-# subst_r_target($op) -> for an `s///r`, the op whose SV it pushes when
-# nothing matches: perl hands on its target itself, not a copy (seventh final
-# audit, V6). Its first kid where bound by =~, else `$_` -- returned as the
-# subst itself, a place no rule can name. Undef for any other op.
-sub subst_r_target ($op) {
-    require B;
-    return undef unless $op->name eq 'subst' && ( ( eval { $op->pmflags } // 0 ) & B::PMf_NONDESTRUCT() );
-    return ( $op->flags & B::OPf_STACKED() ) ? $op->first : $op;
-}
 
 # pushes_new_value($op) -> true when what the op pushes is a value of its own
 # -- its TARG, a new reference, an immortal yes/no/undef, a constant -- and
@@ -312,34 +222,6 @@ my %NEW_VALUE = map { $_ => 1 } qw(
     schomp schop chomp chop trans transr range flop keys mapwhile push unshift subst gv rv2gv av2arylen stub
     entereval require dofile backtick readpipe print say prtf glob
 );
-sub pushes_new_value ($op) {
-    require B;
-    my $n = $op->name;
-    my $want = $op->flags & 3;
-    # (in an lvalue's place substr, vec, pos and keys push a proxy of their operand)
-    # (`keys %h = N` is one; in a list keys are new strings)
-    return 0 if ( $n =~ /\A(?:substr|vec|pos|av2arylen)\z/ || $n eq q{keys} && $want != 3 ) && ( $op->flags & B::OPf_MOD() );
-    # (an `s///r` hands on its target where nothing matches: new only if that is)
-    if ( defined( my $t = subst_r_target($op) ) ) {
-        return 0 if $$t == $$op;
-        $t = $t->first while $t->name eq q{null} && ( $t->flags & B::OPf_KIDS() ) && ${ $t->first } && !${ $t->first->sibling };
-        return pushes_new_value($t);
-    }
-    return 1 if $NEW_VALUE{$n};
-    # (bless hands on its first operand: a new reference where that one is new)
-    if ( $n eq q{bless} && ( $op->flags & B::OPf_KIDS() ) ) {
-        my $k = $op->first;
-        $k = $k->sibling while $$k && ( $k->name eq q{pushmark} || $k->name eq q{null} && !( $k->flags & B::OPf_KIDS() ) );
-        $k = $k->first while $$k && $k->name eq q{null} && ( $k->flags & B::OPf_KIDS() ) && !${ $k->first->sibling };
-        return $$k ? pushes_new_value($k) : 0;
-    }
-    # (a string `x` is a new string; a list `x` repeats the SVs: OPpREPEAT_DOLIST)
-    return 1 if $n eq 'repeat' && !( $op->private & 64 );
-    # (in scalar context: a new string, a count)
-    return 1 if $want == 2 && $n =~ /\A(?:reverse|substr|values|vec|pos|pad[ah]v|rv2[ah]v|aassign)\z/;
-    return 1 if $n eq 'multiconcat' && !( $op->flags & B::OPf_STACKED() ) && !( $op->private & 16 );
-    return 0;
-}
 
 # may_push_readonly($op) -> true when the op may push perl's immortal yes,
 # no or undef (PL_sv_yes/no/undef), read-only: a foreach, map or call that
@@ -349,18 +231,7 @@ my %READONLY = map { $_ => 1 } qw(
     defined not exists lt gt le ge eq ne slt sgt sle sge seq sne i_lt i_gt i_le i_ge i_eq i_ne xor isa
     wantarray ref match is_bool is_weak blessed eof
 );
-sub may_push_readonly ($op) {
-    require B;
-    my $n = $op->name;
-    return 1 if $READONLY{$n} || $n =~ /\Aft/;    # (a file test: yes, no or undef)
-    return 1 if $n eq 'undef' && !( $op->flags & B::OPf_KIDS() );
-    return 1 if $n eq 'subst' && !subst_r_target($op);
-    return 1 if $n eq 'multideref' && ( $op->private & B::OPpMULTIDEREF_EXISTS() );    # (a peeped `exists $h{a}`)
-    return 0;
-}
 
-# names() -> every builtin with a row, sorted (for the tests).
-sub names () { return sort keys %ROW }
 
 SoN::XS::overlay(__PACKAGE__);
 

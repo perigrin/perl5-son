@@ -1,14 +1,14 @@
 ---
 name: the-producer-moves-to-c-a-sub-at-a-time
-description: How B::SoN is ported to XS - an overlay replaces each Perl sub, SON_PP=1 is the answer key, and what a parity check has to pin or sort
+description: How B::SoN is ported to XS - a sub moves by comparing wires with the build before, and what a parity check has to pin or sort
 metadata:
   type: project
 ---
 
 A C sub `SoN::XS::PKG::name` replaces `PKG::name` when PKG ends with
-`SoN::XS::overlay(__PACKAGE__)`. The Perl stays in `%SoN::XS::PERL`, and
-`SON_PP=1` runs the producer all in Perl: that is the answer key. The port is
-done when the wires are byte-identical, then the Perl bodies go.
+`SoN::XS::overlay(__PACKAGE__)`. The build before is the
+answer key: the port is done when the wires of the two are byte-identical,
+then the Perl body goes. (Until 2026-12-31 the Perl stayed, behind `SON_PP=1`.)
 
 What parity needs:
 
@@ -36,7 +36,7 @@ to C at once.
 **Know which producer a check ran.** `-Ilib` alone takes the installed SoN.so,
 which lacks the new C, and falls back to Perl without a word. Put
 `blib/arch` on PERL5LIB (`tools/corpus-roundtrip.pl`, chalk runs); ask
-`$SoN::XS::PERL{"PKG::name"}`. gates.sh built without a new header once and
+whether `SoN::XS::PKG::name` is defined. gates.sh built without a new header once and
 passed on Perl; it now stops when the C does not build.
 
 **How fast** (the owner, 2026-12-23): under 100 times perl's own parse now,

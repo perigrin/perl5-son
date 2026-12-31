@@ -1,6 +1,6 @@
 ---
 name: the-perl-half-is-deprecated
-description: Where B::SoN has a rule in C and in Perl, the C is the one that counts; the Perl copy is deprecated
+description: A rule of B::SoN is in C or in Perl, never both - the Perl copies of what C does are gone since 2026-12-31
 type: feedback
 ---
 
@@ -8,6 +8,7 @@ perigrin, 2026-12-30: "The Perl version of B::SoN is deprecated."
 
 **Why:** two copies of a rule cost double work, and only the C one runs.
 
-**How to apply:** where the C and its Perl twin (`SON_PP=1`) differ, ask whether the C is right, and
-do not chase the Perl. Most of the walker, FromOptree.pm, has no C twin yet: there the Perl is still
-all there is. The tests that compare the two (t/xs-*.t) are still run.
+**How to apply:** the Perl copies, `SON_PP=1` and the tests that compared the two are gone; each rule's
+comment is over its C function. Most of the walker, FromOptree.pm, is still only in Perl. One C sub does
+not do all of its work: `_step` hands an op it has no handler for to `_step_in_perl`. When a sub moves to
+C, compare the wires of the build before with those of the build after, then delete the Perl at once.

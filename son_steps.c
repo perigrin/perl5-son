@@ -1,5 +1,5 @@
 /* ABOUTME: SoN::FromOptree::_step in C: a table by the op's type of the handlers done whole here; an op
- * ABOUTME: with none, or a case its handler leaves, is the Perl step's. The Perl subs say why each rule is. */
+ * ABOUTME: with none, or a case its handler leaves, is the Perl step's (_step_in_perl). Its handlers say why each rule is. */
 #include "son.h"
 #include "son_node.h"
 
@@ -242,9 +242,8 @@ XS(xs_step)
         }
     }
     if (!perl) {
-        SV **of = hv_fetchs(get_hv("SoN::XS::PERL", GV_ADD), "SoN::FromOptree::_step", 0);
-        if (!of || !SvROK(*of)) croak("no Perl step to hand an op to");
-        perl = (CV *)SvREFCNT_inc_simple_NN(SvRV(*of));
+        perl = get_cv("SoN::FromOptree::_step_in_perl", 0);
+        if (!perl) croak("no Perl step to hand an op to");
     }
     /* (its arguments and answer are ours) */
     PUSHMARK(SP - items);

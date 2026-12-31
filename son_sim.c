@@ -128,6 +128,28 @@ copy_scope(pTHX_ sim_t *s)
 
 /* --- the arm of a branch a control node stands in --- */
 
+/* Merge two states at a convergence point, creating Phi nodes. $owner,
+ * when given, is the If/Loop node this Region merges the arms of;
+ * set_region wires BOTH the forward pointer (owner.region -> this
+ * Region, read by the backend's merge-Phi placement) and the back-
+ * pointer (Region.head -> owner, read by the control-chain walk) at
+ * produce time, so the loader never has to re-derive them from the
+ * control_in chain.
+ * Walk a control node back to the Proj its arm hangs off, or undef.
+ * 
+ * The Region input records what ran LAST on an arm (the control-chain
+ * link); this recovers what the arm STARTED from (its identity). Doing it
+ * once here, at construction, replaces a search in every consumer.
+ * 
+ * Bounded by a seen-set: an arm's control chain is acyclic, but a loop
+ * back-edge elsewhere in the graph must not turn a shape this cannot
+ * classify into a hang -- the failure mode that made an earlier
+ * producer-side descent recurse forever on `perl -MO=SoN -e 'sub foo {42}'`.
+ * 
+ * Exposed as SoN::FromOptree::StackSim::arm_proj so FromOptree's
+ * single-exit merge can use the SAME walk rather than keeping its own copy.
+ * It had one inline (a hand-written "while not Proj, follow control_in"),
+ * which is the fourth place this search had been written. */
 static son_node *
 arm_proj(pTHX_ son_node *n)
 {
@@ -151,6 +173,13 @@ arm_proj(pTHX_ son_node *n)
 }
 
 /* of owner, when one it is in is */
+/* The arm Proj of $owner itself. An arm can hold a NESTED If with no
+ * Region -- its other arm left by `return` or `last` -- and the first
+ * Proj up the chain is then the inner If's: `if (C) { return if D; pop
+ * @o }` paired the outer join's Phi with the inner arm, and the copy
+ * into it was emitted before the pop it reads. Step up through such an
+ * If to the one being merged; with no owner, or none reached, the
+ * nearest Proj as before. */
 static son_node *
 owner_arm_proj(pTHX_ son_node *n, son_node *owner)
 {
@@ -205,6 +234,18 @@ aggregate_of(pTHX_ son_node *n)
 }
 
 /* the stamp of a join of the two, or NULL for none to give */
+/* A MERGE YIELDS THE JOIN OF ITS ARMS, when both arms say something. A
+ * merge Phi built here was left Unknown until B::SoN's post-pass, but a
+ * loop that carries it reads it DURING the walk: _patch_loop_phi refuses an
+ * unstamped back-edge. Measured on perl's comp/require.t, where `$i++`
+ * (an Increment, stamped Scalar) under `print "not " unless ...` merged to
+ * 
+ *     Phi/Unknown(Increment/Scalar, Increment/Scalar)
+ * 
+ * and the loop refused. An Unknown arm leaves the Phi Unknown -- that
+ * poisoning is honest and the loop handler's own rule. The `next if` path
+ * in _walk_loop_body already stamped its merges this way; this is the same
+ * rule at the one place every merge Phi is built. */
 static SV *
 joined_stamp(pTHX_ SV *x, SV *y)
 {
@@ -369,6 +410,18 @@ XS(xs_sim_new)
     ST(0) = sim_new(aTHX_ control, memory, &s);
     XSRETURN(1);
 }
+
+/* snapshot: Create a snapshot for branching. Copies the stack values, mark POSITIONS
+ * (verbatim -- push_mark would re-record them at the copy's final depth and
+ * collapse them all to the top), scope bindings, and last-match reference. */
+
+/* mark_depth: The stack position of the innermost mark, or 0 when there is none.
+ * 
+ * READ-ONLY, unlike pop_to_mark: a handler that wants the values ABOVE the
+ * current mark without claiming the mark itself needs this. Consuming a
+ * mark that belongs to an enclosing construct leaves a later handler with
+ * none, which surfaces as "No mark on mark stack" -- an internal error
+ * rather than an honest GAP. */
 
 enum { POP_NODE, PEEK_NODE, POP_TO_MARK, PUSH_MARK, HAS_MARK, MARK_DEPTH, STACK_DEPTH, SCOPE_BINDINGS, DEFINED_TOTAL, SNAPSHOT };
 

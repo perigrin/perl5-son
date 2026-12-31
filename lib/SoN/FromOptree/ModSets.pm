@@ -62,17 +62,10 @@ my ( %CLASSES, @VARIABLES );
 my %SITE;         # "cv op" -> _site
 my %CODE_REF;     # "cv targ" -> [ _code_ref_of ]
 my %SIGNED;       # cv address -> args_read_by_signature_only
-my %LOCALIZES;    # cv address -> _localizes
 my %UNDER;        # "cv op KEEP_OWN" -> [ op_effects ]
-my %UNDER_ALL;    # "cv op" -> [ subtree_effects ]
 
 sub _fo ($name) { return SoN::FromOptree->can($name) // die "no SoN::FromOptree::$name\n" }
 
-sub _root ($cv) {
-    return B::main_root() if $$cv == ${ B::main_cv() };
-    my $r = eval { $cv->ROOT };
-    return $r && $$r ? $r : undef;
-}
 
 sub _kids ($o) {
     my @k;
@@ -81,59 +74,12 @@ sub _kids ($o) {
     return @k;
 }
 
-# _strip($op) -> the op under a null wrapping only it (ex-rv2sv, ex-aelem);
-# a null of several kids (an ex-list) is itself.
-sub _strip ($o) {
-    $o = $o->first while $o->name eq 'null' && ( $o->flags & B::OPf_KIDS ) && ${ $o->first } && !${ $o->first->sibling };
-    return $o;
-}
 
 sub _effect ( $loc, $key = '*', $reshape = 0 ) { return { loc => $loc, key => $key // '*', reshape => $reshape ? 1 : 0 } }
 
-sub _sv_of ( $cv, $op ) {
-    my $sv = eval { $op->sv };
-    if ( ( !$sv || !$$sv || $sv->isa('B::SPECIAL') ) && $op->targ ) {
-        $sv = eval { $cv->PADLIST->ARRAYelt(1)->ARRAYelt( $op->targ ) };
-    }
-    return $sv && $$sv && !$sv->isa('B::SPECIAL') ? $sv : undef;
-}
 
-# _const_key($cv, $op) -> a constant subscript's value, or '*'.
-sub _const_key ( $cv, $op ) {
-    return '*' unless $op && $$op;
-    $op = _strip($op);
-    return '*' unless $op->name eq 'const';
-    my $sv = _sv_of( $cv, $op ) or return '*';
-    my $pv = $sv->can('PV') ? eval { $sv->PV } : undef;
-    return $pv // ( $sv->can('IV') ? $sv->IV : '*' );
-}
 
-sub _gv_key ( $sigil, $gv ) {
-    return undef unless $gv && $$gv && $gv->isa('B::GV');
-    return 'N:' . $sigil . $gv->STASH->NAME . '::' . $gv->NAME;
-}
 
-# _lex($cv, $targ) -> (loc, own): a pad variable, by the pad that declares it.
-# A capture is followed OUTSIDE to its declaration; a field or an `our` name is
-# not a lexical's storage.
-sub _lex ( $cv, $targ ) {
-    my $own = 1;
-    while (1) {
-        my $pn = eval { $cv->PADLIST->ARRAYelt(0)->ARRAYelt($targ) };
-        return () unless ref $pn eq 'B::PADNAME' && ( $pn->PV // '' ) =~ /\A([\$\@%])(.+)\z/s;
-        my ( $sigil, $name ) = ( $1, $2 );
-        return ( 'F:' . $sigil . $name, 0 ) if $pn->FLAGS & B::PADNAMEf_FIELD();
-        if ( $pn->FLAGS & B::PADNAMEf_OUR() ) {
-            my $st = eval { $pn->OURSTASH };
-            return ( 'N:' . $sigil . ( $st && $$st ? $st->NAME : 'main' ) . '::' . $name, 0 );
-        }
-        return ( "L:$sigil:" . $$cv . ":$targ", $own ) unless $pn->FLAGS & B::PADNAMEf_OUTER();
-        my $parent = eval { $pn->PARENT_PAD_INDEX };
-        my $out    = eval { $cv->OUTSIDE };
-        return ( "L:$sigil:" . $$cv . ":$targ", 0 ) unless $parent && ref $out eq 'B::CV' && $$out;
-        ( $cv, $targ, $own ) = ( $out, $parent, 0 );
-    }
-}
 
 # _referenced($cv) -> { pad index => 1 } for $cv's own variables a reference
 # or a closure reaches (SoN::FromOptree::_address_taken).
@@ -156,199 +102,13 @@ sub _referenced ($cv) {
     };
 }
 
-# _lex_effects($cv, $targ, $reshape, $key) -> the effects of a store into a pad
-# variable. One the sub declares itself is a new one each call: seen by no
-# caller, unless a closure or a reference reaches it.
-sub _lex_effects ( $cv, $targ, $reshape, $key = '*' ) {
-    my ( $loc, $own ) = _lex( $cv, $targ );
-    return () unless defined $loc;
-    return _effect( $loc, $key, $reshape ) unless $own && !$KEEP_OWN;
-    return () unless _referenced($cv)->{$targ};
-    my $kind = { '$' => 'scalar', '@' => 'array', '%' => 'hash' }->{ substr( $loc, 2, 1 ) };
-    return ( _effect( $loc, $key, $reshape ), _effect( "R:$kind", $key, $reshape ) );
-}
 
-# _container($cv, $op) -> (loc, holder-op) of an aggregate op: padav, rv2av(gv),
-# rv2av(anything). @_ is 'P'. The holder is the op yielding the reference.
-sub _container ( $cv, $op ) {
-    $op = _strip($op);
-    my $n = $op->name;
-    return ( ( _lex( $cv, $op->targ ) )[0], undef ) if $n =~ /\Apad[ah]v\z/;
-    return () unless $n =~ /\Arv2([ah])v\z/ && ( $op->flags & B::OPf_KIDS );
-    my $kind = $1 eq 'a' ? 'array' : 'hash';
-    my $in = _strip( $op->first );
-    if ( $in->name eq 'gv' ) {
-        my $gv = _fo('_op_gv')->( $cv, $in );
-        return ( 'P', undef ) if $kind eq 'array' && $gv && $$gv && $gv->NAME eq '_' && $gv->STASH->NAME eq 'main';
-        return ( _gv_key( $kind eq 'array' ? '@' : '%', $gv ), undef );
-    }
-    return ( "R:$kind", $in );
-}
 
-# _mderef($cv, $op) -> the levels of a multideref, outermost first: each
-# { loc, key }, and the holder loc of the first reference (or undef).
-sub _mderef ( $cv, $op ) {
-    my @aux = eval { $op->aux_list($cv) };
-    return () unless @aux;
-    my $actions = shift @aux;
-    my ( @levels, $holder );
-    my $sv_key = sub ($x) { ref $x ? ( $x->can('PV') && defined eval { $x->PV } ? $x->PV : $x->can('IV') ? $x->IV : '*' ) : $x };
-    while (1) {
-        my $a   = $actions & B::MDEREF_MASK();
-        my $act = $a & B::MDEREF_ACTION_MASK();
-        if ( $act == B::MDEREF_reload() ) { $actions = shift @aux; next }
-        my $kind = $act < 8 ? 'array' : 'hash';
-        my $sig  = $kind eq 'array' ? '@' : '%';
-        my $base = $act < 8 ? $act : $act - 7;   # 1 pop, 2 gvsv, 3 padsv, 4 vivify, 5 pad agg, 6 gv agg
-        my $loc;
-        if    ( $base == 5 ) { ($loc) = _lex( $cv, shift @aux ) }
-        elsif ( $base == 6 ) { $loc = _gv_key( $sig, shift @aux ) }
-        else {
-            if    ( $base == 3 ) { ($holder) = _lex( $cv, shift @aux ) }
-            elsif ( $base == 2 ) { $holder = _gv_key( '$', shift @aux ) }
-            $loc = "R:$kind";
-        }
-        my $ix  = $a & B::MDEREF_INDEX_MASK();
-        my $key = '*';
-        if    ( $ix == B::MDEREF_INDEX_const() ) { $key = $sv_key->( shift @aux ) }
-        elsif ( $ix != B::MDEREF_INDEX_none() )  { shift @aux }
-        push @levels, { loc => $loc // 'U', key => $key, kind => $kind };
-        last if $a & B::MDEREF_FLAG_last();
-        $actions >>= B::MDEREF_SHIFT();
-    }
-    return ( \@levels, $holder );
-}
 
 sub _signed_byte ($n) { return $n > 127 ? $n - 256 : $n }
 
-sub _target_my ($o) {
-    return ( $o->private & B::OPpTARGET_MY() )
-        && ( $B::Op_private::bits{ $o->name }{4} // '' ) eq 'OPpTARGET_MY';
-}
 
-# _target_effects($cv, $op, $how) -> the effects of storing into $op, an lvalue:
-# $how 'whole' (the variable itself; for an aggregate a reshape) or 'elems'
-# (each of an aggregate's elements, as chomp(@a) or an argument does).
-sub _target_effects ( $cv, $op, $how = 'whole' ) {
-    return () unless $op && $$op;
-    my $was = $op->name eq 'null' && $op->targ ? B::ppname( $op->targ ) =~ s/\App_//r : $op->name;
-    $op = _strip($op);
-    # (an ex-helem keeps its kids; a null with none keeps its old type in its
-    # targ, not a pad index)
-    return () if $op->name eq 'null' && !( $op->flags & B::OPf_KIDS );
-    my $n = $op->name eq 'null' ? $was : $op->name;
-    return () if $n =~ /\A(?:pushmark|const|undef|stub|padrange|null)\z/;
-    return map { _target_effects( $cv, $_, $how ) } _kids($op) if $n eq 'list';
-    return map { _target_effects( $cv, $_, $how ) } ( _kids($op) )[ 1, 2 ] if $n eq 'cond_expr';
-    return _lex_effects( $cv, $op->targ, 0 ) if $n eq 'padsv' || $n eq 'padsv_store';
-    return _lex_effects( $cv, $op->targ, $how eq 'whole' ) if $n =~ /\Apad[ah]v\z/;
-    if ( $n eq 'gvsv' || ( $n eq 'rv2sv' && _strip( $op->first )->name eq 'gv' ) ) {
-        my $gv = _fo('_op_gv')->( $cv, $n eq 'gvsv' ? $op : _strip( $op->first ) );
-        my $k = _gv_key( '$', $gv );
-        return defined $k ? _effect($k) : _effect('U');
-    }
-    return _effect('R:scalar') if $n eq 'rv2sv';
-    if ( $n =~ /\Arv2[ah]v\z/ ) {
-        my ($loc) = _container( $cv, $op );
-        return () if ( $loc // '' ) eq 'P' && $how eq 'whole';   # the sub's own @_
-        return _effect( $loc // 'U', '*', $how eq 'whole' );
-    }
-    if ( $n eq 'aelem' || $n eq 'helem' ) {
-        my ( $c, $k ) = _kids($op);
-        my $key = _const_key( $cv, $k );
-        my $c0 = _strip($c);
-        return _lex_effects( $cv, $c0->targ, 0, $key ) if $c0->name =~ /\Apad[ah]v\z/;
-        my ($loc) = _container( $cv, $c );
-        return _effect( $loc // 'U', $key );
-    }
-    if ( $n eq 'aelemfast' ) {
-        return _effect( _gv_key( '@', _fo('_op_gv')->( $cv, $op ) ) // 'U', _signed_byte( $op->private ) );
-    }
-    return _lex_effects( $cv, $op->targ, 0, _signed_byte( $op->private ) )
-        if $n eq 'aelemfast_lex' || $n eq 'aelemfastlex_store';
-    if ( $n eq 'multideref' ) {
-        my ($levels) = _mderef( $cv, $op ) or return _effect('U');
-        my $last = $levels->[-1];
-        return _effect( $last->{loc}, $last->{key} );
-    }
-    if ( $n =~ /\A(?:a|h|kva|kvh)slice\z/ ) {
-        my @agg = grep { _strip($_)->name =~ /\A(?:pad[ah]v|rv2[ah]v)\z/ } _kids($op);
-        my ($loc) = @agg ? _container( $cv, $agg[-1] ) : ();
-        return _effect( $loc // 'U' );
-    }
-    return map { $_->{reshape} = 1; $_ } _target_effects( $cv, ( _kids($op) )[0], 'whole' ) if $n eq 'av2arylen';
-    # (substr's string is its first kid past the pushmark: taken as the
-    # pushmark, an lvalue or 4-argument substr stored nothing -- audit 14)
-    # (REPL_FIRST: the peephole's lvalue substr hands the replacement first)
-    if ( $n =~ /\A(?:substr|vec|pos)\z/ ) {
-        my @k = grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && !( $_->flags & B::OPf_KIDS ) ) } _kids($op);
-        return _target_effects( $cv, $k[ $n eq 'substr' && ( $op->private & B::OPpSUBSTR_REPL_FIRST() ) ? 1 : 0 ], 'whole' );
-    }
-    # (an `s///r` that matches nothing is its target -- `$_` unbound: unknown)
-    if ( my $t = B::SoN::EffectTable::subst_r_target($op) ) { return $$t == $$op ? _effect('U') : _target_effects( $cv, $t, $how ) }
-    return _effect('U') if $n =~ /\Aentersub\z/;   # an lvalue sub
-    return ();
-}
 
-# _stores($cv, $op) -> the effects of $op itself as a store (not its kids').
-sub _stores ( $cv, $o ) {
-    my $n    = $o->name;
-    my @kids = _kids($o);
-    my $real = sub { grep { $_->name ne 'pushmark' && !( $_->name eq 'null' && !( $_->flags & B::OPf_KIDS ) ) } @_ };
-    return _target_effects( $cv, $kids[-1] ) if $n eq 'sassign' && @kids == 2;
-    return _target_effects( $cv, $kids[-1] ) if $n eq 'aassign';
-    return _lex_effects( $cv, $o->targ, 0 ) if $n eq 'padsv_store';
-    return _lex_effects( $cv, $o->targ, 0, _signed_byte( $o->private ) ) if $n eq 'aelemfastlex_store';
-    my @e;
-    push @e, _lex_effects( $cv, $o->targ, 0 ) if $o->targ && _target_my($o);
-    push @e, _target_effects( $cv, $kids[0] ) if $n =~ /\A(?:i_)?(?:pre|post)(?:inc|dec)\z/;
-    push @e, _target_effects( $cv, $kids[0] ) if $n =~ /\A(?:or|and|dor)assign\z/;   # (its store has only a value: a sassign of one kid)
-    push @e, _target_effects( $cv, $kids[0] )
-        if $o->isa('B::BINOP') && ( $o->flags & B::OPf_STACKED ) && $n ne 'sassign'
-        && !$o->isa('B::PMOP');   # op= (a PMOP's STACKED is its =~ target: subst is below, a match stores nothing)
-    push @e, _target_effects( $cv, $kids[-1] ), _target_effects( $cv, $kids[0] )
-        if $n eq 'multiconcat' && ( $o->flags & B::OPf_STACKED );
-    if ( $n =~ /\A(?:subst|trans)\z/ ) {
-        my $nondestructive = $n eq 'subst'
-            ? ( ( eval { $o->pmflags } // 0 ) & 0x4000000 )            # s///r
-            : ( $o->private & ( B::OPpTRANS_IDENTICAL() ) );            # tr counting
-        unless ($nondestructive) {
-            if ( $o->flags & B::OPf_STACKED ) { push @e, _target_effects( $cv, B::SoN::EffectTable::bound_target($o) ) }
-            elsif ( $o->targ && ( eval { $cv->PADLIST->ARRAYelt(0)->ARRAYelt( $o->targ )->PV } // '' ) =~ /\A\$./ ) {
-                push @e, _lex_effects( $cv, $o->targ, 0 );
-            }
-            else { push @e, _effect('N:$main::_') }
-        }
-    }
-    if ( my $which = B::SoN::EffectTable::stores_operands($n) ) {
-        my @args = $real->(@kids);
-        if ( !@args && $which eq 'all' ) { push @e, _effect('N:$main::_') }   # chomp;
-        else {
-            my @t = $which eq 'all' ? @args : $which eq 'first' ? $args[0] : $args[1];
-            push @e, map { _target_effects( $cv, $_, $which eq 'all' ? 'elems' : 'whole' ) } grep { defined } @t;
-        }
-    }
-    # (a 4-argument substr stores its string, as its lvalue form does)
-    push @e, _target_effects( $cv, $o ) if B::SoN::EffectTable::replaces_first($o);
-    # The container's elements are moved, removed or replaced.
-    if ( $n =~ /\A(?:push|unshift|pop|shift|splice)\z/ ) {
-        my ($agg) = $real->(@kids);
-        push @e, map { $_->{reshape} = 1; $_->{grows} = 1 if $n eq 'push'; $_ } _target_effects( $cv, $agg, 'whole' ) if $agg;
-    }
-    # (delete's element names its container; a slice's too)
-    push @e, map { $_->{reshape} = 1; $_->{key} = '*'; $_ } _target_effects( $cv, $kids[0], 'whole' )
-        if $n eq 'delete' && @kids;
-    if ( $n eq 'undef' && @kids ) { push @e, _target_effects( $cv, $kids[0], 'whole' ) }
-    push @e, _effect('N:$main::@') if $n eq 'entertry';    # (an eval clears it, or a die sets it)
-    if ( $n eq 'sort' && ( $o->private & B::OPpSORT_INPLACE() ) ) {
-        push @e, map { $_->{reshape} = 1; $_ } _target_effects( $cv, $kids[-1], 'whole' );
-    }
-    if ( $n eq 'split' && ( $o->private & B::OPpSPLIT_ASSIGN() ) ) {
-        if ( $o->private & B::OPpSPLIT_LEX() ) { push @e, _lex_effects( $cv, $o->targ, 1 ) }
-        else { push @e, _effect('U') }   # (its array is the pmreplroot gv, or the last kid)
-    }
-    return @e;
-}
 
 # _user_subs() -> { name => [ B::CV ] }: the subs of the program and the
 # modules it follows, by their name (a method call is dispatched by name).
@@ -578,16 +338,6 @@ sub may_be_called_unknown ($cv) {
     return 0;
 }
 
-# args_may_be_places($cv) -> true when a caller may hand $cv its arguments as
-# places (FromOptree's _handle_entersub): it, or one it calls, stores through
-# $_[N] or its invocant; or it reads @_ after a store; or a call this walk
-# cannot see into may be its call (audit 2, K1).
-sub args_may_be_places ($cv) {
-    my @s = summary($cv)->@* or return 0;
-    return 1 if grep { $_->{loc} eq 'P' } @s;
-    return 1 if _read_after_store( $cv, sub (@eff) { scalar @eff }, 1 );
-    return may_be_called_unknown($cv);
-}
 
 # runs_again($cv) -> what may run $cv again while a call of it is under way:
 # 'drop', a DESTROY (so any drop of an object), 'call', a call it makes, or ''.
@@ -631,64 +381,7 @@ sub _may_run ($cv) {
     return @cvs;
 }
 
-# Methods every object has that store nothing of the program's.
-my %UNIVERSAL_READ = map { $_ => 1 } qw(isa can DOES VERSION);
 
-# _callees($cv, $entersub) -> (\@cvs, $shares_args) or () for a call that
-# cannot be resolved: a named sub, a method by its name (every sub of that
-# name), a code ref held by a lexical stored once with `\&name` or `sub {...}`.
-sub _callees ( $cv, $call ) {
-    my @kids = _kids($call);
-    my $list = @kids == 1 && _strip( $kids[0] ) != $kids[0] || ( @kids == 1 && $kids[0]->name eq 'null' ) ? $kids[0] : $call;
-    my @items = _kids($list);
-    my $last = $items[-1] or return ();
-    my $shares = ( $call->private & B::OPpENTERSUB_AMPER() ) && !( $call->flags & B::OPf_STACKED ) ? 1 : 0;
-    my $c = _strip($last);
-    my $cn = $c->name;
-    if ( $cn =~ /\Amethod_(?:named|super|redir|redir_super)\z/ ) {
-        my $sv = eval { $c->meth_sv };
-        if ( ( !$sv || !$$sv || $sv->isa('B::SPECIAL') ) && $c->targ ) {
-            $sv = eval { $cv->PADLIST->ARRAYelt(1)->ARRAYelt( $c->targ ) };
-        }
-        my $name = $sv && $$sv && $sv->can('PV') ? $sv->PV : return ();
-        my $plain = $cn eq 'method_named' && $name !~ /::/;
-        $name =~ s/\A.*:://;
-        my $subs = _user_subs()->{$name};
-        # (`$self->m` IN A METHOD OF A CLOSED FEATURE CLASS reaches that
-        # class's m alone -- closed_method)
-        my ($inv) = map { _strip($_) } grep { $_->name ne 'pushmark' } @items;
-        if ( $plain && $subs && $inv && $inv != $c && $inv->name eq 'padsv'
-            && ( eval { _fo('_padname')->( $cv, $inv->targ ) } // '' ) eq '$self'
-            && defined( my $cls = eval { $cv->GV->STASH->NAME } ) ) {
-            my $closed = do { no strict 'refs'; defined &SoN::ClassAux::is_class && SoN::ClassAux::is_class( \%{"${cls}::"} ) }
-                ? closed_method( $cls, $name ) : undef;
-            my ($one) = defined $closed ? grep { ( eval { $_->GV->STASH->NAME . '::' . $_->GV->NAME } // '' ) eq $closed } @$subs : ();
-            return ( [$one], 0 ) if $one;
-        }
-        return ( $subs, 0 ) if $subs && @$subs;
-        return ( [], 0 ) if $UNIVERSAL_READ{$name};
-        return ();
-    }
-    if ( $cn eq 'gv' || $cn eq 'rv2cv' && _strip( $c->first )->name eq 'gv' ) {
-        my $gvop = $cn eq 'gv' ? $c : _strip( $c->first );
-        my $gv = _fo('_op_gv')->( $cv, $gvop );
-        my $code = $gv && $$gv ? $gv->CV : undef;
-        return () unless $code && $$code && $code->isa('B::CV') && _root($code);
-        return ( [$code], $shares );
-    }
-    # A LEXICAL SUB (`my sub f`): its body, as FromOptree's padcv arm finds it
-    if ( $cn eq 'padcv' ) {
-        my $code = eval { _fo('_anoncode_cv')->( $cv, $c ) };
-        return $code && $$code && $code->isa('B::CV') && _root($code) ? ( [$code], $shares ) : ();
-    }
-    # A CODE REF in a lexical the sub stores once, with a sub it names.
-    if ( $cn eq 'padsv' || ( $cn eq 'rv2cv' && _strip( $c->first )->name eq 'padsv' ) ) {
-        my $pad = $cn eq 'padsv' ? $c : _strip( $c->first );
-        my $code = _code_ref_of( $cv, $pad->targ );
-        return $code ? ( [$code], $shares ) : ();
-    }
-    return ();
-}
 
 # _code_ref_of($cv, $targ) -> the B::CV a lexical holds, when $cv declares it
 # and stores it once, from `\&name` or `sub {...}`; undef otherwise.
@@ -812,61 +505,7 @@ sub arg_stored_by_call ( $cv, $call ) {
     return 0;
 }
 
-# arg_localized_by_call($cv, $call, $places) -> true when the call is passed a
-# variable or an element that a sub it reaches -- or one that sub calls --
-# localizes, and the argument is an alias there: passed as a place ($places),
-# or an $_[N] a reached sub takes a reference to (audit 2, K2). `local` gives
-# the NAME a new scalar; the caller's $_[N] still holds the old one, which
-# the place, a pointer to the name's storage, does not. A call this walk
-# cannot see into may do either.
-sub arg_localized_by_call ( $cv, $call, $places, $elems = 0, $only = undef ) {
-    # ($elems: only an element argument, and only an element's `local`;
-    # $only: only that loc, `N:$main::_`)
-    my %locs = map { $_->{loc} => 1 } grep { $_->{loc} =~ /\A[NL]:/ && ( !defined $only || ( ref $only ? $_->{loc} =~ $only : $_->{loc} eq $only ) ) } map { _target_effects( $cv, $_ ) }
-        grep { !$elems || _strip($_)->name =~ /\A(?:aelem|helem|multideref|aelemfast(?:_lex)?)\z/ } _call_args($call);
-    return 0 unless %locs;
-    my @todo = _site( $cv, $call );
-    my ( %seen, $localized, $aliased );
-    $aliased = $places;
-    while ( my $site = shift @todo ) {
-        # (a call this walk cannot see into: any code the program runs that
-        # localizes the variable, or a package not read whole, may be it)
-        return 1 if $site->{unknown} && grep { _fo('_localized_anywhere')->($_) } sort keys %locs;
-        next if $site->{unknown};
-        for my $sub ( ( $site->{cvs} // [] )->@* ) {
-            next if $seen{$$sub}++;
-            my $l = $LOCALIZES{$$sub} //= _localizes($sub);
-            $localized ||= grep { $l->{ $elems ? 'elems' : 'whole' }{$_} } keys %locs;
-            $aliased   ||= $l->{aliased};
-            push @todo, $l->{sites}->@*;
-        }
-    }
-    return $localized && $aliased ? 1 : 0;
-}
 
-# _localizes($sub) -> what arg_localized_by_call asks of $sub's own ops:
-# { whole => { loc => 1 } a `local` of a variable or an element names, elems =>
-# the same of an element's only, aliased => it takes a reference to an $_[N],
-# sites => its calls }
-sub _localizes ($sub) {
-    my %l = ( whole => {}, elems => {}, aliased => 0, sites => [] );
-    my $root = _root($sub) or return \%l;
-    for my $o ( _fo('_subtree_ops')->($root) ) {
-        my $n = $o->name;
-        if ( $n =~ /\A(?:gvsv|rv2sv|rv2av|rv2hv|helem|aelem|multideref)\z/ && ( $o->private & 128 ) ) {   # OPpLVAL_INTRO
-            local $KEEP_OWN = 1;
-            for my $e ( _target_effects( $sub, $o ) ) {
-                $l{whole}{ $e->{loc} } = 1 if $n ne 'multideref';
-                $l{elems}{ $e->{loc} } = 1 if $n =~ /\A(?:helem|aelem|multideref)\z/;
-            }
-        }
-        # (`\$_[0]`: a reference to the caller's variable itself)
-        $l{aliased} ||= grep { $_->name =~ /\Aaelem/ && ( ( place( $sub, $_ ) // { levels => [ {} ] } )->{levels}[0]{loc} // '' ) eq 'P' }
-            _fo('_subtree_ops')->($o) if $n =~ /\A(?:s?refgen)\z/;
-        push $l{sites}->@*, _site( $sub, $o ) if _is_call($o);
-    }
-    return \%l;
-}
 
 # _read_after_store($sub, $hits, $reachable) -> true when, in $sub's ops in
 # order, a store $hits names (its own, not a `local`; or a call's; or, where
@@ -904,38 +543,8 @@ sub _post_order ($root) {
     return @out;
 }
 
-# _is_local($op) -> true for a `local` of a package variable: a new one the
-# old is saved from, not a store into it.
-sub _is_local ($o) {
-    my $t = $o->name eq 'sassign' && $o->can('last') ? _strip( $o->last ) : $o;
-    return ( $t->name =~ /\A(?:gvsv|rv2sv|rv2av|rv2hv)\z/ && ( $t->private & 128 ) ) ? 1 : 0;   # OPpLVAL_INTRO
-}
 
-# call_stores_through_args($cv, $call) -> true when a sub the call reaches
-# stores through its arguments ($_[N], aliases): a P effect in its summary.
-sub call_stores_through_args ( $cv, $call ) {
-    my ($cvs) = _callees( $cv, $call ) or return 0;
-    return scalar grep { grep { $_->{loc} eq 'P' } summary($_)->@* } ( $cvs // [] )->@*;
-}
 
-# stores_invocant($cv, $call) -> true for a method call a sub of whose name
-# may store its $_[0] -- the caller's invocant variable, which the wire passes
-# as a value (final audit 2026-11-24, class H). (Moving @_, a shift, is no
-# store; nor is a store through the invocant, `$_[0]{k} = 1`.)
-sub stores_invocant ( $cv, $call ) {
-    my @k = _kids($call);
-    my @items = @k == 1 && ( $k[0]->flags & B::OPf_KIDS ) ? _kids( $k[0] ) : @k;
-    return 0 unless @items && _strip( $items[-1] )->name =~ /\Amethod/;
-    # (a `my` scalar's: an element or a package scalar invocant is passed as
-    # its location, and its store reaches it)
-    my ($inv) = _call_args($call);
-    return 0 unless $inv && _strip($inv)->name eq 'padsv';
-    my ($cvs) = _callees( $cv, $call ) or return 0;
-    for my $sub ( ( $cvs // [] )->@* ) {
-        return 1 if grep { $_->{loc} eq 'P' && !$_->{reshape} && ( $_->{key} eq '0' || $_->{key} eq '*' ) } summary($sub)->@*;
-    }
-    return 0;
-}
 
 # invocant_stored($method) -> true when something may store into a method's
 # `$self`: its own code or a closure's, by name, by reference or by a loop's
@@ -1033,29 +642,7 @@ sub _reads_by_signature_only ($sub) {
     return 1;
 }
 
-# _is_call($op) -> true for an op that runs code of the program: a sub or
-# method call, a string eval, a require or do FILE, a tie.
-sub _is_call ($o) { return $o->name =~ /\A(?:entersub|entereval|require|dofile|tie|untie|goto)\z/ ? 1 : 0 }
 
-# _site($cv, $op) -> { cvs => [...], shares => 0|1, args => [...] } for a
-# call op, or { unknown => 1 }.
-sub _site ( $cv, $o ) { return $SITE{"$$cv $$o"} //= _find_site( $cv, $o ) }
-sub _find_site ( $cv, $o ) {
-    my $n = $o->name;
-    if ( $n eq 'goto' ) {   # goto &sub shares @_
-        my ($k) = _kids($o);
-        return { unknown => 1 } unless $k;
-        my @g = grep { $_->name eq 'gv' } _fo('_subtree_ops')->($k);
-        my $gv = @g == 1 ? _fo('_op_gv')->( $cv, $g[0] ) : undef;
-        my $code = $gv && $$gv ? $gv->CV : undef;
-        return { unknown => 1 } unless $code && $$code && $code->isa('B::CV') && _root($code);
-        return { cvs => [$code], shares => 1, args => [] };
-    }
-    return { unknown => 1 } unless $n eq 'entersub';
-    my ( $cvs, $shares ) = _callees( $cv, $o );
-    return { unknown => 1 } unless $cvs;
-    return { cvs => $cvs, shares => $shares, args => [ _call_args($o) ] };
-}
 
 # _alias_loops($cv, $root, \@ops) -> effects of a foreach, map or grep whose
 # iterator is stored: each element of its list is the iterator in turn.
@@ -1085,14 +672,6 @@ sub _alias_loops ( $cv, $ops, $stored_scalar ) {
     return @e;
 }
 
-# _returns_copies($cv, $op) -> true for a call whose subs are all known and
-# none :lvalue: perl's leavesub hands on copies, which no store reaches
-sub _returns_copies ( $cv, $o ) {
-    $o = _strip($o);
-    return 0 unless $o->name eq 'entersub';
-    my ($cvs) = _callees( $cv, $o );
-    return $cvs && @$cvs && !grep( { $_->CvFLAGS & B::CVf_LVALUE() } @$cvs ) ? 1 : 0;
-}
 
 # _direct($cv) -> { effects, sites }: what $cv's own ops store, and its calls.
 sub _direct ($cv) {
@@ -1132,24 +711,6 @@ sub _direct ($cv) {
 
 sub _ekey ($e) { return join "\t", $e->{loc}, $e->{key}, $e->{reshape}, $e->{grows} // 0 }
 
-# _site_effects($cv, $site, \%summary) -> a call's effects in its caller's
-# terms: what each callee may store, its argument stores onto the arguments.
-sub _site_effects ( $cv, $site, $sum ) {
-    return _effect('U') if $site->{unknown};
-    my @e;
-    my $params = 0;
-    for my $c ( $site->{cvs}->@* ) {
-        for my $x ( ( $sum->{$$c} // [] )->@* ) {
-            if   ( $x->{loc} eq 'P' ) { $params = 1 }
-            else                      { push @e, $x }
-        }
-    }
-    if ($params) {
-        push @e, map { _target_effects( $cv, $_, 'elems' ) } ( $site->{args} // [] )->@*;
-        push @e, _effect('P') if $site->{shares};
-    }
-    return @e;
-}
 
 # An effect's number: a set of effects is a string of bits, joined with |. .
 my ( %EFFECT_NO, @EFFECT );
@@ -1211,122 +772,15 @@ sub _reaches ($cv) {
     return \%STORES;
 }
 
-# summary($cv) -> [ effects ]: what a call of $cv may store, transitively.
-sub summary ($cv) {
-    return $SUMMARY{$$cv} //= do {
-        my ( $bits, $own ) = _reaches($cv)->{$$cv}->@*;
-        my %e = $own->%*;
-        my $b = unpack 'b*', $bits;
-        while ( $b =~ /1/g ) { my ( $k, $e ) = $EFFECT[ pos($b) - 1 ]->@*; $e{$k} = $e }
-        [ @e{ sort keys %e } ];
-    };
-}
 
-# op_effects($cv, $op) -> the effects of the calls in $op's subtree, in $cv's
-# terms (not the stores $op makes itself, nor a sub it only makes).
-sub op_effects ( $cv, $op ) { return ( $UNDER{"$$cv $$op $KEEP_OWN"} //= [ _find_op_effects( $cv, $op ) ] )->@* }
-sub _find_op_effects ( $cv, $op ) {
-    my @e;
-    for my $o ( _fo('_subtree_ops')->($op) ) {
-        next unless _is_call($o);
-        my $site = _site( $cv, $o );
-        my %sum = map { ( $$_ => summary($_) ) } ( $site->{cvs} // [] )->@*;
-        local $KEEP_OWN = 1;
-        push @e, _site_effects( $cv, $site, \%sum );
-    }
-    return @e;
-}
 
-# callee_effects($cv, $call) -> what the subs $call may run store but through
-# the arguments it hands them (a store through @_ is into the place the call
-# passes: op_effects counts it, this does not).
-sub callee_effects ( $cv, $call ) {
-    my $site = _site( $cv, $call );
-    return _effect('U') if $site->{unknown};
-    my @e = map { grep { $_->{loc} ne 'P' } ( summary($_) // [] )->@* } ( $site->{cvs} // [] )->@*;
-    push @e, _effect('P') if $site->{shares};
-    return @e;
-}
 
-# subtree_effects($cv, $op) -> what $op's subtree may store, in $cv's terms:
-# its own ops' stores, a foreach, map or grep's writes through its iterator
-# into its list, and its calls' (audit 2, K7).
-sub subtree_effects ( $cv, $op ) { return ( $UNDER_ALL{"$$cv $$op"} //= [ _find_subtree_effects( $cv, $op ) ] )->@* }
 
-# stores_loc($cv, $op, $loc) -> 2 when $op's subtree may store $loc by its name,
-# 1 when it may store what it does not name, else 0
-sub stores_loc ( $cv, $op, $loc ) {
-    my %at = map { ( $_->{loc} => 1 ) } subtree_effects( $cv, $op );
-    return $at{$loc} ? 2 : $at{U} || $at{P} || $at{'R:scalar'} ? 1 : 0;
-}
-sub _find_subtree_effects ( $cv, $op ) {
-    local $KEEP_OWN = 1;
-    my ( @e, @loops, %stored );
-    for my $o ( _fo('_subtree_ops')->($op) ) {
-        my @s = _stores( $cv, $o );
-        $stored{ $_->{loc} } = 1 for @s;
-        if ( $o->name =~ /\A(?:padsv|padsv_store)\z/ && ( $o->flags & B::OPf_MOD ) ) {
-            my ($loc) = _lex( $cv, $o->targ );
-            $stored{$loc} = 1 if defined $loc;
-        }
-        push @e, @s;
-        push @loops, $o if $o->name =~ /\A(?:enteriter|mapstart|grepstart)\z/;
-    }
-    return ( @e, _alias_loops( $cv, \@loops, \%stored ), op_effects( $cv, $op ) );
-}
 
-# own_effects($cv, $op) -> what $op's subtree's own ops store, by name: no
-# call's, no loop's through its iterator (subtree_effects less those)
-sub own_effects ( $cv, $op ) {
-    local $KEEP_OWN = 1;
-    return map { _stores( $cv, $_ ) } _fo('_subtree_ops')->($op);
-}
 
-# aggregate_place($cv, $op) -> where a whole aggregate (padav, padhv, or a
-# package one's rv2av/rv2hv) lives, as place() gives an element's: any element.
-sub aggregate_place ( $cv, $op ) {
-    $op = _strip($op);
-    my $kind = $op->name =~ /av\z/ ? 'array' : 'hash';
-    if ( $op->name =~ /\Apad[ah]v\z/ ) {
-        my $p = array_place( $cv, $op->targ ) or return undef;
-        $_->{kind} = $kind for $p->{levels}->@*;
-        return $p;
-    }
-    local $KEEP_OWN = 1;
-    my ($e) = _target_effects( $cv, $op, 'elems' ) or return undef;
-    return { levels => [ { loc => $e->{loc}, key => '*', kind => $kind, refd => 1 } ] };
-}
 
-# stores_var($cv, $op, $key) -> true when $op itself stores the variable
-# $key names: 'p<pad index>' or 'g<sigil><stash>::<name>' (as
-# SoN::FromOptree::_reread_alias_operand_stored_later spells it).
-sub stores_var ( $cv, $op, $key ) {
-    my $loc = $key =~ /\Ap(\d+)\z/ ? ( _lex( $cv, $1 ) )[0] : $key =~ /\Ag(.+)\z/s ? "N:$1" : undef;
-    return 0 unless defined $loc;
-    local $KEEP_OWN = 1;
-    return scalar grep { $_->{loc} eq $loc } _stores( $cv, $op );
-}
 
-# place($cv, $op) -> where an element operand lives: { levels => [ { loc,
-# key, kind } ... ] outermost first, holder => loc of the scalar holding the
-# first reference (or undef), refd => may a reference reach the container }.
-sub place ( $cv, $op ) {
-    my $p = _place( $cv, $op ) or return undef;
-    # A lexical the sub declares is reached by a reference only if one is taken.
-    for my $l ( $p->{levels}->@* ) {
-        $l->{refd} = $l->{loc} =~ /\AL:.:(\d+):(\d+)\z/ && $1 == $$cv ? ( _referenced($cv)->{$2} ? 1 : 0 ) : 1;
-    }
-    return $p;
-}
 
-# array_place($cv, $targ) -> where a lexical array lives, as place() gives an
-# element's, for any element of it (a foreach's list).
-sub array_place ( $cv, $targ ) {
-    my ($loc) = _lex( $cv, $targ );
-    return undef unless defined $loc;
-    my $refd = $loc =~ /\AL:.:(\d+):(\d+)\z/ && $1 == $$cv ? ( _referenced($cv)->{$2} ? 1 : 0 ) : 1;
-    return { levels => [ { loc => $loc, key => '*', kind => 'array', refd => $refd } ] };
-}
 
 sub _place ( $cv, $op ) {
     $op = _strip($op);
@@ -1370,70 +824,8 @@ sub _kind_of_loc ($loc) {
     return '?';
 }
 
-sub _keys_meet ( $a, $b, $kind ) {
-    return 1 if $a eq '*' || $b eq '*';
-    if ( $kind eq 'array' ) {
-        return 1 unless $a =~ /\A\d+\z/ && $b =~ /\A\d+\z/;   # (a negative index counts from the end)
-        return $a == $b ? 1 : 0;
-    }
-    return $a eq $b ? 1 : 0;
-}
 
-# _may_be($e_loc, $c_loc, $kind) -> may an effect's location be this container?
-sub _may_be ( $e, $c, $kind, $refd = 1 ) {
-    return 1 if $e eq $c;
-    return 1 if $c eq 'U' || $e eq 'U';
-    my ( $ek, $ck ) = ( _kind_of_loc($e), _kind_of_loc($c) );
-    return 0 if $ek ne '?' && $ck ne '?' && $ek ne $ck;
-    # A REFERENCE may name a container of its kind that a reference can reach:
-    # one through a reference, a package or field one, a captured lexical.
-    return $refd if $e =~ /\AR:/ && $c =~ /\A[RNFL]:/;
-    return 1 if $c =~ /\AR:/ && $e =~ /\A[NFL]:/;
-    return 0;
-}
 
-# conflict($place, \@effects) -> undef, or the worst of: 'store' (an element
-# of the container may be stored), 'reshape' (the container may be reshaped,
-# or what holds it replaced), 'unknown' (a call nothing can be said of).
-sub conflict ( $place, $effects ) {
-    my $worst = '';
-    my %rank = ( '' => 0, store => 1, reshape => 2, unknown => 3 );
-    my $note = sub ($w) { $worst = $w if $rank{$w} > $rank{$worst} };
-    my @levels = $place->{levels}->@*;
-    my $last   = $levels[-1];
-    for my $e (@$effects) {
-        # (code nothing can be said of cannot name a `my` of this sub that no
-        # reference or closure reaches: its stores are not this place's)
-        if ( $e->{loc} eq 'U' ) {
-            $note->('unknown') unless $levels[0]{loc} =~ /\AL:/ && defined $levels[0]{refd} && !$levels[0]{refd} && !defined $place->{holder};
-            next;
-        }
-        # THE SCALAR HOLDING THE FIRST REFERENCE, replaced, frees the container.
-        if ( defined $place->{holder} && ( $e->{loc} eq $place->{holder}
-            || ( $e->{loc} eq 'R:scalar' && $place->{holder} !~ /\AL:/ ) || $place->{holder} eq 'U' ) ) {
-            $note->('reshape');
-            next;
-        }
-        # AN ELEMENT HOLDING A REFERENCE further in, stored or removed.
-        for my $l ( @levels[ 0 .. $#levels - 1 ] ) {
-            $note->('reshape')
-                if _may_be( $e->{loc}, $l->{loc}, $l->{kind}, $l->{refd} )
-                && ( $e->{reshape} || _keys_meet( $e->{key}, $l->{key}, $l->{kind} ) );
-        }
-        # A store through a scalar reference, or into an iterator aliasing
-        # some element, may be into this one.
-        if ( $e->{loc} eq 'R:scalar' || $e->{loc} eq 'N:$main::_' ) { $note->('store'); next }
-        # The sub's own arguments are other variables' aliases.
-        if ( $last->{loc} eq 'P' ) {
-            $note->( $e->{reshape} ? 'reshape' : 'store' ) if $e->{loc} ne 'P' || _keys_meet( $e->{key}, $last->{key}, 'array' );
-            next;
-        }
-        next unless _may_be( $e->{loc}, $last->{loc}, $last->{kind}, $last->{refd} );
-        if ( $e->{reshape} ) { $note->('reshape'); next }
-        $note->('store') if _keys_meet( $e->{key}, $last->{key}, $last->{kind} );
-    }
-    return $worst || undef;
-}
 
 SoN::XS::overlay(__PACKAGE__);
 
