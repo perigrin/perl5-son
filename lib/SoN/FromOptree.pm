@@ -1944,7 +1944,8 @@ class SoN::FromOptree 0.01 {
     # the call may reach (a method: every sub of its name) stores through no
     # argument, transitively (ModSets: no 'P', no 'U'), or copies its
     # arguments at entry: a signature, which holds no alias to store through.
-    sub _call_may_write_an_argument ($cv, $call) {
+    # ($but_undef: leaving out a store that only makes a container of an undef)
+    sub _call_may_write_an_argument ($cv, $call, $but_undef = false) {
         return 1 unless $$call;
         my ($cvs) = SoN::FromOptree::ModSets::_callees($cv, $call);
         # (a sub outside the program, Scalar::Util's `blessed`: EffectTable's row)
@@ -1958,7 +1959,7 @@ class SoN::FromOptree 0.01 {
         }
         return scalar grep {
             !SoN::FromOptree::ModSets::args_read_by_signature_only($_)
-                && grep { $_->{loc} eq q{P} || $_->{loc} eq q{U} } SoN::FromOptree::ModSets::summary($_)->@*
+                && grep { ( $_->{loc} eq q{P} || $_->{loc} eq q{U} ) && !( $but_undef && $_->{vivifies} ) } SoN::FromOptree::ModSets::summary($_)->@*
         } $cvs->@*;
     }
     # _call_copies_its_arguments($cv, $entersub) -> true when every sub the
@@ -2999,16 +3000,17 @@ class SoN::FromOptree 0.01 {
     # _comparators_calls_may_write_ab($cv, $start) -> whether a call THIS sort
     # block makes may store $a or $b: by name, through an argument it hands
     # on, through a scalar reference, or in code nothing can be said of. What
-    # another sort hands on is that sort's.
+    # another sort hands on is that sort's. (Nor one that makes a container of an
+    # undef element: whoever sorts sees whether there is one.)
     sub _comparators_calls_may_write_ab ($cv, $start) {
         my $root = $start;
         while ( ( my $p = $root->parent ) ) { last if !$$p || $p->name eq 'sort'; $root = $p }
-        return scalar grep { $_->{loc} eq 'U' || $_->{loc} eq 'R:scalar' || $_->{loc} =~ /\AN:\$.*::[ab]\z/s }
+        return scalar grep { !$_->{vivifies} && ( $_->{loc} eq 'U' || $_->{loc} eq 'R:scalar' || $_->{loc} =~ /\AN:\$.*::[ab]\z/s ) }
             SoN::FromOptree::ModSets::op_effects( $cv, $root );
     }
     sub _ab_handed_to_a_writer ($pkg) {
         _package_scalars_written();
-        return scalar grep { $_->[2] eq $pkg && _call_may_write_an_argument( $_->[0], $_->[1] ) } @AB_HANDED;
+        return scalar grep { $_->[2] eq $pkg && _call_may_write_an_argument( $_->[0], $_->[1], true ) } @AB_HANDED;
     }
 
     # _ab_unread($pkg) -> whether code the scan could not read may store its $a or $b
@@ -28294,7 +28296,7 @@ class SoN::FromOptree 0.01 {
             next unless _is_call_argument_op($o);
             my $call = $o;
             $call = $call->parent until $call->name eq 'entersub';
-            return 1 if _call_may_write_an_argument( $cv, $call );
+            return 1 if _call_may_write_an_argument( $cv, $call, true );
         }
         return 0;
     }
