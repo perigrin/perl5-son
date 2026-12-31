@@ -230,11 +230,13 @@ son_conditional_intros(pTHX_ OP *root, PADOFFSET targ, bool main, bool *other, b
         else if (SON_IS(o, OP_PADRANGE)) {
             if (targ < o->op_targ || targ >= o->op_targ + (o->op_private & OPpPADRANGE_COUNTMASK)) continue;
         }
-        else if (o->op_targ != targ || !(pad || IS_ONE(o, OP_PADSV_STORE, OP_AELEMFAST_LEX))) continue;
+        else if (o->op_targ != targ || !(pad || IS_ONE(o, OP_PADSV_STORE, OP_AELEMFAST_LEX) || son_stores_its_targ(aTHX_ o))) continue;
         if (o->op_private & OPpLVAL_INTRO) {
             if (is_conditional(o)) son_push_op(aTHX_ &intro, o);
         }
-        else if (!pad || (o->op_flags & OPf_MOD)) {
+        /* (an element of it stored: the MOD is the element's) */
+        else if (!pad || (o->op_flags & OPf_MOD)
+                 || (!SON_IS(o, OP_PADSV) && (o->op_flags & OPf_REF) && op_parent(o) && (op_parent(o)->op_flags & OPf_MOD))) {
             OP *p = op_parent(o);
             if (!(IS_ONE(o, OP_PADAV, OP_PADHV) && p && !(p->op_flags & OPf_MOD)
                   && ((SON_IS(o, OP_PADHV) && (o->op_private & OPpPADHV_ISKEYS)) || IS_ONE(p, OP_KEYS, OP_VALUES, OP_EACH))))

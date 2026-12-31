@@ -74,11 +74,11 @@ bool son_pushes_new_value(OP *o);
 bool son_may_push_readonly(OP *o);
 
 /* son_modsets.c: SoN::FromOptree::ModSets */
-typedef struct { int loc, key; bool reshape, grows; } son_store;
+typedef struct { int loc, key; bool reshape, grows, vivifies; } son_store;
 typedef struct { son_store *a; SSize_t n, cap; SV *perl; } son_stores;    /* perl: its answer as an array, made once */
 typedef struct { int loc, key; char kind; signed char refd; } son_level;  /* kind: a h; refd: -1 not known */
 typedef struct { son_level *l; SSize_t n; int holder; bool has_holder; } son_place;    /* holder: a loc, or -1 */
-typedef struct { bool unknown, shares; CV **cvs; SSize_t ncvs; son_ops args; SV *perl; } son_site;
+typedef struct { bool unknown, shares, method; CV **cvs; SSize_t ncvs; son_ops args; SV *perl; } son_site;
 
 void son_modsets_boot(pTHX);
 int  son_name(pTHX_ SV *sv);                /* a location or key as a number */

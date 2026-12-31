@@ -985,7 +985,49 @@ class SoN::FromOptree 0.01 {
             $slot{$i} = "${nm}__state_${sub}_$i";
         }
         $slot{ $_->targ } = "once__state_${sub}_" . $_->targ for _ops_named( $root, 'once' );
+        $slot{$_} = substr( $names->ARRAYelt($_)->PV, 1 ) . "__kept_${sub}_$_" for _kept_slots( $cv, $root );
         return \%slot;
+    }
+
+    # _kept_slots($cv, $root) -> the pad index of each `my $x` a condition may skip
+    # (`my $x = 1 if $c`) and a later call may read: perl empties a `my` as its scope
+    # ends only if the `my` ran, so what else was stored in it stays for the next
+    # call. It is a `state` emptied where perl empties it (_kept_begins).
+    # Not one a reference or a closure may hold, nor of a sub that may run again
+    # while it runs: each depth of calls has a pad of its own.
+    sub _kept_slots ($cv, $root) {
+        my ( @found, $taken );
+        for my $op ( grep { _is_scalar_my($_) && _local_is_under($_) } _subtree_ops($root) ) {
+            my ( $intros, $other ) = _conditional_intros( $root, $op->targ, 0 ) or next;
+            $taken //= _address_taken($cv);
+            die _kept_gap( _padname( $cv, $op->targ ) )
+                if $taken->{ $op->targ } && ( $other || grep { !_runs_only_after( $op, $_ ) && _closes_over( $cv, $_, $op->targ ) } _ops_named( $root, 'anoncode' ) );
+            push @found, $op->targ if $other || $intros > 1;
+        }
+        return if !@found || SoN::FromOptree::ModSets::runs_again($cv);
+        return @found;
+    }
+    # _closes_over($cv, $op, $targ) -> true where the sub the anoncode $op makes has $targ of $cv's
+    sub _closes_over ( $cv, $op, $targ ) {
+        my $names = _anoncode_cv( $cv, $op )->PADLIST->ARRAYelt(0);
+        return scalar grep { ref $_ eq 'B::PADNAME' && ( $_->FLAGS & B::PADNAMEf_OUTER() ) && $_->PARENT_PAD_INDEX == $targ }
+            map { $names->ARRAYelt($_) } 0 .. $names->MAX;
+    }
+    sub _kept_gap ($name) {
+        return "GAP: a `my` under a condition, skipped, keeps the value its pad held"
+            . " ($name is written again where its scope is re-entered)\n";
+    }
+    # _is_scalar_my($op) -> true for an op that begins a `my $x`
+    sub _is_scalar_my ($op) {
+        return ( $op->private & 192 ) == 128 if $op->name =~ /\Apadsv(?:_store)?\z/;    # (OPpLVAL_INTRO, not OPpPAD_STATE)
+        return $op->name =~ /\A(?:emptyavhv|undef)\z/ && ( $op->private & 144 ) == 144;    # (OPpLVAL_INTRO, OPpTARGET_MY)
+    }
+    # _kept_begins(...): a kept `my` ran: it is emptied as its block ends
+    sub _kept_begins ( $cv, $op, $sim, $factory, $ctx ) {
+        return unless ( $STATE_SLOT{ "$$cv:" . $op->targ } // '' ) =~ /__kept_/ && _is_scalar_my($op);
+        my $slot = $op->targ;
+        return _until_block_end( $op, $sim, $factory, $ctx,
+            { key => "saved:$$op", clear => sub ($s) { _store_into_slot( $cv, $slot, $s, $factory, $ctx, _undef_constant($factory) ) } } );
     }
 
     sub _refuse_bare_state ($root, $is_program, $state = {}) {
@@ -3865,7 +3907,8 @@ class SoN::FromOptree 0.01 {
         local @SAVES_STACK = (@SAVES_STACK, $ctx->{local_saves});
         local @TEMPS = ([]);
         _seen_going();
-        local $OPENS_HERE = _opened_slots($cv)->%* ? 1 : 0;
+        my $state = $ctx->{is_program} ? {} : _state_slots($cv);
+        local $OPENS_HERE = _opened_slots($cv)->%* || grep( /__kept_/, values %$state ) ? 1 : 0;
         # THE SUB'S OWN WAY OUT (design B1): below any eval frame, so a node
         # that may die with no eval of this graph open, under a live `local`
         # of this graph, leaves by a rethrow edge (_exc_edge).
@@ -3896,7 +3939,6 @@ class SoN::FromOptree 0.01 {
             };
         # A NAMED SUB'S `state` SLOTS are file lexicals of their own: one
         # location every call reads and writes (_state_slots).
-        my $state = $ctx->{is_program} ? {} : _state_slots($cv);
         $ctx->{shared_lexicals}{$_} = $ctx->{file_slots}{$_} = 1 for keys %$state;
         local %STATE_SLOT = ( %STATE_SLOT, map { ( "$$cv:$_" => $state->{$_} ) } keys %$state );
         $ctx->{addr_taken}{$_} = 1 for keys $ctx->{shared_lexicals}->%*;
@@ -3911,7 +3953,7 @@ class SoN::FromOptree 0.01 {
         local @MATCHES = ();
         local %MATCHED_AT = ();
         local $MATCHES_WRITE = _captures_move($cv) && ( _reads_whole_match( $cv, SoN::FromOptree::ModSets::_root($cv) ) ? 'all' : 'groups' );
-        local %SHARED_SYMBOL = _shared_scalar_renames($cv, $ctx->{is_program})->%*;
+        local %SHARED_SYMBOL = ( _shared_scalar_renames($cv, $ctx->{is_program})->%*, %$state );
         # A SLOT ANOTHER SUB SHARES is written behind this graph's back, so
         # it reads as mutated from the start.
         local $MUTATED_AGGREGATE = $ctx->{mutated_aggregate}
@@ -9487,6 +9529,7 @@ class SoN::FromOptree 0.01 {
         my $steps = ++$STEPS;
         my @r = _step_op($cv, $op, $sim, $factory, $opmap, $ctx, $case);
         return @r unless ( $r[1] // '' ) eq 'handled';
+        _kept_begins( $cv, $op, $sim, $factory, $ctx );
         if ($going) { _values_moved( $cv, $op, $sim, $factory, $ctx, $held, $top, $steps == $STEPS ) }
         elsif ( $OPENS_HERE && _declares_lexical($op) ) { _my_begins( $cv, $op, $ctx, _opened_slots($cv) ) }
         die "GAP: " . $op->name . " stores ($stores) and its handler made no store -- no slot rebound, no memory"
@@ -11798,7 +11841,7 @@ class SoN::FromOptree 0.01 {
                     && !defined $existing) {
                 # (a named sub's bare `state $n;` keeps the value it has: no reset)
                 return ($op->next, 'handled')
-                    if ($op->private & 64) && defined $STATE_SLOT{"$$cv:$targ"};   # OPpPAD_STATE
+                    if defined $STATE_SLOT{"$$cv:$targ"};   # (nor a kept `my $x if $c`)
                 # (nor does a file's `my $x;` a BEGIN block has given a value: `my $x; BEGIN { $x = 5 }` is 5)
                 if ( $$cv == ${ _main_cv() } && _slot_of_a_begin($targ) ) {
                     die "GAP: a `my` in a loop, which a BEGIN block shares, is not lowered\n" if _in_a_loop($op);
@@ -12495,6 +12538,8 @@ class SoN::FromOptree 0.01 {
                      . " scope is not yet lowered\n";
                 die "GAP: a capture variable read after a s///, whose match sets it, is not yet lowered\n"
                     if ref $match eq 'SoN::FromOptree::SubstMatch';
+                die "GAP: a capture variable read after a match of an empty pattern, whose pattern is one of several, is not yet lowered\n"
+                    if $match->operation eq 'TernaryExpr';
                 # A CAPTURE READ IN A LOOP OF A MATCH MADE BEFORE IT, where the
                 # loop itself matches: a later pass reads the match an earlier
                 # pass made (perl: `121`), which the wire carries no Phi of
@@ -13039,6 +13084,16 @@ class SoN::FromOptree 0.01 {
                 # bare name, which is the place (V6, `package`).
                 $target //= _entry_live_value($factory, $sim, $factory->make('EntryDef',
                     package => 'main', sigil => '$', symbol => '_'));
+            }
+            if ( defined $pattern && $pattern eq '' ) {
+                my $as = _match_last_pattern( $cv, $op, $factory, $target );
+                if ( ref $as ) {
+                    $sim->set_last_match($as);
+                    _saw_match( $op, $as );
+                    $MATCHES[-1]{empty} = 1;
+                    $sim->push_node($as);
+                    return ( $op->next, 'handled' );
+                }
             }
             my $node;
             # A MATCH IS A READ OF ITS SUBJECT AT ONE POINT, and two kinds of
@@ -14552,6 +14607,24 @@ class SoN::FromOptree 0.01 {
             # $h{a} a hash: perl marks the intermediate OPf_MOD and DEREF in
             # an rvalue chain as well. Only a chain ending in a store was
             # taken, and the read made nothing (audit 2026-11-22, W9).
+            # (OF @_ IT IS THE CALLER'S VARIABLE: stored into only where it is undef,
+            # as an argument may be read-only)
+            if ( $is_lvalue && ( $deref == 16 || $deref == 32 ) && defined $sim->memory && $container->isa('SoN::IR::Node::ArgsSource') ) {
+                my $read = $factory->make_unique('Subscript', kind => 'array', inputs => [ $container, $index ], mem => $sim->memory);
+                _pin($sim, $read);
+                my $if_node = $factory->make_cfg('If', inputs => [ $sim->control, $factory->make('Defined', inputs => [$read]) ]);
+                my $made    = $sim->snapshot;
+                $made->set_control( $factory->make_cfg('Proj', inputs => [$if_node], index => 1) );
+                $sim->set_control( $factory->make_cfg('Proj', inputs => [$if_node], index => 0) );
+                my $lit = $factory->make_unique($deref == 32 ? 'HashLiteral' : 'ArrayLiteral',
+                    inputs => [], stamp => SoN::MOP::Type->named($deref == 32 ? 'HashRef' : 'ArrayRef'));
+                _pin($made, $lit);
+                _place($made, $factory->make('Assign', inputs => [ $sub, $lit ]));
+                $sim->push_node($read);
+                $made->push_node($lit);
+                $sim->merge($made, $factory, $if_node);
+                return ($op->next, 'handled');
+            }
             if ($is_lvalue && ( $deref == 16 || $deref == 32 ) && defined $sim->memory && !$local
                     # WHEREVER THE CONTAINER CAME FROM: a `my %h`/`my @a`, a hash or
                     # array just made, or one through a reference from elsewhere
@@ -18485,17 +18558,21 @@ class SoN::FromOptree 0.01 {
             saved   => $factory->make( 'Subscript', kind => $kind, inputs => [ $container, $index ], mem => $sim->memory ),
             existed => $factory->make( 'Exists', kind => $kind, inputs => [ $container, $index ], mem => $sim->memory,
                 stamp => SoN::MOP::Type->named('Boolean') ) );
-        $sim->define( "$e{key}:ran", _ran_flag( $factory, 1 ) );
+        return _until_block_end( $op, $sim, $factory, $ctx, \%e );
+    }
+    # _until_block_end(..., $e): $e is restored as the block $op is in ends, where $op ran
+    sub _until_block_end ( $op, $sim, $factory, $ctx, $e ) {
+        $sim->define( "$e->{key}:ran", _ran_flag( $factory, 1 ) );
         # (whose block's end: a loop's body, which the walks of what follows
         # its guards share; or the walk's own, a condition's arm being one more)
         my $of = _is_loop_body( _local_elem_scope($op) ) && defined $LOOP_SAVES_BASE ? $SAVES_STACK[$LOOP_SAVES_BASE] : undef;
         if ( _local_is_under($op) ) {
             die "GAP: a `local` under a condition in an arm that is no walk of its own is not yet lowered\n"
                 unless @SAVES_STACK > 1 && $SAVES_STACK[-1] == $ctx->{local_saves};
-            $sim->define( "$e{key}:$_", delete $e{$_} ) for @SAVED;
+            $sim->define( "$e->{key}:$_", delete $e->{$_} ) for grep { $e->{$_} } @SAVED;
             $of //= $SAVES_STACK[-2];
         }
-        push( ( $of // $ctx->{local_saves} )->@*, { elem => \%e } );
+        push( ( $of // $ctx->{local_saves} )->@*, { elem => $e } );
         return;
     }
     # _is_loop_body($block) -> a loop's leaveloop, not a bare block's
@@ -18514,7 +18591,7 @@ class SoN::FromOptree 0.01 {
     # _restore_local_elem(...): the restore, on the paths it stands on.
     sub _restore_local_elem ( $sim, $factory, $e, $at_return ) {
         my $ran = $sim->lookup("$e->{key}:ran") or return;    # (no path here came by it)
-        my $put_back = sub ($s) {
+        my $put_back = $e->{clear} // sub ($s) {
             _place( $s, $factory->${ \( $EXC_EDGE ? 'make_unique' : 'make' ) }( 'ElemRestore', kind => $e->{kind}, at_return => $at_return,
                 inputs => [ map { $e->{$_} // $s->lookup("$e->{key}:$_") } @SAVED ], mem => $s->memory ) );
         };
@@ -23834,15 +23911,15 @@ class SoN::FromOptree 0.01 {
     }
 
     # _first_control_after($c, $pre) -> the node on $c's control chain whose
-    # control input is $pre, walking back through Projs and control_in; undef
-    # when the chain passes a Region (a merge has no single way back) or never
-    # reaches $pre.
+    # control input is $pre, walking back through Projs, control_in and either way
+    # into a merge (the arm began at $pre, so each comes from there); undef when
+    # the chain passes a Loop or never reaches $pre.
     sub _first_control_after ($c, $pre) {
         for (1 .. 10_000) {
             return undef unless defined $c;
             my $op = $c->operation;
-            return undef if $op eq 'Region' || $op eq 'Loop';
-            my $prev = $op eq 'Proj' ? $c->v1_inputs->[0] : $c->control_in;
+            return undef if $op eq 'Loop';
+            my $prev = $op eq 'Proj' || $op eq 'Region' ? $c->v1_inputs->[0] : $c->control_in;
             return $c if defined $prev && $prev == $pre;
             $c = $prev;
         }
@@ -24892,14 +24969,13 @@ class SoN::FromOptree 0.01 {
         my $main = $$cv == ${ _main_cv() };
         my $root = $main ? _main_root() : eval { $cv->ROOT };
         return undef unless $root && $$root;
+        return undef if defined $STATE_SLOT{"$$cv:$targ"};    # (_kept_slots)
         my $pn = eval { $cv->PADLIST->ARRAYelt(0)->ARRAYelt($targ) };
         return undef unless ref $pn eq 'B::PADNAME'
             && !( $pn->FLAGS & ( B::PADNAMEf_OUTER() | B::PADNAMEf_OUR() | B::PADNAMEf_FIELD() ) );
         my $pv = $pn->PVX // return undef;
         my ( $intros, $other, $once ) = _conditional_intros( $root, $targ, $main ) or return undef;
-        die "GAP: a `my` under a condition, skipped, keeps the value its pad held"
-          . " ($pv is written again where its scope is re-entered)\n"
-            if !$once && ( $other || $intros > 1 || ( $SHARED_SLOTS && $SHARED_SLOTS->{$targ} )
+        die _kept_gap($pv) if !$once && ( $other || $intros > 1 || ( $SHARED_SLOTS && $SHARED_SLOTS->{$targ} )
                            || ( $ADDR_TAKEN && $ADDR_TAKEN->{$targ} ) );
         my $sg = substr $pv, 0, 1;
         return _undef_constant($factory) if $sg eq '$';
@@ -26989,6 +27065,61 @@ class SoN::FromOptree 0.01 {
             return 1 unless grep { $_->{op} == $test && $_->{node} == $last } @MATCHES;
         }
         return 0;
+    }
+
+    # _match_last_pattern($cv, $op, $factory, $subject) -> an EMPTY PATTERN's match:
+    # perl matches the last pattern that matched, with its flags, so it is a choice
+    # on whether each match before it did, the last one first; '' where none was
+    # (then it is an empty pattern). What only the run can tell is refused by name.
+    sub _match_last_pattern ( $cv, $op, $factory, $subject ) {
+        my $gap = sub ($why) { die "GAP: an empty pattern is the last pattern that matched, $why, which is not yet lowered\n" };
+        my $own = _pmflags_to_str( $op->pmflags );
+        my ( %up, %held, $again );
+        for ( my $o = $op; $$o; $o = $o->parent ) {
+            $up{$$o} = 1;
+            my $p = $o->parent;
+            next unless $$p;
+            # (in the arm a true test runs: each match of it did)
+            if ( $p->name eq 'and' || $p->name eq 'cond_expr' and ${ $p->first->sibling } == $$o ) {
+                my @todo = ( $p->first );
+                while ( my $t = _strip_null( shift @todo // last ) ) {
+                    if ( $t->name eq 'and' ) { push @todo, $t->first, $t->first->sibling }
+                    else                     { $held{$$t} = 1 }
+                }
+            }
+            $again ||= ( $p->name =~ /\A(?:grepwhile|mapwhile|sort)\z/ || _is_loop_body($p) )
+                && grep { $$_ != $$op && $_->name =~ /\A(?:match|subst)\z/ } _subtree_ops($p);
+        }
+        my ( @tried, $sure );
+        for my $m ( reverse @MATCHES ) {
+            next if $m->{empty} || !$up{ $m->{block} };    # (an empty one leaves the last pattern the last)
+            my @not = grep { !$up{ $_->[0] } } $m->{arms}->@*;
+            next if grep { $up{ ${ $_->[1] } } } @not;    # (of another arm of a choice $op is in: never both)
+            my $n = $m->{node};
+            $gap->('and one that may not have run is before it')         if @not;
+            $gap->('and a s///, or a pattern made at run time, is before it') unless ref $n && $n isa SoN::IR::Node::RegexMatch;
+            $sure = $held{ $m->{op} };
+            push @tried, $n;
+            last if $sure;
+        }
+        $gap->('in a loop that matches: one of an earlier pass') if $again && !$sure;
+        $gap->(q{the caller's})                                  if $$cv != ${ _main_cv() } && !$sure;
+        return '' unless @tried;
+        $gap->('and it is matched with /g') if $own =~ /g/ || grep { ( $_->flags // '' ) =~ /g/ } @tried;
+        my $list = ( $op->flags & 3 ) == 3 || ( $op->flags & 3 ) == 0;
+        my $made = sub ( $on, $pattern, $flags, $gives ) {
+            return $factory->make( 'RegexMatch', inputs => [$on], pattern => $pattern, flags => $flags, stamp => SoN::MOP::Type->named($gives) );
+        };
+        my $gives = $list ? 'List' : 'Boolean';
+        my $value = $sure ? undef : $made->( $subject, '', $own, $gives );
+        for my $n ( reverse @tried ) {
+            my $as = $made->( $subject, $n->pattern, $n->flags, $gives );
+            $value = defined $value
+                ? $factory->make( 'TernaryExpr', inputs => [ $made->( $n->v1_inputs->[0], $n->pattern, $n->flags, 'Boolean' ), $as, $value ],
+                    stamp => SoN::MOP::Type->named($gives) )
+                : $as;
+        }
+        return $value;
     }
 
     # _match_held($op, $last) -> where $op is in the arm a true `A && !M` runs,

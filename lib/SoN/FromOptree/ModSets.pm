@@ -37,6 +37,8 @@ use SoN ();
 #        no longer the element at its index.
 #   grows  (with reshape) a push: elements are added at the end, none moved,
 #        so an index from the front names the element it named.
+#   vivifies  the store makes a container of an undef, and leaves all else
+#        as it is: `$_[0]{k}` read, of the caller's undef variable.
 #
 # CONSERVATIVE ON ALIASING. Two references may name one container, and a
 # reference may name a package or captured aggregate: a store through a
@@ -709,7 +711,7 @@ sub _direct ($cv) {
     return $DIRECT{$$cv} = { effects => \@e, sites => \@sites };
 }
 
-sub _ekey ($e) { return join "\t", $e->{loc}, $e->{key}, $e->{reshape}, $e->{grows} // 0 }
+sub _ekey ($e) { return join "\t", $e->{loc}, $e->{key}, $e->{reshape}, $e->{grows} // 0, $e->{vivifies} // 0 }
 
 
 # An effect's number: a set of effects is a string of bits, joined with |. .

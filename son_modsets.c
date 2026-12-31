@@ -114,14 +114,15 @@ push_store(pTHX_ son_stores *e, int loc, int key, bool reshape)
     s->loc     = loc < 0 ? UNKNOWN : loc;
     s->key     = key;
     s->reshape = reshape;
-    s->grows   = FALSE;
+    s->grows   = s->vivifies = FALSE;
 }
 
 static void
 push_one(pTHX_ son_stores *e, const son_store *s)
 {
     push_store(aTHX_ e, s->loc, s->key, s->reshape);
-    e->a[e->n - 1].grows = s->grows;
+    e->a[e->n - 1].grows    = s->grows;
+    e->a[e->n - 1].vivifies = s->vivifies;
 }
 
 /* --- what is still Perl: called by name --------------------------------- */
@@ -587,6 +588,20 @@ son_stores_of(pTHX_ CV *cv, OP *o, son_stores *e)
         son_target_effects(aTHX_ cv, o, TRUE, e);
     i = e->n;
     switch (n) {
+    /* An element of @_ read through, `$_[0]{k}`: an undef one is made a container. */
+    case OP_AELEM: {
+        const U8 deref = o->op_private & OPpDEREF;
+        int loc;
+        OP *holder;
+        if (!(o->op_flags & OPf_MOD) || (deref != OPpDEREF_AV && deref != OPpDEREF_HV)) return;
+        if (SON_IS(son_strip_null(first), OP_PADAV)) return;
+        son_container(aTHX_ cv, first, &loc, &holder);
+        if (loc == ARGS) {
+            push_store(aTHX_ e, loc, son_const_key(aTHX_ cv, kid(o, 1)), FALSE);
+            e->a[e->n - 1].vivifies = TRUE;
+        }
+        return;
+    }
     /* The container's elements are moved, removed or replaced. */
     case OP_PUSH: case OP_UNSHIFT: case OP_POP: case OP_SHIFT: case OP_SPLICE:
         son_target_effects(aTHX_ cv, real_kid(o, 0), TRUE, e);
@@ -767,6 +782,7 @@ son_callees(pTHX_ CV *cv, OP *call, son_site *s)
         in = son_strip_null(SON_FIRST(c));
     switch (c->op_type) {
     case OP_METHOD_NAMED: case OP_METHOD_SUPER: case OP_METHOD_REDIR: case OP_METHOD_REDIR_SUPER:
+        s->method = TRUE;
         return method_callees(aTHX_ cv, c, items, s);
     case OP_PADCV:         /* A LEXICAL SUB (`my sub f`) */
         got  = son_ask_perl(aTHX_ "SoN::FromOptree::_anoncode_cv", cv, son_b_op(aTHX_ c), G_EVAL);
@@ -976,6 +992,7 @@ effect_ref(pTHX_ const son_store *e)
     PUT("key", newSVsv(son_name_sv(e->key)));
     PUT("reshape", newSViv(e->reshape));
     if (e->grows) PUT("grows", newSViv(1));
+    if (e->vivifies) PUT("vivifies", newSViv(1));
 #undef PUT
     SvREADONLY_on(ref);
     return ref;
@@ -984,7 +1001,7 @@ effect_ref(pTHX_ const son_store *e)
 static int
 effect_no(pTHX_ const son_store *e)
 {
-    struct { int loc, key, how; } k = { e->loc, e->key, e->reshape | e->grows << 1 };
+    struct { int loc, key, how; } k = { e->loc, e->key, e->reshape | e->grows << 1 | e->vivifies << 2 };
     SV *id;
     if (!effect_ids) {
         effect_ids   = newHV();
@@ -999,7 +1016,7 @@ effect_no(pTHX_ const son_store *e)
             Renew(effect_refs, effects_cap, SV *);
         }
         effects[neffects] = *e;
-        effect_keys[neffects] = newSVpvf("%" SVf "\t%" SVf "\t%d\t%d", SVfARG(son_name_sv(e->loc)), SVfARG(son_name_sv(e->key)), e->reshape, e->grows);
+        effect_keys[neffects] = newSVpvf("%" SVf "\t%" SVf "\t%d\t%d\t%d", SVfARG(son_name_sv(e->loc)), SVfARG(son_name_sv(e->key)), e->reshape, e->grows, e->vivifies);
         effect_refs[neffects] = effect_ref(aTHX_ e);
         *son_map_at(aTHX_ effect_of_hv, SvRV(effect_refs[neffects]), NULL) = INT2PTR(void *, (IV)neffects + 1);
         sv_setiv(id, neffects++);
@@ -1036,7 +1053,7 @@ typedef struct {
 typedef struct call {
     reach_t *by;
     son_site *site;
-    bool *handed;               /* its arguments' effects are its caller's already (one flag a call, not a callee) */
+    char *handed;               /* how far its arguments' effects are its caller's already, a to_args (one a call, not a callee) */
     struct call *next;
 } call_t;
 
@@ -1050,12 +1067,43 @@ add_effects(pTHX_ reach_t *r, const son_stores *e)
     return grew;
 }
 
+/* What an effect of a callee does to the call's arguments. (An invocant is
+ * never undef, so no method makes a container of its $_[0].) */
+enum { ARGS_KEPT, ARGS_VIVIFIED, ARGS_STORED } ;
+static char
+to_args(const son_site *site, const son_store *e)
+{
+    if (e->loc != ARGS || (e->vivifies && site->method && e->key == ZERO)) return ARGS_KEPT;
+    return e->vivifies ? ARGS_VIVIFIED : ARGS_STORED;
+}
+static char
+sub_to_args(pTHX_ const son_site *site, CV *cv)
+{
+    const son_stores *sum = son_summary(aTHX_ cv);
+    char how = ARGS_KEPT, h;
+    SSize_t j;
+    for (j = 0; j < sum->n; j++)
+        if ((h = to_args(site, &sum->a[j])) > how) how = h;
+    return how;
+}
+/* the call's arguments stored so, in cv's terms */
+static void
+args_effects(pTHX_ CV *cv, const son_site *site, char how, son_stores *e)
+{
+    SSize_t j = e->n, i;
+    for (i = 0; i < site->args.n; i++) son_target_effects(aTHX_ cv, site->args.a[i], FALSE, e);
+    if (site->shares) push_store(aTHX_ e, ARGS, ANY_KEY, FALSE);
+    if (how == ARGS_VIVIFIED)
+        for (; j < e->n; j++) e->a[j].vivifies = TRUE;
+}
+
 /* A callee's effects go to its caller whole, but P: that is what the call's
  * arguments are, in the caller's terms, once a call. -> did the caller's grow? */
 static bool
-hand_on(pTHX_ reach_t *to, const son_site *site, bool *handed, const reach_t *from)
+hand_on(pTHX_ reach_t *to, const son_site *site, char *handed, const reach_t *from)
 {
     bool grew = FALSE;
+    char how = ARGS_KEPT, h;
     int i;
     for (i = 0; i < from->set.n; i++) {
         UV w = from->set.w[i];
@@ -1063,13 +1111,12 @@ hand_on(pTHX_ reach_t *to, const son_site *site, bool *handed, const reach_t *fr
         for (; w; w &= w - 1)
             if (add_bit(aTHX_ &to->set, i * BITS + (int)lsbit_pos(w))) grew = TRUE;
     }
-    if (from->args.n && !*handed) {
+    for (i = 0; i < from->args.n * BITS; i++)
+        if ((from->args.w[i / BITS] >> (i % BITS) & 1) && (h = to_args(site, &effects[i])) > how) how = h;
+    if (how > *handed) {
         son_stores e = { NULL, 0, 0, NULL };
-        SSize_t j;
-        *handed = TRUE;
-        for (j = 0; j < site->args.n; j++)
-            son_target_effects(aTHX_ to->cv, site->args.a[j], FALSE, &e);
-        if (site->shares) push_store(aTHX_ &e, ARGS, ANY_KEY, FALSE);
+        *handed = how;
+        args_effects(aTHX_ to->cv, site, how, &e);
         if (add_effects(aTHX_ to, &e)) grew = TRUE;
         Safefree(e.a);
     }
@@ -1108,14 +1155,14 @@ reaches(pTHX_ CV *cv)
         const direct_t *d = direct(aTHX_ subs[i]->cv);
         for (j = 0; j < d->nsites; j++) {
             son_site *s = d->sites[j];
-            bool *handed;
+            char *handed;
             if (s->unknown) {
-                son_store u = { UNKNOWN, ANY_KEY, FALSE, FALSE };
+                son_store u = { UNKNOWN, ANY_KEY, FALSE, FALSE, FALSE };
                 add_bit(aTHX_ &subs[i]->set, effect_no(aTHX_ &u));
                 continue;
             }
             if (!s->ncvs) continue;
-            handed = (bool *)SvPVX(sv_2mortal(newSVpvs("")));   /* one zero byte, freed with the caller's temps */
+            handed = SvPVX(sv_2mortal(newSVpvs("")));   /* one zero byte, freed with the caller's temps */
             for (k = 0; k < s->ncvs; k++) {
                 const reach_t *known = (reach_t *)*son_map_at(aTHX_ reached, s->cvs[k], NULL);
                 call_t *c;
@@ -1199,7 +1246,7 @@ son_summary(pTHX_ CV *cv)
 static void
 site_effects(pTHX_ CV *cv, const son_site *s, son_stores *e)
 {
-    bool params = FALSE;
+    char how = ARGS_KEPT, h;
     SSize_t i, j;
     if (s->unknown) {
         push_store(aTHX_ e, UNKNOWN, ANY_KEY, FALSE);
@@ -1208,13 +1255,10 @@ site_effects(pTHX_ CV *cv, const son_site *s, son_stores *e)
     for (i = 0; i < s->ncvs; i++) {
         const son_stores *sum = son_summary(aTHX_ s->cvs[i]);
         for (j = 0; j < sum->n; j++)
-            if (sum->a[j].loc == ARGS) params = TRUE;
-            else                       push_one(aTHX_ e, &sum->a[j]);
+            if (sum->a[j].loc != ARGS) push_one(aTHX_ e, &sum->a[j]);
+        if ((h = sub_to_args(aTHX_ s, s->cvs[i])) > how) how = h;
     }
-    if (!params)
-        return;
-    for (i = 0; i < s->args.n; i++) son_target_effects(aTHX_ cv, s->args.a[i], FALSE, e);
-    if (s->shares) push_store(aTHX_ e, ARGS, ANY_KEY, FALSE);
+    if (how) args_effects(aTHX_ cv, s, how, e);
 }
 
 /* the effects of the calls under o, in cv's terms (not the stores o makes
@@ -1347,14 +1391,10 @@ son_call_stores_through_args(pTHX_ CV *cv, OP *o)
 {
     son_site s;
     IV n = 0;
-    SSize_t i, j;
+    SSize_t i;
     Zero(&s, 1, son_site);
     if (son_callees(aTHX_ cv, o, &s))
-        for (i = 0; i < s.ncvs; i++) {
-            const son_stores *sum = son_summary(aTHX_ s.cvs[i]);
-            for (j = 0; j < sum->n; j++)
-                if (sum->a[j].loc == ARGS) { n++; break; }
-        }
+        for (i = 0; i < s.ncvs; i++) n += sub_to_args(aTHX_ &s, s.cvs[i]) != ARGS_KEPT;
     Safefree(s.cvs);
     return n;
 }
@@ -1381,7 +1421,7 @@ son_stores_invocant(pTHX_ CV *cv, OP *o)
         for (i = 0; i < s.ncvs && !yes; i++) {
             const son_stores *sum = son_summary(aTHX_ s.cvs[i]);
             for (j = 0; j < sum->n; j++)
-                if (sum->a[j].loc == ARGS && !sum->a[j].reshape && (sum->a[j].key == ANY_KEY || sum->a[j].key == ZERO)) yes = TRUE;
+                if (to_args(&s, &sum->a[j]) && !sum->a[j].reshape && (sum->a[j].key == ANY_KEY || sum->a[j].key == ZERO)) yes = TRUE;
         }
     Safefree(s.cvs);
     return yes;
@@ -1564,13 +1604,14 @@ son_conflict(pTHX_ const son_place *p, const son_store *e, SSize_t n)
             if (names[p->l[0].loc].what != 'L' || p->l[0].refd != 0 || p->holder >= 0) NOTE(NO_KNOWING);
             continue;
         }
-        /* THE SCALAR HOLDING THE FIRST REFERENCE, replaced, frees the container. */
-        if (p->holder >= 0 && (e->loc == p->holder || p->holder == UNKNOWN || (e->loc == R_SCALAR && names[p->holder].what != 'L'))) {
+        /* THE SCALAR HOLDING THE FIRST REFERENCE, replaced, frees the container.
+         * (Not an undef one made a reference: it held none.) */
+        if (p->holder >= 0 && !e->vivifies && (e->loc == p->holder || p->holder == UNKNOWN || (e->loc == R_SCALAR && names[p->holder].what != 'L'))) {
             NOTE(RESHAPE);
             continue;
         }
         /* AN ELEMENT HOLDING A REFERENCE further in, stored or removed. */
-        for (l = p->l; l < last; l++)
+        for (l = p->l; l < last && !e->vivifies; l++)
             if (may_be(e->loc, l) && (e->reshape || keys_meet(aTHX_ e->key, l->key, l->kind))) NOTE(RESHAPE);
         /* A store through a scalar reference, or into an iterator aliasing
          * some element, may be into this one. */
@@ -1638,6 +1679,8 @@ son_store_from(pTHX_ SV *ref, son_store *e)
     e->reshape = v && SvTRUE(*v);
     v          = hv_fetchs(hv, "grows", 0);
     e->grows   = v && SvTRUE(*v);
+    v          = hv_fetchs(hv, "vivifies", 0);
+    e->vivifies = v && SvTRUE(*v);
 }
 
 SV *
