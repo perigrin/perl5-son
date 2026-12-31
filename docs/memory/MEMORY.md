@@ -495,6 +495,7 @@
 - [The Perl half is deprecated](the-perl-half-is-deprecated.md) — where a rule exists in C and in Perl, the C counts; do not chase the Perl twin
 - [A builtin that fills a variable](a-builtin-that-fills-a-variable.md) — open/read/sysread into a plain `my` do not show the write; T2 refuses them, fix before it stops
 - [A bit of op_private](a-bit-of-op-private-means-what-its-op-says.md) — bit 16 is OPpTARGET_MY on an add, OPpDEREF_AV on a padsv: a silent undef for `return $n ? $at->[$n] : 7` on fields
+- [The cheap suite goes first](the-cheap-suite-goes-first.md) — T2 suite before the self-compile; a lost SAME is no WRONG; ask what a reference is of
 - [Check an analysis as the program runs](check-an-analysis-as-the-program-runs.md) — a run-time type check over T2's suite found 20+ wrong rules that 472 marked programs did not; None is the alarm
 - [A dropped probe](a-dropped-probe-is-not-a-refusal.md) — wire-verify's one #dropped is yyo38, which perl cannot compile outside chalk's tree
 - [Probes overlap, lib tests itself](probes-overlap-and-lib-tests-itself.md) — 6,627 of 22,408 probes cover all their chains of three nodes; choose and generate by coverage; the same wire check ran three times
