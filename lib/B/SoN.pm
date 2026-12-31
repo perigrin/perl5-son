@@ -996,6 +996,8 @@ sub _files_by_loader {
 # $graphs is fully-qualified name => graph; $classes is class name => declarative
 # class structure (parent, fields, methods) for the MOP replay.
 our %TRANSLATED_ONCE;
+our @UNDEFINED_SUB;
+our @DECLARED_ONLY;
 sub _discover_and_translate {
     my ($filter) = @_;
     my %graphs;
@@ -1025,6 +1027,7 @@ sub _discover_and_translate {
     # compilation unit are not held past it.
     %SoN::FromOptree::MUTATED_LITERALS = ();
     %TRANSLATED_ONCE = ();
+    @DECLARED_ONLY = @UNDEFINED_SUB = ();
     # (a module's subs are walked with their file as the program)
     local %SoN::FromOptree::FILES = map { ( ${ $_->[1] } => $_ ) } _followed_files();
 
@@ -1132,6 +1135,8 @@ sub _discover_and_translate {
     # refused `sub {...}->()` (its entersub is reached through a null) and
     # `$SIG{__WARN__} = sub {...}` (an Assign that DOES consume the AnonSub).
     # Whether a node is referenced is a fact about the finished graph.
+    _undefined_subs( \%graphs, \%classes ) if @DECLARED_ONLY;
+
     $SoN::IR::Graph::KEPT = {};    # (the graphs are finished: each pass from here on says what it changes)
     _refuse_orphan_anon_bodies( \%graphs );
 
@@ -3132,7 +3137,10 @@ sub _walk_package {
 
         # Skip XS / autoloaded subs that have no optree (START is null)
         my $start = eval { $cv->START };
-        next unless defined $start && $$start;
+        if ( !defined $start || !$$start ) {
+            push @DECLARED_ONLY, [ $gv, $cv, $pkg_name, $name ];
+            next;
+        }
 
         # ONLY WHAT WE WERE ASKED TO COMPILE. perl has loaded the producer
         # into the same interpreter that is compiling the user's file, so
@@ -3209,6 +3217,45 @@ sub _walk_package {
     }
 }
 
+# _undefined_subs(\%graphs, \%classes): each sub the program only declares, and
+# stores none in by its glob, as what calling it does.
+sub _undefined_subs ( $graphs, $classes ) {
+    my %stored;
+    for my $write ( map { $_->nodes('EntryWrite')->@* } values %$graphs ) {
+        my $at = ( $write->v1_inputs // [] )->[0];
+        next unless $at && $at->operation eq 'EntryDef' && ( $at->sigil // '' ) =~ /\A[&*]\z/;
+        $stored{ ( $at->package // 'main' ) . '::' . $at->symbol } = 1;
+    }
+    for my $sub (@DECLARED_ONLY) {
+        my ( undef, undef, $pkg, $name ) = @$sub;
+        my $full = "${pkg}::$name";
+        next if $stored{$full} || $graphs->{$full};
+        my $dies = _undefined_sub(@$sub) // next;
+        try {
+            $graphs->{$full} = _translate_once($dies);
+            _record_sub( $classes, $pkg, $name, $full, $dies, $graphs->{$full} );
+        }
+        catch ($e) { _warn_skipped( $full, $e ) }
+    }
+    return;
+}
+
+# _undefined_sub($gv, $cv, $pkg, $name) -> what a call of `sub NAME;`, declared with
+# no body, does: perl's die, as a sub of its own. A method call finds it before a
+# parent's. undef for a sub that is not one (an XS one), or whose class has an
+# AUTOLOAD, which perl calls instead.
+sub _undefined_sub ( $gv, $cv, $pkg, $name ) {
+    return undef if $cv->XSUB || "${pkg}::$name" !~ /\A\w+(?:::\w+)+\z/ || $pkg->can('AUTOLOAD');
+    my $stash = do { no strict 'refs'; \%{"${pkg}::"} };
+    my $file  = _compilation_file();
+    # (a sub only declared has no glob until this walk asks for one: its package says whose it is)
+    return undef if SoN::ClassAux::is_class($stash) || $file =~ /["\n]/ || !( _cv_is_user_code($gv) || !_stash_is_other_file( $pkg, $stash ) );
+    my $code = eval sprintf qq(package main; no strict; no warnings;\n#line 1 "%s"\n) . 'sub { my ( undef, $f, $l ) = caller; die "Undefined subroutine &%s called at $f line $l.\n" }',
+        $file, "${pkg}::$name";
+    push @UNDEFINED_SUB, $code // die "the die of ${pkg}::$name: $@";    # (held: translated once by its address)
+    return svref_2object($code);
+}
+
 # _stash_is_user_code($stash) -- is this PACKAGE's code ours to emit?
 #
 # The package-level counterpart of _cv_is_user_code, and it asks the same
@@ -3253,6 +3300,7 @@ sub _stash_is_other_file {
         next unless $b && $b->isa('B::GV');
         my $cv = eval { $b->CV };
         next unless $cv && $$cv && !$cv->isa('B::SPECIAL');
+        next if !${ $cv->START } && !$cv->XSUB;    # (only declared: its file is that of the walk that asked for it)
         my $file = eval { $cv->FILE };
         # (a file perl loaded, though a chdir since has made its path stale)
         return 1 if defined $file && length $file && $file ne _compilation_file()

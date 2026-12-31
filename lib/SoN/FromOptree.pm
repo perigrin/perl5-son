@@ -8067,7 +8067,9 @@ class SoN::FromOptree 0.01 {
                     : $factory->make('EntryDef', package => $n->package, sigil => '@', symbol => $n->symbol, place => 1);
                 next;
             }
+            # (what a `do` gives is a value: perl makes no element through one)
             my $p = $n isa SoN::IR::Node::Access && !$n->place
+                && !( @ops == @$items && _strip_null( $ops[$i] )->name =~ /\A(?:scope|leave)\z/ )
                 && ( $n->operation eq 'EntryDef' && $n->sigil eq '$'
                      || $n->operation eq 'Subscript'
                      || $n->operation eq 'LexicalAccess' && $n->sigil eq '$' && ( $n->shared || defined $n->mem_in ) )
@@ -8232,6 +8234,11 @@ class SoN::FromOptree 0.01 {
     sub _handle_entersub_call ($cv, $op, $sim, $factory, $ctx) {
         _refuse_args_handed_on( $cv, $op );
         my $args = $sim->pop_to_mark;
+        my $handle = defined $ctx->{pending_method} && blessed( $args->[0] ) && $args->[0]->isa('SoN::IR::Node::Constant')
+            && ( $args->[0]->const_type // '' ) eq 'string' ? _handle_named( $args->[0]->value ) : undef;
+        # (IO::Handle's print, say and printf are `print $io @_` and so on: values, no sub's @_)
+        my $prints = defined $handle && !blessed( $ctx->{pending_method} ) && $ctx->{pending_method} =~ /\A(?:print|say|printf)\z/;
+        local $ARGS_ARE_PLACES = $ARGS_ARE_PLACES && !$prints;
         # (the arguments, not the code a direct or indirect call names last)
         my %read_at;   # place refaddr -> the memory its variable was read at
         local $PENDING_READ_AT = \%read_at;
@@ -8310,6 +8317,7 @@ class SoN::FromOptree 0.01 {
                     my $bound = $sim->lookup($invocant->targ);
                     $invocant = $bound if $bound;
                 }
+                $invocant = $factory->make( 'Constant', value => $handle, const_type => 'glob', stamp => SoN::MOP::Type->named('Glob') ) if defined $handle;
                 delete $ctx->{pending_method};
                 # IT IS A CALL, placed as every other is (audit 2026-11-19,
                 # W3): on the control chain where it stands and the memory
@@ -8362,6 +8370,24 @@ class SoN::FromOptree 0.01 {
             # which carries the class_name -- propagate it.
             # $self->meth: the enclosing class, captured above.
             my $class_name;
+            if ( defined $handle ) {
+                $invocant = $factory->make( 'Constant', value => $handle, const_type => 'glob', stamp => SoN::MOP::Type->named('Glob') );
+                if ($prints) {
+                    my $node;
+                    if ( $pending_method eq 'printf' ) {
+                        $node = $factory->make( 'Call', inputs => [ $invocant, $args->@* ], dispatch_kind => 'builtin', name => 'prtf' );
+                        _pin( $sim, $node );
+                        _call_memory_barrier( $sim, $node, $ctx );
+                    }
+                    else {
+                        my @nl = $pending_method eq 'say' ? $factory->make( 'Constant', value => "\n", const_type => 'string', stamp => SoN::MOP::Type->named('Str') ) : ();
+                        $node = _print_node( $factory, $sim, 1, $invocant, $args->@*, @nl );
+                    }
+                    $sim->push_node($node) unless ( $op->flags & 3 ) == 1;    # OPf_WANT_VOID
+                    $ctx->{pending_method} = undef;
+                    return;
+                }
+            }
             if (defined $self_class) {
                 $class_name = $self_class;
             }
@@ -8866,6 +8892,73 @@ class SoN::FromOptree 0.01 {
             push @cell_inputs, $cell;
         }
         return @cell_inputs;
+    }
+
+    # _print_node($factory, $sim, $has_fh, @inputs) -> the Print of @inputs, the handle
+    # first where $has_fh, pinned where it runs.
+    sub _print_node ( $factory, $sim, $has_fh, @inputs ) {
+        # Print's signature is Print(Str...). A non-Str argument is COERCED
+        # to Str, exactly as Divide's Int operands are coerced to Num --
+        # rather than Print growing a case per representation. That keeps
+        # the type knowledge in ONE place: only the coercion learns a type,
+        # and Print stays one operator over one representation.
+        #
+        # An UNSTAMPED argument is left alone: coercing it would be a guess
+        # about a type nothing has established, and the backend still has to
+        # answer for it.
+        #
+        # THE FILEHANDLE IS NOT AN ARGUMENT. It is operand 0 when
+        # OPf_STACKED is set, it is a destination rather than something to
+        # print, and stringifying it is wrong in kind: `print STDERR "x"`
+        # writes "x" to stderr, it does not write "STDERR". This was masked
+        # while the gv handler stamped the handle Str -- _coerce_to_str
+        # returns a Str operand unchanged, so the wrong rule and the wrong
+        # operand type cancelled. Once the handle became an honest Glob the
+        # coercion fired and Coerce(Glob->Str) displaced the handle at
+        # operand 0.
+        my $fh_operand = $has_fh ? shift @inputs : undef;
+        @inputs = map {
+            my $st = $_->can('stamp') ? $_->stamp : undef;
+            defined $st ? _coerce_to_str($factory, $_) : $_;
+        } @inputs;
+        unshift @inputs, $fh_operand if defined $fh_operand;
+
+        # Void statement position (the only shape wired): control-pin via
+        # control_in (produce-time control) so the stdout effect is
+        # ordered and survives DCE, mirroring the I1 void-effect path.
+        my $is_effect = defined $sim->control;
+        # STAMPED, because print HAS a return value and this file already
+        # said so twice in prose -- Print.pm's ABOUTME and the push below
+        # ("print returns 1") -- while leaving the node untyped, so a sub
+        # whose body ends in print had nothing to derive a return type
+        # from and declared Unknown. (That ABOUTME said "boolean 1" until
+        # it was corrected to match this derivation; the prose was wrong
+        # while the stamp was right.)
+        #
+        # Measured: `print ""` yields 1; printing to a read-only handle
+        # yields undef. So the honest type is Boolean|Undef: Maybe[Boolean]
+        # (it was Scalar, which lost that it is never a number or a string).
+        # Boolean ALONE would be wrong rather than narrow, since Boolean
+        # does not admit undef.
+        my $node = $factory->make('Print', inputs => \@inputs,
+            has_filehandle => $has_fh,
+            stamp => SoN::MOP::Type->named('Maybe[Boolean]'));
+        if ($is_effect) {
+            _pin($sim, $node);
+        }
+        return $node;
+    }
+
+    # _handle_named($name) -> true where a method called on that string is one of the
+    # file handle of that name: perl looks for the handle before the class.
+    sub _handle_named ($name) {
+        my $q = $name =~ s/\A(?:main)?::(?=\w+\z)//r;
+        $q = $q =~ /::/ ? $q : ( $q =~ /\ASTD(?:IN|OUT|ERR)\z/ ? 'main' : $CURRENT_PACKAGE // 'main' ) . "::$q";
+        return unless $q =~ /\A\w+(?:::\w+)+\z/;
+        my ( $pkg, $short ) = $q =~ /\A(.*)::(\w+)\z/s;
+        no strict 'refs';
+        return unless defined *{"main::$pkg\::"}{HASH} && ref \( ${"$pkg\::"}{$short} // '' ) eq 'GLOB' && defined *{$q}{IO};
+        return $q =~ s/\Amain:://r;
     }
 
     # _call_memory_barrier($sim, $call, $ctx) -- advance memory across every
@@ -17121,55 +17214,7 @@ class SoN::FromOptree 0.01 {
                 stamp      => SoN::MOP::Type->named('Str'))
                 if $name eq 'say';
 
-            # Print's signature is Print(Str...). A non-Str argument is COERCED
-            # to Str, exactly as Divide's Int operands are coerced to Num --
-            # rather than Print growing a case per representation. That keeps
-            # the type knowledge in ONE place: only the coercion learns a type,
-            # and Print stays one operator over one representation.
-            #
-            # An UNSTAMPED argument is left alone: coercing it would be a guess
-            # about a type nothing has established, and the backend still has to
-            # answer for it.
-            #
-            # THE FILEHANDLE IS NOT AN ARGUMENT. It is operand 0 when
-            # OPf_STACKED is set, it is a destination rather than something to
-            # print, and stringifying it is wrong in kind: `print STDERR "x"`
-            # writes "x" to stderr, it does not write "STDERR". This was masked
-            # while the gv handler stamped the handle Str -- _coerce_to_str
-            # returns a Str operand unchanged, so the wrong rule and the wrong
-            # operand type cancelled. Once the handle became an honest Glob the
-            # coercion fired and Coerce(Glob->Str) displaced the handle at
-            # operand 0.
-            my $fh_operand = $has_fh ? shift @inputs : undef;
-            @inputs = map {
-                my $st = $_->can('stamp') ? $_->stamp : undef;
-                defined $st ? _coerce_to_str($factory, $_) : $_;
-            } @inputs;
-            unshift @inputs, $fh_operand if defined $fh_operand;
-
-            # Void statement position (the only shape wired): control-pin via
-            # control_in (produce-time control) so the stdout effect is
-            # ordered and survives DCE, mirroring the I1 void-effect path.
-            my $is_effect = defined $sim->control;
-            # STAMPED, because print HAS a return value and this file already
-            # said so twice in prose -- Print.pm's ABOUTME and the push below
-            # ("print returns 1") -- while leaving the node untyped, so a sub
-            # whose body ends in print had nothing to derive a return type
-            # from and declared Unknown. (That ABOUTME said "boolean 1" until
-            # it was corrected to match this derivation; the prose was wrong
-            # while the stamp was right.)
-            #
-            # Measured: `print ""` yields 1; printing to a read-only handle
-            # yields undef. So the honest type is Boolean|Undef: Maybe[Boolean]
-            # (it was Scalar, which lost that it is never a number or a string).
-            # Boolean ALONE would be wrong rather than narrow, since Boolean
-            # does not admit undef.
-            my $node = $factory->make('Print', inputs => \@inputs,
-                has_filehandle => $has_fh,
-                stamp => SoN::MOP::Type->named('Maybe[Boolean]'));
-            if ($is_effect) {
-                _pin($sim, $node);
-            }
+            my $node = _print_node( $factory, $sim, $has_fh, @inputs );
 
             # print returns 1; push it so a value context (`my $ok = print ...`)
             # reads the return. A void print's pushed value is dead and dropped
