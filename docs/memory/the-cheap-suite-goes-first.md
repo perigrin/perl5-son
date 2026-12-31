@@ -12,3 +12,7 @@ new code refused (`grep "REFUSED  (was SAME)"`).
 
 **A better type may be a wider one.** `bless \%h, $c` is a reference to a hash *or an object*: `Ref`. T2 asked
 `stamp_is('HashRef')` where it meant "is it made of a hash": `Ref->is_to_container` asks what it is of.
+
+**Where the time goes (2026-12-31; owner: explore later).** One small program: perl 7 ms, B::SoN 373 ms, Chalk 251 ms
+(215 of it loading modules), `lli` 237 ms (it compiles the 190 KB runtime every time). To try after Flow: the runtime
+compiled once, B::SoN kept loaded, the self-compile (78 of about 320 minutes).
