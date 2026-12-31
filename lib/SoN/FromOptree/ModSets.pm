@@ -341,6 +341,78 @@ sub may_be_called_unknown ($cv) {
 }
 
 
+# may_be_given_undef($cv, $n) -> may some call hand $cv a variable that is undef
+# as its $_[$n]? Not a method's invocant (perl calls none on undef), nor what is
+# never undef at every call that is seen: a literal, or a reference made there.
+my ( %GIVEN_UNDEF, $CALLS_OF, %ASKED_FOR );
+sub may_be_given_undef ( $cv, $n ) {
+    return $GIVEN_UNDEF{"$$cv $n"} //= _may_be_given_undef( $cv, $n ) ? 1 : 0;
+}
+sub _may_be_given_undef ( $cv, $n ) {
+    return 1 if $n !~ /\A[0-9]+\z/ || $$cv == ${ B::main_cv() } || $cv->CvFLAGS & B::CVf_ANON;
+    my $name = eval { $cv->GV->NAME } // return 1;
+    # (perl itself calls those of a tie, an AUTOLOAD and an import)
+    return 1 if $name !~ /\p{Ll}/ || $name =~ /\A(?:un)?import\z/ || !grep { $$_ == $$cv } ( _user_subs()->{$name} // [] )->@*;
+    may_be_called_unknown($cv);    # (it fills %CODE_TAKEN)
+    return 1 if $CODE_TAKEN{$$cv} || $DYNAMIC_METHOD && $n > 0;
+    $CALLS_OF //= _calls_of_each();
+    return 1 if $ASKED_FOR{''} || $ASKED_FOR{$name};
+    for my $call ( ( $CALLS_OF->{$$cv} // [] )->@* ) {
+        my ( $in, $o ) = $call->@*;
+        my @args   = _call_args($o);
+        next if $n == 0 && _method_op($o);
+        return 1 if _site( $in, $o )->{shares} || $n > $#args;
+        # (one item each up to it: none that may be a list)
+        return 1 if grep { _strip($_)->name !~ /\A(?:const|padsv|gvsv|aelem|helem|aelemfast(?:_lex)?|srefgen|anonhash|anonlist|emptyavhv|anoncode)\z/ } @args[ 0 .. $n - 1 ];
+        return 1 if _strip( $args[$n] )->name !~ /\A(?:const|srefgen|anonhash|anonlist|emptyavhv|anoncode)\z/;
+    }
+    return 0;
+}
+# _only_tested($op) -> is its value asked only whether it is true (or not at all)?
+sub _only_tested ($op) {
+    while ( my $up = $op->parent ) {
+        return 0 if !$$up;
+        return 1 if ( $op->flags & B::OPf_WANT() ) == B::OPf_WANT_VOID() || $up->name =~ /\A(?:not|defined)\z/;
+        my $first = ${ $up->first } == $$op;
+        return 1 if $first && $up->name =~ /\A(?:and|cond_expr)\z/;
+        return 0 if $up->name !~ /\A(?:null|and|or|cond_expr)\z/;
+        $op = $up;
+    }
+    return 0;
+}
+# _method_op($call) -> the op that finds its method, undef for a call of a sub.
+sub _method_op ($call) {
+    my @kids = _kids($call);
+    my $last = _strip( ( @kids == 1 && $kids[0]->flags & B::OPf_KIDS ? _kids( $kids[0] ) : @kids )[-1] );
+    return $last->name =~ /\Amethod/ ? $last : undef;
+}
+# _calls_of_each() -> { sub => [ [ the sub it is in, call ] ] }; %ASKED_FOR: the names `can` is asked for.
+sub _calls_of_each () {
+    my ( %of, %seen );
+    my @todo = ( [ B::main_cv(), B::main_root() ], map { [ $_, _root($_) ] } map { $_->@* } values _user_subs()->%* );
+    while (@todo) {
+        my ( $in, $root ) = ( shift @todo )->@*;
+        next if !$root || !$$root || $seen{$$root}++;
+        for my $o ( _fo('_subtree_ops')->($root) ) {
+            if ( $o->name eq 'anoncode' ) {
+                my $c = _fo('_anoncode_cv')->( $in, $o );
+                push @todo, [ $c, _root($c) ] if $c;
+            }
+            if ( $o->name eq 'subst' ) { my $e = $o->pmreplroot; push @todo, [ $in, $e ] if ref $e && $$e && $e->isa('B::OP') }
+            next unless _is_call($o);
+            my $site = _site( $in, $o );
+            push $of{$$_}->@*, [ $in, $o ] for ( $site->{cvs} // [] )->@*;
+            my $method = _method_op($o) // next;
+            next if ( _fo('_method_name')->( $in, $method ) // '' ) !~ /(?:\A|::)can\z/ || _only_tested($o);
+            my $of = ( _call_args($o) )[1];
+            my $is = $of ? _const_key( $in, _strip($of) ) : '*';
+            $ASKED_FOR{ $is eq '*' ? '' : $is } = 1;
+        }
+    }
+    return \%of;
+}
+
+
 # runs_again($cv) -> what may run $cv again while a call of it is under way:
 # 'drop', a DESTROY (so any drop of an object), 'call', a call it makes, or ''.
 # A sub this walk cannot name may be any. (A match keeps its groups with its op,

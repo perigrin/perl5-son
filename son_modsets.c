@@ -597,7 +597,9 @@ son_stores_of(pTHX_ CV *cv, OP *o, son_stores *e)
         if (SON_IS(son_strip_null(first), OP_PADAV)) return;
         son_container(aTHX_ cv, first, &loc, &holder);
         if (loc == ARGS) {
-            push_store(aTHX_ e, loc, son_const_key(aTHX_ cv, kid(o, 1)), FALSE);
+            const int key = son_const_key(aTHX_ cv, kid(o, 1));
+            if (!SvTRUE(son_ask_perl(aTHX_ "SoN::FromOptree::ModSets::may_be_given_undef", cv, son_name_sv(key), 0))) return;
+            push_store(aTHX_ e, loc, key, FALSE);
             e->a[e->n - 1].vivifies = TRUE;
         }
         return;

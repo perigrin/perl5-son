@@ -44,4 +44,12 @@ round_trips(q{my @b = (1, 5, 6); $b[0] += shift @b; print "@b\n";}, '+= of a shi
 round_trips(q{my @b = (1, 5, 6); $b[2] .= pop @b; print "@b\n";}, '.= of a pop');
 round_trips(q{my @b = (1, 5, 6); my $n = $b[0] += shift @b; print "$n @b\n";}, 'the value of one');
 
+# (an index before the start dies naming the line it is on)
+{
+    my $wire = graph_of("my \@b = (1, 5, 6);\nmy \$i = \@ARGV;\n\$b[\$i] += shift \@b;\n");
+    my ($ref) = grep { $_->{op} eq 'Ref' } $wire->{methods}{'main::__PROGRAM__'}{nodes}->@*;
+    is $ref->{fields}{line}, 3, 'the element picked names its line';
+}
+round_trips(q{for my $l (split /,/, "ab,c") { pos($l) = 0; my $n = 0; while (pos($l) < length $l) { $l =~ /\\G./gc; $n++ } print "$n\n" }}, 'pos of what a loop is at');
+
 done_testing;

@@ -14702,7 +14702,8 @@ class SoN::FromOptree 0.01 {
             # taken, and the read made nothing (audit 2026-11-22, W9).
             # (OF @_ IT IS THE CALLER'S VARIABLE: stored into only where it is undef,
             # as an argument may be read-only)
-            if ( $is_lvalue && ( $deref == 16 || $deref == 32 ) && defined $sim->memory && $container->isa('SoN::IR::Node::ArgsSource') ) {
+            if ( $is_lvalue && ( $deref == 16 || $deref == 32 ) && defined $sim->memory && $container->isa('SoN::IR::Node::ArgsSource')
+                    && SoN::FromOptree::ModSets::may_be_given_undef( $cv, $index->isa('SoN::IR::Node::Constant') ? $index->value // '' : '' ) ) {
                 my $read = $factory->make_unique('Subscript', kind => 'array', inputs => [ $container, $index ], mem => $sim->memory);
                 _pin($sim, $read);
                 my $if_node = $factory->make_cfg('If', inputs => [ $sim->control, $factory->make('Defined', inputs => [$read]) ]);
@@ -18264,7 +18265,8 @@ class SoN::FromOptree 0.01 {
                 $pin_on_control = 1 if $node_type eq 'BacktickExpr' && B::SoN::EffectTable::on_chain($name) && defined $sim->control;
                 # AN ELEMENT THESE ASK ABOUT IS MADE (perl fetches it as an lvalue):
                 # a reference to it, taken first, says so.
-                if ( $name =~ /\A(?:tied|untie|lock|pos)\z/ && blessed( $inputs[0] ) && $inputs[0]->isa('SoN::IR::Node::Subscript') && defined $sim->memory ) {
+                if ( $name =~ /\A(?:tied|untie|lock|pos)\z/ && blessed( $inputs[0] ) && $inputs[0]->isa('SoN::IR::Node::Subscript') && defined $sim->memory
+                    && !$inputs[0]->v1_inputs->[0]->isa('SoN::IR::Node::AliasList') ) {
                     _element_place( $sim, $factory, $inputs[0] );
                     $extra{mem} = $sim->memory if $extra{mem};
                 }
@@ -25541,7 +25543,7 @@ class SoN::FromOptree 0.01 {
     # _element_place($sim, $factory, $element) -> a reference to $element, taken
     # here: the element is made, and stays the one named when its container moves.
     sub _element_place ( $sim, $factory, $element ) {
-        my $ref = $factory->make_unique('Ref', inputs => [$element], mem => $sim->memory);
+        my $ref = $factory->make('Ref', inputs => [$element], mem => $sim->memory);
         _note_literal_mutation($element);
         return _place( $sim, $ref );
     }
