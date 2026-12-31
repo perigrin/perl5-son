@@ -8,4 +8,4 @@ metadata:
 
 **Why:** the loop-body walk took the modifier's `enter` for a do-block and its `and` for a guarded statement. The arm then ran through the `unstack` to the outer loop's `iter`, and WireInvariant::check was refused (loader-checks-a-place.t). The old `_is_postfix_while` followed only the first and/or's arm. With `while $x && $x > 2`, that arm is the second test, which leaves through `leave`, so the loop was missed. A modifier that is a body's last statement has its `leave->next` at the body's `unstack`, so the "body block" test claimed it first.
 
-**How to apply:** a walker that dispatches `enter` asks `_is_postfix_while` first (see #44, the three walkers). A condition is a graph of and/or ops, not a chain: search it, don't follow it.
+**How to apply:** a walker that dispatches `enter` asks `_modifier_loop` (it replaced `_is_postfix_while`; [[a-modifier-loop-is-known-at-its-enter]]) first (see #44, the three walkers). A condition is a graph of and/or ops, not a chain: search it, don't follow it.

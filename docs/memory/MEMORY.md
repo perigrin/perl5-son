@@ -458,7 +458,7 @@
 - [A ?: arm that is a new value](a-ternary-arm-that-is-a-new-value.md) — `[]` beside a place is a ?: of places, like a const arm
 - [Four self-host decisions](four-self-host-decisions.md) — state = persistent `my` + once-flag; thread caller context; grep takes its list once; module file-level code accepted (GCM)
 - [state is a location and a once-flag](state-is-a-location-and-a-once-flag.md) — named-sub `state` lowers like a file lexical; a module's flag starts from PADSTALE
-- [A postfix while in a loop body](a-postfix-while-in-a-loop-body.md) — every walker asks `_is_postfix_while` at `enter`; it searches both edges of each and/or
+- [A postfix while in a loop body](a-postfix-while-in-a-loop-body.md) — every walker asks `_modifier_loop` at `enter`
 - [A grep feeding a place-collecting grep](a-grep-feeding-a-place-collecting-grep.md) — grep-over-grep under a storing foreach: both greps collect places; test on the wire, not the deparser
 - [A lifted refusal needs its old tests](a-lifted-refusal-needs-its-old-tests.md) — rerun the GAP's refusal tests; bare `state @l`/`%h` reset on each call
 - [Chalk interns wire records by content](chalk-interns-wire-records-by-content.md) — a pinned or mem_out record equal in content to a plain one was merged into it; compare by transitive content
