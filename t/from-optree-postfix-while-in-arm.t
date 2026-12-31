@@ -78,6 +78,25 @@ print $n;', 'while-connected' );
         'and one operand is the loop-carried Phi, not a pre-loop constant';
 };
 
+# ITS CONDITION IS THE LOOP'S ALONE. Entered at the and/or, after the walk had
+# run the condition, the graph asked f() once before the loop, of which no test
+# saw the answer, and again in it: perl's first turn was lost.
+subtest 'the condition of an arm loop runs in the loop only' => sub {
+    for my $case (
+        [ 'in-an-if',     'if ($ARGV[0]) { 1 while f() }' ],
+        [ 'after-a-next', 'for my $k (1, 2) { next if @ARGV; 1 while f(); }' ],
+        [ 'until',        'if ($ARGV[0]) { 1 until f() }' ],
+        [ 'an-assign',    'my $u; if ($ARGV[0]) { print $u while $u = f() }' ],
+        [ 'the-other-arm', 'if ($ARGV[0]) { print 1 } else { 1 while f() }' ],
+        [ 'two-tests',    'if ($ARGV[0]) { 1 while f() && $ARGV[1] }' ],
+    ) {
+        my ( $w, $err ) = translate( "sub f { return shift \@ARGV }\n$case->[1]", "once-$case->[0]" );
+        ok $w, "$case->[0]: it translates" or diag($err), next;
+        my @calls = grep { ( $_->{op} // '' ) eq 'Call' && ( $_->{fields}{name} // '' ) =~ /\bf\z/ } nodes($w)->@*;
+        is scalar @calls, 1, "$case->[0]: one call of f" or diag($err);
+    }
+};
+
 # THE SHAPE TEST ITSELF IS RIGHT, and is what the refusal above now keys on.
 # Without this, a detector that answered "not a loop" would also pass the
 # subtest above -- by taking the statement-modifier path and refusing there.
@@ -127,6 +146,16 @@ subtest 'a postfix while outside any arm still translates' => sub {
     ok $w, 'it translates' or diag($err), return;
     my @ops = map { $_->{op} // '' } nodes($w)->@*;
     ok scalar( grep { $_ eq 'Loop' } @ops ), 'a Loop node exists';
+};
+
+# A do-while in a loop's body ENDED that body: its unstack was read as the
+# loop's own, and what followed was dropped without a word.
+subtest 'what follows a do-while in a loop body is there' => sub {
+    for my $test ( '$i < 3', '$i < 3 && $k > 1' ) {
+        my ( $w, $err ) = translate( "for my \$k (1, 2) { my \$i = 0; do { for my \$j (1, 2) { \$i++ } } while $test; print 'after' }", 'do-in-body' );
+        ok $w, 'it translates' or diag($err), next;
+        is scalar( grep { ( $_->{op} // '' ) eq 'Print' } nodes($w)->@* ), 1, "$test: the print after it";
+    }
 };
 
 done_testing;

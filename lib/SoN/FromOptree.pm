@@ -5256,40 +5256,7 @@ class SoN::FromOptree 0.01 {
             # re-walk then leaves them in the graph as orphans -- measured, 3
             # of them (Subtract, NumGt, Add), which is exactly zhi 019f29ed.
             if ($name eq 'enter') {
-                my $cond_head = $op->next;
-
-                # `do { BODY } while COND` RUNS THE BODY BEFORE THE FIRST TEST.
-                # Lowered as BODY once, then an ordinary top-tested
-                # `while (COND) { BODY }`, whose header _translate_while_loop
-                # finds at the test and whose body it reaches through the
-                # back-edge `and`. Walked as straight code, that back edge
-                # read as an arm that never converged (corpus 134).
-                if (my $dw = _do_while_shape($op)) {
-                    my ($unstack, $test, $guard) = @$dw;
-                    _walk_branch($cv, $op->next, $sim, $factory, $opmap, {},
-                        undef, 0, $$unstack);
-                    _translate_while_loop($cv, $test, $sim, $factory,
-                        $opmap, \%visited);
-                    $op = $guard;
-                    my %skip;
-                    while ($$op && $op->name ne 'leave' && !$skip{$$op}++) {
-                        $op = $op->next;
-                    }
-                    $op = $op->next if $$op;   # step past leave
-                    next;
-                }
-
-                if (_is_postfix_while($op)) {
-                    _translate_while_loop($cv, $cond_head, $sim, $factory,
-                        $opmap, \%visited);
-                    # Advance past the loop body to `leave`, then continue.
-                    my %skip;
-                    while ($$op && $op->name ne 'leave' && !$skip{$$op}++) {
-                        $op = $op->next;
-                    }
-                    $op = $op->next if $$op;   # step past leave
-                    next;
-                }
+                if ( my $after = _loop_at_enter($cv, $op, $sim, $factory, $opmap, \%visited) ) { $op = $after; next }
                 # Not a postfix-while: `enter` opens a block, whose `local`s
                 # its `leave` restores.
                 push @enter_saves, scalar $ctx->{local_saves}->@*;
@@ -7583,7 +7550,7 @@ class SoN::FromOptree 0.01 {
         # distinct op from lastop). Keying on this (not on redoop -- a
         # bare block DOES have redoop set) tells the two apart; only a
         # genuine back edge goes through _translate_while_loop.
-        # Precedent: _is_postfix_while discriminates the analogous
+        # Precedent: _modifier_loop discriminates the analogous
         # enter/leave shape the same way.
         my $nx = $op->can('nextop') ? $op->nextop : undef;
         my $ls = $op->can('lastop') ? $op->lastop : undef;
@@ -18824,72 +18791,47 @@ class SoN::FromOptree 0.01 {
         return ($op, 'unhandled');
     }
 
-    # _is_postfix_while($enter_op): true iff the enter/leave scope is a postfix
-    # `EXPR while COND` -- i.e. the statement's and/or has a body arm (->other)
-    # that ends in an `unstack` whose ->next jumps back to the condition head
-    # (enter->next). A plain `enter` scope has no such back-edge. Detecting this
-    # at `enter` lets the main walk delegate to _translate_while_loop's two-phase
-    # scout BEFORE building any real node, so no dead pre-loop-constant
-    # pre-evaluation orphans are committed (zhi 019f29ed).
     # _and_is_loop_back_edge($and_op) -- is this and/or the CONDITION of a
     # postfix-while rather than a statement modifier?
     #
     # Both spell the same op. The loop's body arm ends in an `unstack` whose
     # ->next jumps BACKWARD to the condition head; a modifier's arm runs
-    # forward to the join. _is_postfix_while asks this from the `enter` that
+    # forward to the join. _modifier_loop asks this from the `enter` that
     # precedes the condition, which is where the main walk meets the construct
     # -- but a walk that starts INSIDE an if/else arm meets the `and` first and
     # has no enter to ask about.
-    # _loop_cond_head($and_op) -- the op a postfix-while's back-edge returns to,
-    # which is the loop's condition head and what _translate_while_loop expects.
-    # It is exactly the unstack's ->next: perl's back-edge jumps to the first op
-    # of the condition, so the loop tells us where it begins.
-    # _do_while_shape($enter) -> [$unstack, $test_head, $guard] | undef
-    #
-    # A do-while, measured:
-    #
-    #     enter / BODY... / unstack / TEST... / and(other->BODY-START)
-    #
-    # The body is followed by an unstack, then the test, and the loop is the
-    # `and` (or `or`, for until) whose ->other jumps BACK to the body's first
-    # op. Declines -- leaving the construct to its existing handling -- if a
-    # nested loop op appears before the unstack, whose own unstack would be
-    # found first, or if no such back edge exists.
-    sub _do_while_shape ($enter) {
-        my $start = $enter->next;
-        return undef unless ref $start && $$start;
-        my ($op, %seen) = ($start);
-        while ($$op && !$seen{$$op}++) {
-            my $n = $op->name;
-            return undef if $n =~ /\A(?:enterloop|enteriter|leave|leaveloop)\z/;
-            last if $n eq 'unstack';
-            $op = $op->next;
-        }
-        return undef unless $$op && $op->name eq 'unstack';
-        my $unstack = $op;
-        my $test = $unstack->next;
-        return undef unless ref $test && $$test;
-        for ($op = $test; $$op && !$seen{$$op}++; $op = $op->next) {
-            next unless $op->name eq 'and' || $op->name eq 'or';
-            return undef unless $op->can('other') && ${ $op->other };
-            return ${ $op->other } == $$start ? [$unstack, $test, $op] : undef;
-        }
-        return undef;
-    }
 
-    sub _loop_cond_head ($op) {
-        return undef unless $op->can('other') && ${ $op->other };
-        my $arm = $op->other;
-        my %seen;
-        while ($$arm && !$seen{$$arm}++) {
-            if ($arm->name eq 'unstack') {
-                my $target = $arm->next;
-                return ( ref($target) && $$target ) ? $target : undef;
-            }
-            last if $arm->name eq 'leave' || $arm->name eq 'nextstate';
-            $arm = $arm->next;
-        }
-        return undef;
+    # _modifier_loop($enter) -> the `unstack` that ends the body of the loop that
+    # this `enter` begins, `EXPR while COND` or `do {...} while COND`; undef where
+    # it begins none. perl builds one tree for both, and no other has it:
+    #
+    #     leave( enter, null( and|or( COND, lineseq( BODY..., unstack ) ) ) )
+    #
+    # The unstack goes on to the condition's first op. What the `enter` goes on
+    # to is the first to run: that op, or for a do-while the body's.
+    sub _modifier_loop ($enter) {
+        my $k = $enter->sibling;
+        $k = $k->first while ref $k && $$k && $k->name eq 'null' && ( $k->flags & B::OPf_KIDS() );
+        return undef unless ref $k && $$k && $k->name =~ /\A(?:and|or)\z/;
+        my $body = $k->first->sibling;
+        return undef unless ref $body && $$body && ( $body->flags & B::OPf_KIDS() ) && $body->can('last');
+        my $last = $body->last;
+        return ref $last && $$last && $last->name eq 'unstack' ? $last : undef;
+    }
+    # _loop_at_enter($cv, $enter, ...) -> the op after the loop that this `enter`
+    # begins, now in the graph; undef where it begins none. Every walk asks it
+    # BEFORE it builds a node of the condition.
+    sub _loop_at_enter ($cv, $op, $sim, $factory, $opmap, $visited) {
+        my $unstack = _modifier_loop($op) // return undef;
+        my $test    = $unstack->next;
+        # `do { BODY } while COND` RUNS THE BODY BEFORE THE FIRST TEST: BODY
+        # once, then a top-tested `while (COND) { BODY }`, whose header
+        # _translate_while_loop finds at the test and whose body it reaches
+        # through the back edge. Walked as straight code, that back edge read
+        # as an arm that never converged (corpus 134).
+        _walk_branch($cv, $op->next, $sim, $factory, $opmap, {}, undef, 0, $$unstack) if ${ $op->next } != $$test;
+        _translate_while_loop($cv, $test, $sim, $factory, $opmap, $visited);
+        return $op->parent->next;   # (past the leave)
     }
 
     # _restore_locals($sim, $ctx) -- put back every binding a `local` in this
@@ -19113,30 +19055,6 @@ class SoN::FromOptree 0.01 {
             }
             last if $arm->name eq 'leave' || $arm->name eq 'nextstate';
             $arm = $arm->next;
-        }
-        return 0;
-    }
-
-    # (A CONDITION OF SEVERAL TESTS -- `while $x && $x > 2` -- is a chain of
-    # and/or ops: the first one's arm is the next test, not the body. So both
-    # ways out of every and/or are searched, to the scope's `leave`, for the
-    # unstack that jumps back to the head.)
-    sub _is_postfix_while ($enter_op) {
-        my $cond_head = $enter_op->next;
-        return 0 unless $$cond_head && $cond_head->name ne 'nextstate';
-        my @todo = ($cond_head);
-        my %seen;
-        while (my $op = shift @todo) {
-            next unless $$op && !$seen{$$op}++;
-            my $name = $op->name;
-            next if $name eq 'leave' || $name eq 'nextstate';
-            if ($name eq 'unstack') {
-                my $target = $op->next;
-                return 1 if $$target && $$target == $$cond_head;
-                next;
-            }
-            push @todo, $op->other if $name =~ /\A(?:and|or|dor)\z/ && ${ $op->other };
-            push @todo, $op->next;
         }
         return 0;
     }
@@ -23512,7 +23430,7 @@ class SoN::FromOptree 0.01 {
             # its statements, and read the `if` as a second loop condition.
             # AND A map/grep BLOCK OF STATEMENTS, whose leave runs on into its own
             # mapwhile/grepwhile (Carp::caller_info's `eval {...} or do {...}`).
-            if ($name eq 'enter' && !_is_postfix_while($op)
+            if ($name eq 'enter' && !_modifier_loop($op)
                     && ${ $op->parent } && $op->parent->name eq 'leave'
                     && ${ $op->parent->next }
                     && (($CONTINUE_START
@@ -23529,19 +23447,15 @@ class SoN::FromOptree 0.01 {
             }
             elsif ($name eq 'leave' && $body_leave && $$op == $body_leave) {
             }
-            # `EXPR while COND` IS A NESTED LOOP, as the main walk takes it at
+            # `EXPR while COND`, or `do {...} while COND`, IS A NESTED LOOP, as the main walk takes it at
             # its `enter`: read as a do-block, its `and` was a guard whose arm
             # ran through the body's unstack to this loop's `iter`.
-            elsif ($name eq 'enter' && _is_postfix_while($op)) {
+            elsif ($name eq 'enter' && _modifier_loop($op)) {
                 die "GAP: a `local` inside a block or loop nested in a loop"
                   . " body is not yet lowered -- it ends at the inner"
                   . " construct's exit, which this walk does not restore at\n"
                     if ${ $op->parent } && _subtree_localises($op->parent);
-                _translate_while_loop($cv, $op->next, $sim, $factory, $opmap,
-                    $outer_visited // {});
-                my %skip;
-                $op = $op->next while $$op && $op->name ne 'leave' && !$skip{$$op}++;
-                $op = $op->next if $$op;   # step past leave
+                $op = _loop_at_enter($cv, $op, $sim, $factory, $opmap, $outer_visited // {});
                 next;
             }
             elsif ($name eq 'enter') {
@@ -28247,6 +28161,10 @@ class SoN::FromOptree 0.01 {
 
             my $name = $op->name;
             $name = _lc_kind($name, $op) if $name =~ /\A(?:next|last|redo|leaveloop)\z/;   # (a bare block's: see _lc_kind)
+            # `EXPR while COND` IS A LOOP, taken at its `enter` as the main walk and
+            # a loop's body take it: walked on to its and/or, the condition had run
+            # once before the loop, and no test saw what it gave.
+            if ( $name eq 'enter' and my $after = _loop_at_enter($cv, $op, $sim, $factory, $opmap, $visited) ) { $op = $after; next }
             if ($name eq 'enter') {
                 push @enter_depth, $sim->stack_depth;
                 push @enter_saves, scalar $ctx->{local_saves}->@*;
@@ -28697,54 +28615,9 @@ class SoN::FromOptree 0.01 {
                 && $opmap->is_branch($name)
                 && ($op->flags & 3) == 1   # OPf_WANT == OPf_WANT_VOID
                 && $sim->stack_depth > 0) {
-                # A LOOP, NOT A MODIFIER, and still refused -- but now for a
-                # measured reason rather than "unhandled op".
-                #
-                # Routing it to _translate_while_loop from HERE builds a Loop
-                # node whose condition is disconnected from its own induction
-                # variable: measured on
-                # `if (C) { 1 while $n++ < 3 }`, the graph came out with
-                # NumLt(Constant, Constant) -- $n's increment never reaches the
-                # test, so the loop's trip count is whatever the constants say.
-                # A Loop with no loop-carried Phi is a silent miscompile, which
-                # is worse than the refusal it replaced.
-                #
-                # The cause is that _translate_while_loop expects the CONDITION
-                # HEAD (enter->next) and the pre-loop bindings the main walk has
-                # established by then; entered at the and/or from inside an arm
-                # it has neither, so its Phi-based re-walk finds nothing to
-                # carry. Detecting the shape is done (_and_is_loop_back_edge);
-                # giving it the right entry state is the remaining work.
-                if (_and_is_loop_back_edge($op, $arm_start)) {
-                    # THE CONDITION HEAD IS WHAT THE TRANSLATOR WANTS, and it
-                    # is `enter->next` -- the op the body's unstack jumps back
-                    # to. Entering at the and/or instead gave it a stack with
-                    # the condition's own operands already on it and no way to
-                    # know where the loop begins, which is why the Phi came out
-                    # unconnected.
-                    my $cond_head = _loop_cond_head($op);
-                    die "GAP: a postfix-while loop inside an if/else arm whose"
-                      . " condition head is not reachable is not yet lowered\n"
-                        unless $cond_head;
-
-                    # Drop the condition operands this walk has already pushed:
-                    # _translate_while_loop re-walks the condition itself, from
-                    # a clean stack, exactly as the main walk hands it one.
-                    $sim->pop_node while $sim->stack_depth > $arm_base_depth;
-
-                    _translate_while_loop($cv, $cond_head, $sim, $factory,
-                        $opmap, $visited);
-
-                    # Continue after the loop, at the enclosing `leave`.
-                    my %skip;
-                    my $after = $op;
-                    while ($$after && $after->name ne 'leave'
-                               && !$skip{$$after}++) {
-                        $after = $after->next;
-                    }
-                    $op = $$after ? $after->next : $after;
-                    next;
-                }
+                # (a loop was taken at its `enter`)
+                die "GAP: a postfix-while loop entered at its condition is not lowered\n"
+                    if _and_is_loop_back_edge($op, $arm_start);
 
                 $visited->{$$op}++;
                 my $mod_stop = ${ $op->next };
