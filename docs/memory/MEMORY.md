@@ -504,3 +504,4 @@
 - [A modifier loop is known at its enter](a-modifier-loop-is-known-at-its-enter.md) — `X while C` and `do {} while C` went wrong without a word in arms and loop bodies: each walk had its own test for them; now one, on the tree
 - [Measure a speed idea alone](measure-a-speed-idea-alone.md) — of four promising speed fixes for Flow one gave little and one made it 4x slower; count calls in tests, not seconds
 - ["Not known" is not "yes"](not-known-is-not-yes-for-a-sub-that-does-nothing.md) — a sub that only shifts @_ was taken for one that writes it; T2 compiling itself did not show it
+- [The types paper is public](the-types-paper-is-public-its-repository-is-not.md) — published on pvm.tools; only its repository is private, so what is only there is not quoted
