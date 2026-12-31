@@ -502,3 +502,5 @@
 - [Happy path first](happy-path-first.md) — until it is complete, do not go looking for more unhappy paths: fix what blocks, refuse or record the rest
 - [A jump in memory may be a recursion](a-jump-in-memory-may-be-a-recursion.md) — a wrong type sent two Flow methods round each other to 13 GB; print the call chain as the process grows; kept sets are made at once
 - [A modifier loop is known at its enter](a-modifier-loop-is-known-at-its-enter.md) — `X while C` and `do {} while C` went wrong without a word in arms and loop bodies: each walk had its own test for them; now one, on the tree
+- [Measure a speed idea alone](measure-a-speed-idea-alone.md) — of four promising speed fixes for Flow one gave little and one made it 4x slower; count calls in tests, not seconds
+- ["Not known" is not "yes"](not-known-is-not-yes-for-a-sub-that-does-nothing.md) — a sub that only shifts @_ was taken for one that writes it; T2 compiling itself did not show it
