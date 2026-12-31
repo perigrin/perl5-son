@@ -501,3 +501,4 @@
 - [Probes overlap, lib tests itself](probes-overlap-and-lib-tests-itself.md) — 6,627 of 22,408 probes cover all their chains of three nodes; choose and generate by coverage; the same wire check ran three times
 - [Happy path first](happy-path-first.md) — until it is complete, do not go looking for more unhappy paths: fix what blocks, refuse or record the rest
 - [A jump in memory may be a recursion](a-jump-in-memory-may-be-a-recursion.md) — a wrong type sent two Flow methods round each other to 13 GB; print the call chain as the process grows; kept sets are made at once
+- [A modifier loop is known at its enter](a-modifier-loop-is-known-at-its-enter.md) — `X while C` and `do {} while C` went wrong without a word in arms and loop bodies: each walk had its own test for them; now one, on the tree
