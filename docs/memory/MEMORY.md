@@ -506,3 +506,4 @@
 - ["Not known" is not "yes"](not-known-is-not-yes-for-a-sub-that-does-nothing.md) — a sub that only shifts @_ was taken for one that writes it; T2 compiling itself did not show it
 - [The types paper is public](the-types-paper-is-public-its-repository-is-not.md) — published on pvm.tools; only its repository is private, so what is only there is not quoted
 - [A slower compiled run is a finding](a-slower-compiled-run-is-a-finding.md) — compare the CPU time of each self-compile with the last; sample its stack with gdb
+- [An exemption's reason is a claim](an-exemptions-reason-is-a-claim.md) — the cause listed for three corpus programs was wrong and hid that `use mro 'c3'` was ignored; reduce the program first
