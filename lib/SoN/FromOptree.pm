@@ -818,6 +818,7 @@ class SoN::FromOptree 0.01 {
     # perl reads the magic $1 inside the substitution, after its own match.
     our %SUBST_OWN_CAPTURE;
     our $IN_SUBST_BODY;   # (a s///g's replacement, a graph of its own, is being walked)
+    our $EVAL_OUTER;      # in the body of a block eval: what is bound outside it
     our @MATCHES;         # this sub's matches as walked (_saw_match, _match_unsure)
     our %READS_WHOLE;     # a sub's root op => whether it names `$&` (_reads_whole_match)
     our %MATCHED_AT;      # a match's address => [ it, the memory it ran at ] (_capture_memory)
@@ -3953,6 +3954,7 @@ class SoN::FromOptree 0.01 {
         local %ASSIGN_LVALUE = ();
         local %SUBSTR_STORED = ();
         local @MATCHES = ();
+        local $EVAL_OUTER;
         local %MATCHED_AT = ();
         local $MATCHES_WRITE = _captures_move($cv) && ( _reads_whole_match( $cv, SoN::FromOptree::ModSets::_root($cv) ) ? 'all' : 'groups' );
         local %SHARED_SYMBOL = ( _shared_scalar_renames($cv, $ctx->{is_program})->%*, %$state );
@@ -7172,8 +7174,9 @@ class SoN::FromOptree 0.01 {
             #
             # perl-types-formal.md marks both `excluded` in its contract table
             # and derives `"NaN" is not in Num` from the semantic component in
-            # Theorem 3. Str is what remains: the syntactic half passes, so
-            # these are strings that happen to be spelled numerically.
+            # Theorem 3. Each has a type of its own instead, below Str: the
+            # syntactic half passes. It is a number's constant still, and not
+            # that of the word: `'Inf'` is text, and was one node with this.
             #
             # THE TESTS AVOID POSIX. `$nv != $nv` is true only for NaN. For
             # infinity, `$nv == $nv/2` holds only when halving changes nothing,
@@ -7182,7 +7185,7 @@ class SoN::FromOptree 0.01 {
             # all read finite; NaN, Inf and -Inf do not.
             my $is_nan = ($nv != $nv);
             my $is_inf = (!$is_nan && $nv != 0 && $nv == $nv / 2);
-            return ("$nv", SoN::MOP::Type->named('Str'), 'string')
+            return ( "$nv", SoN::MOP::Type->named( $is_nan ? 'NaN' : 'Inf' ), 'number' )
                 if $is_nan || $is_inf;
 
             # WRITTEN SO IT READS BACK AS THIS DOUBLE. perl prints 15
@@ -13280,8 +13283,10 @@ class SoN::FromOptree 0.01 {
                     $has_code && defined $sim->memory ? _place($sim, $node) : _pin($sim, $node);
                 }
             }
+            my $before = _match_before( $op, $sim );
             $sim->set_last_match($node);
             _saw_match($op, $node);
+            $MATCHES[-1]{before} = $before;
             $MATCHED_AT{ refaddr($node) } = [ $node, $sim->memory ];
             $sim->push_node($node);
             return ($op->next, 'handled');
@@ -16955,7 +16960,12 @@ class SoN::FromOptree 0.01 {
                 # ONE TARGET IS NO EXCEPTION: `($lo) = g()` takes the first
                 # element, and bound to the call it read the list (`52`).
                 && !$single_call
-                && ( grep { _is_scalar_rebind_target($_) } @targets );
+                && ( grep { _is_scalar_rebind_target($_) } @targets )
+                # (a slice takes a value for each of its keys: what follows it has no position of its own)
+                && !( grep { $targets[$_]->operation eq 'Slice' } 0 .. $#targets - 1 )
+                # (an eval's body may not rebind what is outside it: a store then, which its join carries)
+                && !( $EVAL_OUTER && ( grep { $_->operation =~ /\A(?:Array|Hash)Literal\z/ } @vals )
+                    && grep { $_->isa('SoN::IR::Node::LexicalAccess') && $_->targ && exists $EVAL_OUTER->{ $_->targ } } @targets );
             # THE ASSIGN IS A STORE when a target lives in memory: placed, the
             # memory version every later read of that target takes. It is
             # placed in a loop body too, where it binds on each pass. With
@@ -25219,6 +25229,7 @@ class SoN::FromOptree 0.01 {
         my @ev_exits;
         my ($end, $sig) = do {
             local $FN_EXITS = \@ev_exits;
+            local $EVAL_OUTER = $sim->scope_bindings;
             # (and undoes only the `local`s made in the body: the eval's scope)
             local @SAVES_STACK = ();
             local @TEMPS = ([]);
@@ -27171,12 +27182,35 @@ class SoN::FromOptree 0.01 {
         return $value;
     }
 
+    # _match_before($op, $sim) -> the match whose captures stand where the match
+    # of $op fails: the last one before it, or undef where that is not known.
+    sub _match_before ( $op, $sim ) {
+        my $m = $sim->last_match // return undef;
+        return undef if !$m->isa('SoN::IR::Node::RegexMatch') || _match_unsure( $op, $m );
+        # (its groups are merged out of an arm)
+        return undef if defined $sim->capture_merge && $sim->capture_merge == $m;
+        # (a later pass of a loop reads what an earlier one matched)
+        return undef if grep { defined $_->{entry_match} && $_->{entry_match} == $m } @LOOP_STACK;
+        return $m;
+    }
     # _match_held($op, $last) -> where $op is in the arm a true `A && !M` runs,
     # M's match ($last) the test's last: the match before it that held there (a
-    # conjunct of the same test), or undef where that is not so.
+    # conjunct of the same test); where it is in an arm M alone had to fail for,
+    # the one before M. Or undef where that is not so.
     sub _match_held ( $op, $last ) {
-        my ($at) = map { $_->{op} } grep { $_->{node} == $last } @MATCHES or return undef;
+        my ($saw) = grep { $_->{node} == $last } @MATCHES or return undef;
+        my $at = $saw->{op};
         for ( my $c = $op; ( my $p = $c->parent )->$*; $c = $p ) {
+            if ( $p->name =~ /\A(?:and|or|cond_expr)\z/ && ${ $p->first } != $$c ) {
+                my $test  = _strip_null( $p->first );
+                my $holds = $p->name eq 'or' || $p->name eq 'cond_expr' && ${ $p->first->sibling } != $$c ? 0 : 1;
+                while ( $test->name eq 'not' ) { $test = _strip_null( $test->first ); $holds = !$holds }
+                if ( $$test == $at && !$holds ) {
+                    # (that one may have failed too, in the arm of its own test)
+                    my $m = $saw->{before} // return undef;
+                    return _match_held( $p, $m ) // $m;
+                }
+            }
             my $yes = $p->name eq 'and' || $p->name eq 'cond_expr' ? $p->first->sibling : undef;
             next unless $yes && $$yes == $$c;
             my ( @held, @todo );
@@ -28588,6 +28622,9 @@ class SoN::FromOptree 0.01 {
         my $sigil = $node->can('sigil') ? ( $node->sigil // '' ) : '';
         return 1 if ( $sigil eq '@' || $sigil eq '%' )
             && $node->operation =~ /\A(?:LexicalAccess|EntryDef|PostfixDeref)\z/;
+        # (`[...]` and `{...}` are one reference each; a list is stamped List or Array)
+        return 0 if $node->operation =~ /\A(?:Array|Hash)Literal\z/ && !defined $node->symbol
+            && $node->stamp && $node->stamp->plain->name =~ /\A(?:Array|Hash)Ref\z/;
         return _is_aggregate_node($node) ? 1 : 0;
     }
 

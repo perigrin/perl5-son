@@ -1,11 +1,11 @@
-# ABOUTME: NaN and Inf are Str, not Num -- they fail the semantic component.
+# ABOUTME: NaN and Inf are types of their own, not Num -- they fail the semantic component.
 # ABOUTME: _extract_const stamps from SVf_NOK, which cannot see the value.
 use 5.42.0;
 use utf8;
 use Test::More;
 use File::Temp qw(tempdir);
 use Sereal::Decoder ();
-use SoN::Wire ();
+use SoN::MOP::Type ();
 
 my $PERL = $^X;
 my $dir  = tempdir(CLEANUP => 1);
@@ -17,8 +17,8 @@ sub const_stamps ($src, $name) {
     close $fh;
     my $json = qx{$PERL -Ilib -MO=SoN,sereal,package=main $file 2>$dir/$name.err};
     die "no JSON emitted for $name" unless length $json;
-    my $wire = SoN::Wire::by_name(Sereal::Decoder->new->decode($json));
-    return [ map { { ($_->{fields} // {})->%*, stamp => $_->{stamp} } }
+    my $wire = Sereal::Decoder->new->decode($json);
+    return [ map { { ($_->{fields} // {})->%*, stamp => $_->{stamp}->text } }
              grep { $_->{op} eq 'Constant' }
              ($wire->{methods}{'main::__PROGRAM__'}{nodes} // [])->@* ];
 }
@@ -39,7 +39,7 @@ sub stamp_of ($stamps, $want) {
 #     Inf == Inf   true         Contract_== holds
 #     Inf - Inf    NaN          Contract_- violated
 #
-# So both are Str and NOT Num. perl-types-formal.md states this directly: its
+# So neither is Num: as text each is a Str, and the type that says which is below Str. perl-types-formal.md states this directly: its
 # contract table marks NaN and Inf `excluded`, and Theorem 3 derives
 # `"NaN" is not in Num` from the semantic component alone.
 #
@@ -51,7 +51,7 @@ subtest 'Inf is not stamped Num' => sub {
     my $st = stamp_of($s, 'Inf');
     ok defined $st, 'the Inf constant reaches the wire' or return;
     isnt $st, 'Num', 'Inf is not Num -- Inf - Inf is NaN, so Contract_- fails';
-    is $st, 'Str', 'it is a Str: "Inf" survives the syntactic round trip';
+    is $st, 'Inf', 'its type says what it is';
 };
 
 subtest 'NaN is not stamped Num' => sub {
@@ -59,7 +59,14 @@ subtest 'NaN is not stamped Num' => sub {
     my $st = stamp_of($s, 'NaN');
     ok defined $st, 'the NaN constant reaches the wire' or return;
     isnt $st, 'Num', 'NaN is not Num -- NaN != NaN, so Contract_== fails';
-    is $st, 'Str', 'it is a Str: "NaN" survives the syntactic round trip';
+    is $st, 'NaN', 'its type says what it is';
+};
+
+# THE WORD IS NOT THE NUMBER: `my $x = 'Inf'; $x++` and 9**9**9 had one constant between them.
+subtest 'the word Inf is text, beside the number' => sub {
+    my $s = const_stamps(q{my $x = 9**9**9; my $y = 'Inf'; my $z = -9**9**9; print $x, $y, $z;}, 'word');
+    is join( ' ', sort map { "$_->{value}:$_->{const_type}:$_->{stamp}" } grep { ( $_->{value} // '' ) =~ /Inf/ } $s->@* ),
+        '-Inf:number:Inf Inf:number:Inf Inf:string:Str', 'each has its own constant';
 };
 
 # EVERY ORDINARY FLOAT MUST STILL BE Num. This is the guard that matters: a
