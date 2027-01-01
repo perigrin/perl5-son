@@ -20887,6 +20887,7 @@ class SoN::FromOptree 0.01 {
         _entry_store($factory, $sim, $iter_save->{target}, $iter_save->{node})
             if $iter_save;
         _one_way_loop($loop_node);
+        $sim->set_last_match( $frame->{entry_match} );    # (as _enterloop: the body's ends with it)
         return;
     }
 
@@ -22558,6 +22559,7 @@ class SoN::FromOptree 0.01 {
                     : _make_count($factory, $acc_phi, undef));
         }
         _one_way_loop($loop_node);
+        $sim->set_last_match( $frame->{entry_match} );    # (as _enterloop: the body's ends with it)
         return;
     }
 
