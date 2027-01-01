@@ -30,3 +30,10 @@ Chalk's own front end with B::SoN's graph. Pass one goes into that front end aft
 memory order and captures; the idea is to run it as the Earley sets close.
 **How to apply:** the design changes the wire and leaves decisions open: ask before building those.
 This order does not name the profile of T2's compile time or the LXR-style cycle detection: ask where they go.
+
+**First step of pass one (owner, 2027-01-01): the join of two types is the union of their two sets.**
+Flow's own type does that already. `SoN::MOP::Type::join`, Chalk's copy of it and `son_stamp_join`
+(son_stamp.c) climb to the nearest common parent when neither type is below the other: `Int` with
+`ArrayRef` gives `Scalar`, where `either` gives `ArrayRef|Int`. A sub's summary made with that join
+loses what pass two needs. Change all three together. `either` keeps its limit: more than 8 object
+classes are `Object`.
