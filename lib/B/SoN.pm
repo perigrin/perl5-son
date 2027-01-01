@@ -31,10 +31,26 @@ BEGIN { SoN::OptSuppress::suppress_peep(); }
 # code of the program's (_file_graphs).
 BEGIN { SoN::FileMain::keep(); }
 
-# The keys of %main:: once this backend has loaded, before the program
-# compiles: what the toolchain made there, which plain perl would not have.
-# A key the program then adds is its own (%SoN::Serialize::Sereal::STASH_KEYS).
-our %LOADED_KEYS = map { $_ => 1 } keys %main::;
+# _stash_keys() -> { a package => { each key of its stash => 1 } }, of every package.
+sub _stash_keys {
+    my ( %of, @todo );
+    push @todo, 'main';
+    no strict 'refs';
+    while ( defined( my $pkg = shift @todo ) ) {
+        my @keys = keys %{"${pkg}::"};
+        $of{$pkg} = { map { $_ => 1 } @keys };
+        for my $k (@keys) {
+            next unless $k =~ /\A(.+)::\z/s && $k ne 'main::';
+            push @todo, $pkg eq 'main' ? $1 : "${pkg}::$1";
+        }
+    }
+    return \%of;
+}
+
+# The keys of each package once this backend has loaded, before the program
+# compiles: what perl and the toolchain made there. A key the program then adds
+# is its own (of main's, %SoN::Serialize::Sereal::STASH_KEYS).
+our $LOADED_KEYS = _stash_keys();
 
 # The files in %INC once this backend has loaded, before the program compiles:
 # the compiler's own modules. A file the program's `use` or literal `require`
@@ -316,7 +332,7 @@ sub compile {
         local %FILE_GRAPHS;
         # At CHECK the program has compiled: these are its keys, imports and all.
         local %SoN::Serialize::Sereal::STASH_KEYS =
-            map { $_ => ( $LOADED_KEYS{$_} ? undef : 1 ) } keys %main::;
+            map { $_ => ( $LOADED_KEYS->{main}{$_} ? undef : 1 ) } keys %main::;
         my ( $graphs, $classes, $phases ) = _translate_program($filter);
         # A REFUSAL STOPS THE COMPILE (perigrin, 2026-12-24): each was named on
         # stderr as it was met, and a wire without them would hide a T1 bug.
@@ -998,6 +1014,8 @@ sub _files_by_loader {
 our %TRANSLATED_ONCE;
 our @UNDEFINED_SUB;
 our @DECLARED_ONLY;
+our @IMPORTED;         # [ package, name, the sub it is, in full ]
+our %OF_OTHER_FILE;    # a package => _stash_is_other_file of it, for those in it
 sub _discover_and_translate {
     my ($filter) = @_;
     my %graphs;
@@ -1027,7 +1045,7 @@ sub _discover_and_translate {
     # compilation unit are not held past it.
     %SoN::FromOptree::MUTATED_LITERALS = ();
     %TRANSLATED_ONCE = ();
-    @DECLARED_ONLY = @UNDEFINED_SUB = ();
+    @DECLARED_ONLY = @IMPORTED = @UNDEFINED_SUB = %OF_OTHER_FILE = ();
     # (a module's subs are walked with their file as the program)
     local %SoN::FromOptree::FILES = map { ( ${ $_->[1] } => $_ ) } _followed_files();
 
@@ -1136,6 +1154,7 @@ sub _discover_and_translate {
     # `$SIG{__WARN__} = sub {...}` (an Assign that DOES consume the AnonSub).
     # Whether a node is referenced is a fact about the finished graph.
     _undefined_subs( \%graphs, \%classes ) if @DECLARED_ONLY;
+    _imported_subs( \%classes ) if @IMPORTED;
 
     $SoN::IR::Graph::KEPT = {};    # (the graphs are finished: each pass from here on says what it changes)
     _refuse_orphan_anon_bodies( \%graphs );
@@ -3146,7 +3165,12 @@ sub _walk_package {
         next unless defined $cv_gv && $$cv_gv;
 
         my $cv_stash = eval { $cv_gv->STASH->NAME } // '';
-        next unless $cv_stash eq $pkg_name || $cv_stash eq '';
+        # (`use constant NAME => ()` is a sub of constant.pm's own)
+        push @DECLARED_ONLY, [ $gv, $cv, $pkg_name, $name ] if $cv_stash eq 'constant';
+        if ( $cv_stash ne $pkg_name && $cv_stash ne '' ) {
+            push @IMPORTED, [ $pkg_name, $name, $cv_stash . '::' . $cv_gv->NAME ] if !$gv->CVGEN;    # (CVGEN: perl's cache of a parent's)
+            next;
+        }
 
         # Skip XS / autoloaded subs that have no optree (START is null)
         my $start = eval { $cv->START };
@@ -3230,8 +3254,23 @@ sub _walk_package {
     }
 }
 
-# _undefined_subs(\%graphs, \%classes): each sub the program only declares, and
-# stores none in by its glob, as what calling it does.
+# _imported_subs(\%classes): each sub that a package holds of another's: its
+# record there, which names the one graph, under the name it has here.
+sub _imported_subs ($classes) {
+    for my $sub (@IMPORTED) {
+        my ( $pkg, $name, $full ) = @$sub;
+        my ( $from, $short ) = $full =~ /\A(.+)::([^:]+)\z/s or next;
+        my $record = ( ( $classes->{$from} // {} )->{subs} // {} )->{$short} // next;
+        my $class  = $classes->{$pkg} // next;
+        next if ( $LOADED_KEYS->{$pkg} // {} )->{$name};
+        $class->{subs}{$name} //= { %$record, name => $name };
+    }
+    return;
+}
+
+# _undefined_subs(\%graphs, \%classes): each sub that has no code of its own, a
+# constant or one that the program only declares, and that the program stores
+# none in by its glob, as what calling it does.
 sub _undefined_subs ( $graphs, $classes ) {
     my %stored;
     for my $write ( map { $_->nodes('EntryWrite')->@* } values %$graphs ) {
@@ -3243,14 +3282,51 @@ sub _undefined_subs ( $graphs, $classes ) {
         my ( undef, undef, $pkg, $name ) = @$sub;
         my $full = "${pkg}::$name";
         next if $stored{$full} || $graphs->{$full};
-        my $dies = _undefined_sub(@$sub) // next;
+        my $does = _constant_sub(@$sub) // _undefined_sub(@$sub) // next;
         try {
-            $graphs->{$full} = _translate_once($dies);
-            _record_sub( $classes, $pkg, $name, $full, $dies, $graphs->{$full} );
+            $graphs->{$full} = _translate_once($does);
+            _record_sub( $classes, $pkg, $name, $full, $does, $graphs->{$full} );
         }
         catch ($e) { _warn_skipped( $full, $e ) }
     }
     return;
+}
+
+# _file_of_codeless($gv, $pkg, $name) -> the file that a sub with no code of its own is
+# of, undef where that is not the program's to emit. (it has no glob until this
+# walk asks for one, which then names this file: its package says whose it is)
+sub _file_of_codeless ( $gv, $pkg, $name ) {
+    my $stash = do { no strict 'refs'; \%{"${pkg}::"} };
+    my $file  = _compilation_file();
+    return undef if $file =~ /["\n]/ || ( $LOADED_KEYS->{$pkg} // {} )->{$name};
+    return $file if $pkg eq 'main' || _cv_is_user_code($gv);
+    return ( $OF_OTHER_FILE{$pkg} //= _stash_is_other_file( $pkg, $stash ) ) ? undef : $file;
+}
+
+# _constant_sub($gv, $cv, $pkg, $name) -> what a call of a `use constant` gives, as
+# a sub of its own: a value, or a list, whose number is what a scalar is given.
+# undef for another sub, and for a constant that no source can write (one of a
+# reference is that reference).
+sub _constant_sub ( $gv, $cv, $pkg, $name ) {
+    return undef unless $cv->CvFLAGS & B::CVf_CONST || $cv->GV->STASH->NAME eq 'constant' && $cv->GV->NAME eq '__ANON__';
+    my $file = _file_of_codeless( $gv, $pkg, $name ) // return undef;
+    no warnings 'experimental::builtin';
+    my @value = &{ $cv->object_2svref }();
+    my @text;
+    for my $v (@value) {
+        return undef if ref $v || ref \$v ne 'SCALAR';
+        push @text, !defined $v ? 'undef'
+            : builtin::is_bool($v) ? ( $v ? '!!1' : '!!0' )
+            : builtin::created_as_string($v) ? B::perlstring($v)
+            : $v != $v ? '-sin(9**9**9)'
+            : abs $v == 9**9**9 ? ( $v < 0 ? '-9**9**9' : '9**9**9' )
+            : svref_2object( \$v )->FLAGS & B::SVf_IOK ? "$v" : sprintf '%.17g', $v;
+    }
+    my $list = join ', ', @text;
+    my $code = eval "package main; no strict; no warnings; \n#line 1 \"$file\"\nsub { " . ( @text == 1 ? $list : @text ? "my \@all = ($list); \@all" : 'return' ) . ' }'
+        or die "the value of ${pkg}::$name: $@";
+    push @UNDEFINED_SUB, $code;    # (held: translated once by its address)
+    return svref_2object($code);
 }
 
 # _undefined_sub($gv, $cv, $pkg, $name) -> what a call of `sub NAME;`, declared with
@@ -3259,10 +3335,8 @@ sub _undefined_subs ( $graphs, $classes ) {
 # AUTOLOAD, which perl calls instead.
 sub _undefined_sub ( $gv, $cv, $pkg, $name ) {
     return undef if $cv->XSUB || "${pkg}::$name" !~ /\A\w+(?:::\w+)+\z/ || $pkg->can('AUTOLOAD');
-    my $stash = do { no strict 'refs'; \%{"${pkg}::"} };
-    my $file  = _compilation_file();
-    # (a sub only declared has no glob until this walk asks for one: its package says whose it is)
-    return undef if SoN::ClassAux::is_class($stash) || $file =~ /["\n]/ || !( _cv_is_user_code($gv) || !_stash_is_other_file( $pkg, $stash ) );
+    my $file = _file_of_codeless( $gv, $pkg, $name ) // return undef;
+    return undef if SoN::ClassAux::is_class( do { no strict 'refs'; \%{"${pkg}::"} } );
     my $code = eval sprintf qq(package main; no strict; no warnings;\n#line 1 "%s"\n) . 'sub { my ( undef, $f, $l ) = caller; die "Undefined subroutine &%s called at $f line $l.\n" }',
         $file, "${pkg}::$name";
     push @UNDEFINED_SUB, $code // die "the die of ${pkg}::$name: $@";    # (held: translated once by its address)
@@ -3313,7 +3387,7 @@ sub _stash_is_other_file {
         next unless $b && $b->isa('B::GV');
         my $cv = eval { $b->CV };
         next unless $cv && $$cv && !$cv->isa('B::SPECIAL');
-        next if !${ $cv->START } && !$cv->XSUB;    # (only declared: its file is that of the walk that asked for it)
+        next if !${ $cv->START } && ( !$cv->XSUB || $cv->CvFLAGS & B::CVf_CONST );    # (only declared, or a constant: its file is that of the walk that asked for it)
         my $file = eval { $cv->FILE };
         # (a file perl loaded, though a chdir since has made its path stale)
         return 1 if defined $file && length $file && $file ne _compilation_file()

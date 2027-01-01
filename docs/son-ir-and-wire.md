@@ -610,6 +610,9 @@ CLASS, as observed (values spelled as JSON):
 
 - A plain package such as `main` gets the same record with `fields:[]` and
   `methods:{}`.
+- `subs` holds every sub of the package. A `use constant` has a graph that gives
+  its value (not one of a reference: no source can write it). An imported sub has
+  the name it has here, and as its `graph` the one of the sub it is.
 - `parents` is its `@ISA`, in order: `[]` for none, `null` where B::SoN does not know it
   (written at run time other than by a constant list on the main line). A parent defined in another file is marked `external`.
 - These boolean keys are perl booleans: `uses_args is_reader invocant

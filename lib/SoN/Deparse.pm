@@ -322,6 +322,7 @@ class SoN::Deparse 0.01 {
         # EACH IN THE PACKAGE IT RAN IN, and back to main after: everything
         # else is emitted fully qualified.
         my %in = (BEGIN => 'main', END => 'main');
+        my %constant;    # the subs that an emitted `use constant` makes
         my @blocks = ( $data->{phase_blocks} // [] )->@*;
         for my $i ( 0 .. $#blocks ) {
             my $block = $blocks[$i];
@@ -341,6 +342,7 @@ class SoN::Deparse 0.01 {
             $text =~ s/^use bytes;\n//mg;
             my $phase = $block->{phase} eq 'BEGIN' ? 'BEGIN' : 'END';
             my $pkg = $block->{package} // 'main';
+            $constant{"${pkg}::$_"} = 1 for _constants_named($block);
             if (length $text && $pkg ne $in{$phase}) {
                 $text = "package $pkg;\n$text";
                 $in{$phase} = $pkg;
@@ -376,6 +378,7 @@ class SoN::Deparse 0.01 {
             next if $name eq 'main::__PROGRAM__';
             next if $class_owned->{$name};
             next if exists $closure_var{$name};    # inside its maker
+            next if $constant{$name};
             my $sub = eval { $self->_emit_sub($name, $methods->{$name}) };
             if (!defined $sub) { $gap = $@ || "failed to render $name"; return undef }
             if ($self->_sub_ident($name) ne $name =~ s/^main:://r) { $lifted .= $sub }
@@ -1177,6 +1180,24 @@ class SoN::Deparse 0.01 {
             || (($_->{fields} // {})->{const_type} // '') !~ /\A(?:string|integer|number)\z/ } @args;
         return sprintf("%s %s%s;\n", $word, $module,
             @args ? ' ' . join(', ', map { $self->_constant($_) } @args) : '');
+    }
+
+    # _constants_named($graph) -> the names that a `use constant` in this block gives:
+    # the first argument, or each key of a hash.
+    sub _constants_named ($graph) {
+        my %by = map { $_->{id} => $_ } ( $graph->{nodes} // [] )->@*;
+        my @names;
+        for my $call ( grep { $_->{op} eq 'Call' && ( $_->{fields}{name} // '' ) eq 'import' } values %by ) {
+            my ( $class, $first ) = map { $by{$_} // {} } ( $call->{inputs} // [] )->@*;
+            next unless $first && ( ( $class->{fields} // {} )->{value} // '' ) eq 'constant';
+            my @key = $first;
+            if ( $first->{op} eq 'HashLiteral' ) {
+                my @in = ( $first->{inputs} // [] )->@*;
+                @key = map { $by{ $in[ 2 * $_ ] } // {} } 0 .. $#in / 2;
+            }
+            push @names, map { ( $_->{fields} // {} )->{value} // () } grep { ( $_->{op} // '' ) eq 'Constant' } @key;
+        }
+        return @names;
     }
 
     method _emit_phase_block ($phase, $graph) {
