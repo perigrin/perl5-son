@@ -101,4 +101,13 @@ for my $case (
     is($d->{classes}{F}{parents}, undef, 'a push after use parent: not known');
 }
 
+# A parent with no subs, of a class that no call names: what looks a method up goes through it.
+{
+    my $d = son_json(q{package Top { sub new { bless {}, shift } sub m {1} } package Left { use parent -norequire, 'Top' }
+        package Bare { } package Both { use parent -norequire, 'Left', 'Bare'; sub b {1} }
+        package Under { use parent -norequire, 'Both' } package main; print Under->new->m;});
+    is( { map { $_ => $d->{classes}{$_}{parents} } qw(Under Both Left Bare Top) },
+        { Under => ['Both'], Both => [ 'Left', 'Bare' ], Left => ['Top'], Bare => [], Top => [] }, 'each class above has a record' );
+}
+
 done_testing;

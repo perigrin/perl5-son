@@ -2871,13 +2871,17 @@ sub _record_plain_parents {
     my %scanned;
     my $uses = _isa_uses($graphs);
     # Its parents too, transitively: a consumer resolves through each.
-    my @work = _referenced_class_names( $graphs, \%scanned );
-    while ( defined( my $cname = shift @work ) ) {
+    # (One a method call names needs a record only where it inherits; a parent always.)
+    my @work = map { [ $_, 0 ] } _referenced_class_names( $graphs, \%scanned );
+    push @work, map { [ $_, 1 ] } map { ( _plain_parents( $graphs, $uses, $_ ) // [] )->@* }
+        grep { !SoN::ClassAux::is_class( \%{"${_}::"} ) } sort keys $classes->%*;
+    while ( my $at = shift @work ) {
+        my ( $cname, $is_parent ) = @$at;
         next if exists $classes->{$cname} || SoN::ClassAux::is_class( \%{"${cname}::"} );
         my $parents = _plain_parents( $graphs, $uses, $cname ) // next;
-        next unless @$parents;
+        next unless @$parents || $is_parent;
         $classes->{$cname} = _empty_class($cname);
-        push @work, @$parents;
+        push @work, map { [ $_, 1 ] } @$parents;
     }
     for my $cname ( keys $classes->%* ) {
         $classes->{$cname}{parents} = _plain_parents( $graphs, $uses, $cname )
