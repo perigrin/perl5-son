@@ -2701,7 +2701,7 @@ sub _emit_referenced_classes {
         # further parents / referenced classes -- the outer fixpoint closes it).
         my @refs = _referenced_class_names( $graphs, \%scanned );
         push @refs, grep { defined }
-            map  { $classes->{$_}{parent} } keys $classes->%*;
+            map  { ( $_->{parents} // [] )->@* } values $classes->%*;
 
         my $added = 0;
         for my $cname (@refs) {
@@ -2742,7 +2742,7 @@ sub _emit_referenced_classes {
 # (`use parent`, or `our @ISA = ("Base")` on the main line) is a class to a
 # consumer: its methods resolve through its parent (pvm 056). One a method
 # call names gets a record even with no subs of its own; one recorded for its
-# subs gets its parent.
+# subs gets its parents.
 # _record_main_package(\%classes) -- MAIN IS A PACKAGE LIKE ANY OTHER
 # (perigrin, 2026-11-15: "Create a Class/Package for main"): it always has a
 # record, and the record names its SYMBOLS at CHECK -- each key the program
@@ -2764,7 +2764,7 @@ sub _emit_constructors {
     my $mop = SoN::MOP->new;
     for my $name ( sort keys %$classes ) {
         my $c = $classes->{$name};
-        my $k = $mop->declare_class( $name, parent_name => $c->{parent}, is_class => $c->{is_class} ? 1 : 0,
+        my $k = $mop->declare_class( $name, parent_name => ( $c->{parents} // [] )->[0], is_class => $c->{is_class} ? 1 : 0,
             methods => scalar keys( ( $c->{methods} // {} )->%* ) );
         my @fs;
         $fs[ $_->{fieldix} ] = $_ for ( $c->{fields} // [] )->@*;
@@ -2850,73 +2850,86 @@ sub _record_plain_parents {
     my ( $graphs, $classes ) = @_;
     no strict 'refs';
     my %scanned;
+    my $uses = _isa_uses($graphs);
     # Its parents too, transitively: a consumer resolves through each.
     my @work = _referenced_class_names( $graphs, \%scanned );
     while ( defined( my $cname = shift @work ) ) {
         next if exists $classes->{$cname} || SoN::ClassAux::is_class( \%{"${cname}::"} );
-        my $parent = _plain_parent( $graphs, $cname ) // next;
+        my $parents = _plain_parents( $graphs, $uses, $cname ) // next;
+        next unless @$parents;
         $classes->{$cname} = _empty_class($cname);
-        $classes->{$cname}{parent} = $parent;
-        push @work, $parent;
+        push @work, @$parents;
     }
     for my $cname ( keys $classes->%* ) {
-        next if defined $classes->{$cname}{parent}
-            || SoN::ClassAux::is_class( \%{"${cname}::"} );
-        $classes->{$cname}{parent} = _plain_parent( $graphs, $cname );
+        $classes->{$cname}{parents} = _plain_parents( $graphs, $uses, $cname )
+            unless SoN::ClassAux::is_class( \%{"${cname}::"} );
     }
     return;
 }
 
-# _plain_parent(\%graphs, $pkg) -> the one package a plain package inherits
-# from, or undef: its @ISA as compiled (`use parent`), else a constant
-# one-element `our @ISA = ("Base")` the program writes on its main line.
-# More than one parent, or one computed at run time, is not claimed.
-sub _plain_parent {
-    my ( $graphs, $pkg ) = @_;
-    my $p = _plain_parent_named( $graphs, $pkg ) // return undef;
-    # THE PROGRAM'S OWN PACKAGE ONLY: one from another file (Exporter) has
-    # no declaration a consumer could resolve through.
-    no strict 'refs';
-    return _stash_is_other_file( $p, \%{"${p}::"} ) ? undef : $p;
+# _isa_uses(\%graphs) -> { by => { a package => [ each operation that its @ISA is
+# handed to, but those that only read it ] }, named => may a string name one? }
+sub _isa_uses {
+    my ($graphs) = @_;
+    my ( %by, $named );
+    for my $g ( values %$graphs ) {
+        for my $node ( $g->nodes->@* ) {
+            my $op = $node->operation;
+            # (an array that a string names, `@{"${class}::ISA"}`, may be any package's)
+            $named = 1 if $op eq 'Constant' && $node->const_type eq 'string' && ( $node->value // '' ) =~ /ISA\z/;
+            my $at = 0;
+            for my $entry ( ( $node->v1_inputs // [] )->@* ) {
+                my $nth = $at++;
+                next unless Scalar::Util::blessed($entry) && $entry->operation eq 'EntryDef'
+                    && $entry->sigil eq '@' && $entry->symbol eq 'ISA';
+                next if $op eq 'Count';
+                next if $op eq 'Subscript' && $nth == 0 && !$node->place
+                    && !grep { ( $_->v1_inputs // [] )->[0] == $node } $g->nodes('Assign')->@*;
+                push @{ $by{ $entry->package // '' } }, $node;
+            }
+        }
+    }
+    return { by => \%by, named => $named };
 }
 
-sub _plain_parent_named {
-    my ( $graphs, $pkg ) = @_;
+# _plain_parents(\%graphs, $uses, $pkg) -> [ the packages in a plain package's @ISA, in
+# order ], or undef where that is not known: its @ISA as compiled (`use parent`),
+# else the constant list of an `our @ISA = (...)` that the program writes on its
+# main line, else none. What else may write it makes it unknown.
+sub _plain_parents {
+    my ( $graphs, $uses, $pkg ) = @_;
     no strict 'refs';
-    my @isa = @{"${pkg}::ISA"};
-    return @isa == 1 ? $isa[0] : undef if @isa;
+    my @compiled = @{"${pkg}::ISA"};
+    my ( $write, @other ) = ( $uses->{by}{$pkg} // [] )->@*;
+    if ($write) {
+        return undef if @other || $write->operation ne 'EntryWrite';
+        my $written = _constant_isa( $graphs, $write ) // return undef;
+        return undef if @compiled && "@compiled" ne "@$written";
+        return $written;
+    }
+    return [@compiled] if @compiled;
+    # (code in a file whose subs are not all here may still give it some)
+    return $uses->{named} || _stash_is_other_file( $pkg, \%{"${pkg}::"} ) ? undef : [];
+}
+
+# _constant_isa(\%graphs, $write) -> [ the names it writes to an @ISA ], where
+# they are constants and it runs on the straight main line before any method
+# call: a call before it, or a write under a branch or loop, depends on when.
+sub _constant_isa {
+    my ( $graphs, $write ) = @_;
     my $prog = $graphs->{'main::__PROGRAM__'} or return undef;
-    # The main line: the control chain walked back from the program's Return.
-    my %main;
-    for my $r ( ( eval { $prog->returns } // [] )->@* ) {
-        for ( my $c = $r; $c; $c = eval { $c->control_in } ) {
-            last if $main{ Scalar::Util::refaddr($c) }++;
-        }
+    return undef unless grep { $_ == $write } $prog->nodes('EntryWrite')->@*;
+    my $value = $write->v1_inputs->[1];
+    return undef unless $value && $value->operation eq 'ArrayLiteral';
+    my @el = ( $value->v1_inputs // [] )->@*;
+    return undef if grep { $_->operation ne 'Constant' || !defined $_->value } @el;
+    # (control runs straight from the program's start to it)
+    for ( my $c = $write->control_in; $c; $c = $c->control_in ) {
+        my $op = $c->operation;
+        return undef if $op =~ /\A(?:Proj|Region|If|Loop)\z/
+            || ( $op eq 'Call' && ( eval { $c->dispatch_kind } // '' ) eq 'method' );
     }
-    my @found;
-    for my $node ( $prog->nodes('EntryWrite')->@* ) {
-        my ( $entry, $value ) = ( $node->v1_inputs // [] )->@*;
-        next unless $entry && $entry->operation eq 'EntryDef'
-            && ( eval { $entry->sigil } // '' ) eq '@'
-            && ( eval { $entry->symbol } // '' ) eq 'ISA'
-            && ( eval { $entry->package } // '' ) eq $pkg;
-        my @el = $value && $value->operation eq 'ArrayLiteral' ? ( $value->v1_inputs // [] )->@* : ();
-        return undef unless @el == 1 && $el[0]->operation eq 'Constant'
-            && defined( my $v = eval { $el[0]->value } );
-        return undef unless $main{ Scalar::Util::refaddr($node) };
-        # ON THE STRAIGHT MAIN LINE, BEFORE ANY METHOD CALL: perl sets @ISA
-        # when the statement runs, so a call before it, or a write under a
-        # branch or loop, depends on when -- not claimed.
-        my %seen;
-        for ( my $c = eval { $node->control_in }; $c; $c = eval { $c->control_in } ) {
-            last if $seen{ Scalar::Util::refaddr($c) }++;
-            my $op = $c->operation;
-            return undef if $op =~ /\A(?:Proj|Region|If|Loop)\z/
-                || ( $op eq 'Call' && ( eval { $c->dispatch_kind } // '' ) eq 'method' );
-        }
-        push @found, $v;
-    }
-    return @found == 1 ? $found[0] : undef;
+    return [ map { $_->value } @el ];
 }
 
 # _translate_class_subs(\%graphs, \%classes, $pkg_name, $stash) -- translate and
@@ -3442,7 +3455,7 @@ sub _line_directive_names {
 
 # _empty_class($pkg_name) -- the default class record shape.
 #
-# ONE definition of the five keys. _extract_class overwrites parent/fields for a
+# ONE definition of the five keys. _extract_class overwrites parents/fields for a
 # real feature-class; _record_sub vivifies this for a package that has subs but
 # no class declaration (`main`). Two literal copies would have to stay in sync,
 # and a sixth key would reach only one of them.
@@ -3450,7 +3463,7 @@ sub _empty_class {
     my ($pkg_name) = @_;
     return {
         name    => $pkg_name,
-        parent  => undef,
+        parents => undef,
         fields  => [],
         methods => {},
         adjusts => [],
@@ -3872,7 +3885,7 @@ sub _extract_class {
         # is otherwise indistinguishable from a package with no subs. The
         # deparser needs it to emit `class NAME { ... }`.
         is_class => 1,
-        parent  => SoN::ClassAux::superclass_name($stash),
+        parents => [ grep { defined } SoN::ClassAux::superclass_name($stash) ],
         fields  => _extract_fields( $pkg_name, $stash ),
         methods => {},
         adjusts => [],

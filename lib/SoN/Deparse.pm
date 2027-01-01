@@ -988,7 +988,7 @@ class SoN::Deparse 0.01 {
         my (@order, %placed);
         my $place; $place = sub ($name) {
             return if $placed{$name}++;
-            my $parent = $cls{$name}{parent};
+            my $parent = ( $cls{$name}{parents} // [] )->[0];
             $place->($parent) if defined $parent && $cls{$parent};
             push @order, $name;
         };
@@ -1069,7 +1069,7 @@ class SoN::Deparse 0.01 {
                 $sub =~ s/\Asub \Q$key\E\b/sub $s/;
                 $body .= $sub;
             }
-            my $isa = defined $c->{parent} ? " :isa($c->{parent})" : '';
+            my $isa = ( $c->{parents} // [] )->@* ? " :isa($c->{parents}[0])" : '';
             $text .= "$CLASS_PLACEHOLDER$name$CLASS_PLACEHOLDER\n";
             $class_parts{$name} = { open => "class $name$isa {\n", body => _indent($body) };
         }

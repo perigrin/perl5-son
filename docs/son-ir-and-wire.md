@@ -595,7 +595,7 @@ NODE  = { "id": <idx == array position>, "op": "<Op>", "inputs": [<idx>...],
 CLASS, as observed (values spelled as JSON):
 
 ```
-{"name":"Pt","parent":null,"is_class":true,"adjusts":[],
+{"name":"Pt","parents":[],"is_class":true,"adjusts":[],
  "fields":[{"name":"$x","fieldix":0,"param_name":"x","is_param":true,"is_reader":true,
             "has_default":true,"default_ref":"Pt::__DEFAULT_0","type":"Scalar"}],
  "methods":{"dbl":"Pt::dbl","x":"Pt::x"},
@@ -609,7 +609,9 @@ CLASS, as observed (values spelled as JSON):
 ```
 
 - A plain package such as `main` gets the same record with `fields:[]` and
-  `methods:{}`. A parent defined in another file is marked `external`.
+  `methods:{}`.
+- `parents` is its `@ISA`, in order: `[]` for none, `null` where B::SoN does not know it
+  (written at run time other than by a constant list on the main line). A parent defined in another file is marked `external`.
 - These boolean keys are perl booleans: `uses_args is_reader invocant
   has_default is_param is_class`.
 

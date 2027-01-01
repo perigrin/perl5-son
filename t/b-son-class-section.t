@@ -40,7 +40,7 @@ subtest 'emits a classes section' => sub {
 subtest 'class carries name, parent, fields, methods' => sub {
     my $c = $data->{classes}{Counter};
     is($c->{name}, 'Counter', 'class name');
-    ok(!defined $c->{parent} || $c->{parent} eq '', 'no parent (not :isa)');
+    is($c->{parents}, [], 'no parent (not :isa)');
 
     my @fields = ($c->{fields} // [])->@*;
     is(scalar @fields, 1, 'one field');
@@ -103,7 +103,7 @@ class Base { method kind { 1 } }
 class Counter :isa(Base) { method kind2 { 2 } }
 PERL
     my $d = son_json($isa_src);
-    is($d->{classes}{Counter}{parent}, 'Base', 'Counter :isa(Base) records parent');
+    is($d->{classes}{Counter}{parents}, ['Base'], 'Counter :isa(Base) records parent');
 };
 
 done_testing();
